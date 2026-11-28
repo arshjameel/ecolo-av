@@ -438,7 +438,7 @@ pixi run map fullscreen:=true monitor:=HDMI-1   # full screen on that monitor
 | Part | What it does |
 |---|---|
 | `crates/map-core` | the maths, no ROS, no raylib: map to screen and back, zoom, the grid's pixels, the nearest point and the distance left, the trip's status, the debug page's cards (`debug`). `cargo test -p map-core` (in `tools/test.sh`) |
-| `crates/map-app` | the window and the node, built like the HUD's. `--demo`, `--screenshot FILE`, `--vehicle FILE` |
+| `crates/map-app` | the window and the node, built like the HUD's. `--demo`, `--screenshot FILE` (`--screenshot-after S`: the campus map needs about 10 s), `--vehicle FILE` |
 | `config/map.yaml` | every topic name, the limits: `stale_after`, `plan_stale_after` (3 s; 25 s, `plan_kept_for`, within `final_approach` 8 m of the plan's end, where the navigator keeps its path), `arrive_within` (1 m), and `street_map`, the street map's file |
 
 - The distance comes from `/plan` and the car, not from the navigator's action feedback: simpler,

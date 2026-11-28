@@ -60,7 +60,7 @@
 //! usage: map [--demo [--demo-real]] [--fullscreen] [--monitor NAME|N] [--list-monitors]
 //!            [--whole-map] [--config FILE] [--vehicle FILE]
 //!            [--navsat FILE] [--streets FILE] [--places FILE] [--zoom PX_PER_M]
-//!            [--search TEXT [--pick N]] [--keyboard] [--send-goal TEXT] [--screenshot FILE]
+//!            [--search TEXT [--pick N]] [--keyboard] [--send-goal TEXT] [--screenshot FILE [--screenshot-after S]]
 //!            [--bench SECONDS] [--robot-now] [--debug-page]
 //!            [--hardware-page] [--hardware-tab TAB] [--no-hardware] [--ros-args ...]
 
@@ -111,7 +111,7 @@ const USAGE: &str = "\
 usage: map [--demo [--demo-real]] [--fullscreen] [--monitor NAME|N] [--list-monitors]
            [--whole-map] [--config FILE] [--vehicle FILE]
            [--navsat FILE] [--streets FILE] [--places FILE] [--zoom PX_PER_M]
-           [--search TEXT [--pick N]] [--keyboard] [--send-goal TEXT] [--screenshot FILE]
+           [--search TEXT [--pick N]] [--keyboard] [--send-goal TEXT] [--screenshot FILE [--screenshot-after S]]
            [--bench SECONDS] [--robot-now] [--debug-page]
            [--hardware-page] [--hardware-tab TAB] [--no-hardware] [--ros-args ...]
 
@@ -137,6 +137,9 @@ usage: map [--demo [--demo-real]] [--fullscreen] [--monitor NAME|N] [--list-moni
   --send-goal TEXT   once the map and the car are known: search TEXT, send the first
                      result inside the map as the goal, say so on the terminal (tests)
   --screenshot FILE  save the window as a PNG after 4 s, then quit (for the docs)
+  --screenshot-after SECONDS
+                     with --screenshot: wait this long first (a big map, such as the
+                     campus's, takes longer than 4 s to arrive and draw)
   --bench SECONDS    draw as fast as it can for SECONDS, print the frame rate, then quit
                      (the frosted glass's test: 60 fps or more)
   --debug-page       start on the debug page: who drives, what it asks, what ego sends,
@@ -154,7 +157,8 @@ keys: / search for a place (Esc closes; Up Down and Enter pick; Enter: DRIVE HER
 touch: tap the search box for the on-screen keyboard; tap a result, DRIVE HERE, CONFIRM;
        HARDWARE PAGE, and MAP to come back";
 
-/// When --screenshot saves its picture: once the data has had time to arrive.
+/// When --screenshot saves its picture, unless --screenshot-after says otherwise: once the
+/// data has had time to arrive.
 const SCREENSHOT_AFTER: Duration = Duration::from_secs(4);
 /// How long --send-goal waits for the map and the car before it gives up.
 const SEND_GOAL_WAIT: Duration = Duration::from_secs(120);
@@ -183,6 +187,7 @@ struct Options {
     keyboard: bool,
     send_goal: Option<String>,
     screenshot: Option<PathBuf>,
+    screenshot_after: Option<Duration>,
     bench: Option<Duration>,
     robot_now: bool,
     debug_page: bool,
@@ -257,6 +262,14 @@ impl Options {
                     opts.zoom = Some(k);
                 }
                 "--screenshot" => opts.screenshot = Some(value("--screenshot")?.into()),
+                "--screenshot-after" => {
+                    let s = value("--screenshot-after")?;
+                    let secs: f64 = s.parse().with_context(|| format!("not seconds: {s:?}"))?;
+                    opts.screenshot_after = Some(
+                        Duration::try_from_secs_f64(secs)
+                            .with_context(|| format!("not a time: {s:?}"))?,
+                    );
+                }
                 "--bench" => {
                     let s = value("--bench")?;
                     let secs: f64 = s.parse().with_context(|| format!("not seconds: {s:?}"))?;
@@ -703,7 +716,7 @@ fn run(
             }
         }
         if let Some(path) = &opts.screenshot {
-            if now.duration_since(started) > SCREENSHOT_AFTER {
+            if now.duration_since(started) > opts.screenshot_after.unwrap_or(SCREENSHOT_AFTER) {
                 save_screenshot(&mut rl, &thread, path)?;
                 break;
             }
@@ -788,6 +801,15 @@ mod tests {
             .expect("valid");
         assert_eq!(o.vehicle, Some(PathBuf::from("v.yaml")));
         assert_eq!(o.screenshot, Some(PathBuf::from("a.png")));
+        let o = Options::parse(&args(&[
+            "--screenshot",
+            "a.png",
+            "--screenshot-after",
+            "12",
+        ]))
+        .expect("valid");
+        assert_eq!(o.screenshot_after, Some(Duration::from_secs(12)));
+        assert!(Options::parse(&args(&["--screenshot-after", "soon"])).is_err());
         assert!(Options::parse(&args(&["--config"])).is_err());
         assert!(Options::parse(&args(&["--bogus"])).is_err());
     }
