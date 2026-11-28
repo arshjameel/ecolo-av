@@ -64,7 +64,7 @@ PORTS = {
     5000: 'flask/airplay',  # the 2025-26 HUD's back end; on a Mac, AirPlay
     5900: 'vnc',
     8080: 'web-alt',
-    8765: 'foxglove',   # foxglove_bridge: watch with Lichtblick
+    8765: 'foxglove',   # a foxglove_bridge: not ours since 28 Nov (the 2025-26 team's?)
     8554: 'rtsp',       # MediaMTX: the 2025-26 camera video streams, on the camera Pis
     9090: 'websocket',  # the 2025-26 camera dashboard's live stream
 }

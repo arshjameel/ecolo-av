@@ -453,7 +453,7 @@ def sim_launch_args(overrides: Mapping[str, float], wheel_noise: float,
     # No numbers given: no actuators:= at all (launch refuses an empty one, 20 Nov: the
     # plain sim hallway never started).
     own = (f'actuators:={actuators}',) if actuators else ()
-    return ('world:=empty', 'rviz:=false', 'nav:=false', 'cameras:=false',
+    return ('world:=empty', 'nav:=false', 'cameras:=false',
             'lidar:=false', 'radar:=false', 'start_x:=-180') + own + (
             f'wheel_noise:={wheel_noise:g}', f'wheel_slip:={wheel_slip:g}')
 
@@ -484,7 +484,7 @@ def lot_args(step: Step, out: str) -> List[str]:
 
 def lot_launch_args() -> Tuple[str, ...]:
     """sim.launch.py's arguments for a pretend lot: flat, empty, ego allowed LOT_SPEED."""
-    return ('world:=empty', 'rviz:=false', 'nav:=false', 'cameras:=false', 'lidar:=false',
+    return ('world:=empty', 'nav:=false', 'cameras:=false', 'lidar:=false',
             'radar:=false', 'start_x:=-180', f'sim_speed:={LOT_SPEED:g}')
 
 

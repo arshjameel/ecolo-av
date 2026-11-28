@@ -192,7 +192,7 @@ The hardware panel's second page: press **Tab**.
 - The EKFs' arrows and NDT's scan (two scripts inside the layout).
 - NDT's map and KISS-ICP's cloud: no topic yet. The debug screen shows them.
 
-More: [Watch from a laptop](foxglove.md#cockpit).
+More: [Watch from a laptop](history/foxglove-as-it-was.md#cockpit).
 
 ## How to use it
 

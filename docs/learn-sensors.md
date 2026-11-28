@@ -143,7 +143,7 @@ All about it: [Learn: GPS](learn-gps.md).
 | How often the IMU talks (expect 50 Hz in Ravensim) | `pixi run tools/ros.sh ros2 topic hz /sensors/imu/data` |
 | One wheel-speed message | `pixi run tools/ros.sh ros2 topic echo --once /vehicle/odom` |
 | The bench's radar and camera too | `pixi run bench`, then `pixi run tools/ros.sh ros2 topic hz /sensors/radar/points` |
-| Where each sensor sits on the car | `pixi run view` (RViz with the car model) |
+| Where each sensor sits on the car | the developer window's CAR tab (`pixi run dev-window`) |
 | The live graph against the contract | `pixi run check bench` (with the bench running) |
 
 ## Where this lives in the code

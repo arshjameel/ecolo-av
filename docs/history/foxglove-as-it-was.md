@@ -1,4 +1,12 @@
-# Watch from a laptop: Foxglove and Lichtblick
+# Foxglove and Lichtblick, as they were
+
+**Removed 28 Nov 2026** (Ben: "Remove it ... Can we add in the extra features?"). Watch the
+car with `pixi run screens --car` (listen only) or the Orin's web page; the developer
+window took the layouts' plots, timeline and radar. Everything below is kept as it was on
+the day it went: `foxglove.launch.py`, `config/foxglove_bridge.yaml`, `tools/foxglove/` and
+`tools/layout_check.py` are gone (git tag `save/rviz-foxglove-2026-11-28` keeps them).
+
+## Watch from a laptop (as it was)
 
 Watch the car, or a simulator, from any laptop. No ROS on the laptop: one app, one
 WebSocket. Built in on 24 October (Ben asked on 11 Oct; go-ahead 24 Oct).

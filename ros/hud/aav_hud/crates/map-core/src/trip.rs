@@ -82,7 +82,7 @@ impl Trip {
     #[must_use]
     pub fn hint(self) -> &'static str {
         match self {
-            Self::NoGoal => "Send a goal from RViz or Foxglove",
+            Self::NoGoal => "Click the world view's map, or search",
             Self::NoPosition => "Nothing on the car's position topic",
             Self::WaitingForPlan => "The navigator hasn't planned yet",
             Self::Driving => "The navigator is driving to the goal",

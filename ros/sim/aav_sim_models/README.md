@@ -31,7 +31,7 @@ A world renders sensors only if it carries the marker `<plugin filename="ravensi
 name="ravensim::sensors"/>` (`worlds.has_sensors`; Gazebo's old Sensors system counts too).
 `test_lot.sdf` and `road.sdf` both do. In such a world the lidar and the radar run by
 default (`lidar:=true`, `radar:=true`); set either to false to leave it out.
-So does a chase camera behind and above the car (`chase_camera:=true`), for Lichtblick's
+So does a chase camera behind and above the car (`chase_camera:=true`), for the developer window's
 cockpit layout: `/vehicle/sim/chase_camera/compressed`.
 The cameras need a GPU, or `tools/software_gl.sh` (then the clock waits for each picture:
 camera lockstep, `docs/own-simulator.md`). Every world is named

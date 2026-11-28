@@ -183,7 +183,7 @@ The description box fills in with our template. Replace every comment in it.
 | Issue / task | `Closes #12`, `Task: T3.6` | |
 | How I tested | the exact commands you ran and what happened; say what you did **not** test | "tested, works" |
 | Risk | what could break, and on which machine: laptop, sim or car | |
-| Screenshots | for the HUD, RViz or anything visual | |
+| Screenshots | for the HUD, the screens or anything visual | |
 | Checklist | tick only what you actually did | ticking everything by habit |
 
 Keep a pull request small enough to review in 15 minutes: one change, a few hundred

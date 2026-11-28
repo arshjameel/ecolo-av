@@ -331,7 +331,7 @@ Follow [Measure the car](measure-the-car.md): it is the sheet.
 | 5 | Photograph the sheet and the IMU's arrows | | |
 
 **Stop point:** the sheet photographed. At home the numbers go into
-`ros/bringup/aav_description/config/vehicle.yaml`, then `pixi run test` and `pixi run view`.
+`ros/bringup/aav_description/config/vehicle.yaml`, then `pixi run test` and the developer window's CAR tab (`pixi run dev-window`).
 
 ## A4 · Session 3: questions for the hardware lead {#session-3-questions-for-the-hardware-lead}
 
@@ -627,7 +627,7 @@ The flash overwrites the C++: only with 6a's file checked (4194304 bytes).
 | 1 | On the Motor Pi: theirs off (A7b step 4); check `systemctl status aav_serial_bridge` | inactive, and disabled | never two drive paths: do A7b first |
 | 2 | `vendor/cargo-tools/bin/espflash flash --chip esp32 --monitor car-day/esp32/spine-esp32-umod-v2.elf` | `spine-esp32-umod 0.1.0, link: Motor-Pi UART, version 2 frames (the Orin's heartbeat)` | roll back (6d) |
 | 3 | On the Motor Pi: `legacy.yaml` to version 2: in `~/aav-jazzy/aav/ros/can_bridge/aav_legacy/config/legacy.yaml`, `frame_version: 2`, then `~/aav-jazzy/aav.sh build` | | |
-| 4 | Start the Orin: `~/aav-jazzy/aav.sh ros2 launch aav_bringup car.launch.py machine:=orin max_speed:=0.3 gps:=false lidar:=false stands:=true` | the output mux makes the heartbeat. Its `foxglove_bridge` can't open port 8765 (theirs holds it): harmless, see session 8 | |
+| 4 | Start the Orin: `~/aav-jazzy/aav.sh ros2 launch aav_bringup car.launch.py machine:=orin max_speed:=0.3 gps:=false lidar:=false stands:=true` | the output mux makes the heartbeat. | |
 | 5 | Start the Motor Pi: `~/aav-jazzy/aav.sh car motor_pi` | the ESP32's log: `LINK frames=` rising, `bad=0` | `bad=` rising: the speed or the wire (H1) |
 
 ### The RC transmitter {#the-rc-transmitter}
@@ -920,7 +920,7 @@ python3 -m venv --system-site-packages ~/ort-venv
 | D.1 | The same command **without** `diffusion_trial:=true` but with `planner:=diffusion` | refused at once: "a trial: on the car only with diffusion_trial:=true" | it starts: **stop**, no trial |
 | D.2 | With `max_speed:=0.8` | refused: "at most 0.5 m/s" | it starts: **stop**, no trial |
 | D.3 | The launch log | within a minute: `diffusion_planner: 16 samples, budget 150 ms, ... worker up` | `the lattice plans alone`: every plan the lattice's (the trial proves nothing): fix the model or Python |
-| D.4 | A goal 10 m ahead in RViz | the wheels turn forward, never over 0.5 m/s (the HUD) | faster: **e-stop** |
+| D.4 | A goal 10 m ahead (a click on the developer window's map) | the wheels turn forward, never over 0.5 m/s (the HUD) | faster: **e-stop** |
 | D.5 | `status` while it plans | `source: model` or `lattice`, and why; `model_and_guard_ms` under 150 | every plan `late`: the engine is too slow |
 | D.6 | The HUD's e-stop, then the joystick's trigger | brakes at once; the person drives | |
 
@@ -1004,7 +1004,11 @@ Orin's acknowledgements; with the Arduino alone, leave it off (someone must ackn
 
 **Stop point:** both wheels' frames seen, or the reason written down.
 
-## Session 8: Foxglove from a laptop
+## Session 8: Foxglove from a laptop (gone)
+
+Foxglove and Lichtblick went on 28 Nov ([as they were](history/foxglove-as-it-was.md)). Watch the
+car with `pixi run screens --car` or the Orin's web page instead. The steps below are kept
+for the record only: `foxglove.launch.py` and the layouts no longer exist.
 
 **Who:** anyone with a laptop. **How long:** 15 min. **Bring:** Lichtblick installed.
 Their `foxglove-bridge` already holds port 8765 on the Orin, so ours goes on 8766.
@@ -1014,7 +1018,7 @@ Their `foxglove-bridge` already holds port 8765 on the Orin, so ours goes on 876
 | 1 | Theirs, read-only: `pixi run python3 tools/layout_check.py ws://192.168.1.140:8765` | their topics (Humble, domain 0); ours aren't there | |
 | 2 | Ours, on the Orin: `~/aav-jazzy/aav.sh ros2 launch aav_bringup foxglove.launch.py foxglove_address:=0.0.0.0 foxglove_port:=8766 foxglove_control:=false` | `listening on port 8766` | |
 | 3 | `pixi run python3 tools/layout_check.py ws://192.168.1.140:8766 --data` | every layout topic of the running parts served, and kB/s each | missing ones: their part isn't running |
-| 4 | Lichtblick → Open connection → Foxglove WebSocket → `ws://192.168.1.140:8766`; Layouts → Import → `tools/foxglove/driving.json` (then the other two) | the car's model, the gate, the e-stop | [Watch from a laptop](foxglove.md) |
+| 4 | Lichtblick → Open connection → Foxglove WebSocket → `ws://192.168.1.140:8766`; Layouts → Import → `tools/foxglove/driving.json` (then the other two) | the car's model, the gate, the e-stop | [Watch from a laptop](history/foxglove-as-it-was.md) |
 | 5 | The same over the car's WiFi | under 2.5 MB/s for every laptop together | the WiFi drops multicast? ([Friday](history/friday-2026-10-16.md)) |
 
 The map panel needs the internet for its tiles: offline it shows the dots on a blank map.
@@ -1135,7 +1139,7 @@ reboots into recovery mode and is off for the whole copy. Not possible at the dr
 | Do | Where |
 |---|---|
 | The write-up, no secrets | `docs/history/audit-<date>-car.md`, like [21 Oct's](history/audit-2026-10-21-car.md) |
-| The numbers | `vehicle.yaml`; then `pixi run test` and `pixi run view` |
+| The numbers | `vehicle.yaml`; then `pixi run test` and the developer window's CAR tab |
 | The car's linear model, refit | `pixi run python3 tools/vehicle_model.py`: new poles and margins from the measured lags ([The car as a linear model](vehicle-model.md)) |
 | The answers | `docs/audit-questions.md`; the hardware lead's in `docs/can-plan.md` |
 | Gate 1 and Gate 2 | [The plan](plan.md) |

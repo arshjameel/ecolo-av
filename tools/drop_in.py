@@ -15,7 +15,7 @@ SIM_ONLY_PREFIXES = ('/vehicle/sim/', '/control/sim/')
 # Ravensim's own parts: the simulator, its cameras (sim_cameras: drawn where the truth puts
 # the car) and the nodes that turn its raw streams into the car's (sim_*).
 SIM_READERS = {'sim_adapter', 'sim_gps', 'spine_sim', 'chase_jpeg', 'debug_hud',
-               'dev_window', 'hw_panel', 'spine_bridge', 'legacy_uart_bridge', 'foxglove_bridge',
+               'dev_window', 'hw_panel', 'spine_bridge', 'legacy_uart_bridge',
                'sim_cameras', 'simulator', 'sim_imu', 'sim_radar', 'sim_camera_relay',
                'sim_lidar_relay',
                # the Orin's web page: it only shows (aav_web, no publisher), as hw_panel.

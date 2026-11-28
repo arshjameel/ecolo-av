@@ -164,7 +164,7 @@ The car runs one ROS graph across several computers. Each one starts `pixi run c
 
 | Machine | Runs | Today |
 |---|---|---|
-| `orin` (Jetson AGX Orin) | the car's model, mux, ego, scripted and point drivers, the roof lidar, the two camera streams (RF-DETR inside), the stop-sign watcher, localization, our navigation, the CAN bus (wheels), Foxglove | JetPack 6 (Ubuntu 22.04; JetPack 7.2 or newer next, the hardware lead's call) and the 2025-26 Humble software. Ours goes on beside it from the car kit; not yet run on the real Orin ([Rolling out](rollout.md)) |
+| `orin` (Jetson AGX Orin) | the car's model, mux, ego, scripted and point drivers, the roof lidar, the two camera streams (RF-DETR inside), the stop-sign watcher, localization, our navigation, the CAN bus (wheels), the web page | JetPack 6 (Ubuntu 22.04; JetPack 7.2 or newer next, the hardware lead's call) and the 2025-26 Humble software. Ours goes on beside it from the car kit; not yet run on the real Orin ([Rolling out](rollout.md)) |
 | `motor_pi` | the legacy bridge to today's ESP32 (UART); the 2025-26 UDP encoder is off since 23 Oct. `motor_pi_alone`: the same Pi without the Orin, for the stands | Ubuntu 22.04; the 2025-26 Humble bridge was running it on 6 Nov (the audit) |
 | `localization` | the IMU and GPS drivers, on the Pi they are plugged into | 13 Nov: the car drove with only the localization update installed ([Ben's messages](history/messages-2026-11-13.md)) |
 | `laptop` | the safety driver's joystick, and its own detector (`-e ml`) | any laptop with Pixi |
@@ -176,7 +176,7 @@ The development computers:
 | Computer | Use |
 |---|---|
 | oirp-spss | Ben's AlmaLinux workstation: builds and tests headless (no screen) |
-| Ben's Mac | development, rqt_graph, the simulators, RViz; reading the car's computers at the car (the audits) |
+| Ben's Mac | development, rqt_graph, the simulators, the screens; reading the car's computers at the car (the audits) |
 | team laptops | the same, with Pixi: [Your first day](first-day.md) |
 
 ## How a change goes from an idea to the car

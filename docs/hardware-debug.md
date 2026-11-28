@@ -123,7 +123,7 @@ The Orin runs ego and the mux; the Motor Pi runs only the bridge.
 | 3 | Record on the Orin: `~/aav-jazzy/aav.sh tools/record.sh ego` | |
 | 4 | Drive from the keyboard, or an actuator test on stands | the wheels follow |
 | 5 | `pixi run link-check bags/<folder> --esp32 esp32.log` | as layer 2 |
-| 6 | Compare `/ego/actuator_cmd` (what ego asked) with `/control/car/link_frame` (what went out) in Foxglove or Lichtblick | the same moves; the frame's values are -1..1 |
+| 6 | Compare `/ego/actuator_cmd` (what ego asked) with `/control/car/link_frame` (what went out) in the developer window's PLOTS | the same moves; the frame's values are -1..1 |
 
 `/control/car/actuator_cmd` is the mux's output: silent while the gate is shut. Ego's own
 is `/ego/actuator_cmd` (review 2, M3).

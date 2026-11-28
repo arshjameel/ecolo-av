@@ -5,7 +5,7 @@
 Starts the whole stack. One launch file per **profile**: who plays the car (turtlesim,
 Ravensim, the bench's stand-ins, CARLA or the real car). Above the backend, every profile
 runs the car's own nodes and configs. This package holds only launch files, machine
-files, foxglove_bridge's settings and RViz layouts: no nodes of its own.
+files and their settings: no nodes of its own.
 
 ## Interface
 
@@ -25,13 +25,12 @@ Two helpers:
 | File | Does |
 |---|---|
 | `stack.launch.py target:=turtle\|ravensim\|bench\|car\|carla [source:=]` | one launch for every target; refuses a `source:=` that isn't the target's own |
-| `foxglove.launch.py` | foxglove_bridge for Foxglove or Lichtblick: `foxglove_address`, `foxglove_port` (8765), `foxglove_control`, `foxglove_topics` (`wifi` or `all`), `foxglove_preview` |
 
 Each launch file's docstring lists all its arguments. The common ones:
 
 | Argument | Profiles | Does |
 |---|---|---|
-| `nav`, `teleop`, `rviz`, `foxglove` | sim, bench, carla | navigation (our stack), the joystick, RViz, foxglove_bridge |
+| `nav`, `teleop` | sim, bench, carla | navigation (our stack), the joystick |
 | `perception`, `lane`, `camera_obstacles` | sim, bench | the object detector and the stop-sign watcher; lane keeping; boxes into the costmap |
 | `hud` | sim, bench | the HUD window (`aav_hud`, raylib); needs a screen |
 | `bridge:=rust\|python` | sim, bench, car | which `spine_bridge` (`aav_spine.bridges`) |
@@ -51,12 +50,12 @@ detector's and camera streams' settings. Arguments win over the file (`gps:=fals
 
 | Machine | Runs |
 |---|---|
-| `orin` | description, mux, ego, scripted, drive_to_point, sensors, lidar, camera_stream, stop_signs, localization, navigation, spine, foxglove |
+| `orin` | description, mux, ego, scripted, drive_to_point, sensors, lidar, camera_stream, stop_signs, localization, navigation, spine |
 | `motor_pi` | `legacy_uart` only: the Pi wired to the ESP32's UART |
 | `motor_pi_alone` | the first moves: mux, ego, stop_signs, teleop and `legacy_uart`, all on the Motor Pi, so the heartbeat is made there. Never with `car orin` too (docs/car-day.md, A9b) |
 | `laptop` | teleop and a detector |
 | `laptop_orin` | the laptop in the Orin's place: mux, ego, stop_signs and teleop, so the heartbeat is made on the laptop and crosses the WiFi; the Motor Pi runs `car motor_pi`. The hardware screen beside it. Never with `car orin` or `motor_pi_alone` too (docs/esp32-safety.md, section 7) |
-| `orin_sensors` | the Orin as eyes only, beside `laptop_orin`: description, lidar, camera_stream (no detector), localization, foxglove. Decides nothing: for recording a drive by hand |
+| `orin_sensors` | the Orin as eyes only, beside `laptop_orin`: description, lidar, camera_stream (no detector), localization. Decides nothing: for recording a drive by hand |
 | `all` | everything on one computer |
 
 The parts are listed in `PARTS` in `car.launch.py` and its docstring.
@@ -65,8 +64,6 @@ The parts are listed in `PARTS` in `car.launch.py` and its docstring.
 
 | File | Holds |
 |---|---|
-| `config/foxglove_bridge.yaml` | the WiFi topic list: no raw cameras, no full lidar (docs/bandwidth.md) |
-| `rviz/drive.rviz`, `road.rviz`, `bench.rviz` | RViz layouts |
 
 ## Invariants
 
@@ -79,9 +76,7 @@ The parts are listed in `PARTS` in `car.launch.py` and its docstring.
 - Car measurements come from `aav_description`'s `vehicle.load()`. Never copy a number
   into a launch file.
 - Included launch files share their arguments, so pass every one. That is why
-  foxglove's arguments start with `foxglove_` and the HUD's with `hud_`.
-- On the car, foxglove_bridge only watches (`foxglove_control:=false`): anyone on the
-  WiFi reaches it.
+  the HUD's arguments start with `hud_`.
 - `legacy_encoder` and `spine` never run together: two `/vehicle/odom` publishers stop
   the output mux.
 - A part that can't run here (no PyTorch, no model, no usb_cam) is skipped with a warning.
@@ -93,7 +88,6 @@ The parts are listed in `PARTS` in `car.launch.py` and its docstring.
 
 - Spawns every node of the chosen profile, as child processes.
 - `car`: opens the real devices through their drivers (serial, CAN, USB, UDP).
-- foxglove_bridge listens on port 8765: `127.0.0.1` for stand-ins, `0.0.0.0` on the car.
 - `replay`: publishes `/system/source` (REPLAY), latched, as the node `replay_source`.
 
 ## Verification

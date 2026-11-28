@@ -153,7 +153,7 @@ and the coast-down (4.2) subtracted, so drag doesn't count as motor or brake.
 | 4.14 | Global EKF + GPS | drive a loop: the EKF's track stays within 2 m of the GPS track | ⬜ |
 | 4.15 | Cameras: the freeze | 1 hour with no freeze, power and heat logged (`history/friday-todo-2026-10-16.md` part 5) | ⬜ |
 | 4.16 | Radar | `/perception/radar/clusters` shows a person walking in front | ⬜ |
-| 4.17 | Lidar (the roof VLP-16, stock `velodyne` driver) | `car.launch.py` (lidar on by default): an obstacle shows in RViz's local costmap (`lidar_layer`), and a person in front stops navigation | ⬜ untested with the real lidar; ✅ in Gazebo (1.11) and against a pretend VLP-16 |
+| 4.17 | Lidar (the roof VLP-16, stock `velodyne` driver) | `car.launch.py` (lidar on by default): an obstacle shows in the developer window's local costmap (`lidar_layer`), and a person in front stops navigation | ⬜ untested with the real lidar; ✅ in Gazebo (1.11) and against a pretend VLP-16 |
 | 4.18 | **Sensor failures on the car** | pull the GPS's, the IMU's, the wheel sensors' CAN cable while navigation drives at walking pace: the HUD's red banner names it, and the car stops | ⬜ |
 
 ### 4e. Record the lot: the maps and the scores

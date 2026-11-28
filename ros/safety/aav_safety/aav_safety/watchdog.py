@@ -224,7 +224,7 @@ class Watch:
         self.lost = None           # (what it went, when): latched until clear()
         # The wheels against the IMU (odom only): fed by arrived() and imu().
         self.cross = WheelCheck(rule.cross_check) if rule.cross_check is not None else None
-        # Its traffic, for people (diagnostics: Lichtblick's "Sensors health" layout).
+        # Its traffic, for people (diagnostics: the developer window's SENSORS page).
         self.count = 0             # messages since the window began
         self.window = None         # when the window began: the first message, then traffic()
         self.gap = 0.0             # the longest gap between two messages in the window

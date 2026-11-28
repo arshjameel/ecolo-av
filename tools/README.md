@@ -21,8 +21,7 @@ computer.
 The Flutter HUD's scripts (`flutter.sh`, `get_flutter.sh`, `hud_test.sh`,
 `hud_fake_backend.py`) went to `archive/2026-27-flutter-hud/tools/` on 25 Oct.
 
-Folders: [foxglove/](./foxglove/README.md) (the Foxglove/Lichtblick layouts),
-[screens/](./screens/README.md) (the car screens' systemd units),
+Folders: [screens/](./screens/README.md) (the car screens' systemd units),
 [systemd/](./systemd/README.md) (our stack at boot, per car computer),
 [udev/](./udev/README.md) (stable device names), `tests/` (the tools' own tests).
 
@@ -45,7 +44,6 @@ so add `--local`: `pixi run tools/ros.sh --local python3 tools/<script>.py`.
 | `bench_check.py` | starts bench mode, tests the whole graph: contract, drive, e-stops | `bench-check` |
 | `sim_check.py` | Ravensim's road world headless, the whole graph, a drive (`--voxels`: the costmap on the lidar's cubes) | `sim-check` |
 | `drop_in_check.py`, `drop_in.py` | is what's running a true drop-in: each stream's rate and frame against the contract's `drop_in` rules (`drop_in.py`: the logic, no ROS) | `drop-in` |
-| `layout_check.py` | is every topic in `foxglove/` served by a bridge? | - |
 | `ci_annotate.py` | a failed test log into GitHub annotations | (CI) |
 | `ci_docs_only.py` | does a pull request change the docs only (Markdown, `docs/img/`; `docs/html/`, out of git since 26 Nov, still counts)? Then CI skips the build and the tests | (CI) |
 
@@ -102,9 +100,9 @@ so add `--local`: `pixi run tools/ros.sh --local python3 tools/<script>.py`.
 | `screen.sh` | one of the four raylib screens, live or with pretend data (`--demo`) | `hud`, `map`, `debug-hud`, `hw-panel` |
 | `screens.py` | the screens for whichever car runs (wrap-up step 5): the world view, the HUD and the map window, each in its own process group; `--sim` (every window `tools/ros.sh --local`), `--car` (listen only: no HUD, the map with `hardware:=false`), or it asks `/system/source` (`jacks.py`'s check); `--only`, `--print`. Ctrl-C or one window closing stops all (`dry_run.py`'s start and stop) | `screens` |
 | `ravensim.sh` | watch the virtual car: the world view (`dev_window.sh --live`) on the one running here, no simulator of its own (26 Nov); a `name:=value` is refused (it goes to `virtualcar`) | `ravensim` |
-| `barrier_watch.py` | **outside the capstone's scope (Ben's research)**: one drive past a ghost in Ravensim with the follower plain, with a hard distance limit, or with the barrier; our navigation view from above (`--rviz`: RViz too, `rviz/barrier.rviz`), one line of result, a CSV in `/tmp/aav-barrier-watch/`; `--side-by-side`, `--headless` ([Barriers](../docs/barriers.md)). The maths: `barrier_run.py` (no ROS, tested) | `barrier-watch` |
+| `barrier_watch.py` | **outside the capstone's scope (Ben's research)**: one drive past a ghost in Ravensim with the follower plain, with a hard distance limit, or with the barrier; our navigation view from above, one line of result, a CSV in `/tmp/aav-barrier-watch/`; `--side-by-side`, `--headless` ([Barriers](../docs/barriers.md)). The maths: `barrier_run.py` (no ROS, tested) | `barrier-watch` |
 | `dry_run.py` | the dry run (TODO 273): Ravensim (`world:=road nav:=false faults:=true sim_speed:=3`), its picture (the developer window), the hardware panel and the test ladder's window, each in its own process group: the three screens; `--nav`, `--debug`, `--no-panel`, `--no-picture`; Ctrl-C stops them all. The ladder's runs attach to it | `dry-run` |
-| `demo_all.sh` | Ravensim, the nav screen (ours, `nav-view`), the HUD and the map window in one go (`--debug`: the debug HUD too; `--rviz`: RViz too) | `demo` |
+| `demo_all.sh` | Ravensim, the nav screen (ours, `nav-view`), the HUD and the map window in one go (`--debug`: the debug HUD too) | `demo` |
 | `pick.py` | a plain-words menu of the sim's switches (route, follower, where-am-I, speed loop): prints, saves and runs the command (`docs/switches.md`) | `pick` |
 | `sim_fault.sh` | make a simulated sensor fail on purpose, or mend it | `sim-fault` |
 | `jacks.py` | Ravensim's car on stands or on the ground: `up`, `down`, `status`, always `--sim`; refuses unless `/system/source` says only SIM | `jacks` |

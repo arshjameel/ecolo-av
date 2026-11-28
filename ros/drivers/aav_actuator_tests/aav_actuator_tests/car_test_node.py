@@ -66,7 +66,7 @@ Signals     --sim only: its own Ravensim's output_mux, SIGSTOP then SIGCONT (the
             step), found in its own launch's log and checked in its own process group:
             never anyone else's process
 Runs        python -m aav_actuator_tests.actuator_test per tool step; with --sim,
-            sim.launch.py (world:=road faults:=true nav:=false rviz:=false),
+            sim.launch.py (world:=road faults:=true nav:=false),
             in its own process group, stopped by that group at the end
 
 The logic is in car_test.py (no ROS); this file only connects it to ROS.
@@ -111,7 +111,7 @@ MEND_TIME = 30.0       # s for the watchdog to say OK again after a fault is men
 COUNTED = {'gps': 'gps', 'imu': 'imu_filtered', 'camera': 'camera', 'lidar': 'lidar'}
 # on_stands:=true: our Ravensim's car is on stands (on jacks) from the start, as the real
 # car is for phase A: the rear wheels spin and steer, the car stays put (TODO 272).
-SIM_ARGS = ('world:=road', 'rviz:=false', 'faults:=true', 'nav:=false', 'on_stands:=true')
+SIM_ARGS = ('world:=road', 'faults:=true', 'nav:=false', 'on_stands:=true')
 JACKS_SERVICE = '/vehicle/sim/set_jacks'   # Ravensim's own: only ever called in --sim
 
 

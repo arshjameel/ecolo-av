@@ -63,7 +63,7 @@ ros messaging system."
 | Start the virtual car | `sim`, `demo`, `dry-run`, `ravensim`, `sim-cameras` | **`pixi run virtualcar`**: everything the car provides, no windows (step 1; 26 Nov) |
 | Watch it | `ravensim`, `dev-window --live` | **`pixi run ravensim`**: window 4, watching the virtual car (26 Nov) |
 | Start the real car | `car` | **`pixi run car <computer>`** |
-| Open the screens | `hud`, `map`, `debug-hud`, `hw-panel`, `dev-window`, `nav-view`, `ladder-window`, `rviz` | **`pixi run screens`**: windows 1 and 2 below (and 4 for the real car), for whichever car runs |
+| Open the screens | `hud`, `map`, `debug-hud`, `hw-panel`, `dev-window`, `nav-view`, `ladder-window` | **`pixi run screens`**: windows 1 and 2 below (and 4 for the real car), for whichever car runs |
 | Run the tests | `ladder`, `car-test`, `actuator-test`, `sim-check`, `bench-check`, `measure` | **`pixi run ladder`**: window 3, a screen; `ladder all --sim` is the full suite on the virtual car, one report |
 
 The rest stay as what a rung runs, or as tools (maps, firmware, set-up). The old names keep
@@ -90,7 +90,7 @@ moving.
 | 1 | **HUD** | car screen 1 (raylib, Pi) | the driver's screen | `hud` |
 | 2 | **Map + Hardware** | car screen 2 (raylib, Pi) | the street map; one key flips to the hardware page: every number, commanded against measured as graphs | `map`, `hw-panel` |
 | 3 | **Test bench** | laptop (raylib) | the ladder: automated tests, Run, results, reports; live graphs; small steps by hand (speed +0.1 m/s, steering +2°) | `ladder-window`, `hw-panel`'s drive keys |
-| 4 | **World view** | laptop (Bevy) | Ravensim's 3D picture (the real car: the same from its data), with the occupancy, costmaps, plan and lidar cubes on top | `dev-window`, `nav-view`, `debug-hud`, `rviz` |
+| 4 | **World view** | laptop (Bevy) | Ravensim's 3D picture (the real car: the same from its data), with the occupancy, costmaps, plan and lidar cubes on top | `dev-window`, `nav-view`, `debug-hud` |
 
 On a laptop, windows 1 and 2 are the very programs the car runs: in the simulator you see
 what the car's screens would show. Windows 2 and 3 share their graphs, in raylib, so the
@@ -102,7 +102,7 @@ stays for the board's direct numbers, on the bench.
 | The map editor | chunks, street map, NDT's map, labels | built (`map-edit`) |
 | Painting a costmap by hand | rung 5 | to build, inside the map editor |
 
-RViz opens only when asked for by name (since 23 Nov). Gazebo went on 16 Nov.
+RViz went on 28 Nov (Ben), and Foxglove with it; Gazebo on 16 Nov.
 
 ### The steps for the screens and the virtual car (Ben, 25 Nov: "yes")
 
@@ -119,7 +119,7 @@ RViz opens only when asked for by name (since 23 Nov). Gazebo went on 16 Nov.
 WHERE AM I, WHAT IT SEES, PLAN), each localizer's car and AMCL's particles, from
 `debug-core`'s own state ([the table](hud.md#the-debug-hud-into-the-world-view)). Left: the
 lidar's own kept cubes (not ported: the car's cubes stand for them), NDT's match as
-ellipses. `debug-hud`, `nav-view` and the `.rviz` layouts stay until step 5.
+ellipses. `debug-hud` and `nav-view` stay until step 5; the `.rviz` layouts went 28 Nov.
 
 **Step 5, where it is (26 Nov):** the four commands are in, first in the README's
 [Every command](../README.md#the-four-commands); every old name still works, marked "old
@@ -145,7 +145,7 @@ OpenStreetMap's (85 on the campus), facing the traffic, its painted line before 
 meets, and writes the lines into `lanes.yaml`: the behaviour planner stops at each from the
 map, and the detector sees the sign.
 
-`debug-hud`, `nav-view`, `ladder-window`, `rviz`, `view`, `demo`, `dry-run` and
+`debug-hud`, `nav-view`, `ladder-window`, `demo`, `dry-run` and
 `sim` go once the new commands have been used for a while.
 
 ## 5. The final report

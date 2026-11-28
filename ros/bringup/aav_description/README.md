@@ -13,7 +13,6 @@ through the Python helper `aav_description.vehicle`.
 | File | Starts |
 |---|---|
 | `description.launch.py [use_sim_time:=] [joint_state_publisher:=true]` | `robot_state_publisher` from the URDF; `joint_state_publisher`, which merges `/vehicle/joint_states` |
-| `view.launch.py` (`pixi run view`) | the model in RViz, with joint sliders |
 
 ### Topics
 
@@ -213,7 +212,7 @@ and one link per sensor in `vehicle.yaml`. Gazebo's `aav.gazebo.xacro` and
 ## Side Effects
 
 - `vehicle.py` reads `config/vehicle.yaml` from disk.
-- The launch files start `robot_state_publisher`, `joint_state_publisher` and RViz.
+- The launch files start `robot_state_publisher` and `joint_state_publisher`.
 
 ## Verification
 
@@ -221,4 +220,4 @@ and one link per sensor in `vehicle.yaml`. Gazebo's `aav.gazebo.xacro` and
 pixi run build && colcon test --packages-select aav_description && colcon test-result --verbose
 ```
 
-`pixi run test` runs every package's tests. To see a change: `pixi run view`.
+`pixi run test` runs every package's tests. To see a change: the developer window's CAR tab (`pixi run dev-window --live` beside a sim).

@@ -4,9 +4,9 @@ The whole stack in a simulator: same nodes and configs as the car, simulated har
   ros2 launch aav_bringup sim.launch.py [setup:=|car] [stack:=ours|best|car|]
       [pose:=] [path:=] [steer:=] [lanes:=]
       [world:=empty|test_lot|road|campus] [nav:=true]
-      [teleop:=false] [rviz:=false]
+      [teleop:=false]
       [perception:=false] [lane:=false|true] [camera_obstacles:=false] [hud:=false]
-      [map:=false] [foxglove:=false] [chase_camera:=true] [cameras:=true]
+      [map:=false] [chase_camera:=true] [cameras:=true]
       [obstacle:=false] [start_x:=0.0] [start_y:=0.0] [start_yaw:=0.0] [lidar:=true] [radar:=true]
       [actuator_model:=true] [speed_loop:=default|smooth|lqi|firm] [speed_loop_model:=]
       [sim_speed:=]
@@ -79,13 +79,9 @@ bench's argument names:
   hud:=true           the HUD window (aav_hud, as pixi run hud): needs a screen
   map:=true           the map window (aav_hud, as pixi run map): the map, the
                       car, the plan, the distance left. Needs a screen
-  foxglove:=true      foxglove_bridge on 127.0.0.1:8765, for Lichtblick or Foxglove on this
-                      computer: open ws://localhost:8765 and a layout from tools/foxglove/
-                      (foxglove.launch.py: the car's topic list, and the front camera's
-                      preview where the world renders it; docs/foxglove.md)
   chase_camera:=false no chase camera: by default a camera behind and above the car
-                      (aav_sim_models), for Lichtblick's cockpit layout (tools/foxglove/
-                      cockpit.json): /vehicle/sim/chase_camera/compressed
+                      (aav_sim_models), for the developer window's scene (pixi run
+                      ravensim): /vehicle/sim/chase_camera/compressed
   cameras:=false      no cameras at all (no picture, no chase camera): Ravensim then
                       runs on a computer with no GPU, as CI's runners; perception, lane
                       and camera_obstacles are refused
@@ -458,8 +454,6 @@ def campus_costmap_chunks(given, world):
     return os.path.abspath(given)
 
 
-# What each world shows in RViz: the road world adds the camera, the radar and the truth.
-LAYOUTS = {'road': 'road.rviz', 'test_lot': 'road.rviz', worlds.CAMPUS: 'road.rviz'}
 # The parts that read the camera, so need a world that renders it.
 CAMERA_PARTS = ('perception', 'camera_obstacles')
 
@@ -570,8 +564,8 @@ def launch_setup(context):
     ndt_chunks = campus_ndt_chunks(arg('ndt_chunks'), world, ndt_map)
     sim_speed = arg('sim_speed') or (worlds.CAMPUS_SPEED if world == worlds.CAMPUS else '')
     flag = {n: arg(n).lower() == 'true'
-            for n in ('nav', 'teleop', 'rviz', 'perception', 'camera_obstacles', 'hud',
-                      'map', 'foxglove', 'reversing', 'watchdog', 'faults',
+            for n in ('nav', 'teleop', 'perception', 'camera_obstacles', 'hud',
+                      'map', 'reversing', 'watchdog', 'faults',
                       'ghost', 'plan_around', 'watch_hud', 'geofence', 'voxels',
                       'screen_cubes', 'behaviour', 'things', 'kerbs')}
     lane = arg('lane').lower()
@@ -988,20 +982,6 @@ def launch_setup(context):
         actions.append(include(context, 'aav_hud', 'hud.launch.py'))
     if flag['map']:
         actions.append(include(context, 'aav_hud', 'map.launch.py'))
-    if flag['foxglove']:
-        # This computer only, like the rest of the simulator (tools/ros.sh --local), and
-        # the front camera's small preview where the world renders cameras, as on the car.
-        actions.append(include(context, 'aav_bringup', 'foxglove.launch.py',
-                               foxglove_address='127.0.0.1', foxglove_port=8765,
-                               use_sim_time=True, foxglove_control=True,
-                               foxglove_topics='wifi',
-                               foxglove_preview='front_left' if cameras else ''))
-    if flag['rviz']:
-        actions.append(Node(
-            package='rviz2', executable='rviz2', name='rviz2',
-            arguments=['-d', os.path.join(FindPackageShare('aav_bringup').perform(context),
-                                          'rviz', LAYOUTS.get(world, 'drive.rviz'))],
-            parameters=[{'use_sim_time': True}]))
     return actions
 
 
@@ -1067,8 +1047,6 @@ def generate_launch_description():
         DeclareLaunchArgument('nav', default_value='true'),
         DeclareLaunchArgument('teleop', default_value='false',
                               description='true if a joystick is plugged into this computer'),
-        # Off: our own navigation view is the nav screen (pixi run nav-view, docs/hud.md).
-        DeclareLaunchArgument('rviz', default_value='false'),
         DeclareLaunchArgument('perception', default_value=setups.CHOSEN,
                               description='the object detector and the stop-sign watcher (the ml '
                                           'environment; world:=road)'),
@@ -1083,8 +1061,6 @@ def generate_launch_description():
         DeclareLaunchArgument('map', default_value='false',
                               description="the big screen's map window (aav_hud); "
                                           'needs a screen'),
-        DeclareLaunchArgument('foxglove', default_value='false',
-                              description='foxglove_bridge on 127.0.0.1:8765 (Lichtblick)'),
         DeclareLaunchArgument('obstacle', default_value='false',
                               description="a 1 m box in the car's lane, 15 m ahead"),
         DeclareLaunchArgument('start_x', default_value='0.0',
@@ -1095,9 +1071,8 @@ def generate_launch_description():
                               description='rad: start the car turned this far left of east '
                                           '(the EKFs still start facing east)'),
         DeclareLaunchArgument('chase_camera', default_value='true',
-                              description='a camera behind and above the car, for '
-                                          "Lichtblick's cockpit layout (world:=road or "
-                                          'test_lot)'),
+                              description='a camera behind and above the car, for the '
+                                          "developer window's scene"),
         DeclareLaunchArgument('cameras', default_value='true',
                               description='false: no cameras, so Ravensim runs on a '
                               'computer with no GPU (the parts that read them are refused)'),

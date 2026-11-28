@@ -115,7 +115,7 @@ The cards themselves were not checked again after 25 Oct, apart from the lines c
 | **In → out** | `vehicle.yaml`, `/vehicle/joint_states` → `/robot_description`, `/tf_static` (`base_link`, `imu_link`, `gps_link`, `radar_link`, cameras), `/tf` |
 | **Origin** | ours |
 | **Status** | [[works]] but the numbers are guesses until the car is measured (Q1) |
-| **Run alone** | `pixi run view` (RViz shows the model) |
+| **Run alone** | `ros2 launch aav_description description.launch.py`; see it in the developer window's CAR tab |
 | **Test** | `test/test_vehicle.py` (in `tools/test.sh`) |
 | **Read first** | `config/vehicle.yaml`, then `aav_description/vehicle.py` |
 
@@ -381,7 +381,7 @@ Exactly one runs at a time. Each reads ego's commands from the output mux, on it
 | **In → out** | `/sensors/radar/points` → `/perception/radar/clusters`, `/perception/radar/cluster_boxes` |
 | **Origin** | ours: a rewrite of the 2025-26 C++ node (`Nav_Radar` @ 6242631882), which it replaced on 15 Oct. Two crates: `radar-clustering` (DBSCAN, boxes, cloud bytes; no ROS) and `clusters-node` |
 | **Status** | [[works]] on the bench and in Gazebo; the C++ node's answers for 94 clouds, bit for bit. [[untested]] on the real radar |
-| **Run alone** | `ros2 launch aav_radar_clusters radar_clusters.launch.py mock:=true minimum_points:=5 radar_rviz:=true` |
+| **Run alone** | `ros2 launch aav_radar_clusters radar_clusters.launch.py mock:=true minimum_points:=5` |
 | **Test** | `cargo test -p radar-clustering` (in `tools/test.sh`); `pixi run bench-check --obstacle` |
 | **Read first** | `crates/radar-clustering/src/lib.rs`, then `PROVENANCE.md` |
 
@@ -483,7 +483,7 @@ Exactly one runs at a time. Each reads ego's commands from the output mux, on it
 
 | | |
 |---|---|
-| **Does** | the six profiles (`turtle`, `sim`, `bench`, `car`, `carla`, `replay`), `stack.launch.py target:=`, `foxglove.launch.py`, the machine files, the RViz layouts |
+| **Does** | the six profiles (`turtle`, `sim`, `bench`, `car`, `carla`, `replay`), `stack.launch.py target:=`, the machine files |
 | **Why** | one command starts the right parts on each computer |
 | **Runs on** | every computer: `pixi run car <machine>` |
 | **In → out** | starts everything else |

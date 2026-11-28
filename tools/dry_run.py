@@ -34,7 +34,7 @@ tools/ros.sh --local, and every part goes through it again):
   5. --nav           the navigation view (tools/dev_window.sh --map-only --live)
   6. --debug         the debug screen (ros2 launch aav_hud debug_hud.launch.py)
 
-No RViz anywhere: the simulator gets rviz:=false, and the pictures are ours.
+No RViz anywhere (removed 28 Nov): the pictures are ours.
 
 It refuses to start when a simulator, or anything else, already announces on
 /system/source here (tools/jacks.py's check): two simulators on one ROS domain, or one
@@ -74,7 +74,7 @@ SIM_GROUP = os.path.join(LOG_DIR, 'sim-launch.pgid')   # car_test.attached_launc
 #   start_x:=-150           the hallway's and the lot's passes all drive forward (nobody
 #                           turns the simulated car round): 340 m of flat ground ahead
 #   geofence_radius:=340    the fence ends 10 m before the ground does (x = 190 of 200)
-SIM_ARGS = ('world:=road', 'rviz:=false', 'nav:=false', 'faults:=true', 'sim_speed:=3',
+SIM_ARGS = ('world:=road', 'nav:=false', 'faults:=true', 'sim_speed:=3',
             'start_x:=-150', 'geofence_radius:=340')
 SIM_UP = 180.0      # s for the simulator to announce itself
 STOP_WAIT = 20.0    # s for a group to end after SIGINT, and again after SIGTERM

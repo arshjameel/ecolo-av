@@ -1,3 +1,0 @@
-# tools/foxglove/
-
-@README.md

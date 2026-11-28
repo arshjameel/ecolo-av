@@ -25,7 +25,7 @@ add_custom_target(cargo_build ALL
 install(PROGRAMS ${CARGO_TARGET_DIR}/release/spine_sim ${CARGO_TARGET_DIR}/release/rc_pad
   ${CARGO_TARGET_DIR}/release/virtual_esp32
   DESTINATION lib/${PROJECT_NAME})
-install(DIRECTORY launch config DESTINATION share/${PROJECT_NAME})
+install(DIRECTORY launch DESTINATION share/${PROJECT_NAME})
 
 if(BUILD_TESTING)
   # The car model and the spine loop, without ROS: cargo test -p bench-car.

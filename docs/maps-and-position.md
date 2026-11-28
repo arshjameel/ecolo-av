@@ -191,6 +191,6 @@ nobody clears a latch. "EKF off" = where `ekf_global` put the car, against the t
 | The two EKFs and the frames | `pixi run sim`, then `pixi run tools/ros.sh ros2 run rqt_tf_tree rqt_tf_tree` |
 | The car on the map, live | `pixi run tools/ros.sh ros2 run tf2_ros tf2_echo map base_link` |
 | A GPS point as map x/y | `pixi run tools/ros.sh ros2 service call /fromLL robot_localization/srv/FromLL "{ll_point: {latitude: 45.3861, longitude: -75.6959}}"` |
-| The costmaps | in RViz (it opens with `pixi run sim`): add `/local_costmap/costmap` and `/global_costmap/costmap` |
+| The costmaps | in the developer window (`pixi run ravensim`): its Costmap and Local layers |
 
 More: [Costmaps](costmaps.md), [How it fits](how-it-fits.md), [HUD](hud.md).

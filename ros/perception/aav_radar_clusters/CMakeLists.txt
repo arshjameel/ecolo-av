@@ -24,7 +24,7 @@ add_custom_target(cargo_build ALL
 
 install(PROGRAMS ${CARGO_TARGET_DIR}/release/radar_clusters
   DESTINATION lib/${PROJECT_NAME})
-install(DIRECTORY launch rviz
+install(DIRECTORY launch
   DESTINATION share/${PROJECT_NAME})
 
 ament_package()

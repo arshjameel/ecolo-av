@@ -118,7 +118,7 @@ Reversing: nothing but the lidar senses behind the car, so it is off unless aske
 
 The car's footprint, turning radius and reverse speed come from
 aav_description/config/vehicle.yaml.
-Send a goal: RViz "2D Goal Pose" (publishes /goal_pose), or
+Send a goal: click the world view's map (pixi run ravensim; publishes /goal_pose), or
   ros2 action send_goal /navigate_to_pose nav2_msgs/action/NavigateToPose ...
     "{pose: {header: {frame_id: map}, pose: {position: {x: 20.0, y: 5.0}}}}"
 """

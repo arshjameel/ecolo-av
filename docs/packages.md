@@ -71,7 +71,7 @@ each one's README has its topics.
 | `aav_ghost` | safety | ghost obstacles: a pretend person only navigation sees | [[works]] in Gazebo | new |
 | `aav_stop_zone` | safety | the stop zone (Rust): zeroes navigation's command when the radar or lidar sees points just ahead, or goes silent; the lock since 17 Nov | [[works]] in Ravensim: stopped every time Nav2's `collision_monitor` did, in its shadow run ([Nav2, as it was](history/nav2-as-it-was.md)) | new: a port of Nav2's `collision_monitor` |
 | `aav_interfaces` | ecolo_msgs | our 13 messages (such as `VehicleStatus`, `DataSource`, `Heartbeat`) and 2 actions (`ScriptedDrive`, `DriveToPoint`) | [[works]] builds | new |
-| `aav_bringup` | bringup | the six profiles, `stack.launch.py`, Foxglove, the machine files, the RViz layouts | [[works]] turtle, sim, replay, bench | new |
+| `aav_bringup` | bringup | the six profiles, `stack.launch.py`, the machine files | [[works]] turtle, sim, replay, bench | new |
 | `aav_run_info` | bringup | `run_info`: which algorithms this run uses, on `/system/algorithms`, for the screens | built 3 Nov | new |
 | `aav_detector` | perception | RF-DETR (the default) or YOLO on the camera's images, and the stop-sign watcher | [[works]] on the bench | 2024-25 `camera_ros2_ws` |
 | `aav_stop_sign_rs` | perception | `stop_sign_watcher` in Rust, the default (17 Nov; the Python removed 22 Nov) | [[works]] against the Python's answers, and a process test | new: a port of `aav_detector`'s watcher |
@@ -108,7 +108,7 @@ each one's README has its topics.
 
 | Package | Reads | Publishes | Notes |
 |---|---|---|---|
-| `aav_description` | `vehicle.yaml`, `/vehicle/joint_states` | `/robot_description`, `/tf`, `/tf_static` | `pixi run view` shows the model |
+| `aav_description` | `vehicle.yaml`, `/vehicle/joint_states` | `/robot_description`, `/tf`, `/tf_static` | the developer window's CAR tab shows the frames |
 | `aav_localization`: `ekf_local` | `/vehicle/odom`, `/sensors/imu/data` | `/localization/odom/local`, odom → base_link | smooth; use it to steer |
 | `aav_localization`: `ekf_global` | the same, plus `/localization/gps/odom` and `/localization/gps/heading` | `/localization/odom/global`, map → odom | stays near the truth; use it to plan |
 | `aav_localization`: `navsat_transform` | `/sensors/gps/fix`, `/sensors/imu/data`, `/localization/odom/global` | `/localization/gps/odom`, `/localization/gps/fix` | the datum in `navsat.yaml` is a placeholder near Carleton |
@@ -166,7 +166,7 @@ Only one runs at a time.
 | Package | Holds |
 |---|---|
 | `aav_interfaces` | 13 messages: `VehicleStatus` (mode, armed, e-stop, speed, steering, throttle, brake, fault bits), `ActuatorState`, `ActuatorRaw`, `DataSource`, `SensorSource`, `SourceCheck`, `Heartbeat`, `LinkFrame`, `RcSticks`, `SpineOutputs`, `SteeringCalibration`, `UplinkHealth`, `WheelSpeeds`; 2 actions: `ScriptedDrive`, `DriveToPoint` |
-| `aav_bringup` | the profiles `turtle`, `sim`, `bench`, `car`, `carla`, `replay`; `stack.launch.py target:=`; `foxglove.launch.py`; the machine files `orin`, `motor_pi`, `motor_pi_alone`, `localization`, `laptop`, `all`, which pick the car's parts, perception too; the RViz layouts |
+| `aav_bringup` | the profiles `turtle`, `sim`, `bench`, `car`, `carla`, `replay`; `stack.launch.py target:=`; the machine files `orin`, `motor_pi`, `motor_pi_alone`, `localization`, `laptop`, `all`, which pick the car's parts, perception too |
 
 ## Firmware
 

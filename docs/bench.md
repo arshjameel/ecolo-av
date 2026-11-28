@@ -26,20 +26,19 @@ pixi run bench-check --python-bridge     # the same check with the Python spine_
 `aav_spine`'s Python one. On 23 Oct both passed `bench-check`: scripted drive 5.02 m (Rust)
 and 5.03 m (Python), both e-stops from 1.11 m/s to a stop.
 
-While it runs, in more terminals: `pixi run graph` (rqt_graph), `pixi run rviz`,
+While it runs, in more terminals: `pixi run graph` (rqt_graph), `pixi run dev-window --live`,
 `pixi run keyboard --local` (you drive, at the keyboard priority), or `pixi run check bench`.
 The bench stays on this computer, like the sim: these terminals see it, other computers
 don't.
 
 | Argument | Default | Does |
 |---|---|---|
-| `nav` | `true` | navigation (our stack): goals from RViz's 2D Goal Pose |
+| `nav` | `true` | navigation (our stack): goals from the developer window's map (`--live`) |
 | `teleop` | `false` | the joystick, if one is plugged in |
 | `perception` | `false` | the object detector (RF-DETR Nano; YOLO with `detector:=yolo`) and the stop-sign watcher. Needs `pixi run -e ml` |
 | `lane` | `false` | lane keeping on a pretend straight lane: the car drives itself on `/drivers/ai/cmd_vel` |
 | `hud` | `false` | the HUD window (raylib, as `pixi run hud`); needs a screen |
 | `arm` | `true` | arms the spine 12 s after start-up |
-| `rviz`, `foxglove` | `false` | RViz; foxglove_bridge on 127.0.0.1:8765, with the camera's preview ([Watch from a laptop](foxglove.md)) |
 | `obstacle` | `false` | a 1 m box in the lane 15 m ahead, which only the pretend radar sees: navigation stops for it |
 | `camera_obstacles` | `false` | the detectors' boxes into the local costmap ([Costmaps](costmaps.md)) |
 | `lidar` | `false` | the roof lidar: `mock_lidar`'s packets through the stock velodyne driver, into the costmap and the stop zone |
@@ -111,7 +110,7 @@ In a terminal opened with `pixi shell`, then `source install/setup.zsh`
 | To test | Do |
 |---|---|
 | A scripted drive | `ros2 action send_goal /scripted_drive aav_interfaces/action/ScriptedDrive "{target_speed: 1.0, acceleration: 0.5, deceleration: 1.0, hold_time: 5.0}"` |
-| A goal | RViz's 2D Goal Pose, or the command in [Your first day](first-day.md) |
+| A goal | a click on the developer window's map (`pixi run dev-window --live`), or the command in [Your first day](first-day.md) |
 | The e-stop | `pixi run estop`, then `pixi run clear estop` |
 | The hardware e-stop | `ros2 topic pub -t 3 /vehicle/bench/hw_estop std_msgs/msg/Bool "{data: true}"`, then `false` |
 | A driver failing | `ros2 topic pub -t 3 /vehicle/bench/driver_faults std_msgs/msg/UInt16 "{data: 8}"` (8 = steering, 16 = brake, 32 = throttle DAC, 64 = encoder) |

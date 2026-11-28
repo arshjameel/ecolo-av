@@ -10,7 +10,7 @@ look inside. We configure the ready-made programs, and write a few of our own.
 |---|---|---|
 | Messaging | Programs, called **nodes**, publish typed messages on named **topics**. Any node on the network can listen. Nodes find each other by themselves. | `/control/cmd_vel`, `/sensors/imu/data` |
 | Packages | Thousands of open-source nodes, configured with YAML | robot_localization, twist_mux, turtlesim (Nav2, until we ported it) |
-| Tools | Build, run, inspect, record and visualise | `colcon`, `ros2`, RViz, rqt, `ros2 bag` |
+| Tools | Build, run, inspect, record and visualise | `colcon`, `ros2`, rqt, `ros2 bag` (our own screens, not RViz) |
 
 A ROS release is one tested set of all three. Ours is **Jazzy**, supported until May 2029.
 
@@ -102,6 +102,5 @@ Its topic needs a twist_mux input and a contract entry before it drives anything
 | `ros2 param dump /ekf_local` | every setting a node is really using |
 | `pixi run graph` (rqt_graph) | nodes and topics as a live diagram |
 | `rqt_tf_tree` | the frame tree, and who publishes each link |
-| `pixi run rviz` | the 3D view: the car, the map, costmaps, the path (`pixi run view`: the car model alone) |
-| Foxglove | RViz and rqt in one app; good over WiFi (`ws://<computer>:8765`) |
+| `pixi run screens` | the 3D view and the map: the car, costmaps, the path (the developer window's CAR tab: the frames) |
 | `pixi run check` | the live graph against our contract, `docs/interfaces.yaml`; add `sim`, `car` or `replay` for the other setups |

@@ -85,7 +85,7 @@ pixi run campus-route --list       # every place it knows
 In the simulator (the car starts in lot P4):
 
 ```bash
-pixi run sim world:=campus gui:=false rviz:=false
+pixi run sim world:=campus gui:=false
 tools/ros.sh --local ros2 launch aav_routes street_router.launch.py \
   router:=campus use_sim_time:=true speed:=2.5
 tools/ros.sh --local ros2 topic pub --once /drivers/nav/route/place std_msgs/msg/String "{data: Fieldhouse}"
@@ -102,7 +102,7 @@ as most of the campus is further than 200 m.
 | a click on a map | `/drivers/nav/route/goal` (a map point), as on streets |
 
 The route shows where the screens already draw `/drivers/nav/route/path` (`nav_msgs/Path`,
-map frame, latched): the map window, RViz, Foxglove.
+map frame, latched): the map window, the developer window.
 
 ### Why our own small graph, not Valhalla
 

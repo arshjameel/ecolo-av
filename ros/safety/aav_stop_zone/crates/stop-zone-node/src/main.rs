@@ -24,7 +24,7 @@
 //!                                         OK or WARN and why; the box; the stop
 //!             box (/safety/stop_zone/box; shadow: /safety/stop_zone/shadow/box)
 //!                                         geometry_msgs/PolygonStamped, base_link, each
-//!                                         command: the box in use, for rviz and Foxglove
+//!                                         command: the box in use, for the screens
 //!                                         (collision_monitor's polygon_pub_topic)
 //! Parameters  settings (JSON: aav_description's vehicle.stop_zone_params: the boxes, the
 //!             polygon's name, min_points, the timeouts, each source's topic, kind,

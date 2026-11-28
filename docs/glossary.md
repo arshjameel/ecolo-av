@@ -67,7 +67,7 @@ Can't find a word? Search this page (Ctrl+F or ⌘F). Missing one? Add a row, in
 | Ethernet | the network cable a laptop uses: lots of data, many computers | the switch |
 | firmware | the program on a microcontroller | `firmware/` |
 | FlySky | the RC transmitter and receiver a person can take over with | iBUS on the ESP32 |
-| Foxglove | a web app to watch ROS topics, like RViz | `foxglove_bridge` |
+| Foxglove | a web app to watch ROS topics, like RViz (ours until 28 Nov) | `foxglove_bridge` |
 | frame (CAN) | one CAN message: an ID and up to 8 bytes | 0x100 `DRIVE_CMD` |
 | frame (TF) | a coordinate system, like `map` or `base_link` | TF |
 | Gazebo | a 3D physics simulator. Ours until 8 Nov, removed 16 Nov: [Gazebo, as it was](history/gazebo-as-it-was.md) | - |
@@ -146,7 +146,7 @@ Can't find a word? Search this page (Ctrl+F or ⌘F). Missing one? Add a row, in
 | RTK | a GPS correction that gives centimetre accuracy | the RTK-Pi |
 | rqt_graph | a live picture of nodes and topics | `pixi run graph` |
 | Rust | the language for our firmware and hardware drivers | `firmware/spine` |
-| RViz | ROS's 3D viewer | `pixi run rviz` |
+| RViz | ROS's 3D viewer (ours until 28 Nov; the developer window since) | - |
 | service | a ROS request with one quick answer | `/spine/arm`, `/fromLL` |
 | SmacPlannerHybrid (Hybrid-A*) | Nav2's planner that only plans turns a car can make. The default until 1 Nov; ours now runs it with `planner_search:=hybrid`: see lattice | `nav2.yaml` |
 | SocketCAN | Linux's way to use a CAN bus like a network | `can0`, `ros2_socketcan` |

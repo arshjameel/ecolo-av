@@ -78,8 +78,8 @@ Parameter: `mode_start` (high: manual, RC direct; or low: normal).
 ### Launch: `launch/rc_pad.launch.py` (`pixi run rc-pad`)
 
 The RC's rules on a laptop, with nothing else running: the gamepad, `rc_pad`,
-`spine_sim car:=model rc:=true`, and rviz showing the model car's path from above
-(`config/rc_pad.rviz`). Arguments: `mode_start` (high), `rviz` (true). With no computer,
+`spine_sim car:=model rc:=true` (its speed: `ros2 topic echo /vehicle/bench/truth`).
+Arguments: `mode_start` (high). With no computer,
 give in normal mode leaves the car standing still; manual drives it from the sticks.
 In Ravensim: `pixi run sim spine:=true rc_pad:=true [rc_pad_mode:=low]`.
 

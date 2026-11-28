@@ -136,13 +136,13 @@ pixi run virtualcar  ──▶  everything the car provides, no windows (Carleto
 | Command | What it does |
 |---|---|
 | `sim` | old name: use `virtualcar`, the same command |
-| `demo` | old name: use `sim` and `screens`. The simulator in the test lot, the nav screen, the HUD and the map window; `--rviz`, `--debug`, `--fullscreen` |
+| `demo` | old name: use `sim` and `screens`. The simulator in the test lot, the nav screen, the HUD and the map window; `--debug`, `--fullscreen` |
 | `dry-run` | old name: use `sim`, `screens` and `ladder`. Ravensim, its picture and the test ladder's window attached to it; `--panel`, `--debug`. Ctrl-C stops everything ([Proving it](docs/proving-it.md#the-dry-run-pixi-run-dry-run)) |
 | `sim-cameras` | Ravensim's cameras (Bevy, offscreen) on their own: the timing check; `--ros` publishes the car's camera topics. `sim` starts them itself |
 | `turtle` | turtlesim plays the car |
 | `bench` | the real car's software, with stand-ins for the hardware |
 | `carla-car` | CARLA plays the car: `carla-car host:=<the CARLA computer>` |
-| `rc-pad` | the RC's rules without the car: a PS4 gamepad as the FS-i6X (left stick the pedal, right stick stop, give and steering, R1 the mode switch, L1 held the radio lost), through the firmware's own RC logic, driving `spine_sim`'s model car in rviz. `mode_start:=low` starts in normal |
+| `rc-pad` | the RC's rules without the car: a PS4 gamepad as the FS-i6X (left stick the pedal, right stick stop, give and steering, R1 the mode switch, L1 held the radio lost), through the firmware's own RC logic, driving `spine_sim`'s model car. `mode_start:=low` starts in normal |
 | `pick` | a menu of the sim's switches (who steers, where-am-I, speed loop): prints the command, saves it, runs it; `pick last` runs it again ([Switches](docs/switches.md)) |
 | `keyboard` | drive from the keyboard, in a second terminal: `keyboard --local` with `turtle` or `bench`, `keyboard --sim` with `sim`. With no flag it drives whatever shares the ROS domain: on the car's network, the car |
 | `drive-to-point` | drive to one point and stop smoothly: `drive-to-point --sim --ahead 20` |
@@ -162,10 +162,8 @@ Add `--demo` to `hud`, `map`, `debug-hud` or `hw-panel` for pretend data: no ROS
 | `dev-window` | the world view (Bevy): pretend data; `--live` beside `sim`; `--watch` listens only; `screens` opens it |
 | `debug-hud` | old name: use `screens` (the world view has its pages). The debug screen: the lidar's cubes, the localizers, every sensor |
 | `hw-panel` | old name: use `map` (F2, the hardware page). The hardware panel: every sensor's number, and simple buttons (hold Space to drive) for Ravensim or the bench (this computer only) |
-| `nav-view` | old name: use `screens --only world`. The world view's map panel alone in a small window ([what RViz was for](docs/hud.md#rviz-and-ours)) |
+| `nav-view` | old name: use `screens --only world`. The world view's map panel alone in a small window ([what replaced RViz](docs/hud.md#rviz-and-ours)) |
 | `ladder-window` | old name: use `ladder` (the same window) or `map`'s LADDER tab (the test bench). The tests screen (Bevy, no ROS): the ten rungs, a rung's **Run**, its answer; `--pretend` ([Proving it](docs/proving-it.md#the-tests-screen-pixi-run-ladder-window)) |
-| `rviz` | old name: use `screens`. RViz with the driving layout; nothing opens it by default |
-| `view` | old name: use `screens --only world`. The car's model in RViz |
 | `graph` | a live picture of the nodes and topics |
 
 ### Run the tests: what a rung runs, and the checks
@@ -236,7 +234,7 @@ Flashing writes a board: on the bench only.
 | `talk` | tell the car what to do in plain English; a local model plans it (turtle, sim or bench only) |
 | `-e mcp mcp`, `-e mcp drive-server` | the MCP servers for Claude: read-only, and the drive tools. Claude starts them |
 | `-e routes router` | the street router on 127.0.0.1:8002 (needs `get routes`) |
-| `-e rerun view-bag` | a recording in Rerun, a trial viewer beside Foxglove: `view-bag bags/<drive>/<drive>_0.mcap` (TODO 197) |
+| `-e rerun view-bag` | a recording in Rerun, a trial viewer for recordings: `view-bag bags/<drive>/<drive>_0.mcap` (TODO 197) |
 
 ### Without a task
 

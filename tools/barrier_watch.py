@@ -17,8 +17,7 @@ It starts Ravensim's road world with navigation and the ghost, and (without --he
 our own navigation view (pixi run nav-view, the developer window's map panel alone) on that
 simulator, the mode in its title: the map, the local costmap, the ghost (purple) in the
 barrier's keep-out circle, the plan, the car's trail and the stop zone's box. It keeps the
-view's newest picture beside the CSV (<mode>-<speed>-<offset>.png, every 2 s). RViz opens
-only with --rviz (rviz/barrier.rviz, the reference). It
+view's newest picture beside the CSV (<mode>-<speed>-<offset>.png, every 2 s). It
 waits for navigation, places the ghost, sends a goal straight ahead, and prints one line.
 Every safety lock stays on (the stop zone too): nothing here takes one out.
 
@@ -34,7 +33,6 @@ Options:
   --gamma G        with barrier: another share of the room a tick (0.05)
   --headless       no windows, and stop when the drive ends (tests)
   --dev-window     the whole developer window, live, in place of the navigation view
-  --rviz           also RViz, on rviz/barrier.rviz (the stock viewer: the reference only)
   --side-by-side   two runs at once, each its own simulator and domain: plain and barrier
                    (or --modes plain,step)
   --keep S         with windows: stay open this long after the result (default: until Ctrl-C)
@@ -58,7 +56,6 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import barrier_run  # noqa: E402, I100 - beside this file
 
 OUT = '/tmp/aav-barrier-watch'
-RVIZ = os.path.join(ROOT, 'ros', 'bringup', 'aav_bringup', 'rviz', 'barrier.rviz')
 GROUPS = []         # the process groups this run started, to stop
 
 
@@ -73,7 +70,6 @@ def options(argv):
     parser.add_argument('--gamma', type=float)
     parser.add_argument('--headless', action='store_true')
     parser.add_argument('--dev-window', action='store_true')
-    parser.add_argument('--rviz', action='store_true')
     parser.add_argument('--side-by-side', action='store_true')
     parser.add_argument('--modes', default='plain,barrier')
     parser.add_argument('--keep', type=float)
@@ -171,9 +167,6 @@ def run(args, extra):
         start(view_command(args, title, f'{stem}.png',
                            os.environ.get('AAV_BARRIER_WATCH_SLOT')),
               f'{stem}-window.log', env)
-        if args.rviz:       # only when asked: the stock viewer, as the reference
-            start(['rviz2', '-d', rviz_layout(f'{stem}.rviz', args), '-t', title],
-                  f'{stem}-rviz.log', env)
     rclpy.init()
     probe = sim_check.Probe()
     status = {}
@@ -277,26 +270,6 @@ def view_command(args, title, picture, slot=None):
     if slot is not None:
         command += ['--position', f'{40 + int(slot) * (VIEW_WIDTH + 20)},60']
     return command
-
-
-def rviz_layout(path, args):
-    """
-    Write this run's copy of rviz/barrier.rviz, its view on this drive; return the path.
-
-    The view is centred between the start and the goal, and the scale fits the drive
-    into about half a laptop's screen beside RViz's panels (RViz counts real pixels: a
-    Mac's screen has two a point). Scroll to zoom. Where the window opens is RViz's own
-    choice: it keeps its last place.
-    """
-    import yaml
-    with open(RVIZ) as f:
-        layout = yaml.safe_load(f)
-    view = layout['Visualization Manager']['Views']['Current']
-    view['X'] = args.goal / 2.0
-    view['Scale'] = round((1700 if sys.platform == 'darwin' else 850) / (args.goal + 6.0), 1)
-    with open(path, 'w') as f:
-        yaml.safe_dump(layout, f)
-    return path
 
 
 # The barrier's own numbers (aav_mpc_lag's barriers.body_radius and barriers.margin, its

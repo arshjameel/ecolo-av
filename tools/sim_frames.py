@@ -75,7 +75,7 @@ def main(argv=None) -> int:
     log = open(args.log, 'w')
     launch = subprocess.Popen(
         ['ros2', 'launch', 'aav_bringup', 'sim.launch.py', 'world:=road',
-         'rviz:=false', 'nav:=false', 'lidar:=false', 'radar:=false', 'watchdog:=false'],
+         'nav:=false', 'lidar:=false', 'radar:=false', 'watchdog:=false'],
         cwd=ROOT, stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
     rclpy.init()
     node = rclpy.create_node('sim_frames')

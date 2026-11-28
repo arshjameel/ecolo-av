@@ -63,7 +63,7 @@ topics:
     type: geometry_msgs/msg/TwistStamped
     pub: [teleop_twist_keyboard]
     sub: [twist_mux, language_drive, ego]
-    note: Priority 90 (twist_mux's keyboard slot). A person driving from a laptop - teleop_twist_keyboard in the namespace /drivers/keyboard (tools/keyboard.sh, stamped:=true), or the Foxglove teleop panel set to this topic - on the stand-ins only, as the car's bridge only watches (foxglove.launch.py).
+    note: Priority 90 (twist_mux's keyboard slot). A person driving from a laptop - teleop_twist_keyboard in the namespace /drivers/keyboard (tools/keyboard.sh, stamped:=true) - on the stand-ins only.
   /drivers/rc/cmd_vel:
     type: geometry_msgs/msg/TwistStamped
     pub: [rc_driver]
@@ -166,7 +166,7 @@ topics:
     type: geometry_msgs/msg/PolygonStamped
     pub: [stop_zone]
     sub: [dev_window]
-    note: The box in use in base_link, each command, for RViz and Foxglove (collision_monitor's polygon_pub_topic) - from the front bumper ahead (behind, reversing), 0.2 m wider than the body each side (vehicle.yaml, through aav_description vehicle.py).
+    note: The box in use in base_link, each command, for the screens (collision_monitor's polygon_pub_topic) - from the front bumper ahead (behind, reversing), 0.2 m wider than the body each side (vehicle.yaml, through aav_description vehicle.py).
   /safety/stop_hold/lock:
     type: std_msgs/msg/Bool
     pub: [stop_hold]
@@ -196,7 +196,7 @@ topics:
     pub: [geofence]
     sub: [point_driver, language_drive, behaviour]
     live: [sim, car, bench]
-    note: The fence in the map frame (a circle as 36 corners), for RViz and Lichtblick, and so the point driver and the drive server refuse a goal outside it before the car moves. Reliable, transient local, depth 1 - sent once, at start-up.
+    note: The fence in the map frame (a circle as 36 corners), for the screens, and so the point driver and the drive server refuse a goal outside it before the car moves. Reliable, transient local, depth 1 - sent once, at start-up.
   /safety/self_test/status:
     type: diagnostic_msgs/msg/DiagnosticStatus
     pub: [boot_self_test]
@@ -212,7 +212,7 @@ topics:
     type: visualization_msgs/msg/Marker
     pub: [ghost_obstacle]
     sub: [mpc_lag_rs, dev_window]
-    note: The ghost as a purple cylinder in the map frame, for RViz and Lichtblick; DELETE when it goes. mpc_lag_rs reads it only with navigation.launch.py mpc_barriers:=true (research, off by default) - the cylinder's centre and width become a keep-out circle its plan may only creep up to.
+    note: The ghost as a purple cylinder in the map frame, for the screens; DELETE when it goes. mpc_lag_rs reads it only with navigation.launch.py mpc_barriers:=true (research, off by default) - the cylinder's centre and width become a keep-out circle its plan may only creep up to.
   /drivers/scripted/lag_aware:
     type: std_msgs/msg/Bool
     pub: []
@@ -393,7 +393,7 @@ topics:
     pub: [spine_bridge, sim_adapter, turtlesim_adapter, carla_adapter, legacy_uart_bridge]
     sub: [hud, language_drive, debug_hud, hw_panel, dev_window, car_test, map, web]
     live: [turtle, sim, bench]
-    note: Mode, armed, e-stop, measured speed and steering, actuator levels, fault bits. For the HUD and Foxglove. legacy_uart_bridge publishes it, 10 Hz, only with uplink true (the ESP32's uplink frame on TX1, TODO 50 - off until its wire is confirmed) - speed NaN (that ESP32 has no wheel speed), steering_angle the steering Jrk's position or NaN; mode COMPUTER also while the transmitter's switch is on RC via ROS (/vehicle/rc has the switch).
+    note: Mode, armed, e-stop, measured speed and steering, actuator levels, fault bits. For the HUD and the screens. legacy_uart_bridge publishes it, 10 Hz, only with uplink true (the ESP32's uplink frame on TX1, TODO 50 - off until its wire is confirmed) - speed NaN (that ESP32 has no wheel speed), steering_angle the steering Jrk's position or NaN; mode COMPUTER also while the transmitter's switch is on RC via ROS (/vehicle/rc has the switch).
   /vehicle/steering:
     type: aav_interfaces/msg/ActuatorState
     pub: [spine_bridge, sim_adapter, turtlesim_adapter, carla_adapter, legacy_uart_bridge]
@@ -626,7 +626,7 @@ topics:
     pub: [radar_clusters]
     sub: []
     live: [bench, road]
-    note: A box round each radar cluster, for RViz - a DELETEALL first, then one CUBE per cluster, its id the cluster number.
+    note: A box round each radar cluster, for the screens - a DELETEALL first, then one CUBE per cluster, its id the cluster number.
   /perception/detections:
     type: vision_msgs/msg/Detection2DArray
     pub: [object_detector, object_detector_orin, object_detector_laptop, object_detector_all, camera_stream_front_left, camera_stream_front_right]
@@ -634,14 +634,9 @@ topics:
     note: The object detector's boxes in pixels (RF-DETR Nano by default, or YOLO); header.frame_id names the camera, results[0].hypothesis is the label (e.g. "stop sign") and score. Needs PyTorch - the ml environment, or JetPack's on the Orin. object_detector (aav_detector) in bench mode and pixi run detect; on the car object_detector_<machine>, one per machine with a GPU (car.launch.py's detector part), all on this topic. Not live in car yet - the Orin's waits for JetPack 7.2 (Q24); the laptop's reads the camera's compressed pictures (pixi run -e ml car laptop). With the camera stream (decided 23 Oct; docs/camera-pipeline.md), camera_stream_<camera> runs the same detector (RF-DETR Nano) inside the process that decodes the camera Pi's H.264 stream, one per camera, also on this topic - its boxes in the undistorted picture's pixels, stamped with the picture's arrival minus the stream's measured delay. It sends one for every picture, boxes or none, so the sensor watchdog watches each streamed camera here (kind detections, by its frame_id - front_left_stream, front_right_stream; silent 1 s locks navigation and the AI slot), where car.launch.py starts the streams (its camera_stream part, the Orin), and the car's detector part then doesn't start for those cameras.
   /perception/camera/front_left/preview/compressed:
     type: sensor_msgs/msg/CompressedImage
-    pub: [camera_stream_front_left, preview_jpeg_front_left]
-    sub: [foxglove_bridge]
-    note: A small JPEG of the undistorted picture with the boxes drawn on, 320 px wide, once a second (preview_period, preview_width) - for Foxglove, Lichtblick (tools/foxglove/driving.json) or the HUD; a few kB, so it fits WiFi. People can also watch the camera Pi's own stream in a browser (WebRTC, http://<pi>:8889/front_left). On the stand-ins (sim, bench, CARLA with foxglove:=true), preview_jpeg_front_left makes it instead (image_transport republish, foxglove.launch.py) - the whole picture, no boxes, once a second.
-  /perception/camera/front_left/preview:
-    type: sensor_msgs/msg/Image
-    pub: [preview_throttle_front_left]
-    sub: [preview_jpeg_front_left]
-    note: Stand-ins only (foxglove.launch.py foxglove_preview, with foxglove:=true) - the camera's raw picture once a second (topic_tools throttle), on its way to preview/compressed. The bridge's WiFi list leaves it out.
+    pub: [camera_stream_front_left]
+    sub: []
+    note: A small JPEG of the undistorted picture with the boxes drawn on, 320 px wide, once a second (preview_period, preview_width) - for a screen on WiFi; a few kB. People can also watch the camera Pi's own stream in a browser (WebRTC, http://<pi>:8889/front_left). The car only (the stand-ins made one for Foxglove until 28 Nov).
   /perception/camera/front_right/preview/compressed:
     type: sensor_msgs/msg/CompressedImage
     pub: [camera_stream_front_right]
@@ -651,7 +646,7 @@ topics:
     type: sensor_msgs/msg/Image
     pub: [object_detector, object_detector_orin, object_detector_laptop, object_detector_all]
     sub: []
-    note: The camera picture with the boxes drawn on, for RViz or Foxglove.
+    note: The camera picture with the boxes drawn on, for a screen.
   /perception/stop_sign:
     type: std_msgs/msg/Bool
     pub: [stop_sign_watcher]
@@ -683,7 +678,7 @@ topics:
     type: sensor_msgs/msg/Image
     pub: [lane_finder]
     sub: []
-    note: The bird's-eye view, with the paint, the windows and the lines lane_finder found, for RViz or Foxglove. Only with debug_image true.
+    note: The bird's-eye view, with the paint, the windows and the lines lane_finder found, for a screen. Only with debug_image true.
 
   # --- bench mode: the stand-ins' own topics ---
   /vehicle/bench/truth:
@@ -775,13 +770,13 @@ topics:
     pub: [sim_cameras]
     sub: [chase_jpeg, dev_window]
     live: [road]
-    note: Ravensim's chase camera (aav_sim_cameras config/cameras.yaml, chase_camera:=true, the default in sim.launch.py) - 7 m behind the rear axle and 3.5 m up, fixed to the car, 640 x 360 RGB, 10 Hz, frame base_link. Only where the world renders sensors (road, test_lot); never on the car. Big (6.9 MB/s), so the bridge's WiFi list leaves it out (image_raw); chase_jpeg makes the JPEG Lichtblick shows.
+    note: Ravensim's chase camera (aav_sim_cameras config/cameras.yaml, chase_camera:=true, the default in sim.launch.py) - 7 m behind the rear axle and 3.5 m up, fixed to the car, 640 x 360 RGB, 10 Hz, frame base_link. Only where the world renders sensors (road, test_lot); never on the car. Big (6.9 MB/s); chase_jpeg makes the JPEG the developer window shows.
   /vehicle/sim/chase_camera/compressed:
     type: sensor_msgs/msg/CompressedImage
     pub: [chase_jpeg]
-    sub: [foxglove_bridge]
+    sub: [dev_window]
     live: [road]
-    note: The chase camera as JPEG, every picture (10 Hz, about 30 kB each) - image_transport republish (chase_jpeg, aav_sim_models ravensim.launch.py). For Lichtblick's cockpit layout (tools/foxglove/cockpit.json), so it shows Ravensim's picture (Ravensim has no window). Sim only - the car has no such topic.
+    note: The chase camera as JPEG, every picture (10 Hz, about 30 kB each) - image_transport republish (chase_jpeg, aav_sim_models ravensim.launch.py). For the developer window's scene (pixi run ravensim), so it shows Ravensim's picture (Ravensim has no window). Sim only - the car has no such topic.
   /vehicle/sim/spine_outputs:
     type: aav_interfaces/msg/SpineOutputs
     pub: [spine_sim]
@@ -854,7 +849,7 @@ topics:
     type: nav2_msgs/msg/ParticleCloud
     pub: [amcl]
     sub: [debug_hud, dev_window]
-    note: AMCL's particles, for RViz, Foxglove and the debug HUD (small orange arrows; its particle_cloud, renamed). Best effort. amcl:=true only.
+    note: AMCL's particles, for the debug HUD (small orange arrows; its particle_cloud, renamed). Best effort. amcl:=true only.
   /localization/amcl/map:
     type: nav_msgs/msg/OccupancyGrid
     pub: [amcl_map_server]
@@ -864,7 +859,7 @@ topics:
     type: geometry_msgs/msg/PoseWithCovarianceStamped
     pub: []
     sub: [amcl]
-    note: Starts AMCL again from a pose (its initialpose, renamed; RViz "2D Pose Estimate" publishes /initialpose, so set its topic to this). amcl:=true starts it from the sim's start pose without it (set_initial_pose).
+    note: Starts AMCL again from a pose (its initialpose, renamed; a screen's pose tool publishes /initialpose, so set its topic to this). amcl:=true starts it from the sim's start pose without it (set_initial_pose).
   /localization/lane/pose:
     type: geometry_msgs/msg/PoseWithCovarianceStamped
     pub: [lane_pose]
@@ -884,7 +879,7 @@ topics:
     type: geometry_msgs/msg/PoseWithCovarianceStamped
     pub: [pose_check]
     sub: [ndt]
-    note: Starts NDT again from a pose in the map frame (RViz "2D Pose Estimate" set to this topic). ndt:=true in Ravensim starts it from the sim's start pose without it (its start_x, start_y, start_yaw); on the car it would take ekf_global's (start_from_global). With pose_source:=ndt, pose_check (aav_pose_check) publishes here when NDT is lost or judged wrong - AMCL's pose if AMCL has converged, else the GPS's with the fused heading - at once, then every 5 s while it stays lost.
+    note: Starts NDT again from a pose in the map frame (a pose tool set to this topic). ndt:=true in Ravensim starts it from the sim's start pose without it (its start_x, start_y, start_yaw); on the car it would take ekf_global's (start_from_global). With pose_source:=ndt, pose_check (aav_pose_check) publishes here when NDT is lost or judged wrong - AMCL's pose if AMCL has converged, else the GPS's with the fused heading - at once, then every 5 s while it stays lost.
   /localization/pose_check/ndt_pose:
     type: geometry_msgs/msg/PoseWithCovarianceStamped
     pub: [pose_check]
@@ -920,7 +915,7 @@ topics:
     pub: [navsat_transform]
     sub: [hud, street_router]
     live: [sim, car, replay, bench]
-    note: The global EKF's position as lat/lon, for maps in the HUD or Foxglove, and the start of street_router's routes.
+    note: The global EKF's position as lat/lon, for maps in the HUD, and the start of street_router's routes.
   /localization/health:
     type: std_msgs/msg/String
     pub: [localization_health]
@@ -937,9 +932,9 @@ topics:
     note: Transient local (latched). From aav_navigation/maps, by our map server (aav_costmap map_server, Nav2's map_server's job). things reads it only with background true (its walls are not things). AMCL reads it too when launched without amcl_map:= (the sim gives it /localization/amcl/map). The map window (map, aav_hud) draws it north up, for the big screen.
   /goal_pose:
     type: geometry_msgs/msg/PoseStamped
-    pub: [rviz2, map, dev_window]
+    pub: [map, dev_window]
     sub: [navigator, map]
-    note: RViz "2D Goal Pose", or the map window's place search (map, aav_hud - only after DRIVE HERE then CONFIRM, map frame, facing from the car, refused off the navigation map (/map) or with no car), starts a navigate_to_pose. The map window shows it until the planner plans for it.
+    note: A click on the developer window's map (--developer), or the map window's place search (map, aav_hud - only after DRIVE HERE then CONFIRM, map frame, facing from the car, refused off the navigation map (/map) or with no car), starts a navigate_to_pose. The map window shows it until the planner plans for it.
   /drivers/nav/local_plan:
     type: nav_msgs/msg/Path
     pub: [mppi_lag]
@@ -949,7 +944,7 @@ topics:
     type: nav_msgs/msg/Path
     pub: [planner, diffusion_planner]
     sub: [map, debug_hud, dev_window, look_ahead, behaviour, costmap]
-    note: The planned path, for RViz/Foxglove, and the map window (map, aav_hud) - the line, the goal (its last point) and the distance left along it. The dev window marks its last point as the goal while plans keep coming (within 5 s), whoever sent the goal. The navigator plans again every second while it drives. Our planner (aav_planner, planner:=own - the State Lattice, or Hybrid-A* with planner_search:=hybrid) keeps to the car's turning radius; with planner:=diffusion the diffusion planner's path, ours then on /drivers/nav/diffusion/lattice_plan.
+    note: The planned path, for the developer window and the map window (map, aav_hud) - the line, the goal (its last point) and the distance left along it. The dev window marks its last point as the goal while plans keep coming (within 5 s), whoever sent the goal. The navigator plans again every second while it drives. Our planner (aav_planner, planner:=own - the State Lattice, or Hybrid-A* with planner_search:=hybrid) keeps to the car's turning radius; with planner:=diffusion the diffusion planner's path, ours then on /drivers/nav/diffusion/lattice_plan.
 
   # --- our planner (aav_planner, Nav2's lattice ported: docs/own-planner.md) ---
   /drivers/nav/navigator/status:
@@ -1014,7 +1009,7 @@ topics:
     type: visualization_msgs/msg/MarkerArray
     pub: [things]
     sub: []
-    note: Only with things:=true, 10 Hz, frame odom - for RViz and the screens. A DELETEALL first, then per thing a box coloured by its kind (aav_things_rs looks.py, the screens' colours - person yellow, car, truck, bus, motorcycle blue, stop sign red, other names green, unknown orange; grey while coasting), an arrow for its speed, and its name, id and speed as text, such as 'person 3 1.2 m/s' (an unknown thing its id only; R where the radar gave the speed).
+    note: Only with things:=true, 10 Hz, frame odom - for the screens. A DELETEALL first, then per thing a box coloured by its kind (aav_things_rs looks.py, the screens' colours - person yellow, car, truck, bus, motorcycle blue, stop sign red, other names green, unknown orange; grey while coasting), an arrow for its speed, and its name, id and speed as text, such as 'person 3 1.2 m/s' (an unknown thing its id only; R where the radar gave the speed).
   /drivers/nav/behaviour/state:
     type: diagnostic_msgs/msg/DiagnosticStatus
     pub: [behaviour]
@@ -1026,7 +1021,7 @@ topics:
     pub: [barrier_watch]
     sub: [dev_window]
     live: []
-    note: Research, outside the capstone's scope, the simulator only - the barrier's keep-out circle round the ghost (pixi run barrier-watch, tools/barrier_watch.py; never on the car). A LINE_STRIP on the ground in the map frame, radius the ghost's plus the barrier's body radius and margin (1.12 + 0.2 m, aav_mpc_lag), the same in every mode so the plain run shows what it drives through. Latched (reliable, transient local, depth 1), sent once. Only drawn - the developer window's map panel and pixi run nav-view (and rviz/barrier.rviz with --rviz); nothing drives by it.
+    note: Research, outside the capstone's scope, the simulator only - the barrier's keep-out circle round the ghost (pixi run barrier-watch, tools/barrier_watch.py; never on the car). A LINE_STRIP on the ground in the map frame, radius the ghost's plus the barrier's body radius and margin (1.12 + 0.2 m, aav_mpc_lag), the same in every mode so the plain run shows what it drives through. Latched (reliable, transient local, depth 1), sent once. Only drawn - the developer window's map panel and pixi run nav-view; nothing drives by it.
 
   # --- our costmaps (aav_costmap, Nav2's ported; docs/own-costmap.md) ---
   /drivers/nav/costmap/local:
@@ -1065,7 +1060,7 @@ topics:
     type: geometry_msgs/msg/PoseStamped
     pub: []
     sub: [street_router]
-    note: Where to go, as a map-frame point (RViz, or a screen); street_router turns it into lat/lon with /toLL, then as /drivers/nav/route/destination.
+    note: Where to go, as a map-frame point (a screen); street_router turns it into lat/lon with /toLL, then as /drivers/nav/route/destination.
   /drivers/nav/route/place:
     type: std_msgs/msg/String
     pub: []
@@ -1080,7 +1075,7 @@ topics:
     type: nav_msgs/msg/Path
     pub: [street_router]
     sub: [map, dev_window]
-    note: Transient local (latched). The whole route in the map frame (each point through /fromLL). The map window (map, aav_hud) draws it violet under the blue plan; the developer window too (key H), and the chunks along its next 100 m are the ones it shows loaded (TODO 175); RViz and Foxglove can too. Not a plan the follower drives - the planner makes its own.
+    note: Transient local (latched). The whole route in the map frame (each point through /fromLL). The map window (map, aav_hud) draws it violet under the blue plan; the developer window too (key H), and the chunks along its next 100 m are the ones it shows loaded (TODO 175). Not a plan the follower drives - the planner makes its own.
   /drivers/nav/route/status:
     type: std_msgs/msg/String
     pub: [street_router]
@@ -1184,7 +1179,7 @@ services:
   /track/set_parameters:
     type: rcl_interfaces/srv/SetParameters
     server: track
-    note: aav_track's own parameter service (every ROS node has one). Listed for the one change that matters - tracker, swapped live (a trial, docs/trials.md) - refused unless the node runs with live_swap:=true, which only sim.launch.py sets. Called by the debug HUD's keys 1-4 (debug_hud, aav_hud) and the developer window's SWAP (dev_window, --live, TODO 114), only while /system/source says SIM, by Lichtblick's cockpit layout (its Call Service panel, through foxglove_bridge on 127.0.0.1), and by `ros2 param set /track tracker lqr`.
+    note: aav_track's own parameter service (every ROS node has one). Listed for the one change that matters - tracker, swapped live (a trial, docs/trials.md) - refused unless the node runs with live_swap:=true, which only sim.launch.py sets. Called by the debug HUD's keys 1-4 (debug_hud, aav_hud) and the developer window's SWAP (dev_window, --live, TODO 114), only while /system/source says SIM, and by `ros2 param set /track tracker lqr`.
 
 actions:
   /scripted_drive:

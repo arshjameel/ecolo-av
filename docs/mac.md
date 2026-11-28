@@ -1,14 +1,14 @@
 # Your Mac: run it, and drive the car
 
 Three ways to use a Mac with the car. Use Pixi to run ROS on the Mac itself, and to
-drive. Lichtblick only watches, but needs no setup. Ubuntu in a VM is the fallback.
+drive. A browser only watches, but needs no setup. Ubuntu in a VM is the fallback.
 
 ## Three ways
 
 | Way | Gives you | Setup |
 |---|---|---|
-| 1. ROS on the Mac, with Pixi | everything: keyboard driving, e-stop, RViz, rqt, the turtle, the simulators | about 30 minutes and 7 GB, once |
-| 2. Lichtblick or Foxglove, no ROS on the Mac | watching: 3D view, plots, topics, logs | install an app |
+| 1. ROS on the Mac, with Pixi | everything: keyboard driving, e-stop, our screens (`pixi run screens`), rqt, the turtle, the simulators | about 30 minutes and 7 GB, once |
+| 2. A browser, no ROS on the Mac | watching: the Orin's web page (`http://<the Orin's IP>:8780`: the car, its topics, the ESP32) | nothing to install |
 | 3. Ubuntu in a VM (UTM) | the same setup as the car's computers | about an hour; the 3D view is slower |
 
 ## Set up the Mac (once)
@@ -63,14 +63,14 @@ Hold `i` to drive.
 | 1 | Join the car's own WiFi router | campus WiFi blocks the traffic ROS uses to find other computers |
 | 2 | `export ROS_DOMAIN_ID=42` in each terminal | ROS only talks within one domain (0–101 is safe on Linux; Fast DDS breaks above 232). Ours is 42, so it never mixes with the 2025-26 software (`pixi run bash tools/net_map.sh` shows which domains theirs uses) |
 | 3 | Leave the middleware alone | Pixi sets Cyclone DDS on every computer, the car's too (Ben, 23 Oct). Mixed middlewares may not talk |
-| 4 | When macOS asks whether `python3` or `rviz2` may accept incoming connections, click Allow | otherwise the firewall blocks the car's replies |
+| 4 | When macOS asks whether `python3` or a ROS program may accept incoming connections, click Allow | otherwise the firewall blocks the car's replies |
 | 4b | System Settings → Privacy & Security → **Local Network**: turn on your terminal app (Terminal, iTerm, VS Code) | since macOS 15, apps need this to reach other machines on the network. macOS asks once; if you said no, nothing on the car answers |
 | 5 | Run `pixi run doctor` | it checks steps 1–4, and whether it can see the car, and says what to fix |
 
 ### See what's on the network: `pixi run bash tools/net_map.sh`
 
 It lists every machine on the network you've joined: IP, name, MAC, a guess at the maker
-(Raspberry Pi, NVIDIA, Espressif = an ESP32), open ports (SSH, web, Foxglove), and the
+(Raspberry Pi, NVIDIA, Espressif = an ESP32), open ports (SSH, web), and the
 **ROS domains each machine is talking in**. It needs no ROS and no login, and changes
 nothing: it pings, knocks on a few ports, and listens.
 
@@ -99,12 +99,12 @@ show up:
 - Turn off the Mac's firewall for a minute, to see whether it's the cause.
 
 !!! note "The stand-ins stay on your Mac"
-  `pixi run turtle`, `sim`, `bench` and `view` only talk to this computer, whatever your
+  `pixi run turtle`, `sim` and `bench` only talk to this computer, whatever your
   domain and peers say. So a pretend car never meets the real one. The keyboard, `estop`
-  and RViz do reach the car: that's their job. `pixi run keyboard --local` keeps the
+  and `screens --car` do reach the car (the screens only listen): that's their job. `pixi run keyboard --local` keeps the
   keyboard on your Mac too.
 
-If RViz shows the car but drops data ("extrapolation" errors), or the doctor says the
+If the screens show the car but drop data ("extrapolation" errors), or the doctor says the
 clock is off: the car's computers keep the time (the Orin serves it, see
 [Platforms](platforms.md)). Set the Mac from the Orin once with
 `sudo sntp -sS <the Orin's IP>`.
@@ -115,7 +115,7 @@ clock is off: the car's computers keep the time (the Orin serves it, see
 |---|---|
 | Drive with the keyboard | `pixi run keyboard` |
 | Stop everything | `pixi run estop`, then `pixi run clear estop` when it's safe |
-| The 3D view: map, costmaps, path, the car | `pixi run rviz` |
+| The screens: the world view, map, costmaps, path, the car (listen only) | `pixi run screens --car` |
 | Nodes and topics, live | `pixi run graph` |
 | Be the safety driver's joystick laptop | `pixi run -e ml car laptop` (`-e ml` for its detector) |
 
@@ -143,42 +143,24 @@ Metal) on the camera's JPEG pictures, which suit WiFi. At home, the bench plays 
   pictures a second. It saw the bench's stop sign from 20 m (score 0.52), and at 0.95 from
   5 m.
 
-## Watch without ROS: Lichtblick
+## Watch without ROS: a browser
 
-The car runs `foxglove_bridge`, so any Foxglove-compatible viewer can watch it over one
-WiFi connection, with no ROS on the Mac.
-- **Lichtblick:** free, open source, no account. Download the Mac app from
-  github.com/lichtblick-suite/lichtblick (releases).
-  The Mac app (`lichtblick-<version>-mac-universal.dmg`, under Assets) isn't notarized by
-  Apple, so macOS may refuse to open it: right-click it in Applications → Open → Open.
-  Check the download against the `sha512` in `latest-mac.yml`, in the same release.
-- **Foxglove:** the same idea; its free plan needs an account.
+The Orin serves a web page that only reads: `http://<the Orin's IP>:8780`
+(`pixi run bash tools/net_map.sh` finds the IP). It shows the car's state, every topic
+against the contract, and the ESP32's page. On the virtual car: `http://localhost:8780`.
 
-In either app: Open connection → Foxglove WebSocket → `ws://<the Orin's IP>:8765`.
-
-**Our layouts** (24 Oct): `tools/foxglove/driving.json`, `sensors-health.json`,
-`map.json`, and `cockpit.json` (1 Nov: all on one screen). In the app's Layouts menu, import one from its file. What each shows, where
-each bridge listens, and how much it costs the WiFi: [Watch from a laptop](foxglove.md).
-In the simulator: `pixi run sim foxglove:=true`, then `ws://localhost:8765`.
-
-**Check a bridge serves the layouts** (no ROS needed): `pixi run python3 tools/layout_check.py` (the sim
-here) or `pixi run python3 tools/layout_check.py ws://192.168.1.140:8765` (the Jetson); add `--data` to
-measure what each topic sends. Each topic is served, off (it needs a part that's off by
-default) or MISSING.
-
-| Where | Result (24 Oct) |
-|---|---|
-| `pixi run sim world:=road foxglove:=true` | 23 of 26 served; 3 off: the ghost marker (`ghost:=true`), the street route (needs a route). All three layouts at once: 1.4 Mbit/s |
-| the car | not yet |
+Foxglove and Lichtblick did this until 28 Nov
+([as they were](history/foxglove-as-it-was.md)); the developer window
+(`pixi run screens --car`) now has their plots and timeline.
 
 ## Ravensim on a Mac
 
 `pixi run sim` starts Ravensim, our own simulator ([Ravensim](own-simulator.md)). It has
-no window: watch in RViz, Lichtblick or the developer window. Its cameras draw on the
+no window: watch it in the developer window (`pixi run ravensim`). Its cameras draw on the
 Mac's GPU (Metal), at their full rates.
 
 ```bash
-pixi run sim world:=road                          # the simulator and RViz
+pixi run sim world:=road                          # the simulator (then pixi run ravensim)
 tools/software_gl.sh --force pixi run sim-check   # CI's way: the cameras in software, in lockstep
 ```
 
@@ -256,7 +238,7 @@ Two rules follow, for anyone writing scripts:
 1. Install UTM (free) from mac.getutm.app.
 2. Make a VM from the Ubuntu 24.04 **arm64** image, from cdimage.ubuntu.com.
 3. Network: **Bridged**, so the VM gets its own address on the car's network.
-4. Display: UTM's GPU-accelerated option (experimental) for RViz. Inside the VM,
+4. Display: UTM's GPU-accelerated option (experimental) for the screens. Inside the VM,
    `glxinfo -B` should not say `llvmpipe`.
 5. Inside the VM, install Jazzy as on [Platforms](platforms.md), or use Pixi as above.
 
@@ -285,7 +267,7 @@ Paste these into Claude (or a team chat), and it can usually say what to fix:
 | Gazebo without its window, and a Nav2 goal (until 16 Nov; Ravensim since, [[works]]) | [[works]] on the Mac, without `GZ_IP` |
 | Gazebo's window on a Mac (until 16 Nov) | [[works]] 10 Oct: `pixi run sim` opened it; the car drives in it (pictures in [Your first day](first-day.md)) |
 | Gazebo's cameras and lidar on a Mac | [[works]] 15 Oct: headless, about 10 Hz each; with YOLO too, `-e ml sim-check --perception` passed 2 of 2 on a quiet Mac, so the lidar is on by default |
-| RViz and rqt_graph on a Mac | [[untested]] they open without errors (RViz logs one shader warning); nobody has looked at them yet |
+| rqt_graph on a Mac | [[untested]] it opens without errors; nobody has looked at it yet (RViz went 28 Nov) |
 | Recording a drive (`tools/record.sh`) | [[works]] on the Mac, after the `tools/ros.sh` fix above |
 | Joystick on a Mac | [[untested]] An old macOS joystick bug is fixed in the version we use. No gamepad yet (20 Nov): `joy_enumerate_devices` lists none |
 | The Mac on the car's network | [[untested]] as a ROS peer: the car still runs Humble. `pixi run doctor` ran on the car's switch on 21 Oct; on 6 Nov the Mac's `ros2` checks (Cyclone) may have upset the car's Fast DDS nodes (the audits) |

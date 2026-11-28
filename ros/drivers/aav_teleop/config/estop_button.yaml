@@ -2,7 +2,7 @@
 #
 # A `message_value` command publishes ONCE per press (checked in the source and its
 # test_debounce.py). There is deliberately no release button: clear the e-stop from a
-# laptop (ros2 topic pub --once /safety/estop std_msgs/msg/Bool "{data: false}", or Foxglove).
+# laptop (ros2 topic pub --once /safety/estop std_msgs/msg/Bool "{data: false}").
 # Reason: joy_teleop 2.0.0 treats an empty Joy message as "all pressed", so a button
 # mapped to release could fire by itself; a spurious e-stop is safe, a spurious release
 # is not.

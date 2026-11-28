@@ -22,22 +22,22 @@ radar ─► /sensors/radar/points ─► radar_clusters ─► /perception/rada
 ### Who reads what, today (13 Nov)
 
 Checked against the code and `docs/interfaces.yaml`. "Nobody" means no node acts on it:
-a person can still look at it in RViz or Lichtblick.
+a person can still look at it in the developer window.
 
 | Sensor | Node | Topic | Read by |
 |---|---|---|---|
 | Roof lidar | `lidar_scan` (`aav_lidar_rs`, Rust; the Python removed 22 Nov) | `/sensors/lidar/scan` | the local costmap's `lidar_layer`; the stop zone; AMCL (`amcl:=true`); `behaviour` (`behaviour:=true`) |
 | Roof lidar | `voxels` (`aav_voxels`), only with `voxels:=true` | `/perception/voxels/cubes`, `/ground` | then the `lidar_layer` and `collision_monitor`, instead of the scan; the debug HUD and the developer window draw them |
 | Radar | the driver, or a stand-in | `/sensors/radar/points` | the local costmap's `obstacle_layer`; `collision_monitor`; the sensor watchdog (all with `radar:=true`: the bench and the simulators. Off on the car: no radar part yet) |
-| Radar | `radar_clusters` | `/perception/radar/clusters`, `/cluster_boxes` | `things` (`things:=true`, a trial: each cluster's speed); else **nobody**: for RViz only |
-| Roof lidar | `things` (`aav_things_rs`), only with `things:=true` | `/world/things`, `/markers` | **nobody** yet: for RViz; the behaviour planner and the screens will |
+| Radar | `radar_clusters` | `/perception/radar/clusters`, `/cluster_boxes` | `things` (`things:=true`, a trial: each cluster's speed); else **nobody**: for the screens only |
+| Roof lidar | `things` (`aav_things_rs`), only with `things:=true` | `/world/things`, `/markers` | **nobody** yet: for the screens; the behaviour planner and the screens will |
 | Front cameras | `object_detector`, or `camera_stream_<camera>` on the car | `/perception/detections` | `stop_sign_watcher`; `camera_obstacles` (off by default); the sensor watchdog (streamed cameras) |
-| | `object_detector` | `/perception/detections/image` | **nobody**: for RViz or Lichtblick |
+| | `object_detector` | `/perception/detections/image` | **nobody**: for a screen |
 | | `stop_sign_watcher` | `/perception/stop_sign` | twist_mux's lock (priority 30); the HUD; `behaviour` |
 | | `stop_sign_watcher` | `/perception/stop_sign/distance` | `behaviour` only (`behaviour:=true`, a trial): else **nobody** |
 | | `camera_obstacles` (off until Q22) | `/perception/camera_obstacles`, `/perception/camera_view` | the local costmap's `camera_layer`; `collision_monitor` with `camera_guard` |
 | Front left camera | `lane_finder` (`lane:=true`, `lanes:=camera`) | `/perception/lane/geometry` | the global costmap's lanes (`lanes:=camera`, `both`; TODO 264); `lane_pose` (`lane_pose:=true`). The lane follower that steered by it went on 19 Nov |
-| | `lane_finder` | `/perception/lane/image` | **nobody**: for RViz |
+| | `lane_finder` | `/perception/lane/image` | **nobody**: for a screen |
 | Front left camera | the camera itself | `/sensors/camera/front_left/image_raw` | the detector, `lane_finder`, the HUD's picture, the sensor watchdog |
 | Front right, rear cameras | the simulators | their `image_raw` | **nobody** (on the car the front right one's detector runs inside its `camera_stream` node) |
 
@@ -474,7 +474,7 @@ Ravensim (stage 2); not yet trained on the car's pictures (TODO 252).
 
 - `radar_clusters` runs DBSCAN on `/sensors/radar/points`. Points within 0.8 m join a cluster,
   and a cluster needs 15 points (5 on the bench).
-- It publishes the clustered points, coloured, and a box round each cluster, for RViz.
+- It publishes the clustered points, coloured, and a box round each cluster, for the screens.
 - It is Rust (`aav_radar_clusters`), since 15 Oct. It gives the 2025-26 C++ node's
   clusters and boxes, bit for bit (94 recorded clouds), with a few fixes: eps is a real
   distance, noise is left out, old boxes are cleared. Its `PROVENANCE.md` lists them.
@@ -549,7 +549,7 @@ reads both. bench-check's lidar box is therefore 1.5 m tall. Measure the lidar's
 height (`vehicle.yaml` `lidar_link`) at the car: the numbers move with it.
 
 [[untested]] with the real lidar: next on the car, `pixi run car orin`, and the points in
-Lichtblick. `ros2 topic hz` on a Mac shows the cloud at 0.5 Hz: it listens best effort,
+the developer window (`pixi run screens --car`). `ros2 topic hz` on a Mac shows the cloud at 0.5 Hz: it listens best effort,
 and big messages lost that way are lost whole. A reliable subscriber sees 10 Hz.
 
 ## On the car

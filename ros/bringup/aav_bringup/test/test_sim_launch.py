@@ -312,16 +312,16 @@ def test_the_launch_files_defaults_start_what_they_always_have():
     assert sensors == 'odom,imu,gps,local,global,steering,speed'.split(',')
     assert {'node_ego', 'node_planner', 'node_mppi_lag'} <= set(inputs)
     assert nav['map'].endswith(os.path.join('maps', 'empty.yaml'))
-    # No RViz unless asked: the nav screen is ours (pixi run nav-view, docs/hud.md).
+    # No RViz (removed 28 Nov): the nav screen is ours (pixi run nav-view, docs/hud.md).
     assert names(actions) == {'goal_leash', 'imu_filter_madgwick', 'run_info'}
 
 
-def test_rviz_opens_only_when_asked_with_the_worlds_layout():
-    assert 'rviz2' not in names(started(SIM, world='road'))
-    asked = started(SIM, rviz='true')
-    assert arguments(node(asked, 'rviz2'))[1].endswith('drive.rviz')
-    road = started(SIM, world='road', rviz='true')
-    assert arguments(node(road, 'rviz2'))[1].endswith('road.rviz')
+def test_no_rviz_and_no_foxglove_bridge():
+    # Both removed 28 Nov (Ben): our own screens show the stack.
+    for actions in (started(SIM, world='road'), started(SIM, world='road', rviz='true',
+                                                         foxglove='true')):
+        assert not {'rviz2', 'foxglove_bridge'} & names(actions)
+        assert 'foxglove.launch.py' not in included(actions)
 
 
 def test_run_info_says_which_algorithms_the_run_uses():
@@ -497,11 +497,9 @@ def test_the_cameras_parts_need_a_world_with_a_camera(part):
     started(SIM, world='test_lot', **part)  # the lot renders the cameras: no error
 
 
-def test_the_screens_and_lichtblick(hud_package):
+def test_the_screens(hud_package):
     sent = included(started(SIM, hud='true', map='true'))
     assert sent['hud.launch.py'] == {} and sent['map.launch.py'] == {}
-    fox = included(started(SIM, foxglove='true'))['foxglove.launch.py']
-    assert fox['foxglove_address'] == '127.0.0.1'  # this computer only: test_foxglove_launch
 
 
 def test_the_lane_followers_are_gone():

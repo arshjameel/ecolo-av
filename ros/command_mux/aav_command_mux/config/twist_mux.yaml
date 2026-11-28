@@ -28,7 +28,7 @@ twist_mux:
         timeout: 0.5            # Proposed: below the joystick's deadman (the safety driver
         priority: 95            # in the seat), above the keyboard. RC direct never comes here
       keyboard:                 # someone driving from a laptop: tools/keyboard.sh, or
-        topic: /drivers/keyboard/cmd_vel  # or Foxglove's teleop panel (stand-ins only)
+        topic: /drivers/keyboard/cmd_vel  # the keyboard (stand-ins only)
         timeout: 0.5
         priority: 90
       tests:                    # aav_actuator_tests: docs/tests.md stages 3-4 (pixi run

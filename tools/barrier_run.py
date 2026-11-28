@@ -216,7 +216,7 @@ def launch_switches(mode, speed, gamma=None):
         raise ValueError(f'mode {mode}: pick one of {", ".join(MODES)}')
     if not 0.0 < speed <= 5.0:
         raise ValueError(f'speed {speed}: above 0, up to 5 m/s (sim_speed:=)')
-    out = ['world:=road', 'rviz:=false',
+    out = ['world:=road',
            f'tracker:={TRACKERS.get(mode, "mpc_lag_rs")}', 'ghost:=true',
            *MODE_SWITCHES[mode]]
     if gamma is not None:

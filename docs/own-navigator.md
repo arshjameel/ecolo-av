@@ -22,7 +22,7 @@ Nav2 went on 17 Nov ([as it was](history/nav2-as-it-was.md)): ours is the only o
 
 ```
 goal senders ──▶ navigator (ours) ──ComputePathToPose──────────▶ planner (ours or Nav2's)
- RViz, map,          │            ──ComputePathThroughPoses────▶
+ dev window, map,    │            ──ComputePathThroughPoses────▶
  street_router,      │            ──FollowPath─────────────────▶ mppi_lag (or a tracker)
  language_drive,     │            ──ClearEntireCostmap─────────▶ costmaps (ours or Nav2's)
  the tools           └──────────── /drivers/nav/navigator/status
@@ -33,7 +33,7 @@ The safety locks, the stop zone and twist_mux never change.
 
 | Action (Nav2's name, kept) | Nav2's server it replaced | Used by |
 |---|---|---|
-| `/navigate_to_pose` | `bt_navigator` | the tools, sim-check, RViz and the screens (`/goal_pose`) |
+| `/navigate_to_pose` | `bt_navigator` | the tools, sim-check and the screens (`/goal_pose`) |
 | `/navigate_through_poses` | `bt_navigator` | anyone with several poses |
 | `/follow_waypoints` | `waypoint_follower` | map waypoints |
 | `/follow_gps_waypoints` | `waypoint_follower` | street_router, language_drive |

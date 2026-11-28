@@ -64,7 +64,7 @@ The main ones. Every package: [Packages](packages.md).
 | `aav_safety`, `aav_ghost` | the sensor watchdog, the geofence, the stop hold and the joystick-alive check (twist_mux locks); a pretend person only navigation sees | safety |
 | `aav_simulator`, `aav_sim_cameras` | Ravensim in Rust, the default since 8 Nov, and its cameras (Bevy) | sim |
 | `aav_turtlesim`, `aav_simulator`, `aav_sim_models`, `aav_carla` | the turtle, Ravensim's car, a CARLA car (untested) | sim |
-| `aav_bringup`, `aav_run_info` | the profiles, the machine files (each picks its parts, perception too), the RViz layout; which algorithms a run uses (`/system/algorithms`) | bringup |
+| `aav_bringup`, `aav_run_info` | the profiles, the machine files (each picks its parts, perception too); which algorithms a run uses (`/system/algorithms`) | bringup |
 | `aav_hud`, `aav_dev_window` | the HUD, the map window, the debug screen and the hardware panel (Rust, raylib); the developer window (Bevy) | hud |
 | `aav_spine_sim`, `aav_bench` | bench mode: the spine on a laptop, and pretend sensors | sim |
 | `firmware/can`, `spine-core`, `aav-inputs` | the CAN contract, the spine's logic, clean inputs | firmware |
@@ -113,8 +113,7 @@ Off unless a switch turns them on; in the simulator only, except where it says
 | The mux | `twist_mux` | picks one command, by priority |
 | Backends | `ros2_socketcan` | the CAN bus (Linux only) |
 | Backends | `turtlesim` | the turtle (the simulated car is ours: Ravensim; Gazebo until 16 Nov) |
-| Watching | `rviz2`, `rqt_graph`, `rqt_tf_tree` | the 3D view, the node graph, the frame tree |
-| Watching | `foxglove_bridge` | Foxglove or Lichtblick on a laptop, on the car |
+| Watching | `rqt_graph`, `rqt_tf_tree` | the node graph, the frame tree (the 3D view is ours: the developer window) |
 | Recording | `rosbag2`, with MCAP files | `tools/record.sh` and replay |
 | Ready, not used yet | `rosbridge_server` | a web page could read ROS through it; nothing uses it since the Flutter HUD was archived (25 Oct) |
 

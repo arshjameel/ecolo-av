@@ -69,7 +69,7 @@ Phase 0 on the hardware we have now, before the spine exists.
 | | |
 |---|---|
 | Read first | [How it fits](how-it-fits.md) (sections 1 and 2), [Simulation](simulation.md) (replay) |
-| Run first | `pixi run sim`, then watch `/localization/odom/local` and `/localization/odom/global` in RViz |
+| Run first | `pixi run sim`, then watch `/localization/odom/local` and `/localization/odom/global` in the developer window (`pixi run ravensim`) |
 | First tasks | 1. Identify the GPS (Q18) and pick its driver. 2. The IMU on the car (Q20); its magnetometer is in raw counts, not tesla. 3. Wheel encoder counts per turn (Q5). 4. Record a drive on the car, then tune the EKFs against it with replay |
 | Files | `ros/localization/aav_localization/config/`, `ros/sources/` |
 | Open questions | Q5, Q18, Q19, Q20, Q22 |
@@ -79,7 +79,7 @@ Phase 0 on the hardware we have now, before the spine exists.
 | | |
 |---|---|
 | Read first | [Costmaps](costmaps.md) |
-| Run first | `pixi run sim world:=test_lot`, then send a goal from RViz |
+| Run first | `pixi run sim world:=test_lot`, then send a goal from the developer window's map |
 | First tasks | 1. Draw your first map: copy `maps/example_lot.spec.yaml`, change a wall, run `tools/make_map.py`, and drive it in Ravensim. 2. The real test site (Q21): survey the datum, measure, draw. 3. The follower's sway: its turn command flips sign about once a second in the sim (N7). 4. GPS waypoints for A→B |
 | Files | `ros/drivers/aav_navigation/` (`config/nav2.yaml`, `maps/`), `aav_planner`, `aav_mppi_lag`, `aav_navigator`, `aav_costmap`, `tools/make_map.py`, `ros/localization/aav_localization/config/navsat.yaml` (the datum) |
 | Open questions | Q21 |
@@ -99,7 +99,7 @@ Phase 0 on the hardware we have now, before the spine exists.
 | | |
 |---|---|
 | Read first | [HUD](hud.md) |
-| Run first | Foxglove or Lichtblick on `ws://<the computer>:8765` while `pixi run sim` runs: see [Your Mac](mac.md) |
+| Run first | `pixi run screens` while `pixi run virtualcar` runs: see [Your Mac](mac.md) |
 | First tasks | 1. Run the HUD and the map window: `pixi run hud --demo`, `pixi run map --demo`. 2. Try both on the car's screens ([The two screens](car-screens.md)). (Q29 answered: the raylib HUD replaced the Flutter app, archived 25 Oct) |
 | Files | `ros/hud/aav_hud/` |
 | Open questions | Q30 |
@@ -110,6 +110,6 @@ Phase 0 on the hardware we have now, before the spine exists.
 |---|---|
 | Read first | [Simulation](simulation.md) |
 | Run first | `pixi run sim`, `pixi run check sim`, and the replay of a recorded drive |
-| First tasks | 1. The developer window (`pixi run ravensim`) and RViz on a Mac: confirm what they show. 2. The test lot world against the real site, once Q21 is answered. 3. Recordings from the car, for replay. 4. CARLA on the NVIDIA computer: the adapter, `aav_carla`, is ready ([CARLA](carla.md), Q31) |
+| First tasks | 1. The developer window (`pixi run ravensim`) on a Mac: confirm what they show. 2. The test lot world against the real site, once Q21 is answered. 3. Recordings from the car, for replay. 4. CARLA on the NVIDIA computer: the adapter, `aav_carla`, is ready ([CARLA](carla.md), Q31) |
 | Files | `ros/sim/aav_simulator/`, `ros/sim/aav_sim_models/`, `ros/bringup/aav_bringup/launch/sim.launch.py` and `replay.launch.py`, `tools/check_graph.py` |
 | Open questions | Q31, Q32 |

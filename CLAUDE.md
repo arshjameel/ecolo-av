@@ -146,7 +146,7 @@ EGM artifact directory: docs/designs
 - Pixi + RoboStack provide Jazzy without admin rights: on Ben's AlmaLinux workstation
   (oirp-spss), on Macs, and on any Linux. `pixi.toml` and `pixi.lock` define the
   environment; `pixi run <task>` runs a command inside it. That machine has no screen
-  for GUIs: run headless there (`QT_QPA_PLATFORM=offscreen`, `rviz:=false`).
+  for GUIs: run headless there (`QT_QPA_PLATFORM=offscreen`).
 - Say what you actually ran. A profile that hasn't been launched is "untested", not
   "works".
 - Keep `pixi run test` all green: it's the first thing a new laptop runs.
@@ -156,7 +156,7 @@ EGM artifact directory: docs/designs
 - On a shared machine, give each test run its own `ROS_DOMAIN_ID` and
   `ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST`, and stop it by its process group. Never
   `pkill` by node name: someone else's run may be live.
-- The stand-in tasks (`turtle`, `sim`, `bench`, `bench-check`, `view`) run through
+- The stand-in tasks (`turtle`, `sim`, `bench`, `bench-check`) run through
   `tools/ros.sh --local`, so they never reach a real car on the same network.
   `tools/test.sh` checks it; give any new stand-in task the same.
 - The MCP server (`tools/mcp_server.py`, `docs/mcp.md`) only reads. Never give it a call

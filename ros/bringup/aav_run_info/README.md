@@ -4,7 +4,7 @@
 
 Says which algorithms this run uses, in words, for the screens. The launch knows its
 choices (`planner:=`, `tracker:=`, `voxels:=`, `ndt:=`...); nothing else published them.
-The cockpit's **Algorithms** table shows them ([Foxglove](../../../docs/foxglove.md#cockpit)).
+The developer window's **ALGORITHMS** tab shows them.
 
 ```
 sim.launch.py / car.launch.py ──(parameters)──▶ run_info ──▶ /system/algorithms ──▶ cockpit

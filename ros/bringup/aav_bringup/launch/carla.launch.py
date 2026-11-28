@@ -3,8 +3,8 @@ The whole stack with CARLA as the car: the same nodes and configs as sim.launch.
 
   ros2 launch aav_bringup carla.launch.py host:=<the CARLA computer> [nav:=true]
       [town:=] [osm:=] [spawn:=] [frame:=auto] [control:=ackermann] [sync:=true]
-      [cameras:=true] [radar:=true] [lidar:=true] [teleop:=false] [rviz:=false]
-      [foxglove:=false] [watchdog:=true] [sim_speed:=] [reversing:=true]
+      [cameras:=true] [radar:=true] [lidar:=true] [teleop:=false]
+      [watchdog:=true] [sim_speed:=] [reversing:=true]
   pixi run carla-car host:=192.168.1.50                  a town, navigation and the sensors
   pixi run carla-car host:=127.0.0.1 osm:=maps/carla/carleton.osm   Carleton's roads
 
@@ -36,7 +36,7 @@ BACKEND = {'host': '127.0.0.1', 'port': '2000', 'town': '', 'osm': '', 'xodr': '
            'spawn': '', 'frame': 'auto', 'control': 'ackermann', 'vehicle': '',
            'sync': 'true', 'fixed_delta': '0.05', 'realtime': 'true', 'cameras': 'true',
            'radar': 'true', 'lidar': 'true'}
-FLAGS = ('nav', 'teleop', 'rviz', 'foxglove', 'watchdog', 'reversing')
+FLAGS = ('nav', 'teleop', 'watchdog', 'reversing')
 
 
 def include(context, package, launch_file, **args):
@@ -91,21 +91,6 @@ def launch_setup(context):
                                inputs=','.join(inputs), use_sim_time='true'))
     if flag['teleop']:
         actions.append(include(context, 'aav_teleop', 'teleop.launch.py', use_sim_time='true'))
-    if flag['foxglove']:
-        # This computer only, like the rest (tools/ros.sh --local): from a Mac, through an
-        # SSH tunnel (docs/foxglove.md). The front camera's preview, as on the car.
-        cameras = arg('cameras').lower() == 'true'
-        actions.append(include(context, 'aav_bringup', 'foxglove.launch.py',
-                               foxglove_address='127.0.0.1', foxglove_port='8765',
-                               use_sim_time='true', foxglove_control='true',
-                               foxglove_topics='wifi',
-                               foxglove_preview='front_left' if cameras else ''))
-    if flag['rviz']:
-        actions.append(Node(
-            package='rviz2', executable='rviz2', name='rviz2',
-            arguments=['-d', os.path.join(FindPackageShare('aav_bringup').perform(context),
-                                          'rviz', 'road.rviz')],
-            parameters=[{'use_sim_time': True}]))
     return actions
 
 
@@ -115,12 +100,6 @@ def generate_launch_description():
         DeclareLaunchArgument('nav', default_value='true'),
         DeclareLaunchArgument('teleop', default_value='false',
                               description='true if a joystick is plugged into this computer'),
-        DeclareLaunchArgument('rviz', default_value='false',
-                              description='RViz: needs a screen (the CARLA computer may '
-                                          'have none)'),
-        DeclareLaunchArgument('foxglove', default_value='false',
-                              description='foxglove_bridge on 127.0.0.1:8765, for Lichtblick '
-                                          'or Foxglove (foxglove.launch.py)'),
         DeclareLaunchArgument('watchdog', default_value='true',
                               description='the sensor watchdog (aav_safety)'),
         DeclareLaunchArgument('sim_speed', default_value='',

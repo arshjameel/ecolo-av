@@ -14,7 +14,7 @@ same tests on the car itself and see the difference", and "drive 10 feet and sto
 Each writes <out>/<time>-<move>-sim/log.csv in the actuator tests' columns (the ones it
 has), so tools/step_plots.py draws it beside them. Start a sim first, on this computer:
 
-    pixi run sim world:=empty rviz:=false nav:=false                    # terminal 1
+    pixi run sim world:=empty nav:=false                    # terminal 1
     pixi run tools/ros.sh --local python3 tools/sim_moves.py pedal      # terminal 2
 
 Stand-ins only: it refuses unless /system/source says SIM.

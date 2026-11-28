@@ -176,7 +176,7 @@ not yet). The papers the guide names; the ones we built on are in the tables abo
 | Khronos Vulkan loader (`libvulkan-loader`, conda-forge) | Apache-2.0 | runs | finds lavapipe for our cameras with no GPU (`tools/software_gl.sh`) |
 | **raylib** | zlib | runs | the HUD, the map window, the debug screen |
 | egui | MIT / Apache-2.0 | runs | the developer window's panels |
-| Foxglove; Lichtblick | MPL-2.0 | runs | the cockpit layouts |
+| Foxglove; Lichtblick | MPL-2.0 | ran until 28 Nov; the idea | the cockpit layouts; their plots and timeline gave the developer window's PLOTS and EVENTS |
 | Catppuccin | MIT | data | the screens' Mocha and Latte themes |
 | *Initial D* (S. Shigeno) | - | idea | the red-and-black look of the screens; no art copied |
 | Tesla's driving display | - | idea | the "squiggly line" on the HUD and the developer window (Ben, 7 Nov) |

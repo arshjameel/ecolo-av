@@ -6,7 +6,7 @@ itself went on 17 Nov, TODO 184: [Nav2, as it was](../../../docs/history/nav2-as
 This package is the launch file and the settings.
 
 ```
-goal (RViz, HUD, street_router, language_drive) -> navigator -> planner + mppi_lag
+goal (the screens, street_router, language_drive) -> navigator -> planner + mppi_lag
   -> velocity_smoother (ours) -> [stop zone] -> /drivers/nav/cmd_vel -> twist_mux -> ego
 ```
 

@@ -196,7 +196,7 @@ Two things seen on the way, not about the barriers:
 
 One command: the same drive past the same ghost, the follower three ways. It starts
 Ravensim's road world with navigation, opens our own navigation view from above (the
-mode in its title; RViz only with `--rviz`: [RViz and ours](hud.md#rviz-and-ours)), places the ghost 15 m
+mode in its title: [RViz and ours](hud.md#rviz-and-ours)), places the ghost 15 m
 past the bumper, sends a goal 40 m straight ahead, and prints one line of result.
 
 ```sh
@@ -214,7 +214,6 @@ pixi run barrier-watch --side-by-side --speed 3    # plain and barrier at once
 | `--gamma 0.02` | with `barrier`: another γ |
 | `--headless` | no windows; it stops when the drive ends |
 | `--dev-window` | the whole developer window, live, in place of the navigation view |
-| `--rviz` | also RViz (`rviz/barrier.rviz`): the stock viewer, the reference only |
 | `truth_pose:=true` | (any `sim.launch.py` switch) the simulator's truth as the pose: takes localization's wander out of the picture |
 | Ctrl-C | stops everything the command started, by process group |
 

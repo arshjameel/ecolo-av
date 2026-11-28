@@ -78,7 +78,7 @@ hardware e-stop and driver faults are the bench's: /vehicle/bench/hw_estop and
 
 A world renders the sensors (cameras, lidar, radar stand-in) where it says so
 (worlds.has_sensors). chase_camera:=true, the default, adds the camera behind and above
-the car, for Lichtblick's cockpit layout (tools/foxglove/cockpit.json), and its JPEG:
+the car, for the developer window's scene (pixi run ravensim), and its JPEG:
 
   sim_cameras ──> /vehicle/sim/chase_camera/image_raw (640 x 360, 10 Hz)
               ──chase_jpeg──> /vehicle/sim/chase_camera/compressed (JPEG)
@@ -213,14 +213,13 @@ def esp32_in_the_loop(context, car, sim_time):
 
 
 def chase_jpeg(sim_time):
-    """Return the chase camera's JPEG for Lichtblick (republish)."""
+    """Return the chase camera's JPEG for the developer window's scene (republish)."""
     raw = '/vehicle/sim/chase_camera/image_raw'
     jpeg = '/vehicle/sim/chase_camera'
     return [
         Node(package='image_transport', executable='republish', name='chase_jpeg',
              parameters=[sim_time, {'in_transport': 'raw', 'out_transport': 'compressed'}],
-             # Its compressed publisher's name isn't remapped with "out" (as
-             # foxglove.launch.py's preview): name both.
+             # Its compressed publisher's name isn't remapped with "out": name both.
              remappings=[('in', raw), ('out', jpeg), ('out/compressed', f'{jpeg}/compressed')]),
     ]
 
@@ -373,7 +372,7 @@ def launch_setup(context):
         # simulator's own).
         actions.append(cameras_process(share, world, chase, relay, looks))
     if chase:
-        # The cameras publish the chase picture: only its JPEG for Lichtblick here.
+        # The cameras publish the chase picture: only its JPEG for the developer window here.
         actions += chase_jpeg(sim_time)
     return actions
 
@@ -408,7 +407,7 @@ def generate_launch_description():
                                           'auto (pretty on a GPU, simple in software)'),
         DeclareLaunchArgument('chase_camera', default_value='true',
                               description='a camera behind and above the car, for '
-                                          "Lichtblick's cockpit layout, as "
+                                          "the developer window's scene, as "
                                           '/vehicle/sim/chase_camera/compressed '
                                           '(worlds that render sensors)'),
         DeclareLaunchArgument('radar', default_value='true',

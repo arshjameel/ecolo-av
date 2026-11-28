@@ -6,7 +6,7 @@ into 64 m chunks (`maps/campus/chunks/`), is **RavenTiles** ([Own costmap](own-c
 
 ```sh
 pixi run campus                                       # builds maps/campus/ (about 10 s)
-pixi run sim world:=campus screen_cubes:=true ndt:=true gui:=false rviz:=false
+pixi run sim world:=campus screen_cubes:=true ndt:=true gui:=false
 pixi run dev-window --live --ndt-map maps/ndt/campus.pcd   # in a second terminal
 ```
 

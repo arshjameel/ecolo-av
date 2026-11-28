@@ -42,7 +42,7 @@ odometry, /tf ────┤
 
 | Topic | Type | For |
 |---|---|---|
-| `/drivers/nav/costmap/local` | OccupancyGrid (0-100) | screens, RViz |
+| `/drivers/nav/costmap/local` | OccupancyGrid (0-100) | the screens |
 | `/drivers/nav/costmap/local_raw` | nav2_msgs/Costmap (0-255) | `mppi_lag` |
 | `/drivers/nav/costmap/global`, `global_raw` | the same, the whole map | our planner (`planner:=own`) |
 | `/drivers/nav/costmap/status` | DiagnosticStatus | update time, what it waits for |
@@ -363,7 +363,7 @@ one from `/map`) stays a challenger.
 | Reader | When |
 |---|---|
 | `aav_things_rs` (the background: walls aren't things) | `things:=true` |
-| the screens: RViz, the map window, the dev window, Foxglove's cockpit | when they run |
+| the screens: the map window, the dev window | when they run |
 | AMCL | `amcl:=true`, without its own map |
 | `sim_check.py` | its checks |
 
