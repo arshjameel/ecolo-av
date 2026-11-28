@@ -279,7 +279,12 @@ impl RosFeed {
 
 impl Feed for RosFeed {
     fn label(&self) -> &'static str {
-        "ROS"
+        // Beside the real car (--watch) it must be plain that nothing is sent.
+        if self.commands.is_some() {
+            "ROS"
+        } else {
+            "ROS, WATCH ONLY"
+        }
     }
 
     fn drain(&mut self, _now: Instant) -> Vec<Update> {

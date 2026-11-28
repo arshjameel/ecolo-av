@@ -1260,7 +1260,12 @@ fn map_panel(ui: &mut egui::Ui, state: &mut UiState, feed: &mut dyn feed::Feed) 
     let (mut follow_clicked, mut whole_clicked) = (false, false);
     // Wrapped: a narrow window (the navigation view) gets a second row, not a cut one.
     ui.horizontal_wrapped(|ui| {
-        title(ui, "THE MAP: click to pick a goal");
+        // Only a run that may send says so: --watch beside the real car never does.
+        let heading = match feed.may_command() {
+            Ok(()) => "THE MAP: click to pick a goal",
+            Err(_) => "THE MAP",
+        };
+        title(ui, heading);
         let mode = state.map.view.mode;
         follow_clicked = ui
             .selectable_label(mode == MapMode::FollowCar, "Follow car (F)")
