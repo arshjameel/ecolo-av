@@ -17,6 +17,21 @@ same ground ([design](designs/2026-11-05_one-window.md)). Its README is the refe
 over from RViz is in [RViz and ours](#rviz-and-ours). Since 25 Nov (wrap-up step 4) it is
 the **world view**, with the debug screen's pages: [what moved, and what is left](#the-debug-hud-into-the-world-view).
 
+**What Foxglove and RViz showed (Ben, 28 Nov: "Can we add in the extra features?"):** the
+developer window's corner has four more tabs, and its map a Radar layer. Listen only;
+pretend data fills them too.
+
+| Tab or layer | Shows | Was |
+|---|---|---|
+| PLOTS | speed (wheels, local EKF, command) and steering (command, measured), the last 20 s | Foxglove's plots |
+| EVENTS | each change of the watchdog lock, both muxes, the e-stop, behaviour, who drives; newest first, coloured | Foxglove's state timeline |
+| DIAGNOSTICS | every `/diagnostics` status: level, message, the watchdog's rate and longest gap | Foxglove's diagnostics panel |
+| CAR | the car's body and every sensor frame on `/tf_static`, from above and the side, against `vehicle.yaml` | `pixi run view` (RViz) |
+| Radar (map, key X) | the radar's points, and its clusters boxed | `radar_rviz:=true` (RViz) |
+
+`pixi run dev-window --page plots` (or `events`, `diagnostics`, `car`) starts on one.
+Pictures and the details: [the window's README](../ros/hud/aav_dev_window/README.md#plots-events-diagnostics-car-and-the-radar-28-nov).
+
 An easter egg hides in three of them: [the little robot](#the-little-robot-easter-egg).
 
 **Two screens for testing (Ben, 29 Oct evening):** "one screen just to test all the

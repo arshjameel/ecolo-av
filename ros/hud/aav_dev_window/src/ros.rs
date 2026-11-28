@@ -14,6 +14,12 @@
 //! barrier's keep-out circle (`/drivers/nav/track/barrier_watch/keep_out`, Marker,
 //! latched); the stop zone's box (`/safety/stop_zone/box`, PolygonStamped) and state
 //! (`/safety/stop_zone/state`, CollisionMonitorState) (`config/dev_window.yaml`).
+//! For the PLOTS, EVENTS, DIAGNOSTICS and CAR tabs and the map's Radar layer (28 Nov):
+//! `/control/cmd_vel` (TwistStamped), `/vehicle/steering` (ActuatorState),
+//! `/safety/sensor_watchdog/lock` (Bool), `/system/sensor_mux/state` (SourceCheck),
+//! `/drivers/nav/behaviour/state` (DiagnosticStatus), `/diagnostics` (DiagnosticArray),
+//! `/sensors/radar/points` and `/perception/radar/clusters` (PointCloud2, radar_link),
+//! `/tf_static` (TFMessage, latched).
 //! Publishes, only with `--developer`: `/goal_pose`, `/safety/estop` (only ever true).
 //! Calls, only with `--developer` and every sensor SIM: `/navigate_to_pose/_action/cancel_goal`
 //! (action_msgs/CancelGoal, every goal: CANCEL THE GOAL) and `/track/set_parameters`
@@ -62,13 +68,14 @@ use nav_core::{
 };
 use rclrs::*;
 use ros_env::aav_interfaces::msg::{
-    DataSource, RoadAhead as RoadAheadMsg, Things, VehicleStatus as VehicleStatusMsg, WheelSpeeds,
+    ActuatorState, DataSource, RoadAhead as RoadAheadMsg, SourceCheck, Things,
+    VehicleStatus as VehicleStatusMsg, WheelSpeeds,
 };
 use ros_env::action_msgs::srv::{CancelGoal, CancelGoal_Request, CancelGoal_Response};
 use ros_env::builtin_interfaces::msg::Time;
-use ros_env::diagnostic_msgs::msg::DiagnosticStatus;
+use ros_env::diagnostic_msgs::msg::{DiagnosticArray, DiagnosticStatus};
 use ros_env::geometry_msgs::msg::{
-    PolygonStamped, Pose as PoseMsg, PoseStamped, PoseWithCovarianceStamped,
+    PolygonStamped, Pose as PoseMsg, PoseStamped, PoseWithCovarianceStamped, TwistStamped,
 };
 use ros_env::nav2_msgs::msg::CollisionMonitorState;
 use ros_env::nav2_msgs::msg::ParticleCloud;
@@ -82,7 +89,15 @@ use ros_env::tf2_msgs::msg::TFMessage;
 use ros_env::visualization_msgs::msg::Marker;
 use serde::Deserialize;
 
-use crate::feed::{Feed, Level, RoadAhead, Update};
+use crate::{
+    car_frames::StaticTransform,
+    diagnostics::{DiagLevel, Status},
+    events::{self, Channel},
+    feed::{Feed, Level, RoadAhead, Update},
+    plots::Signal,
+    radar,
+};
+use cloud_view::{CloudError, Datatype};
 
 const NODE_NAME: &str = "dev_window";
 /// The frame the cubes are made in.
@@ -144,11 +159,24 @@ struct Topics {
     health: String,
     voxels_status: String,
     track_status: String,
+    // What Foxglove's layouts and `pixi run view` showed (28 Nov).
+    cmd_vel: String,
+    steering: String,
+    watchdog_lock: String,
+    sensor_mux: String,
+    behaviour: String,
+    diagnostics: String,
+    radar_points: String,
+    radar_clusters: String,
+    tf_static: String,
 }
 
 /// The most a fast sensor's row is sent a second: a row needs only its freshness and its
 /// newest words, and the IMU's 200 Hz would crowd the window's queue.
 const ROW_GAP: Duration = Duration::from_millis(100);
+
+/// The most a plotted topic is sent a second: 20 points a second draws a smooth line.
+const PLOT_GAP: Duration = Duration::from_millis(50);
 
 /// Lets one message through each `gap`: the rest are dropped.
 struct Throttle {
@@ -210,6 +238,38 @@ fn marker_outline(m: &Marker) -> Option<marker::Outline> {
         points: &points,
         rgb: [m.color.r, m.color.g, m.color.b],
     })
+}
+
+/// A radar point: x and y in its cloud's frame, and its cluster number if the cloud has them.
+type RadarPoint = ([f64; 2], Option<u32>);
+
+/// A radar cloud's x and y (its own frame), with each point's `cluster` number if it has
+/// one (`aav_radar_clusters`' cloud does).
+fn radar_xy(m: &PointCloud2) -> Result<Vec<RadarPoint>, CloudError> {
+    let cloud = view(m);
+    let x = cloud.column("x", &Datatype::FLOATS)?;
+    let y = cloud.column("y", &Datatype::FLOATS)?;
+    let cluster = cloud.optional_column("cluster", &Datatype::ALL)?;
+    Ok(cloud
+        .points()?
+        .map(|p| {
+            let id = cluster.as_ref().map(|c| c.read(p) as u32);
+            ([x.read(p), y.read(p)], id)
+        })
+        .collect())
+}
+
+/// A DiagnosticStatus as the DIAGNOSTICS tab keeps it.
+fn status(m: &DiagnosticStatus) -> Status {
+    Status {
+        name: m.name.clone(),
+        hardware_id: m.hardware_id.clone(),
+        level: DiagLevel::from_ros(m.level),
+        message: m.message.clone(),
+        values: values(m)
+            .map(|(k, v)| (k.to_owned(), v.to_owned()))
+            .collect(),
+    }
 }
 
 /// A Path's points, as they are (base_link for the squiggly line's two).
@@ -601,7 +661,14 @@ fn spin(
 
     let _local = node.create_subscription(topics.local_odom.as_str().sensor_data_qos(), {
         let (tx, poses, waiting) = (tx.clone(), Arc::clone(&poses), Arc::clone(&waiting));
+        let plot = Throttle::new(PLOT_GAP);
         move |m: Odometry| {
+            if plot.due() {
+                send(
+                    &tx,
+                    Update::Sample(Signal::EkfSpeed, m.twist.twist.linear.x),
+                );
+            }
             let p = pose(&m.pose.pose);
             let mut buffer = poses.lock().unwrap_or_else(PoisonError::into_inner);
             buffer.push(stamp(&m.header.stamp), p);
@@ -904,10 +971,13 @@ fn spin(
         }
     })?;
     let _wheel_odom = node.create_subscription(topics.wheel_odom.as_str().sensor_data_qos(), {
-        let (tx, throttle) = (tx.clone(), Throttle::new(ROW_GAP));
+        let (tx, throttle, plot) = (tx.clone(), Throttle::new(ROW_GAP), Throttle::new(PLOT_GAP));
         move |m: Odometry| {
+            let v = m.twist.twist.linear.x;
+            if plot.due() {
+                send(&tx, Update::Sample(Signal::WheelSpeed, v));
+            }
             if throttle.due() {
-                let v = m.twist.twist.linear.x;
                 send(&tx, heard(Source::WheelOdom, words::speed(v)));
             }
         }
@@ -960,6 +1030,126 @@ fn spin(
                 send(&tx, Update::Debug(DebugUpdate::Track(status)));
             }
         })?;
+
+    // What Foxglove's layouts and `pixi run view` showed (28 Nov). Listened to only.
+    let _cmd_vel = node.create_subscription(topics.cmd_vel.as_str().sensor_data_qos(), {
+        let (tx, plot) = (tx.clone(), Throttle::new(PLOT_GAP));
+        move |m: TwistStamped| {
+            if plot.due() {
+                send(&tx, Update::Sample(Signal::CommandSpeed, m.twist.linear.x));
+            }
+        }
+    })?;
+    let _steering = node.create_subscription(topics.steering.as_str().sensor_data_qos(), {
+        let (tx, plot) = (tx.clone(), Throttle::new(PLOT_GAP));
+        move |m: ActuatorState| {
+            if plot.due() {
+                let command = f64::from(m.command);
+                send(&tx, Update::Sample(Signal::SteeringCommand, command));
+                let measured = f64::from(m.measured);
+                send(&tx, Update::Sample(Signal::SteeringMeasured, measured));
+            }
+        }
+    })?;
+    let _watchdog_lock =
+        node.create_subscription(topics.watchdog_lock.as_str().sensor_data_qos(), {
+            let tx = tx.clone();
+            move |m: Bool| {
+                let (level, words) = events::lock_words(m.data);
+                let words = words.to_owned();
+                send(&tx, Update::State(Channel::WatchdogLock, level, words));
+            }
+        })?;
+    let _sensor_mux = node.create_subscription(topics.sensor_mux.as_str().sensor_data_qos(), {
+        let tx = tx.clone();
+        move |m: SourceCheck| {
+            let (level, words) = events::sensor_mux_words(m.ok, &m.problems, &m.doubts);
+            send(&tx, Update::State(Channel::SensorMux, level, words));
+        }
+    })?;
+    let _behaviour = node.create_subscription(topics.behaviour.as_str().sensor_data_qos(), {
+        let tx = tx.clone();
+        move |m: DiagnosticStatus| {
+            let value = |key: &str| values(&m).find(|(k, _)| *k == key).map(|(_, v)| v);
+            let words = events::behaviour_words(value("state"), value("reason"), &m.message);
+            let level = events::diagnostic_level(m.level);
+            send(&tx, Update::State(Channel::Behaviour, level, words));
+        }
+    })?;
+    let _diagnostics = node.create_subscription(topics.diagnostics.as_str().qos(log_qos), {
+        let tx = tx.clone();
+        move |m: DiagnosticArray| {
+            let statuses = m.status.iter().map(status).collect();
+            send(&tx, Update::Diagnostics(statuses));
+        }
+    })?;
+    let radar_mount = match radar::mount() {
+        Ok(mount) => mount,
+        Err(e) => {
+            let why = format!("the radar's mount (vehicle.yaml): {e}; drawn at base_link");
+            send(&tx, Update::Log(Level::Warn, why));
+            radar::Mount::BASE
+        }
+    };
+    let _radar_points =
+        node.create_subscription(topics.radar_points.as_str().sensor_data_qos(), {
+            let tx = tx.clone();
+            move |m: PointCloud2| match radar_xy(&m) {
+                Ok(read) => {
+                    let mount = radar_mount.for_frame(&m.header.frame_id);
+                    let xy: Vec<_> = read.into_iter().map(|(p, _)| p).collect();
+                    send(&tx, Update::RadarPoints(radar::points(mount, &xy)));
+                }
+                Err(e) => send(&tx, Update::Log(Level::Warn, format!("the radar: {e}"))),
+            }
+        })?;
+    let _radar_clusters =
+        node.create_subscription(topics.radar_clusters.as_str().sensor_data_qos(), {
+            let tx = tx.clone();
+            move |m: PointCloud2| match radar_xy(&m) {
+                Ok(read) => {
+                    let mount = radar_mount.for_frame(&m.header.frame_id);
+                    let with_id: Vec<_> = read
+                        .into_iter()
+                        .map(|(p, id)| (p, id.unwrap_or(0)))
+                        .collect();
+                    send(&tx, Update::RadarClusters(radar::clusters(mount, &with_id)));
+                }
+                Err(e) => send(
+                    &tx,
+                    Update::Log(Level::Warn, format!("the radar clusters: {e}")),
+                ),
+            }
+        })?;
+    // Latched, one message from each sender (robot_state_publisher, static publishers).
+    let static_qos = QoSProfile::topics_default()
+        .reliable()
+        .transient_local()
+        .keep_last(100);
+    let _tf_static = node.create_subscription(topics.tf_static.as_str().qos(static_qos), {
+        let tx = tx.clone();
+        move |m: TFMessage| {
+            let transforms: Vec<StaticTransform> = m
+                .transforms
+                .iter()
+                .map(|t| {
+                    let (at, q) = (&t.transform.translation, &t.transform.rotation);
+                    (
+                        t.header.frame_id.clone(),
+                        t.child_frame_id.clone(),
+                        [at.x, at.y, at.z],
+                        Quaternion {
+                            x: q.x,
+                            y: q.y,
+                            z: q.z,
+                            w: q.w,
+                        },
+                    )
+                })
+                .collect();
+            send(&tx, Update::StaticFrames(transforms));
+        }
+    })?;
 
     let commands = if developer {
         let estop_qos = QoSProfile::topics_default().reliable().keep_last(10);
