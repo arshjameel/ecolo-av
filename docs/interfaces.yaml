@@ -112,7 +112,7 @@ topics:
   /safety/sensor_watchdog/lock:
     type: std_msgs/msg/Bool
     pub: [sensor_watchdog]
-    sub: [twist_mux, point_driver, behaviour, car_test]
+    sub: [twist_mux, point_driver, behaviour, car_test, dev_window]
     live: [sim]
     note: true while a sensor navigation or the AI slot needs is stale, NaN, frozen, jumped, or (the wheels) disagrees with the IMU, or the steering is STUCK off its command, or the car runs over ego's speed (OVERSPEED - 0.2 m/s over for 2 s while not slowing, sim only so far, TODO 207); false otherwise (aav_safety sensor_watchdog, 10 Hz) - a heartbeat. A twist_mux lock at priority 30, as the stop sign - it holds navigation and the AI slot, never a person or a test. Fail-safe - the lock's 1 s timeout holds them too when the watchdog dies or hangs (aav_command_mux mux.launch.py sensor_lock, true wherever a watchdog runs - Ravensim with watchdog:=true, the bench, and the car next to the mux; false on the turtle). With watchdog_impl:=rust (watchdog.launch.py, sim.launch.py) aav_watchdog_rs publishes it instead, with the same node name, QoS and answers (the default since Ben, 16 Nov - "watchdog in rust sure"; the Python removed 20 Nov).
   /safety/legacy_uart_bridge/lock:
@@ -246,7 +246,7 @@ topics:
   /control/cmd_vel:
     type: geometry_msgs/msg/TwistStamped
     pub: [twist_mux]
-    sub: [ego, actuator_test, point_driver, hw_panel, ekf_local, ekf_global, map, web]
+    sub: [ego, actuator_test, point_driver, hw_panel, ekf_local, ekf_global, map, web, dev_window]
     live: [turtle, sim, car, bench]
     note: The one command ego obeys. v (m/s) and w (rad/s) in base_link.
   /control/command_mux/state:
@@ -375,7 +375,7 @@ topics:
   /system/sensor_mux/state:
     type: aav_interfaces/msg/SourceCheck
     pub: [sensor_mux]
-    sub: [output_mux]
+    sub: [output_mux, dev_window]
     live: [turtle, sim, car, replay, bench]
     note: The sensor mux's verdict, 2 Hz (aav_io_mux sensor_mux, source:=real, sim, bench or replay) - ok when each sensor topic it watches (provenance.SENSORS - the IMU, GPS, cameras, radar, lidar, wheels, odometry, battery) has at most one publisher, that publisher's source as /system/source says (an unannounced one counts as REAL - the car's stock drivers can't announce), and every announcement equals source. An announcement of another source is a problem at once; a graph finding (two publishers, an unannounced one in a simulator) is a doubt until it has lasted 5 s (provenance.Hold), as a node can be seen before its announcement or its name arrive. Silent for its first 2 s, while discovery settles. It relays no data - it checks where the data comes from - so the heavy topics (pictures, point clouds) cost nothing extra.
 
@@ -397,7 +397,7 @@ topics:
   /vehicle/steering:
     type: aav_interfaces/msg/ActuatorState
     pub: [spine_bridge, sim_adapter, turtlesim_adapter, carla_adapter, legacy_uart_bridge]
-    sub: [actuator_test, hw_panel, sensor_watchdog, web]
+    sub: [actuator_test, hw_panel, sensor_watchdog, web, dev_window]
     live: [turtle, sim, bench]
     note: The steering, the virtual centre wheel (rad, + left) - command (from /ego/actuator_cmd) and measured. In Ravensim, measured is the actuator model's angle (its speed, lag, offset and deadband). For plots and the actuator tests; /vehicle/status keeps it too. legacy_uart_bridge (uplink true, 50 Hz) - command ego's steering_angle while fresh (else NaN), measured the steering Jrk's scaled feedback in rad (NaN when the Jrk has no feedback set up).
   /vehicle/steering_actuator/raw:
@@ -514,7 +514,7 @@ topics:
     type: sensor_msgs/msg/PointCloud2
     drop_in: {min_hz: 9, frame: radar_link}
     pub: [radar, mock_radar, sim_radar, carla_adapter]
-    sub: [radar_clusters, costmap, stop_zone, sensor_watchdog, actuator_test, hw_panel, web]
+    sub: [radar_clusters, costmap, stop_zone, sensor_watchdog, actuator_test, hw_panel, web, dev_window]
     live: [bench, road]
     note: The TI radar's points, in radar_link, 10 Hz, an empty cloud when it sees nothing. Best effort - subscribe best effort, or nothing matches. Clustered by radar_clusters (aav_radar_clusters, Rust); read by the local costmap's obstacle layer and the stop zone where it runs (navigation.launch.py radar:=true). In Ravensim's road world, sim_radar makes them from a lidar shaped like the radar - the rays that hit something, with the TI driver's fields.
   /vehicle/battery:
@@ -618,7 +618,7 @@ topics:
   /perception/radar/clusters:
     type: sensor_msgs/msg/PointCloud2
     pub: [radar_clusters]
-    sub: [things]
+    sub: [things, dev_window]
     live: [bench, road]
     note: The radar points DBSCAN grouped into objects (radar_clusters, aav_radar_clusters, Rust), coloured by cluster, with each point's cluster number in a cluster field; noise left out. The radar cloud's frame and time.
   /perception/radar/cluster_boxes:
@@ -1013,7 +1013,7 @@ topics:
   /drivers/nav/behaviour/state:
     type: diagnostic_msgs/msg/DiagnosticStatus
     pub: [behaviour]
-    sub: []
+    sub: [dev_window]
     note: Only with behaviour:=true, 5 Hz - for the screens. name behaviour; message STATE and why; level OK, or WARN with a warning or in ASK. values state (DRIVE, APPROACH, STOPPED, WAIT, GO, ASK), reason (sign, obstacle, fence, goal, moving - anything moving within 10 m or onto the road ahead within 3 s holds the car, with things - a lock's name, the e-stop), cap_mps (what /drivers/nav/speed_limit carries), left_m (to the binding stop's final stop, inf for none), warnings (sign passed, no lock; sign lost; odometry stale). aav_behaviour_rs publishes it by default (behaviour_impl:=rust, since 16 Nov; the Python removed 20 Nov), with the same node name, QoS and answers.
 
   /drivers/nav/track/barrier_watch/keep_out:
@@ -1092,7 +1092,7 @@ topics:
   /tf_static:
     type: tf2_msgs/msg/TFMessage
     pub: [robot_state_publisher, map_to_odom_no_gps]
-    sub: [debug_hud]
+    sub: [debug_hud, dev_window]
     live: [turtle, sim, car, replay, bench]
     note: base_link -> chassis and every sensor frame, from vehicle.yaml through the URDF. With gps:=false, map_to_odom_no_gps adds a fixed map -> odom.
   /robot_description:
@@ -1109,7 +1109,7 @@ topics:
   /diagnostics:
     type: diagnostic_msgs/msg/DiagnosticArray
     pub: [twist_mux, ekf_local, ekf_global, sensor_watchdog, camera_stream_front_left, camera_stream_front_right, localization_health]
-    sub: [language_drive, car_test]
+    sub: [language_drive, car_test, dev_window]
     note: car_test listens only with --sim --attach, for twist_mux's e-stop lock, before its first step. ROS's diagnostics. sensor_watchdog reports each input it watches once a second (OK, WARN, ERROR when it stops the car); for the wheels, also the gaps to the IMU (speed_gap, turn_gap, worst_speed_gap, worst_turn_gap), to tune the cross check on the car. twist_mux reports each lock once a second ("lock locks.estop" locked or free) - the only place a node started after an e-stop can learn it, since /safety/estop is sent a few times and its senders go away. language_drive refuses to move while it says locked, or while it is silent. camera_stream_<camera> reports its stream once a second (status name camera_stream - front_left; ERROR with no pictures, WARN under half the frame rate) - decoder (the one auto picked - gst-mac on a Mac), fps_in, fps_out, dropped, decoder_starts, work_ms, detect_ms, delay_s, and with time_code the measured delays (arrival_* and detection_*_ms - median, p95, max). localization_health reports each of its checks once a second (status name localization_health - gyro_bias, ...; OK, WARN or STALE, never stopping anything), with their numbers (bias_dps, sigma_m, tilt_deg...). pixi run check ignores the topic.
 
 services:

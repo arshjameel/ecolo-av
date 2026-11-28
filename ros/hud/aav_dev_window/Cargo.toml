@@ -39,6 +39,10 @@ ros = ["dep:rclrs", "dep:ros-env"]
 # No audio: "3d" and egui's render support are all this window draws with.
 bevy = { version = "0.20", default-features = false, features = ["3d"] }
 bevy_egui = "0.43"
+# The PLOTS tab's line plots: egui_plot 0.37 is egui 0.36's, as bevy_egui 0.43 uses.
+egui_plot = "0.37"
+# The radar's clouds read by field name (the cluster number too).
+cloud-view = { path = "../../bringup/aav_description/cloud-view" }
 # The logic the raylib screens use too, with no engine in it.
 debug-core = { path = "../aav_hud/crates/debug-core" }  # the cubes' bands, the camera
 hud-core = { path = "../aav_hud/crates/hud-core" }      # a picture message into RGBA

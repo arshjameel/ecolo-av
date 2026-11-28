@@ -27,6 +27,11 @@ use map_core::{
 use nav_core::{body::Body, marker::Outline, zone::ZoneAction};
 use serde::Deserialize;
 
+use crate::{
+    car_frames::StaticTransform, diagnostics::Status, events::Channel, plots::Signal,
+    radar::Cluster,
+};
+
 /// A topic older than this counts as silent, as the HUD's own limit.
 pub const STALE_AFTER: Duration = Duration::from_secs(2);
 
@@ -102,6 +107,18 @@ pub enum Update {
     /// sensor's row, the other localizers, map -> odom, AMCL's particles, the health
     /// checks, the voxels node's and the tracker's status (`debug_core::state`).
     Debug(debug_core::state::Update),
+    /// One sample for the PLOTS tab: a speed (m/s) or a steering angle (rad).
+    Sample(Signal, f64),
+    /// A state for the EVENTS tab, heard: a line only when its words change.
+    State(Channel, Level, String),
+    /// One `/diagnostics` message's statuses, for the DIAGNOSTICS tab.
+    Diagnostics(Vec<Status>),
+    /// The radar's points, in base_link (`/sensors/radar/points`).
+    RadarPoints(Vec<(f64, f64)>),
+    /// The radar's clusters, in base_link (`/perception/radar/clusters`).
+    RadarClusters(Vec<Cluster>),
+    /// One `/tf_static` message's transforms, for the CAR tab.
+    StaticFrames(Vec<StaticTransform>),
 }
 
 /// The road ahead (`/world/road_ahead`, the whole-car design), on the map: where the car

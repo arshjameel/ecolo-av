@@ -176,6 +176,8 @@ not yet). The papers the guide names; the ones we built on are in the tables abo
 | Khronos Vulkan loader (`libvulkan-loader`, conda-forge) | Apache-2.0 | runs | finds lavapipe for our cameras with no GPU (`tools/software_gl.sh`) |
 | **raylib** | zlib | runs | the HUD, the map window, the debug screen |
 | egui | MIT / Apache-2.0 | runs | the developer window's panels |
+| egui_plot | MIT / Apache-2.0 | runs | the developer window's PLOTS tab: speed and steering, the last 20 s |
+| Foxglove's and RViz's panels (plot, state transitions, diagnostics, the radar cloud, the robot model's frames) | MPL-2.0 (Foxglove), BSD-3-Clause (RViz) | idea | the developer window's PLOTS, EVENTS, DIAGNOSTICS and CAR tabs and its Radar layer (28 Nov): what those panels showed, drawn our own way; none of their code |
 | Foxglove; Lichtblick | MPL-2.0 | ran until 28 Nov; the idea | the cockpit layouts; their plots and timeline gave the developer window's PLOTS and EVENTS |
 | Catppuccin | MIT | data | the screens' Mocha and Latte themes |
 | *Initial D* (S. Shigeno) | - | idea | the red-and-black look of the screens; no art copied |

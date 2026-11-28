@@ -3,7 +3,7 @@
 //!
 //! ```text
 //! dev_window [--live] [--developer] [--ndt-map FILE] [--click-goal X,Y] [--cubes N] [--all-layers]
-//!            [--map-whole] [--page sensors|where|sees|plan] [--seconds S] [--screenshot FILE]
+//!            [--map-whole] [--page sensors|where|sees|plan|plots|events|diagnostics|car] [--seconds S] [--screenshot FILE]
 //! ```
 //!
 //! Without `--live`: pretend data, with no ROS. `--live` (the `ros` feature) is the node
@@ -16,13 +16,18 @@
 //! through `--seconds`. `--click-goal X,Y` is what a click and the two presses do, after
 //! `CLICK_AFTER` seconds, through the same gates: macOS blocks scripted clicks.
 
+mod car_frames;
 mod chunks;
+mod diagnostics;
+mod events;
 mod feed;
 mod lanes;
 mod map_nav;
 mod pages;
 mod panels;
+mod plots;
 mod pretend;
+mod radar;
 #[cfg(feature = "ros")]
 mod ros;
 
@@ -49,7 +54,7 @@ use crate::feed::{Feed, Update};
 const USAGE: &str = "usage: dev_window [--live] [--developer] [--ndt-map FILE] \
                      [--click-goal X,Y] [--cubes N] \
                      [--all-layers] [--map-whole] [--map-only] [--map-span M] [--title WORDS] [--position X,Y] \
-                     [--page sensors|where|sees|plan] [--seconds S] [--screenshot FILE] [--screenshot-every S]";
+                     [--page sensors|where|sees|plan|plots|events|diagnostics|car] [--seconds S] [--screenshot FILE] [--screenshot-every S]";
 /// One NDT map cube's edge on screen, metres: at 1 m a kerb looked as big as a building.
 const NDT_CELL: f64 = 0.5;
 /// The most outlines drawn in red. Drawing lines costs more than drawing cubes.
@@ -96,8 +101,9 @@ struct Options {
     map_span: Option<f64>,
     /// Where the window opens on the screen, in pixels from its top left.
     position: Option<[i32; 2]>,
-    /// The corner's page at the start: sensors, where, sees or plan (wrap-up step 4).
-    page: Option<pages::Page>,
+    /// The corner's tab at the start: a page (sensors, where, sees, plan; wrap-up step 4),
+    /// or plots, events, diagnostics, car (28 Nov).
+    page: Option<panels::Tab>,
 }
 
 impl Options {
@@ -178,10 +184,9 @@ impl Options {
                 }
                 "--page" => {
                     let word = value()?;
-                    options.page = Some(
-                        pages::Page::from_word(&word)
-                            .ok_or(format!("--page {word}: sensors, where, sees or plan"))?,
-                    );
+                    options.page = Some(panels::Tab::from_word(&word).ok_or(format!(
+                        "--page {word}: sensors, where, sees, plan, plots, events, diagnostics or car"
+                    ))?);
                 }
                 other => return Err(format!("unknown option {other}")),
             }
@@ -305,9 +310,10 @@ fn main() -> AppExit {
     ui_state.layers.nav2_cubes = options.all_layers;
     ui_state.layers.ground |= options.all_layers;
     ui_state.layers.particles |= options.all_layers;
-    if let Some(page) = options.page {
-        ui_state.tab = panels::Tab::Page(page);
+    if let Some(tab) = options.page {
+        ui_state.tab = tab;
     }
+
     if options.map_whole {
         ui_state.map.show_whole();
     }
@@ -323,6 +329,12 @@ fn main() -> AppExit {
     match feed::body() {
         Ok(body) => ui_state.world.body = Some(body),
         Err(why) => ui_state.world.note(format!("the car's body: {why}")),
+    }
+    match car_frames::vehicle_mounts() {
+        Ok(mounts) => ui_state.world.file_mounts = mounts,
+        Err(why) => ui_state
+            .world
+            .note(format!("vehicle.yaml's sensors: {why}")),
     }
     let title = options.title.clone().unwrap_or_else(|| {
         if options.map_only {
