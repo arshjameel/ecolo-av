@@ -378,3 +378,7 @@ From tonight's audits and the Mac work. They're small, but someone has to say ye
 | **The speed loop stays on the Pi**; the ESP32 stays open loop | the wheel sensors' CAN goes to the Orin, not the ESP32 |
 | **The ladder's rungs on the ground run the car as wired** (`esp32:=true`: the Motor Pi bridge's `pi` loop, the ESP32 stand-in), not the plain simulator's spine stand-in; the spine's `default` gains are unchanged (TODO 308) | Ben: "find the real cause ... and fix it properly". Rung 3's hold failed on a loop no car runs; the car's own loop holds within 0.012 m/s. The pass mark is unchanged |
 | **Throttle in percent** (0-100 % of the range that moves the car; 475, 525, 700 only in the board's calibration): built on branch `effort`, for Arsh to review | Ben: "the controllers should say 0 to 100 percent ro something not these weird nubmers" |
+| **Rung 7's stop for people stays on by default** (`people:=true`, the car too) | Ben, 29 Nov: "Keep it on"; it only adds stops |
+| **The car tries the Motor Pi's `pi` speed loop on the next car day**: rung 1 on stands, then rungs 2-3 on the ground; `legacy.yaml`'s default changes only if they pass | Ben, 29 Nov; rung 3 proved `pi` in the simulator (hold 0.011 m/s) |
+| **The website's look: tentative** until Ben has seen it; a team member asks University Communications about the official raven | Ben, 29 Nov: "Looks good, ask", noting "i havent' seen it yet" |
+
