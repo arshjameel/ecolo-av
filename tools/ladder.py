@@ -402,9 +402,17 @@ def run_waiting(command, wait=STOP_WAIT):
         raise Stopped() from None
 
 
+# Rung 1 ends by pressing the e-stop, as on the car. In the simulator only, the session
+# releases it before the next rung, as the person at the car would (pixi run clear estop).
+CLEAR_ESTOP = 'tools/clear.sh estop --sim >/dev/null 2>&1'
+
+
 def all_in_sim(rungs, run=None, load=load_progress, run_one=run_rung_in_sim):
     """
     Run every built rung in the simulator, bottom first; return the session's lines.
+
+    After each rung that ran, the simulator's e-stop is released (CLEAR_ESTOP), so a rung
+    that ends on the e-stop doesn't refuse the next one.
 
     Each line: number, id, title, state (pass, fail, not built yet, shut, stopped, not
     run), why, seconds, report (the run's folder), report_file (its page).
@@ -432,6 +440,7 @@ def all_in_sim(rungs, run=None, load=load_progress, run_one=run_rung_in_sim):
                 code, entry, page = run_one(rung, run)
                 line.update(state=entry['result'], report=entry.get('report', ''),
                             report_file=page, why=f'exit {code}' if code else '')
+                run(CLEAR_ESTOP)
             except Stopped:
                 stopped = True
                 line.update(state='stopped', why='Ctrl-C: not recorded')

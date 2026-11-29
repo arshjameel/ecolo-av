@@ -285,6 +285,8 @@ def test_a_run_is_recorded_under_its_own_folder_not_one_started_over_it(tmp_path
 def fake_stands_run(folder, code=0):
     """Return a stand-in for rung 1's command: it writes a run's folder, as car-test does."""
     def run(command):
+        if command == ladder.CLEAR_ESTOP:
+            return 0
         folder.mkdir()
         (folder / 'report.yaml').write_text(yaml.safe_dump({
             'started': '2099-01-01 00:00:00', 'where': 'a test',
@@ -306,6 +308,8 @@ def test_all_runs_every_built_rung_and_writes_one_report(progress, tmp_path, mon
         asked.append(command)
         if command == rungs[0]['sim']:
             return fake_stands_run(folder)(command)
+        if command == ladder.CLEAR_ESTOP:
+            return 0
         return 5                # rung 2's run fails: it leaves no folder
 
     monkeypatch.setattr(ladder, 'run_waiting', run)
@@ -315,7 +319,8 @@ def test_all_runs_every_built_rung_and_writes_one_report(progress, tmp_path, mon
     monkeypatch.setattr(ladder_report, 'single_tests', lambda kind: [('estop', '5h', '')])
     assert ladder.main(['all', '--sim']) == 1
     # Bottom first: rung 1 passes, rung 2 runs and fails, so 3 and 4 above it are shut.
-    assert asked == [rungs[0]['sim'], rungs[1]['sim']]
+    clear = ladder.CLEAR_ESTOP
+    assert asked == [rungs[0]['sim'], clear, rungs[1]['sim'], clear]
     kept = ladder.load_progress()
     assert [(r['rung'], r['place'], r['result']) for r in kept] == [
         ('stands', 'sim', 'pass'), ('speed', 'sim', 'fail')]
@@ -373,6 +378,25 @@ def test_all_skips_a_rung_shut_by_a_failed_one_below(progress, tmp_path):
     lines = ladder.all_in_sim(two, run=fake_stands_run(folder, code=1))
     assert [x['state'] for x in lines] == ['fail', 'shut']
     assert 'has not passed' in lines[1]['why']
+
+
+def test_all_releases_the_sim_estop_after_each_rung(progress):
+    """Rung 1 ends on the e-stop: the session clears it (sim only) before the next rung."""
+    rungs = ladder.load_rungs()
+    two = [dict(rungs[0]), dict(rungs[0], id='stands2', number='1b', needs=[])]
+    commands = []
+
+    def ran(rung, run):
+        commands.append(rung['id'])
+        return 0, {'result': 'pass'}, ''
+
+    def run(command):
+        commands.append(command)
+        return 0
+
+    ladder.all_in_sim(two, run=run, run_one=ran)
+    assert commands == ['stands', ladder.CLEAR_ESTOP, 'stands2', ladder.CLEAR_ESTOP]
+    assert '--sim' in ladder.CLEAR_ESTOP
 
 
 def test_run_waiting_waits_for_the_command_after_ctrl_c(monkeypatch):
