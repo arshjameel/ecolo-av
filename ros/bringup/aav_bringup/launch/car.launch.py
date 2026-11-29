@@ -125,6 +125,9 @@ Parts and what they start:
                   the dash Pi (machines/dash.yaml). They only listen. At boot the dash
                   starts them by aav-hud.service and aav-map.service (tools/screens),
                   which pick each one's monitor: never both ways at once
+  web             the Orin's web page (aav_hud's aav_web, read only), on port 8780 of every
+                  address (web_bind:=), for laptops on the car's network: http://<the Orin>:8780.
+                  Built on the Orin without the screens (car_install.sh: AAV_WEB_ONLY)
   camera_stream   the front cameras' H.264 streams from the camera Pi's MediaMTX (RTSP,
                   port 8554): one camera_stream_<camera> node each (aav_camera_stream),
                   which decodes, undistorts and runs its own detector ->
@@ -191,7 +194,7 @@ PARTS = ('description', 'mux', 'ego', 'teleop', 'scripted', 'drive_to_point', 'i
          'radar', 'lidar', 'battery', 'camera', 'camera_stream', 'detector', 'stop_signs',
          'radar_clusters',
          'camera_obstacles', 'lane', 'localization', 'navigation', 'spine', 'legacy_uart',
-         'legacy_encoder', 'ndt', 'hud', 'map')
+         'legacy_encoder', 'ndt', 'hud', 'map', 'web')
 # What a machine file holds: the parts, the detector's settings and the camera streams'.
 SECTIONS = ('parts', 'detector', 'camera_stream', 'geofence')
 # Each model format: what runs it, besides PyTorch and Ultralytics, and how to make it.
@@ -641,6 +644,14 @@ def launch_setup(context):
             else:
                 actions += skipped(screen, 'aav_hud is not built here '
                                            '(car_install.sh --screens builds it)')
+    if on('web'):
+        if installed('aav_hud'):
+            actions.append(include('aav_hud', 'web.launch.py', bind=arg('web_bind'),
+                                   port='8780', profile='car', esp32='',
+                                   use_sim_time='false'))
+        else:
+            actions += skipped('web', 'aav_hud is not built here '
+                                      '(car_install.sh builds its web page)')
     if on('camera'):
         if installed('usb_cam'):
             actions.append(include('aav_sensors', 'cameras.launch.py',
@@ -922,6 +933,9 @@ def generate_launch_description():
                                           'geofence opens its lock (no fence), and says so '
                                           'loudly. Needed with gps:=false'),
         # The safety drivers rely on the HUD (PLAN T9.8): no heartbeat, no navigation.
+        DeclareLaunchArgument('web_bind', default_value='0.0.0.0',
+                              description="the web part's address: 0.0.0.0, every laptop on "
+                                          'the car network; 127.0.0.1, this computer only'),
         DeclareLaunchArgument('watch_hud', default_value='true',
                               description='true: the sensor watchdog stops navigation and the AI '
                                           "slot while the HUD's /hud/heartbeat is missing; "

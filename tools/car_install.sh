@@ -260,6 +260,15 @@ CARGO_BUILD_JOBS=$(( workers > 2 ? workers : 2 )) \
   "$PREFIX/aav.sh" build --continue-on-error --parallel-workers "$workers" $skip \
   2>&1 | tee "$PREFIX/build.log" || build_ok=0   # pipefail: colcon's status
 echo "the build took $(( $(date +%s) - t )) s (log: $PREFIX/build.log)"
+web_ok=1
+if [[ $all == 0 ]]; then
+  # The Orin's web page alone (aav_hud's aav_web, no raylib): car.launch.py's web part.
+  echo "aav_hud: only the web page (AAV_WEB_ONLY)"
+  # shellcheck disable=SC2086
+  CARGO_BUILD_JOBS=$(( workers > 2 ? workers : 2 )) \
+    "$PREFIX/aav.sh" build --packages-select aav_hud --cmake-args -DAAV_WEB_ONLY=ON \
+    2>&1 | tee -a "$PREFIX/build.log" || web_ok=0
+fi
 
 screens_ok=1
 if [[ $screens == 1 ]]; then
@@ -270,6 +279,9 @@ fi
 step "Finished in $(( $(date +%s) - T0 )) s; $(du -sh "$PREFIX" | awk '{print $1}') in $PREFIX"
 if [[ $build_ok == 0 ]]; then
   echo "WARNING: some packages didn't build: see $PREFIX/build.log. The rest still run."
+fi
+if [[ $web_ok == 0 ]]; then
+  echo "WARNING: the web page (aav_hud's aav_web) didn't build: see $PREFIX/build.log."
 fi
 if [[ $screens_ok == 0 ]]; then
   echo "WARNING: the screens weren't set up: see step 6 above (docs/car-screens.md)."

@@ -849,6 +849,18 @@ def test_the_dash_starts_the_two_screens_and_nothing_that_drives():
     assert not nodes(actions)
 
 
+def test_the_orin_serves_its_web_page_to_the_car_network(monkeypatch):
+    """TODO 310: the Orin's page, read only, on every address, judged as the car."""
+    real = CAR.installed
+    monkeypatch.setattr(CAR, 'installed', lambda p: p == 'aav_hud' or real(p))
+    web = included(started(CAR, machine='orin'))['web.launch.py']
+    assert (web['bind'], web['port'], web['profile']) == ('0.0.0.0', '8780', 'car')
+    alone = included(started(CAR, machine='orin', web_bind='127.0.0.1'))['web.launch.py']
+    assert alone['bind'] == '127.0.0.1'
+    monkeypatch.setattr(CAR, 'installed', lambda p: p != 'aav_hud' and real(p))
+    assert 'web.launch.py' not in included(started(CAR, machine='orin'))
+
+
 def test_a_camera_pi_starts_nothing_in_ros_and_the_battery_pi_only_the_sensors():
     assert not included(started(CAR, machine='camera_pi'))
     assert set(included(started(CAR, machine='battery_pi'))) == {'sensors.launch.py'}
