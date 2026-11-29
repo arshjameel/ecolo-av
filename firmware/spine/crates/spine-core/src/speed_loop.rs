@@ -1,6 +1,10 @@
 //! Speed controller: target and measured speed in, throttle, brake and
 //! direction out. The gains are starting points to tune on the car.
 //!
+//! The throttle is an [`Effort`] (29 Nov): 0 off, then a share of the range that moves the
+//! car, so the loop has no dead band to climb before the wheels turn. The board's
+//! calibration turns it into the DAC's code.
+//!
 //! While it uses the throttle, the loop is a PI with a setpoint weight `b`:
 //!
 //! ```text
@@ -18,6 +22,7 @@
 use core::fmt;
 use core::str::FromStr;
 
+use crate::effort::Effort;
 use crate::limits::abs;
 
 /// How the integral is kept from winding up.
@@ -288,8 +293,9 @@ impl FromStr for SpeedLoopProfile {
 /// Actuator demand. Throttle and brake are never both above zero.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Drive {
-    /// 0..1.
-    pub throttle: f32,
+    /// The throttle's effort: 0 off, then the range that moves the car (the board's
+    /// calibration turns it into the motor controller's value).
+    pub throttle: Effort,
     /// 0..1.
     pub brake: f32,
     /// The direction: true for reverse.
@@ -355,7 +361,7 @@ impl SpeedLoop {
                 self.reset();
                 let brake = clamp01(c.hold_brake.max(c.brake_gain * abs(measured)));
                 return Drive {
-                    throttle: 0.0,
+                    throttle: Effort::OFF,
                     brake,
                     reverse: self.reverse,
                 };
@@ -370,7 +376,7 @@ impl SpeedLoop {
         if let SpeedLaw::Lqi(q) = c.law {
             let (throttle, brake) = self.lqi(&q, t, m, stopped, dt);
             return Drive {
-                throttle,
+                throttle: Effort::new(throttle),
                 brake,
                 reverse: self.reverse,
             };
@@ -387,7 +393,7 @@ impl SpeedLoop {
                 clamp01(c.hold_brake.max(c.brake_gain * (m - c.coast_band)))
             };
             return Drive {
-                throttle: 0.0,
+                throttle: Effort::OFF,
                 brake,
                 reverse: self.reverse,
             };
@@ -413,13 +419,13 @@ impl SpeedLoop {
         if overspeed > 0.0 {
             self.integral = 0.0;
             return Drive {
-                throttle: 0.0,
+                throttle: Effort::OFF,
                 brake: clamp01(c.brake_gain * overspeed),
                 reverse: self.reverse,
             };
         }
         Drive {
-            throttle: clamp01(proportional + self.integral),
+            throttle: Effort::new(proportional + self.integral),
             brake: 0.0,
             reverse: self.reverse,
         }
@@ -472,23 +478,18 @@ impl SpeedLoop {
         (throttle, brake)
     }
 
-    /// Open loop, for a board with no wheel speed: throttle from the target by
-    /// [`open_loop_throttle`], from `start_throttle` (the wheels start to turn) to full
-    /// throttle at `full_throttle_speed` (m/s).
+    /// Open loop, for a board with no wheel speed: the effort from the target by
+    /// [`open_loop_effort`], none at a stop to full at `full_throttle_speed` (m/s). The
+    /// board's calibration puts the least effort where the wheels start to turn.
     ///
     /// - Below `stopped_speed`: no throttle, and the hold brake, as a stop does closed loop.
     /// - The gear changes only on a tick with no throttle: the first tick past zero.
-    pub fn open_loop(
-        &mut self,
-        target: f32,
-        full_throttle_speed: f32,
-        start_throttle: f32,
-    ) -> Drive {
+    pub fn open_loop(&mut self, target: f32, full_throttle_speed: f32) -> Drive {
         let c = self.cfg;
         self.reset();
         if abs(target) < c.stopped_speed || target.is_nan() {
             return Drive {
-                throttle: 0.0,
+                throttle: Effort::OFF,
                 brake: c.hold_brake,
                 reverse: self.reverse,
             };
@@ -497,33 +498,33 @@ impl SpeedLoop {
         if want_reverse != self.reverse {
             self.reverse = want_reverse;
             return Drive {
-                throttle: 0.0,
+                throttle: Effort::OFF,
                 brake: 0.0,
                 reverse: self.reverse,
             };
         }
         Drive {
-            throttle: open_loop_throttle(abs(target), full_throttle_speed, start_throttle),
+            throttle: open_loop_effort(abs(target), full_throttle_speed),
             brake: 0.0,
             reverse: self.reverse,
         }
     }
 }
 
-/// The open loop's throttle (0..1) for a speed (m/s, 0 or more): a straight line from
-/// `start_throttle`, the least throttle that turns the wheels, to full throttle at
-/// `full_throttle_speed`. 0 with no map (`full_throttle_speed` 0 or less).
+/// The open loop's effort for a speed (m/s, 0 or more): a straight line, `speed` over
+/// `full_throttle_speed`, kept inside 0..100 %. Off with no map (`full_throttle_speed`
+/// 0 or less).
 ///
 /// The car's controller does nothing below its start (Arsh, 27 Nov, the C++ on stands:
-/// the wheels start at about 475 of 1023 forward, 525 back; its cap is 700), so every
-/// speed the spine asks for gets at least that.
+/// the wheels start at about 475 of 1023 forward, 525 back; its cap is 700). An effort
+/// is a share of the range above the start, so any speed asked for turns the wheels:
+/// the board's calibration (`spine-board`) holds those numbers, not this.
 #[must_use]
-pub fn open_loop_throttle(speed: f32, full_throttle_speed: f32, start_throttle: f32) -> f32 {
+pub fn open_loop_effort(speed: f32, full_throttle_speed: f32) -> Effort {
     if full_throttle_speed > 0.0 {
-        let start = clamp01(start_throttle);
-        clamp01(start + (1.0 - start) * speed / full_throttle_speed)
+        Effort::new(speed / full_throttle_speed)
     } else {
-        0.0
+        Effort::OFF
     }
 }
 
@@ -657,7 +658,7 @@ mod tests {
         let d = l.update(1.0, 0.0, 0.01);
         // kp (b·1 − 0) + ki·1·dt
         assert!(
-            (d.throttle - (0.75 + 0.25 * 0.01)).abs() < 1e-6,
+            (d.throttle.get() - (0.75 + 0.25 * 0.01)).abs() < 1e-6,
             "{}",
             d.throttle
         );
@@ -674,7 +675,7 @@ mod tests {
         for _ in 0..4000 {
             set = (set + dt).min(target);
             let d = l.update(set, v, dt);
-            throttle += (d.throttle - throttle) * dt / 0.1;
+            throttle += (d.throttle.get() - throttle) * dt / 0.1;
             brake += (d.brake - brake) * dt / 0.2;
             let pushed = v + throttle * max_accel * dt;
             v = (pushed - (brake * 3.0 + 0.1 * pushed) * dt).max(0.0);
@@ -841,53 +842,43 @@ mod tests {
     }
 
     #[test]
-    fn open_loop_throttle_follows_the_target() {
+    fn open_loop_effort_follows_the_target() {
         let mut l = lp();
-        let d = l.open_loop(1.5, 3.0, 0.0);
-        assert_eq!((d.throttle, d.brake, d.reverse), (0.5, 0.0, false));
-        assert_eq!(l.open_loop(6.0, 3.0, 0.0).throttle, 1.0); // never past full
-        assert_eq!(l.open_loop(1.0, 0.0, 0.0).throttle, 0.0); // no scale, no throttle
+        let d = l.open_loop(1.5, 3.0);
+        assert_eq!(
+            (d.throttle, d.brake, d.reverse),
+            (Effort::new(0.5), 0.0, false)
+        );
+        assert_eq!(l.open_loop(6.0, 3.0).throttle, Effort::FULL); // never past full
+        assert_eq!(l.open_loop(1.0, 0.0).throttle, Effort::OFF); // no scale, no throttle
+        assert_eq!(open_loop_effort(1.0, 3.0), Effort::new(1.0 / 3.0));
+        assert_eq!(open_loop_effort(0.0, 3.0), Effort::OFF);
     }
 
     #[test]
-    fn open_loop_throttle_starts_where_the_wheels_turn() {
-        let start = 475.0 / 700.0;
+    fn the_least_speed_past_a_stop_already_has_some_effort() {
+        // Any effort above 0 is at least the board's start: the wheels turn.
         let mut l = lp();
-        // The least speed past a stop already gets the start; a third of full speed, a
-        // third of the way from it to full.
-        assert!(l.open_loop(0.06, 3.0, start).throttle >= start);
-        let d = l.open_loop(1.0, 3.0, start);
-        assert!(
-            (d.throttle * 700.0 - 550.0).abs() < 0.5,
-            "{}",
-            d.throttle * 700.0
-        );
-        assert_eq!(l.open_loop(3.0, 3.0, start).throttle, 1.0);
-        // Never past full.
-        assert_eq!(l.open_loop(9.0, 3.0, start).throttle, 1.0);
-        // Still nothing at a stop, and nothing with no map.
-        assert_eq!(l.open_loop(0.0, 3.0, start).throttle, 0.0);
-        assert_eq!(l.open_loop(1.0, 0.0, start).throttle, 0.0);
-        assert_eq!(open_loop_throttle(0.0, 3.0, start), start);
-        assert_eq!(open_loop_throttle(1.5, 3.0, 0.0), 0.5); // no start: as before
+        assert!(l.open_loop(0.06, 3.0).throttle > 0.0);
+        assert_eq!(l.open_loop(0.0, 3.0).throttle, 0.0);
     }
 
     #[test]
     fn open_loop_holds_the_brake_at_zero() {
         let mut l = lp();
-        let d = l.open_loop(0.0, 3.0, 0.0);
+        let d = l.open_loop(0.0, 3.0);
         assert_eq!(d.throttle, 0.0);
         assert_eq!(d.brake, SpeedLoopConfig::default().hold_brake);
-        assert_eq!(l.open_loop(f32::NAN, 3.0, 0.0).throttle, 0.0);
+        assert_eq!(l.open_loop(f32::NAN, 3.0).throttle, 0.0);
     }
 
     #[test]
     fn open_loop_changes_gear_with_no_throttle() {
         let mut l = lp();
-        assert!(!l.open_loop(1.0, 3.0, 0.0).reverse);
-        let d = l.open_loop(-1.0, 3.0, 0.0);
-        assert_eq!((d.throttle, d.reverse), (0.0, true)); // the gear first
-        let d = l.open_loop(-1.0, 3.0, 0.0);
+        assert!(!l.open_loop(1.0, 3.0).reverse);
+        let d = l.open_loop(-1.0, 3.0);
+        assert_eq!((d.throttle, d.reverse), (Effort::OFF, true)); // the gear first
+        let d = l.open_loop(-1.0, 3.0);
         assert!(d.throttle > 0.0 && d.reverse); // then the throttle
     }
 }

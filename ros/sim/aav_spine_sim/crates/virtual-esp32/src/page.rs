@@ -438,16 +438,17 @@ pub fn bench_json(esp: &VirtualEsp32, now_ms: u32, writes: bool) -> String {
         let _ = write!(
             s,
             "\"mode\":\"{}\",\"armed\":{},\"estop\":{},\"stopped\":{},\"faults\":{},\"steering_target\":{},\"throttle\":{},\"brake\":{},\
-             \"devices\":{{\"throttle\":{},\"brake\":{},\"reverse\":{},\"steering\":{},\"limp\":{}}},\"calibration\":\"{}\",",
+             \"devices\":{{\"throttle\":{},\"dac\":{},\"brake\":{},\"reverse\":{},\"steering\":{},\"limp\":{}}},\"calibration\":\"{}\",",
             crate::report::mode(out.mode).name(),
             out.armed,
             esp.estop(),
             out.estop_active,
             out.faults,
             num(out.steering_target),
-            num(out.throttle),
+            num(out.throttle.get()),
             num(out.brake),
             num(drive.throttle),
+            drive.dac,
             num(drive.brake),
             drive.reverse,
             num(drive.steering),
@@ -505,7 +506,7 @@ fn request_name(r: TestRequest) -> String {
         TestRequest::Steering(a) => format!("steering {a:.3} rad"),
         TestRequest::Brake(0.0) => "brake off (coast)".into(),
         TestRequest::Brake(b) => format!("brake {b:.2}"),
-        TestRequest::Throttle(t) => format!("throttle {t:.3}"),
+        TestRequest::Throttle(t) => format!("throttle {t}"),
     }
 }
 

@@ -77,6 +77,57 @@ a timeout or a driver fault. Arming sends `armed = 0`, then `armed = 1`. A glitc
 reboot never restarts the car by itself. `spine_bridge` refuses to arm while the safety
 gate is shut: the output mux not `OPEN` ([sources and targets](sources-and-targets.md)).
 
+## The throttle in percent (29 Nov)
+
+Ben, 29 Nov: "the controllers should say 0 to 100 percent". So they do.
+
+The car's motor controller does nothing below a **start**: the wheels turn from 475 of
+1023 forward and 525 back (Arsh, 27 Nov, on stands). The DAC never gets more than the
+**cap**, 700. The firmware's controllers now speak an **effort**, 0 to 100 % of the range
+that moves the car:
+
+```text
+effort    0 %          1 %                                   100 %
+          │             │─────────── a straight line ───────────│
+DAC code  0            475 (forward) / 525 (back)              700
+          off          the wheels start                        the cap
+```
+
+`code = start + effort × (cap − start)`; 0 % is code 0.
+
+| Effort | Forward code | Reverse code | Where it comes from |
+|---|---|---|---|
+| 0 % | 0 | 0 | off |
+| just over 0 % | 475 | 525 | the start |
+| 8 % | 493 | 539 | the page's creep (`bench-core`'s `CREEP`) |
+| 15 % | 509 | 551 | the test mode's cap (`TEST_MAX_THROTTLE`) |
+| 16.7 % | 513 | **554** | the open loop at 0.5 m/s: the reverse cap |
+| 33.3 % | **550** | 583 | the open loop at 1.0 m/s: the forward cap |
+| 50 % | 588 | 613 | |
+| 100 % | 700 | 700 | the cap |
+
+| Who | Holds |
+|---|---|
+| `spine-core` (`Effort`) | the speed loop, the open loop, the caps, the test mode: efforts only |
+| `spine-board`'s `Calibration::TODAY` | the only copy of 475, 525 and 700 (`calibration::Throttle`, a `CodeSpan` each way; a reverse cap of its own is allowed) |
+
+The open loop is now `effort = speed ÷ full_throttle_speed`. For the same speed it gives
+**the same DAC code as before**, both ways (`spine-board`'s
+`the_same_codes_as_before_efforts_for_every_speed_asked_each_way`).
+
+What changed:
+
+| What | Before | Now |
+|---|---|---|
+| The test mode's cap | 0.15 of 700 = 105: under the start, so it never turned the wheels (TODO 295) | 15 % = 509: the wheels turn, slowly |
+| The page's creep | 0.08 of 700 = 56 | 8 % = 493 |
+| A Motor-Pi frame under the start (the C++'s `\|speed\| × 700`, under 475) | that code | 0: it turned no wheel either way |
+| The closed speed loop (a board with a wheel speed: not today's ESP32) | its 0..1 was a share of 700 | its 0..1 is the effort: no dead band to climb |
+| `VEHICLE_STATUS`'s throttle % (0x181) | % of the cap | % effort (the bytes are the same) |
+
+What stayed: the UART frames and the uplink's `throttle_out` keep the 2025-26 meaning,
+the DAC's code over 700. The ESP32's page shows both: the effort in %, and the DAC code.
+
 ## The CAN contract
 
 `firmware/can/aav.dbc` is the source of truth: classic CAN at 500 kbit/s, 11-bit IDs,

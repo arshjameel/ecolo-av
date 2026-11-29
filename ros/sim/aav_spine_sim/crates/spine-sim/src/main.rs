@@ -209,7 +209,7 @@ fn main() -> Result<()> {
                         let mut msg = SpineOutputs::default();
                         msg.header.stamp = stamp;
                         msg.header.frame_id = "base_link".into();
-                        msg.throttle = out.throttle;
+                        msg.throttle = out.throttle.get();
                         msg.brake = out.brake;
                         msg.reverse = out.reverse;
                         msg.steering = out.steering_target;

@@ -121,8 +121,10 @@ impl Car {
 #[test]
 fn version_1_frames_drive_it_once_armed() {
     let mut car = Car::new(FrameVersion::V1);
-    car.v1s(5, 0.0, 0.0, -1.0); // stop frames: the arming edge's first half
-    let out = car.v1s(100, 0.5, 0.3, 0.0);
+    // Stop frames: the arming edge's first half. Then 0.8: the C++'s 560 counts, over the
+    // start (475), so the wheels turn.
+    car.v1s(5, 0.0, 0.0, -1.0);
+    let out = car.v1s(100, 0.5, 0.8, 0.0);
     assert_eq!(out.outputs.mode, Mode::Computer);
     assert!(out.drive.throttle > 0.0, "{:?}", out.drive);
     assert_eq!(out.drive.brake, 0.0);
@@ -137,7 +139,7 @@ fn version_2_frames_drive_it_and_the_uplink_echoes_the_counter() {
     let mut out = None;
     for i in 0..150 {
         counter = counter.wrapping_add(1);
-        let (speed, accel) = if i < 5 { (0.0, -1.0) } else { (0.3, 0.0) };
+        let (speed, accel) = if i < 5 { (0.0, -1.0) } else { (0.8, 0.0) };
         let frame = FrameV2 {
             values: Frame {
                 steering: 0.0,
@@ -238,8 +240,9 @@ fn go_let_go_holds_within_100_ms() {
     assert_eq!(out.drive.throttle, 0.0);
     assert!(out.drive.brake > 0.0);
     assert!(!car.esp.controls().go_held(car.now));
-    // GO let go at once: braked on the next tick.
-    let out = car.go(500);
+    // GO let go at once: braked on the next tick. (The DAC climbs from 0 at 600 codes a
+    // second, so the wheels feel it only past the start, 475, after about 0.8 s.)
+    let out = car.go(1000);
     assert!(out.drive.throttle > 0.0);
     car.esp.let_go(car.now);
     assert_eq!(car.tick().drive.throttle, 0.0);
