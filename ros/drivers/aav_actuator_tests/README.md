@@ -66,8 +66,10 @@ for the `hall-*` tests, `--hallway LENGTH` (required), `--margin` (3 m) and `--d
 
 Executable `car_test` (wrapped by `tools/car_test.sh`):
 `--stands`, `--hallway` or `--lot --sim` (one of them; `--lot --sim --rung speed|straight`: only
-that rung of the ladder's tests, `GROUND_RUNGS`, into `<time>-<rung>-sim`; with `--attach`
-the open simulator only when its world has room ahead, `attach_world()`), `--ground`
+that rung of the ladder's tests, `GROUND_RUNGS`, into `<time>-<rung>-sim`; the lot's Ravensim
+is the car as wired, `LOT_CAR`: `esp32:=true`, the Motor Pi bridge's `pi` loop, TODO 308; with
+`--attach` the open simulator only when its world has room ahead and it is wired so,
+`attach_world()`), `--ground`
 (refused), `--sim`, `--only STEP...`,
 `--no-manual`, `--out`; with `--hallway`: `--length`, `--margin`, `--repeats`, `--kinds`,
 `--one-way`, and with `--sim` `--sim-actuators "throttle_lag=0.3,..."`, `--wheel-noise`,

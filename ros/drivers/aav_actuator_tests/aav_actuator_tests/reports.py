@@ -1112,7 +1112,9 @@ def shaping(announcers: Sequence[str], params: Mapping[str, Mapping[str, object]
     fts: object = 'n/a'
     if 'legacy_uart_bridge' in names or legacy:
         backend, firmware = 'legacy', 'the 2025-26 ESP32, over UART (legacy_uart_bridge)'
-        loop = 'none: open loop, throttle = speed / full_throttle_speed'
+        loop = ("pi: the Motor Pi bridge's feed-forward and PI on the wheel speed"
+                if legacy.get('speed_loop.mode') == 'pi'
+                else 'none: open loop, throttle = speed / full_throttle_speed')
         fts = legacy.get('full_throttle_speed', UNKNOWN)
     elif 'sim_adapter' in names or adapter:
         lead = 1.0 / float(adapter.get('rate_hz') or 50.0)

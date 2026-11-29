@@ -21,8 +21,9 @@ SKIPPED. An e-stop an earlier test left set stays set, as on the car: the sessio
 refused until a person clears it (pixi run clear estop --sim). --lot --sim (LotTest): the
 lot's simulator twin, every stage-4 test that is not a hallway pass, up to 3 m/s.
 --lot --sim --rung speed|straight: only that rung of the ladder's tests (car_test.
-GROUND_RUNGS), into <time>-<rung>-sim; with --attach, the open simulator only when its
-world has room ahead (car_test.attach_world), else our own.
+GROUND_RUNGS), into <time>-<rung>-sim, in a simulator wired as the car (car_test.LOT_CAR:
+esp32:=true, the Motor Pi bridge's pi loop; TODO 308); with --attach, the open simulator
+only when its world has room ahead and it is wired so (car_test.attach_world), else our own.
 
 --hallway (HallwayTest): asks the hallway's measured length (or --length) and works out
 its top speed (safety.hallway_limits: speed up + stop + margin, within 1.0 m/s); then each
@@ -1218,6 +1219,18 @@ def simulator_world():
     return ct.world_name(said.split('value is:', 1)[-1]) if 'value is' in said else ''
 
 
+def bridge_loop():
+    """--attach: the open simulator's legacy_uart_bridge speed_loop.mode, or '' (none)."""
+    try:
+        said = subprocess.run(['ros2', 'param', 'get', '/legacy_uart_bridge',
+                               'speed_loop.mode'],
+                              capture_output=True, text=True, timeout=20.0).stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return ''
+    # "String value is: pi"
+    return said.split('value is:', 1)[-1].strip() if 'value is' in said else ''
+
+
 def main(argv=None):
     args = ct.parse(sys.argv[1:] if argv is None else argv)
     if args.analyse:
@@ -1232,7 +1245,7 @@ def main(argv=None):
             return 1
         attach = choice is ct.Attach.ATTACH
         if attach and args.rung:
-            attach, why = ct.attach_world(simulator_world())
+            attach, why = ct.attach_world(simulator_world(), bridge_loop())
             print(why, flush=True)
     now = datetime.datetime.now()
     phase = ('hallway' if args.hallway else (args.rung or 'lot') if args.lot else 'stands')
