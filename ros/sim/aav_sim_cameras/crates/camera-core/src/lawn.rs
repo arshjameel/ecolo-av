@@ -31,29 +31,17 @@ pub const MARGIN: f64 = 60.0;
 /// With nothing but grass in the world: a square this wide round its middle, m.
 pub const ALONE: f64 = 200.0;
 
-/// How many blades the cameras draw: only with `graphics:=pretty` said out loud.
+/// How many blades the cameras draw. Only pretty pictures have blades: simple ones (and
+/// `auto` drawn in software, as on CI) never do.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Grass {
-    /// None: the grass is its picture and grain, as before. The default, and `auto`'s.
-    #[default]
+    /// None: the grass is its picture and grain, as before 29 Nov.
     Off,
-    /// Every camera, the chase camera too, at full density.
+    /// Every camera, the chase camera too, at full density. The default.
+    #[default]
     Full,
     /// The chase camera at full density; the car's cameras at a lighter one, nearer.
     Light,
-}
-
-impl Grass {
-    /// The choice for a `--graphics` word: blades only when `pretty` is said, never by
-    /// `auto` (which is pretty on a GPU, but keeps tests and CI as fast as before).
-    #[must_use]
-    pub fn for_graphics(said: Option<crate::Graphics>) -> Self {
-        if said == Some(crate::Graphics::Pretty) {
-            Self::Full
-        } else {
-            Self::Off
-        }
-    }
 }
 
 impl std::fmt::Display for Grass {
@@ -446,11 +434,8 @@ mod tests {
     }
 
     #[test]
-    fn grass_only_when_pretty_is_said() {
-        use crate::Graphics;
-        assert_eq!(Grass::for_graphics(Some(Graphics::Pretty)), Grass::Full);
-        assert_eq!(Grass::for_graphics(None), Grass::Off, "auto");
-        assert_eq!(Grass::for_graphics(Some(Graphics::Simple)), Grass::Off);
+    fn grass_words() {
+        assert_eq!(Grass::default(), Grass::Full);
         assert_eq!("light".parse(), Ok(Grass::Light));
         assert!("lush".parse::<Grass>().is_err());
         assert_eq!(Grass::Full.to_string(), "full");

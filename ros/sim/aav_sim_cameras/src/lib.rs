@@ -16,6 +16,7 @@
 //! shadows ([`scene`]); [`Graphics::Simple`] (the default drawn in software, and
 //! [`BevyRenderer::new`]'s) is exactly the plain look above.
 
+pub mod christmas;
 pub mod grass;
 pub mod scene;
 
@@ -46,7 +47,7 @@ use camera_core::{
     CameraRenderer, Frame, Pose, Rig, SimWorld,
 };
 
-pub use camera_core::{Graphics, Grass};
+pub use camera_core::{Graphics, Grass, Season};
 
 pub use camera_core;
 
@@ -130,6 +131,24 @@ impl fmt::Display for AdapterUsed {
     }
 }
 
+/// What pretty pictures add beyond the grain and the sky: grass blades and the season.
+/// Simple pictures have neither.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Looks {
+    /// Grass blades on the world's grass.
+    pub grass: Grass,
+    /// The time of year: Christmas's snow and lights, or none.
+    pub season: Season,
+}
+
+impl Looks {
+    /// Neither: the pretty pictures as before 29 Nov.
+    pub const PLAIN: Self = Self {
+        grass: Grass::Off,
+        season: Season::None,
+    };
+}
+
 /// One rig camera inside Bevy.
 struct Slot {
     entity: Entity,
@@ -185,7 +204,7 @@ pub struct BevyRenderer {
     world_entities: Vec<Entity>,
     adapter: AdapterUsed,
     graphics: Graphics,
-    grass: Grass,
+    looks: Looks,
     clock: grass::Clock,
     root: Entity,
 }
@@ -207,27 +226,28 @@ impl BevyRenderer {
     }
 
     /// As [`BevyRenderer::with_adapter`], drawing `graphics`; `None` chooses by the adapter
-    /// it gets ([`Graphics::for_adapter`]: pretty on a GPU, simple in software). No blades.
+    /// it gets ([`Graphics::for_adapter`]: pretty on a GPU, simple in software). No blades,
+    /// no season ([`Looks::PLAIN`]).
     pub fn with_graphics(
         rig: &Rig,
         world: &SimWorld,
         adapter: Adapter,
         graphics: Option<Graphics>,
     ) -> Result<Self, RenderError> {
-        Self::with_looks(rig, world, adapter, graphics, Grass::Off)
+        Self::with_looks(rig, world, adapter, graphics, Looks::PLAIN)
     }
 
-    /// As [`BevyRenderer::with_graphics`], with grass blades (`grass`) on the world's
-    /// grass when it draws pretty ([`grass`]); simple draws none.
+    /// As [`BevyRenderer::with_graphics`], with grass blades ([`grass`]) and the season
+    /// ([`christmas`]) when it draws pretty; simple draws neither.
     pub fn with_looks(
         rig: &Rig,
         world: &SimWorld,
         adapter: Adapter,
         graphics: Option<Graphics>,
-        grass: Grass,
+        looks: Looks,
     ) -> Result<Self, RenderError> {
-        // Blades only where pretty is said: auto may still turn out simple below.
-        let blades = grass != Grass::Off && graphics != Some(Graphics::Simple);
+        // Blades only if pretty may come: auto may still turn out simple below.
+        let blades = looks.grass != Grass::Off && graphics != Some(Graphics::Simple);
         let app =
             panic::catch_unwind(AssertUnwindSafe(|| start_app(adapter, blades))).map_err(|e| {
                 let why = e
@@ -247,10 +267,14 @@ impl BevyRenderer {
             })
             .ok_or_else(|| RenderError::NoGpu("Bevy started with no adapter".to_owned()))?;
         let graphics = graphics.unwrap_or_else(|| Graphics::for_adapter(adapter.software));
-        let grass = if blades && graphics == Graphics::Pretty {
-            grass
-        } else {
-            Grass::Off
+        let pretty = graphics == Graphics::Pretty;
+        let looks = Looks {
+            grass: if blades && pretty {
+                looks.grass
+            } else {
+                Grass::Off
+            },
+            season: if pretty { looks.season } else { Season::None },
         };
         let mut app = app;
         let root = app
@@ -267,7 +291,7 @@ impl BevyRenderer {
             world_entities: Vec::new(),
             adapter,
             graphics,
-            grass,
+            looks,
             clock: grass::Clock::default(),
             root,
         };
@@ -287,9 +311,9 @@ impl BevyRenderer {
         self.graphics
     }
 
-    /// Whether it draws grass blades: off unless pretty with blades was asked for.
-    pub fn grass(&self) -> Grass {
-        self.grass
+    /// What it adds to pretty pictures: blades and the season (none when simple).
+    pub fn looks(&self) -> Looks {
+        self.looks
     }
 
     fn add_cameras(&mut self, rig: &Rig) {
@@ -330,7 +354,7 @@ impl BevyRenderer {
                     ChildOf(self.root),
                 ))
                 .id();
-            if let Some(share) = grass::for_camera(self.grass, spec.sees_car) {
+            if let Some(share) = grass::for_camera(self.looks.grass, spec.sees_car) {
                 world.entity_mut(entity).insert(share);
             }
             self.slots.push(Slot {
@@ -430,10 +454,24 @@ impl CameraRenderer for BevyRenderer {
             }
         }
         let cameras: Vec<Entity> = self.slots.iter().map(|s| s.entity).collect();
-        self.world_entities =
-            scene::spawn(ecs, world, CAR_LAYER, self.graphics, &cameras, self.root)?;
-        if self.grass != Grass::Off {
-            self.world_entities.extend(grass::spawn_field(ecs, world)?);
+        let season = self.looks.season;
+        self.world_entities = scene::spawn(
+            ecs,
+            world,
+            CAR_LAYER,
+            self.graphics,
+            &cameras,
+            self.root,
+            season,
+        )?;
+        if self.looks.grass != Grass::Off {
+            self.world_entities
+                .extend(grass::spawn_field(ecs, world, season)?);
+        }
+        if season == Season::Christmas {
+            ecs.insert_resource(christmas::Lights::default());
+            let more = christmas::spawn(ecs, world, self.root)?;
+            self.world_entities.extend(more);
         }
         Ok(())
     }
@@ -470,8 +508,11 @@ impl CameraRenderer for BevyRenderer {
                 }
             }
             ecs.resource_mut::<Arrived>().0.clear();
-            if self.grass != Grass::Off {
+            if self.looks.grass != Grass::Off {
                 self.clock.step_to(ecs, stamp);
+            }
+            if self.looks.season == Season::Christmas {
+                christmas::twinkle(ecs, stamp.as_secs_f64());
             }
         }
         let mut steps = 0;
@@ -485,7 +526,7 @@ impl CameraRenderer for BevyRenderer {
                 // That step drew and copied each picture once: no more drawing or copies
                 // while the copies come back.
                 let ecs = self.app.world_mut();
-                if self.grass != Grass::Off {
+                if self.looks.grass != Grass::Off {
                     grass::Clock::hold(ecs);
                 }
                 for slot in &self.slots {

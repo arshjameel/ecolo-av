@@ -15,8 +15,9 @@
 //! sim_cameras --image-topic front_left=/x/image_raw  # its picture elsewhere (faults)
 //! sim_cameras --software              # a software renderer only (lavapipe), even beside a GPU
 //! sim_cameras --graphics simple       # plain colours, flat sky (default in software; pretty on a GPU)
-//! sim_cameras --graphics pretty       # said out loud: grass blades too (TODO 280; auto has none)
-//! sim_cameras --graphics pretty --grass light   # the car's cameras fewer, nearer blades
+//! sim_cameras --graphics pretty       # grass blades too (TODO 280); --grass off: none
+//! sim_cameras --grass light           # the car's cameras fewer, nearer blades
+//! sim_cameras --season christmas      # snow and lights on the trees (auto: by the date)
 //! ```
 //!
 //! Without `--ros` nothing is published: it renders, times and prints.
@@ -30,8 +31,9 @@ use std::{
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 
+use camera_core::SeasonChoice;
 use camera_core::{world, Cameras, Frame, Pose, Rig, SimWorld};
-use sim_cameras::{Adapter, BevyRenderer, Graphics, Grass};
+use sim_cameras::{Adapter, BevyRenderer, Graphics, Grass, Looks};
 
 const CAMERAS: &str = include_str!("../config/cameras.yaml");
 const VEHICLE: &str = include_str!("../../../bringup/aav_description/config/vehicle.yaml");
@@ -73,8 +75,10 @@ struct Options {
     adapter: Adapter,
     /// None: pretty on a GPU, simple in software.
     graphics: Option<Graphics>,
-    /// None: blades when `--graphics pretty` is said ([`Grass::for_graphics`]).
-    grass: Option<Grass>,
+    /// Blades on the grass when pretty (full by default).
+    grass: Grass,
+    /// The season when pretty: auto goes by the date (Christmas 25 Nov to 6 Jan).
+    season: SeasonChoice,
 }
 
 impl Options {
@@ -96,7 +100,8 @@ impl Options {
             poses: None,
             adapter: Adapter::Any,
             graphics: None,
-            grass: None,
+            grass: Grass::default(),
+            season: SeasonChoice::default(),
         };
         while let Some(arg) = args.next() {
             let mut value = |name: &str| args.next().ok_or(format!("{name} needs a value"));
@@ -157,7 +162,8 @@ impl Options {
                         word => Some(word.parse().map_err(|e| format!("{e} (or auto)"))?),
                     }
                 }
-                "--grass" => o.grass = Some(value("--grass")?.parse().map_err(|e| format!("{e}"))?),
+                "--grass" => o.grass = value("--grass")?.parse().map_err(|e| format!("{e}"))?,
+                "--season" => o.season = value("--season")?.parse().map_err(|e| format!("{e}"))?,
                 "-h" | "--help" => return Err(USAGE.to_owned()),
                 other => return Err(format!("unknown option {other}\n{USAGE}")),
             }
@@ -173,7 +179,7 @@ impl Options {
 }
 
 const USAGE: &str = "sim_cameras [--ros] [--pose script|truth] [--seconds S] \
-[--cameras front_left,front_right,rear,chase] [--save DIR] [--speed M/S] [--from X] [--plain-sign] [--bench N] [--at X,Y,YAW] [--poses FILE] [--world FILE.sdf] [--models DIR:DIR] [--image-topic camera=/topic] [--software] [--graphics auto|simple|pretty] [--grass off|full|light]";
+[--cameras front_left,front_right,rear,chase] [--save DIR] [--speed M/S] [--from X] [--plain-sign] [--bench N] [--at X,Y,YAW] [--poses FILE] [--world FILE.sdf] [--models DIR:DIR] [--image-topic camera=/topic] [--software] [--graphics auto|simple|pretty] [--grass off|full|light] [--season auto|christmas|none]";
 
 fn number(s: &str) -> Result<f64, String> {
     s.parse().map_err(|e| format!("{s}: {e}"))
@@ -306,14 +312,19 @@ fn test_world(plain: bool) -> SimWorld {
 
 fn run_in(o: &Options, rig: Rig, world: &SimWorld, dirs: &[PathBuf]) -> Result<(), String> {
     let start = Instant::now();
-    let grass = o.grass.unwrap_or_else(|| Grass::for_graphics(o.graphics));
-    let renderer = BevyRenderer::with_looks(&rig, world, o.adapter, o.graphics, grass)
+    let looks = Looks {
+        grass: o.grass,
+        season: o.season.today(),
+    };
+    let renderer = BevyRenderer::with_looks(&rig, world, o.adapter, o.graphics, looks)
         .map_err(|e| e.to_string())?;
+    let looks = renderer.looks();
     eprintln!(
-        "sim_cameras: drawing with {}, graphics {}, grass blades {}",
+        "sim_cameras: drawing with {}, graphics {}, grass blades {}, season {}",
         renderer.adapter(),
         renderer.graphics(),
-        renderer.grass()
+        looks.grass,
+        looks.season
     );
     eprintln!(
         "sim_cameras: Bevy ready in {:.1} s; cameras: {}",

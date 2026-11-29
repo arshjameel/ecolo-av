@@ -17,7 +17,7 @@ use std::time::Duration;
 use bevy::prelude::*;
 use bevy::time::TimeUpdateStrategy;
 use bevy_grass::prelude::*;
-use camera_core::{Grass, Lawn, SimWorld};
+use camera_core::{Grass, Lawn, Season, SimWorld};
 
 use crate::RenderError;
 
@@ -101,10 +101,26 @@ impl Clock {
     }
 }
 
-/// The field over the world's grass, or none when it has none.
+/// Christmas's grass: bevy_grass's frosted meadow, shorter (6 to 16 cm, poking through the
+/// snow) and half as many as [`campus_lawn`].
+fn frosted_lawn() -> GrassStyle {
+    GrassStyle {
+        blade: GrassBlade {
+            height: Vec2::new(0.06, 0.16),
+            width: 0.012,
+            ..GrassStyle::FROSTED_MEADOW.blade
+        },
+        density: 30.0,
+        species: std::borrow::Cow::Borrowed(&[]),
+        ..GrassStyle::FROSTED_MEADOW
+    }
+}
+
+/// The field over the world's grass, or none when it has none: frosted at Christmas.
 pub(crate) fn spawn_field(
     ecs: &mut World,
     world: &SimWorld,
+    season: Season,
 ) -> Result<Option<Entity>, RenderError> {
     let Some(lawn) = Lawn::of(world).map_err(|e| RenderError::Mesh(e.to_string()))? else {
         return Ok(None);
@@ -116,7 +132,11 @@ pub(crate) fn spawn_field(
     let at = |p: Vec2| lawn.height_at(cx + f64::from(p.x), cy - f64::from(p.y));
     let field = {
         let mut styles = ecs.resource_mut::<Assets<GrassStyle>>();
-        GrassField::new(Vec2::new(w as f32, h as f32), campus_lawn(), &mut styles)
+        let style = match season {
+            Season::None => campus_lawn(),
+            Season::Christmas => frosted_lawn(),
+        };
+        GrassField::new(Vec2::new(w as f32, h as f32), style, &mut styles)
     };
     let field = {
         let mut images = ecs.resource_mut::<Assets<Image>>();
