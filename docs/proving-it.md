@@ -481,7 +481,7 @@ rung 2 once ("no /vehicle/odom for 0.5 s"), and rung 4 once (the follower gave u
 
 ![The tests screen while ladder all --sim runs rung 1: RUNNING, its step, its lines](img/ladder-window-live.png)
 
-The window's own screenshot, 28 Nov, while the session ran rung 1 in the dry run's simulator.
+The window's own screenshot, 28 Nov, while the session ran rung 1 in the dry run's simulator (the window before its 29 Nov redesign: [today's](#the-tests-screen-pixi-run-ladder-window)).
 
 **Earlier, 28 Nov** (each rung its own simulator, as `--headless` does now): `pixi run ladder
 all --sim`, Ben's MacBook, ROS domain 117, a fresh progress file; one report,
@@ -556,31 +556,60 @@ pixi run ladder-window --pretend     # sample data: nothing runs, nothing is rec
 pixi run dry-run                     # the screen beside a simulator you can watch (above)
 ```
 
-![The tests screen: the ten rungs, rung 1's question, and its answer](img/ladder-window.png)
+Redesigned 29 Nov (Ben: "This screen is really noisy ... More images less text and more
+concentrated text"). Three columns, one job each:
 
-The picture is the window's own screenshot, 24 Nov, beside the dry run's simulator, after
-rung 1 ran.
+```text
+┌──────────────────────────────────────────────────────────────┐
+│ [ ▶ Run all ]  ▶ Rung 3 running · 3 of 5 · 4 min · load OK    │  status only
+├──────────────┬───────────────────┬───────────────────────────┤
+│ THE RUNGS    │ ITS STEPS         │ RESULT | BEFORE | CAR ... │  small tabs
+│ ✓ 1 Stands   │ ✓ 1 straight line │ the one you picked:       │
+│ ✓ 2 Ground   │ ▶ 2 hold    NOW   │ its graph, and 2-3 short  │
+│ ▶ 3 Line NOW │                   │ lines, each with its mark │
+│ ⚠ 7 Things   │                   │                           │
+│ 5 6 8 9 S not built (folded)     │                           │
+├──────────────┴───────────────────┴───────────────────────────┤
+│ messages: one line each, newest at the bottom                │
+└──────────────────────────────────────────────────────────────┘
+```
+
+![The tests screen, pretend data: rung 3 running its step 2, the rungs 1 to 7 with their marks](img/ladder-window.png)
+
+| A rung picked: a step, its graph | Rung 7 failed on a busy computer: amber |
+|---|---|
+| ![Rung 1, step 4: steering rate, its graph and numbers](img/ladder-window-step.png) | ![Rung 7: FAIL, the computer was busy: run it again](img/ladder-window-busy.png) |
+
+Pictures: the window's own screenshots, pretend data (`--pretend`, `--rung`, `--step`,
+`--screenshot`), 29 Nov, Ben's MacBook.
+
+| Mark | Means |
+|---|---|
+| green tick | PASS |
+| red cross | FAIL |
+| amber triangle with ! | FAIL while the computer was busy: [run it again on a quiet computer](#the-full-suite-pixi-run-ladder-all---sim) |
+| blue play arrow, ringed, NOW | running now |
+| grey tick | a step this run has done; its result comes at the end |
+| empty ring | not run yet |
+| grey disc with a bar | shut: a rung under it has not passed |
 
 | Part | Shows | Does |
 |---|---|---|
-| top: **Before you start** | the three checks that move no car, each in words: "the code's own tests: passed 23 Nov" | a small **Run** each; they block no rung |
-| top: **The simulated car** | "on the ground" or "ON STANDS", asked every 5 s; off, with the reason, unless a simulator runs on this computer | **Put it on stands** / **Lower it to the ground** (`pixi run jacks up --sim`, `down`); a run does this by itself; off while a whole session runs |
-| top: **Every rung** | the newest `ladder all --sim` session, from the tool's `--json`, so one typed in a terminal shows too: RUNNING, the rung and its step; where (which simulator, which ROS domain); each rung's answer as it lands; the step's newest lines; when done, the session's report | **Run all** (`pixi run ladder all --sim`: the simulator open here, or the dry run's, opened with its picture); off while any run goes on |
-| left: the ladder | rung 9 at the top, rung 1 at the bottom, S under them; **Simulator** and **The car** side by side; each cell in words: PASS or FAIL with the date, not run, shut, **not built yet** | click a rung |
-| middle: the rung | its question, the graphs that answer it, when it passes, the report chapter it feeds. A rung not built: "NOT BUILT YET", and what exists today | |
-| **Run rung 1 in the simulator** | on when the rung is built, open, and nothing else runs; else it says why. Under it: where it will run ("in the simulator that is open: watch the car in its picture"), and what to do after | `pixi run ladder run <rung>`; one run at a time |
-| **One part of it at a time** (folded) | the rung's own tests (from `car-test`'s list, not a copy), a **Run** each; simulator only | not recorded |
-| **On the car** | its command as text, and "A person starts a car test from the terminal" | **Copy** only |
-| **Write down a result by hand** (folded) | pass or fail, simulator or car, a note, why a shut rung is passed anyway | `pixi run ladder record ...`; a refusal is shown in the tool's words |
-| right: **The answer** | while a run goes: **RUNNING NOW** and its step. Then [rung 1's answer](#rung-1-on-stands-accelerate-brake-turn): the verdict line and its pass mark, **Open the report**, each graph with its numbers beside the car's slot, the faults table | **Show**: the newest run, or the run that counted on the ladder |
-| under it: **Every step of the run** (folded) | the table of steps there was before: PASS / FAIL / SKIPPED / NOT RUN, what happened, the `vehicle.yaml` lines; a step's own graph and numbers | click a step |
-| the console | the run's last lines, "running..." with the step, how it ended | **Stop** ends the run and all it started |
+| top | **Run all** (or **Stop** while this window runs something), and one line: which rung runs, which of how many, its step, how long, the load (`load OK`, or amber `BUSY`). Nothing running: how the last session ended | **Run all**: `pixi run ladder all --sim`. **Follow the run**: back to the rung running, after a click elsewhere |
+| left: **the rungs** | 1 at the top, in number order; a mark each; the car's mark beside it once the car has a result; the rungs not built folded into one grey row | click: its steps in the middle, its result on the right |
+| middle: **its steps** | "The whole rung", then its steps numbered 1, 2, 3 (the testing plan's number, `4.27`, is in the hover); the one running ringed, NOW | click: that step on the right |
+| right: **RESULT** | a rung: its mark, its question, one line a graph (each with its mark), the faults in one line, **Run rung N**, **Open the report**, the graphs; folded: **More about this rung** (pass mark, chapter, where it runs, which run is shown, every step's table, fits). A step: its mark, its line, the fault's time against the time allowed, three of its numbers, **Run this step alone**, its graph; folded: all its numbers | the selection follows the run until you click |
+| right: **BEFORE YOU START** | the checks that move no car, a mark and a **Run** each; **The simulated car**: on stands or on the ground, and its one button | as before |
+| right: **ON THE CAR** | the car's result, its command as text, "a person starts a car test" | **Copy** only |
+| right: **BY HAND** | write down a result by hand | `pixi run ladder record ...` |
+| right: **RESEARCH** | the barrier watch, outside the capstone's scope | as before |
+| bottom: **messages** | the run's lines, newest at the bottom; during a session typed in a terminal, its newest lines | |
 
 | Rule | |
 |---|---|
 | The window never moves the car | it has no control that starts a car test; every run it starts is the tool's simulator run (`--sim`); the jacks switch is the simulator's only (`--sim`, `--local`, refused when `/system/source` says REAL) |
 | The tool is the only writer, and the only reader of a run's files | the window reads `ladder --json` every 2 s and `ladder session <rung> --json` when a rung is chosen or a run ends; every rule stays in `tools/ladder.py`, and every number on the screen is `tools/rung_answer.py`'s, already in words |
-| Colour is never the only signal | every result is a word; the graph's lines differ by their dashes, and the legend says which is which |
+| Colour is never the only signal | every mark is its own shape (drawn, not a font's emoji), with its word in the hover and on the right; the graph's lines differ by their dashes, and the legend says which is which |
 | Closing the window stops its run | a simulator it started is not left behind; one that was already open stays, as its owner's |
 
 The code: `ros/hud/aav_dev_window` (`src/ladder_window/`, and the logic in `crates/ladder-core`).

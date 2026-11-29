@@ -47,7 +47,7 @@ Then PLOTS, EVENTS, DIAGNOSTICS and CAR, what Foxglove and RViz showed
 | `src/map_edit/tool.rs` | its tools: a drag into a box, an align drag or key: no Bevy, no egui, tested |
 | `src/map_edit/streets.rs` | its street map: the tiles round the map, read once (`map-core`) |
 | `src/ladder_window/main.rs` | the tests screen (`pixi run ladder-window`, TODO 271, 277): its own binary, `ladder_window`; no ROS ([Proving it](../../../docs/proving-it.md#the-tests-screen-pixi-run-ladder-window)) |
-| `src/ladder_window/draw.rs` | its drawing, in egui: the ladder's ten rungs (a rung not built says so); the chosen rung: its question, its graphs, its pass mark, its Run, each part of it alone (folded); on the right its **answer**: one verdict line, **Open the report**, each graph of asked-for against measured with its numbers beside the car's slot ("no car run yet"), the faults table; under it, folded, every step of the run (the table, a step's own graph and numbers, a hallway run's fits); the console. At the top "Before you start": the checks that move no car, a Run each; and "The simulated car: on stands / on the ground" with its one button, on only while a simulator runs on this computer (`pixi run jacks`, TODO 272) |
+| `src/ladder_window/draw.rs` | its drawing, in egui, Ben's layout of 29 Nov: at the top **Run all** (or **Stop**) and one status line (the rung running, which of how many, its step, the time, the load); on the left the rungs, 1 at the top, a drawn mark each (tick, cross, amber triangle for a fail on a busy computer, play arrow for running), the not-built ones folded; in the middle the picked rung's steps, numbered 1, 2, 3; on the right the one picked (its graph, 2-3 marked lines, its Run), and small tabs for the rest: BEFORE YOU START (the checks, the simulated car's stands), ON THE CAR, BY HAND, RESEARCH; at the bottom the messages. The one running is ringed and says NOW; the selection follows it until a click |
 | [`crates/nav-core`](./crates/nav-core/README.md) | the navigation view's logic: the trail, a marker's outline, the stop zone, the body, the scale: no Bevy, no egui, no ROS, tested by `tools/test.sh` |
 | [`crates/ladder-core`](./crates/ladder-core/README.md) | its logic: the tool's JSON as types (the rungs, the checks, a rung's answer), each cell and button, a run's steps, graph and fits, the tool's commands, the run as a child: no Bevy, no egui, tested by `tools/test.sh`. Also the hardware panel's LADDER tab's logic (`aav_hud`'s panel-app, by path, 25 Nov) |
 
@@ -76,7 +76,7 @@ pixi run dev-window --page plots                   # or a tab: plots, events, di
 pixi run nav-view --live                           # the map panel alone, in its own window (--map-only): what RViz was for
 pixi run map-edit bags/<drive>/map                         # the map editor: no ROS (docs/map-editor.md)
 pixi run ladder-window                                     # the tests screen: no ROS (docs/proving-it.md)
-pixi run ladder-window --pretend --rung stands --seconds 5 --screenshot /tmp/ladder.png   # sample data, seen without a person
+pixi run ladder-window --pretend --rung stands --step steer-rate --seconds 5 --screenshot /tmp/ladder.png   # sample data, seen without a person
 pixi run dry-run                                           # the ladder window beside a Ravensim to watch
 ```
 

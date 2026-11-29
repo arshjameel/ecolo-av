@@ -3,13 +3,16 @@
 //! developer window; no ROS.
 //!
 //! ```text
-//! ladder_window [--pretend] [--root DIR] [--rung ID] [--seconds S] [--screenshot FILE]
+//! ladder_window [--pretend] [--root DIR] [--rung ID] [--step NAME] [--seconds S]
+//!               [--screenshot FILE]
 //! ```
 //!
 //! `--pretend`: built-in sample data, with no tool; nothing runs. `--root`: the repository
 //! (default: the folder above this one that holds `tools/ladder.py`). `--seconds` exits
-//! after S seconds; `--screenshot` saves one picture halfway through. `--rung` opens on
-//! that rung (for a picture of its session; a person clicks).
+//! after S seconds; `--screenshot` saves one picture halfway through (the window only, never
+//! the desktop). `--rung` opens on that rung and `--step` on one of its steps, as a
+//! person's click would (the selection then stops following the run); without them it
+//! follows the rung and step running now.
 //!
 //! Every rule is the Python tool's; the window's logic is `ladder-core`
 //! (`crates/ladder-core`), and this file and `draw.rs` only show it. The window starts
@@ -31,8 +34,8 @@ use bevy::{
 use bevy_egui::{EguiContexts, EguiPlugin, EguiPrimaryContextPass};
 use ladder_core::{command::TOOL, Session, Source};
 
-const USAGE: &str = "usage: ladder_window [--pretend] [--root DIR] [--rung ID] [--seconds S] \
-                     [--screenshot FILE]";
+const USAGE: &str = "usage: ladder_window [--pretend] [--root DIR] [--rung ID] [--step NAME] \
+                     [--seconds S] [--screenshot FILE]";
 /// How long the window settles before `--screenshot` and `--seconds` count, seconds.
 const SETTLE: f32 = 1.0;
 
@@ -42,6 +45,7 @@ struct Options {
     pretend: bool,
     root: Option<PathBuf>,
     rung: Option<String>,
+    step: Option<String>,
     seconds: Option<f32>,
     screenshot: Option<PathBuf>,
 }
@@ -55,6 +59,7 @@ impl Options {
                 "--pretend" => options.pretend = true,
                 "--root" => options.root = Some(value()?.into()),
                 "--rung" => options.rung = Some(value()?),
+                "--step" => options.step = Some(value()?),
                 "--seconds" => {
                     options.seconds =
                         Some(value()?.parse().map_err(|e| format!("--seconds: {e}"))?);
@@ -122,7 +127,10 @@ fn main() -> AppExit {
 
     let mut session = Session::new(source);
     if let Some(rung) = &options.rung {
-        session.select(rung);
+        session.pick_rung(rung);
+    }
+    if let Some(step) = &options.step {
+        session.pick_step(step);
     }
     App::new()
         .insert_resource(ClearColor(Color::srgb(0.06, 0.06, 0.07)))
@@ -208,9 +216,21 @@ mod tests {
 
     #[test]
     fn the_options_read() {
-        let options = parse(&["--pretend", "--seconds", "5", "--screenshot", "/tmp/l.png"])
-            .expect("they read");
+        let options = parse(&[
+            "--pretend",
+            "--seconds",
+            "5",
+            "--screenshot",
+            "/tmp/l.png",
+            "--rung",
+            "stands",
+            "--step",
+            "steer-rate",
+        ])
+        .expect("they read");
         assert!(options.pretend);
+        assert_eq!(options.rung.as_deref(), Some("stands"));
+        assert_eq!(options.step.as_deref(), Some("steer-rate"));
         assert_eq!(options.seconds, Some(5.0));
         assert_eq!(options.screenshot, Some("/tmp/l.png".into()));
         assert_eq!(parse(&[]).expect("none is fine"), Options::default());
