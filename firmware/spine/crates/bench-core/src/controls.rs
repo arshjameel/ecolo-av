@@ -11,6 +11,7 @@
 //! | E-STOP latches (the board ORs it into its e-stop input); RELEASE only with GO let go | [`Press::Estop`], [`Press::Release`] |
 //! | an e-stop, or the spine leaving its test mode while GO is held, zeroes everything; GO must be let go and pressed again | [`Zeroed`] |
 //! | the page's heartbeat (any write) gone [`PAGE_MS`]: out of the test mode, the calibration ends (a closed tab) | [`Controls::alive`] |
+//! | GO and the heartbeat over one WebSocket ([`Beat`]); the socket closed: out of the test mode, the asked speed forgotten | [`Controls::beat`], [`Controls::page_closed`] |
 //! | the throttle only on stands ([`Where`]) | [`Refused::NotOnStands`] |
 //!
 //! | Asked | Becomes, while GO is held |
@@ -120,6 +121,42 @@ impl Press {
     #[must_use]
     pub fn from_name(name: &str) -> Option<Self> {
         Self::ALL.into_iter().find(|p| p.name() == name)
+    }
+}
+
+/// One message on the page's drive socket (D3: GO and the heartbeat over one
+/// WebSocket, not HTTP posts). The same rules as the posts: GO's heartbeat every 50 ms,
+/// none for [`HOLD_MS`] and the car holds; the page's every 250 ms, none for [`PAGE_MS`]
+/// and it leaves the test mode. The socket closing is [`Controls::page_closed`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Beat {
+    /// GO is held: its heartbeat (`go`).
+    Go,
+    /// GO let go (`up`).
+    LetGo,
+    /// The page is there (`alive`).
+    Alive,
+}
+
+impl Beat {
+    /// Every beat.
+    pub const ALL: [Beat; 3] = [Beat::Go, Beat::LetGo, Beat::Alive];
+
+    /// Its text on the socket.
+    #[must_use]
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Go => "go",
+            Self::LetGo => "up",
+            Self::Alive => "alive",
+        }
+    }
+
+    /// The beat with this text (surrounding spaces ignored).
+    #[must_use]
+    pub fn from_name(text: &str) -> Option<Self> {
+        let text = text.trim();
+        Self::ALL.into_iter().find(|b| b.name() == text)
     }
 }
 
@@ -338,6 +375,25 @@ impl Controls {
         self.needs_release = false;
         self.cal.end(now_ms);
         self.page_at = None;
+    }
+
+    /// One message from the page's drive socket at `now_ms`.
+    pub fn beat(&mut self, beat: Beat, now_ms: u32) {
+        match beat {
+            Beat::Go => self.go(now_ms),
+            Beat::LetGo => self.let_go(now_ms),
+            Beat::Alive => self.alive(now_ms),
+        }
+    }
+
+    /// The page's drive socket closed (the tab closed, the WiFi lost, a second quiet):
+    /// GO let go, the calibration ends, out of the test mode on the next tick, and the
+    /// asked speed and brake forgotten, so a new page starts from nothing asked.
+    pub fn page_closed(&mut self, now_ms: u32) {
+        self.leave(now_ms);
+        self.asked_speed = 0.0;
+        self.asked_brake = None;
+        self.hold = SpeedHold::default();
     }
 
     fn zero(&mut self, why: Zeroed, now_ms: u32) {
@@ -780,6 +836,83 @@ mod tests {
         drive(&mut c, &mut s, 0, 300);
         c.tick(1400, &s.car);
         assert_eq!(c.asked_speed(), 0.0);
+    }
+
+    /// GO held over the socket: a `go` every 50 ms, the page's `alive` every 250 ms.
+    fn drive_by_socket(c: &mut Controls, s: &mut Spine, from: u32, ms: u32) -> Command {
+        let mut last = None;
+        for t in (from..from + ms).step_by(10) {
+            if (t - from).is_multiple_of(50) {
+                c.beat(Beat::Go, t);
+            }
+            if (t - from).is_multiple_of(250) {
+                c.beat(Beat::Alive, t);
+            }
+            let cmd = c.tick(t, &s.car);
+            s.take(&cmd);
+            last = Some(cmd);
+        }
+        last.expect("ms >= 10")
+    }
+
+    #[test]
+    fn beats_read_from_the_socket_text() {
+        for b in Beat::ALL {
+            assert_eq!(Beat::from_name(b.name()), Some(b));
+        }
+        assert_eq!(Beat::from_name(" go\n"), Some(Beat::Go));
+        assert_eq!(Beat::from_name("GO"), None, "the page sends lower case");
+        assert_eq!(Beat::from_name("speed_up"), None, "a press is not a beat");
+    }
+
+    #[test]
+    fn go_over_the_socket_drives_and_its_silence_holds_within_100_ms() {
+        let mut c = Controls::default();
+        let mut s = Spine::new(Where::OnStands);
+        c.press(Press::SpeedUp, 0, MAX);
+        drive_by_socket(&mut c, &mut s, 0, 2000);
+        assert!(s.car.speed > 0.05, "{}", s.car.speed);
+        // The last `go` at 1950: fresh until 2050, then Hold (brake on).
+        assert!(matches!(
+            c.tick(2050, &s.car).test,
+            Some(TestRequest::Throttle(_))
+        ));
+        assert_eq!(c.tick(2060, &s.car).test, Some(TestRequest::Hold));
+        // `up` holds at once.
+        drive_by_socket(&mut c, &mut s, 2100, 200);
+        c.beat(Beat::LetGo, 2300);
+        assert_eq!(c.tick(2300, &s.car).test, Some(TestRequest::Hold));
+    }
+
+    #[test]
+    fn the_socket_closing_leaves_the_test_mode_and_forgets_the_speed() {
+        let mut c = Controls::default();
+        let mut s = Spine::new(Where::OnStands);
+        c.press(Press::SpeedUp, 0, MAX);
+        drive_by_socket(&mut c, &mut s, 0, 1000);
+        assert!(c.in_test());
+        c.press(Press::BrakeOn, 1000, MAX);
+        c.page_closed(1000);
+        assert_eq!((c.asked_speed(), c.asked_brake()), (0.0, None));
+        assert!(!c.go_held(1000) && !c.page_alive(1000));
+        assert_eq!(c.tick(1000, &s.car).test, Some(TestRequest::Exit));
+        assert_eq!(c.tick(1010, &s.car).test, None);
+        // A `go` from a new page alone doesn't bring the old speed back.
+        let cmd = drive_by_socket(&mut c, &mut s, 1100, 500);
+        assert!(!matches!(cmd.test, Some(TestRequest::Throttle(_))));
+    }
+
+    #[test]
+    fn a_quiet_socket_leaves_the_test_mode_after_a_second() {
+        let mut c = Controls::default();
+        let mut s = Spine::new(Where::OnStands);
+        c.press(Press::SpeedUp, 0, MAX);
+        drive_by_socket(&mut c, &mut s, 0, 500);
+        // Nothing more: the last `go` at 450 (each `go` says the page is there too).
+        assert_eq!(c.tick(560, &s.car).test, Some(TestRequest::Hold));
+        assert_eq!(c.tick(1440, &s.car).test, Some(TestRequest::Hold));
+        assert_eq!(c.tick(1460, &s.car).test, Some(TestRequest::Exit));
+        assert_eq!(c.asked_speed(), 0.0, "forgotten");
     }
 
     #[test]
