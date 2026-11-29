@@ -518,8 +518,9 @@ def sim_drive(args):
     print(f'== Ravensim, the test lot, headless, on ROS domain {domain} (this computer only)',
           flush=True)
     with open(sim_log, 'w') as log:
+        # Plain pictures, no season: the same pictures whatever the date (29 Nov).
         sim = subprocess.Popen(['ros2', 'launch', 'aav_bringup', 'sim.launch.py',
-                                'world:=test_lot',
+                                'world:=test_lot', 'graphics:=simple', 'season:=none',
                                 'lidar:=true', 'reversing:=false', 'stack:=best'],
                                cwd=ROOT, env=dict(os.environ), stdout=log,
                                stderr=subprocess.STDOUT, start_new_session=True)

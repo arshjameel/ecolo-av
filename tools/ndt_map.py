@@ -333,8 +333,9 @@ def drive(bag):
     log_path = bag.parent / f'{bag.name}-sim.log'
     print(f'== the test lot, headless, on ROS domain {domain} (this computer only)', flush=True)
     with open(log_path, 'w') as log:
+        # Plain pictures, no season: the same pictures whatever the date (29 Nov).
         sim = subprocess.Popen(['ros2', 'launch', 'aav_bringup', 'sim.launch.py',
-                                'world:=test_lot',
+                                'world:=test_lot', 'graphics:=simple', 'season:=none',
                                 'lidar:=true', 'reversing:=false',
                                 # The champions' stack (best; Nav2's until it went, 17
                                 # Nov): cc.Recorder() sends the goals to /navigate_to_pose.

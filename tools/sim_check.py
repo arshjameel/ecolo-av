@@ -2602,7 +2602,9 @@ CAMERA_TOPICS = tuple(f'/sensors/camera/{c}/{t}' for c in ('front_left', 'front_
 CAMERAS = True        # --no-cameras: none drawn (Ravensim on a computer with no GPU)
 
 
-EVERY_RUN = []   # launch arguments every session adds: --speed-loop's, --simulator's
+# Launch arguments every session adds: plain pictures and no season, the same whatever
+# the date (29 Nov); then --speed-loop's, --simulator's.
+EVERY_RUN = ['graphics:=simple', 'season:=none']
 SIMULATOR = None      # --simulator ravensim (the only one); sim.launch.py's default (main)
 # What runs: sim.launch.py's default stack (ours, stacks.DEFAULT), or --stack's, with any
 # --navigator, --costmap, --planner or --tracker on top (main works it out again).

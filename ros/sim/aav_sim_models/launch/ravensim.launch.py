@@ -4,6 +4,7 @@ Ravensim as the car: the world, the car, its sensors, the adapter and the camera
   ros2 launch aav_sim_models ravensim.launch.py [world:=empty|test_lot|road|campus]
       [obstacle:=false] [start_x:=0.0] [start_y:=0.0] [start_yaw:=0.0] [lidar:=true]
       [radar:=true] [cameras:=true] [chase_camera:=true] [camera_lockstep:=auto]
+      [graphics:=auto] [season:=auto]
       [actuator_model:=true] [actuators:=] [payload:=0] [adaptive_brake:=false]
       [faults:=false] [spine:=false] [arm:=true] [rc_pad:=false] [rc_pad_mode:=high]
       [esp32:=false] [esp32_loop:=pi] [esp32_impl:=cpp|rust] [esp32_status_port:=8766]
@@ -230,12 +231,12 @@ def model_paths(share):
         p for p in os.environ.get('GZ_SIM_RESOURCE_PATH', '').split(os.pathsep) if p]
 
 
-def cameras_process(share, world, chase, relay, looks):
+def cameras_process(share, world, chase, relay, looks, time_of_year):
     """Ravensim's cameras (aav_sim_cameras): the world file, drawn where the car is."""
     cmd = worlds.sim_cameras_command(worlds.repo_root(__file__), world, model_paths(share),
                                      chase=chase,
                                      relay=faults.CAMERA_RELAYED if relay else '',
-                                     looks=looks)
+                                     looks=looks, time_of_year=time_of_year)
     env = worlds.sim_cameras_env(os.environ, platform.system())
     return ExecuteProcess(cmd=cmd, name='sim_cameras', output='screen',
                           additional_env=env or None)
@@ -300,6 +301,7 @@ def launch_setup(context):
     lockstep = cameras and worlds.camera_lockstep(
         LaunchConfiguration('camera_lockstep').perform(context), os.environ)
     looks = worlds.graphics(LaunchConfiguration('graphics').perform(context))
+    time_of_year = worlds.season(LaunchConfiguration('season').perform(context))
     # The lidar only where the world renders it: elsewhere it would publish nothing.
     lidar = sensors and flag(context, 'lidar')
     chase = cameras and flag(context, 'chase_camera')
@@ -370,7 +372,7 @@ def launch_setup(context):
     if cameras:
         # The pictures straight onto the camera topics (the radar's rays are the
         # simulator's own).
-        actions.append(cameras_process(share, world, chase, relay, looks))
+        actions.append(cameras_process(share, world, chase, relay, looks, time_of_year))
     if chase:
         # The cameras publish the chase picture: only its JPEG for the developer window here.
         actions += chase_jpeg(sim_time)
@@ -403,8 +405,13 @@ def generate_launch_description():
                                           'GPU), true or false'),
         DeclareLaunchArgument('graphics', default_value='auto',
                               description='how much the cameras draw: pretty (grain, sky, '
-                                          'haze), simple (plain colours, as Gazebo), or '
-                                          'auto (pretty on a GPU, simple in software)'),
+                                          'haze, grass blades, the season), simple (plain '
+                                          'colours, as Gazebo), or auto (pretty on a GPU, '
+                                          'simple in software). Tests pin simple'),
+        DeclareLaunchArgument('season', default_value='auto',
+                              description="the pretty pictures' season: christmas (snow, "
+                                          'lights on the trees), none, or auto (Christmas '
+                                          'from 25 Nov to 6 Jan). Tests pin none'),
         DeclareLaunchArgument('chase_camera', default_value='true',
                               description='a camera behind and above the car, for '
                                           "the developer window's scene, as "

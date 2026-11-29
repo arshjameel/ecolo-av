@@ -421,9 +421,11 @@ def main():
     try:
         programs.start('mediamtx', [MEDIAMTX, conf], log=True)
         if not pattern:
+            # Plain pictures, no season: the same pictures whatever the date (29 Nov).
             programs.start('ravensim', ['ros2', 'launch', 'aav_sim_models',
                                         'ravensim.launch.py', 'world:=road', 'lidar:=false',
-                                        'radar:=false'], log=True)
+                                        'radar:=false', 'graphics:=simple', 'season:=none'],
+                           log=True)
         time.sleep(1.0)
         enc = programs.start(
             'encoder', ['ffmpeg', '-hide_banner', '-loglevel', 'warning', '-f', 'rawvideo',

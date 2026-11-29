@@ -79,7 +79,9 @@ def start_own(folder, say):
     from aav_io_mux.domains import free_domain
     domain = os.environ.get('AAV_SIM_DOMAIN') or str(free_domain())
     os.environ['ROS_DOMAIN_ID'] = domain
-    command = ['ros2', 'launch', 'aav_bringup', 'sim.launch.py', f'world:={rm.OWN_WORLD}']
+    # Plain pictures, no season: the same pictures whatever the date (29 Nov).
+    command = ['ros2', 'launch', 'aav_bringup', 'sim.launch.py', f'world:={rm.OWN_WORLD}',
+               'graphics:=simple', 'season:=none']
     say(f'Starting our own simulator on ROS domain {domain} (this computer only): '
         + ' '.join(command))
     log = open(os.path.join(folder, 'sim-launch.log'), 'w')

@@ -151,7 +151,9 @@ class SimLaunch:
         self.say(f'Starting Ravensim on ROS domain {os.environ["ROS_DOMAIN_ID"]} '
                  f'(this computer only): {" ".join(self.args)}')
         log = open(self.log_path, 'w')
+        # Plain pictures, no season: the same pictures whatever the date (29 Nov).
         self.proc = subprocess.Popen(['ros2', 'launch', 'aav_bringup', 'sim.launch.py',
+                                      'graphics:=simple', 'season:=none',
                                       *self.args], stdout=log, stderr=subprocess.STDOUT,
                                      start_new_session=True)
 
