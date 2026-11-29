@@ -1212,8 +1212,8 @@ def simulator_world():
                               capture_output=True, text=True, timeout=20.0).stdout
     except (OSError, subprocess.TimeoutExpired):
         return ''
-    # "String value is: campus"
-    return said.rsplit(':', 1)[-1].strip() if 'value is' in said else ''
+    # "String value is: campus", or the world file's whole path
+    return ct.world_name(said.split('value is:', 1)[-1]) if 'value is' in said else ''
 
 
 def main(argv=None):

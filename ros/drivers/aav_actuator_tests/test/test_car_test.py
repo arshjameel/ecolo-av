@@ -373,6 +373,14 @@ def test_a_rung_on_the_ground_uses_the_open_simulator_only_with_room_ahead():
     assert not ct.attach_world('')[0]
 
 
+def test_a_world_file_path_is_its_name():
+    """Ravensim's `world` may be the file's path (the dry run's road.sdf): still 'road'."""
+    path = '/x/install/aav_sim_models/share/aav_sim_models/worlds/road.sdf'
+    assert ct.world_name(path) == ct.world_name(' road\n') == 'road'
+    assert ct.attach_world(ct.world_name(path))[0]
+    assert ct.world_name('') == ''
+
+
 def test_the_hold_test_is_judged_after_it_settles():
     rows, _ = drive(pr.plan('hold', pr.Settings(cap=3.0)).steps)
     found = reports.holds(rows)

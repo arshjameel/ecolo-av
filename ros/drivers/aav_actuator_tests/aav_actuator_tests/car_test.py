@@ -492,6 +492,15 @@ GROUND_RUNGS = {'speed': ('speed-up', 'brake'), 'straight': ('hold', 'straight')
 ROOMY_WORLDS = ('empty', 'road')
 
 
+def world_name(world: str) -> str:
+    """
+    Return a simulator's world by its name: '.../worlds/road.sdf' and 'road' are 'road'.
+
+    Ravensim's `world` parameter may be a world's name or its file's whole path.
+    """
+    return os.path.splitext(os.path.basename(world.strip()))[0]
+
+
 def attach_world(world: str) -> Tuple[bool, str]:
     """
     Decide whether a rung on the ground may use the simulator that is open, by its world.
