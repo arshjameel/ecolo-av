@@ -46,6 +46,7 @@ and is **scored on the same routes**. It becomes the default only once it wins.
 | MPC speed and steering together (sets its own speed) | MPC, MPPI | `tracker:=mpc_full` |
 | MPC through the car's lags (sets its own speed; lag-aware) | MPPI, RPP, MPC | `tracker:=mpc_lag` |
 | The same MPC in Rust (`aav_mpc_lag`, 15 Nov; reverses since 20 Nov, TODO 213) | the Python `mpc_lag` | `tracker:=mpc_lag_rs` |
+| A data-driven MPC: DeePC on the car's own last 12 s (`aav_mpc_data`, 29 Nov; forward only). **Outside the capstone's scope** (Ben's research, off by default) | `mpc_lag` | `tracker:=mpc_data` |
 | our pure pursuit (the control) | `mppi_lag` (until 17 Nov, Nav2's RPP and MPPI) | removed 26 Nov (Ben), tag `save/trackers-stanley-lqr-pp-2026-11-26` |
 | AMCL | the global EKF | `amcl:=true` |
 | NDT on a saved lidar map | the global EKF, and AMCL | `ndt:=true` (after `pixi run ndt-map drive`) |

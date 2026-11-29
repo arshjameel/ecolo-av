@@ -169,6 +169,18 @@ not yet). The papers the guide names; the ones we built on are in the tables abo
 |---|---|---|---|
 | A. M. Ali, C. Shen, H. A. Hashim, "A linear MPC with control barrier functions for differential drive robots", IET Control Theory & Applications, 2024 | paper (open access) | idea | the barrier's rule in `aav_mpc_lag`'s plan (`barrier.rs`); our model differs, and its proofs don't carry over as they are |
 
+## The data-driven MPC (29 Nov)
+
+Outside the capstone's scope (Ben's MASc research, off by default): `aav_mpc_data`.
+
+| Source | Licence | Kind | Where we used it |
+|---|---|---|---|
+| J. C. Willems, P. Rapisarda, I. Markovsky, B. L. M. De Moor, "A note on persistency of excitation", Systems & Control Letters, 2005 | paper | idea | the fundamental lemma: recorded windows stand in for a model, and the rank check (`data-mpc` `data.rs`) |
+| J. Coulson, J. Lygeros, F. Dörfler, "Data-Enabled Predictive Control: In the Shallows of the DeePC", ECC 2019 ([arXiv:1811.05890](https://arxiv.org/abs/1811.05890)) | paper | idea | the DeePC QP with `lambda_g` and the slack `sigma_y`; exciting the data (`deepc.rs`, `tracker.rs`) |
+| J. Berberich, J. Köhler, M. A. Müller, F. Allgöwer, "Data-driven model predictive control with stability and robustness guarantees", IEEE Trans. Automatic Control, 2021 | paper | idea | the squared forms of both regularisations (`deepc.rs`); its guarantees are not claimed (no terminal constraint, the car isn't linear) |
+| H. J. van Waarde, C. De Persis, M. K. Camlibel, P. Tesi, "Willems' fundamental lemma for state-space systems and its extension to multiple datasets", IEEE Control Systems Letters, 2020 | paper | idea | Hankel windows from several stretches of data, never across a gap (`data.rs`) |
+| **Clarabel** (P. Goulart, Y. Chen; Oxford) | Apache-2.0 | runs | the DeePC QP's solver (the crate); our ADMM didn't converge on it (`aav_mpc_data` README) |
+
 ## Simulators and screens
 
 | Source | Licence | Kind | Where we used it |
