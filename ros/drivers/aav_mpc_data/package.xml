@@ -1,0 +1,30 @@
+<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<package format="3">
+  <name>aav_mpc_data</name>
+  <version>0.1.0</version>
+  <description>mpc_data in Rust (rclrs): a data-driven MPC (DeePC, from the car's own recent driving; Willems' fundamental lemma) that follows the navigator's paths in the follower's place (navigation.launch.py tracker:=mpc_data). Outside the capstone's scope: Ben Woodhead's own research, toward his MASc thesis. Not a team deliverable, and nothing in the stack turns it on.</description>
+  <maintainer email="aav-team@todo.invalid">AAV 2026-27 team</maintainer>
+  <!-- Ours, from published methods (README, docs/acknowledgements.md); clarabel is Apache-2.0. -->
+  <license>Apache-2.0</license>
+
+  <buildtool_depend>ament_cmake</buildtool_depend>
+
+  <!-- rclrs links rcl; ros-env compiles the Rust message code these packages ship. -->
+  <depend>rcl</depend>
+  <depend>builtin_interfaces</depend>
+  <depend>std_msgs</depend>
+  <depend>geometry_msgs</depend>
+  <depend>nav_msgs</depend>
+  <depend>nav2_msgs</depend>
+  <depend>tf2_msgs</depend>
+  <depend>diagnostic_msgs</depend>
+  <depend>action_msgs</depend>
+  <depend>unique_identifier_msgs</depend>
+
+  <test_depend>ament_cmake_test</test_depend>
+
+  <export>
+    <build_type>ament_cmake</build_type>
+  </export>
+</package>

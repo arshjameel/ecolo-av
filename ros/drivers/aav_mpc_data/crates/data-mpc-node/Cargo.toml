@@ -1,0 +1,28 @@
+# Outside the capstone's scope: Ben Woodhead's own research, toward his MASc thesis. Not a
+# team deliverable, and nothing in the stack turns it on.
+[package]
+name = "data-mpc-node"
+description = "mpc_data: the ROS 2 node around data-mpc, in the follower's FollowPath place (research, off by default)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[[bin]]
+name = "mpc_data"
+path = "src/main.rs"
+
+[dependencies]
+anyhow = "1"
+# SIGINT, plus SIGTERM and SIGHUP: rclrs 0.8 has no signal handling of its own yet.
+ctrlc = { version = "3", features = ["termination"] }
+data-mpc = { path = "../data-mpc" }
+# The one-shot channel between the action's task and the tick.
+futures = "0.3"
+mpc-lag = { path = "../../../aav_mpc_lag/crates/mpc-lag" }
+# Reused from aav_mppi_lag, not copied: the held map -> odom (TODO 186) and Nav2's goal
+# and progress checks.
+mppi-lag = { path = "../../../aav_mppi_lag/crates/mppi-lag" }
+rclrs = "0.8"
+# The message types: compiled from the Rust code that ships with Jazzy (AMENT_PREFIX_PATH).
+ros-env = "0.3"

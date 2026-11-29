@@ -1,0 +1,34 @@
+# mpc_data's own settings: the data-driven MPC (DeePC).
+# Outside the capstone's scope: Ben Woodhead's own research, toward his MASc thesis. Not a
+# team deliverable, and nothing in the stack turns it on (only tracker:=mpc_data does).
+#
+# navigation.launch.py adds the rest (vehicle.mpc_data_params): the speed, the ramps, the
+# goal and progress checks from nav2.yaml; the wheelbase, full lock and steering rate from
+# vehicle.yaml and ego.yaml. The README says what each one does.
+mpc_data:
+  ros__parameters:
+    lateral_accel: 1.0        # m/s^2 sideways: slow for a bend (as mpc_lag_rs)
+    odom_timeout: 1.0         # s without /localization/odom/local: give up the path
+    map_correction_speed: 0.1           # m/s (TODO 186, as mpc_lag_rs)
+    map_correction_turn_rate: 0.01745   # rad/s
+    map_correction_snap_distance: 2.0   # m
+    map_correction_snap_angle: 0.1745   # rad
+    mpc_data:
+      period: 0.1             # s a sample and a tick (10 Hz)
+      past: 5                 # T_ini: samples that say where the car is now
+      future: 15              # N: samples planned (1.5 s)
+      order: 5                # n: the states the car is taken to have; the rank check's depth is past + future + order
+      window: 120             # samples kept (12 s), sliding
+      q: [1.0, 2.0, 0.5]      # on e_y (m), e_heading (rad), speed - its limit (m/s)
+      r: [0.2, 0.05]          # on the steering beyond the bend's (rad), the acceleration (m/s^2)
+      r_rate: 5.0             # on each sample's change of steering
+      terminal: 5.0           # the last sample's output weights, times this
+      lambda_g: 0.05          # on |g|^2 (Coulson et al.'s regularisation, squared)
+      lambda_y: 10000.0       # on |sigma_y|^2: the slack on the past outputs
+      min_excitation: 0.0001  # the rank check: the smallest pivot share of the inputs' Gram matrix
+      dither: [0.02, 0.2]     # rad, m/s^2: the random binary dither that keeps the data rich
+      learn_speed: 1.5        # m/s while learning (a plain feedback drives)
+      learn_gains: [0.3, 1.0] # rad per m off the path, rad per rad of heading
+      record_speed: 0.3       # m/s: slower, nothing is recorded
+      split_jump: [0.1, 0.05] # m, rad: a replan moving the errors this much starts a new stretch
+      max_iter: 50            # the QP's interior-point iterations at most
