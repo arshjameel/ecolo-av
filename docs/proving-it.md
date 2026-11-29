@@ -332,9 +332,40 @@ reach its path, and only then?**
 |---|---|
 | The speed past it | the car's speed (solid) under the behaviour's cap (dashed), from when the thing was placed; with found, followed, the place 1 s on (its error, and how often inside 2 sigma), the stops, the clearance |
 
-Its runs: below, once run.
+**Run three times on 29 Nov, Ben's MacBook** (`pixi run ladder run 7`, a branch's
+worktree, ROS domain 147, a scratch progress file and tests folder): **PASS** all three.
+
+| Case | Found | Off the truth (mean) | 1 s on: off, inside 2 sigma | The car |
+|---|---|---|---|---|
+| parked box, 3.5 m right | 0.39 s, 3 of 3 | 0.12 m | 0.15-0.17 m, 100 % | never stopped or slowed for it; stood only at the road's stop line |
+| walker along the sidewalk, 4 m right | 0.39 s | 0.09 m | 0.12-0.14 m, 100 % | **no false stop**; slowed to 1.16, 1.20, 1.22 m/s passing them (APPROACH(person)) |
+| walker crossing | 0.39 s | 0.10-0.11 m | 0.15-0.16 m, 100 % | stood for them (WAIT(moving): they walked onto the road ahead); **1.10, 1.14, 1.23 m clear** ahead of the bumper |
+
+What it shows, and what it doesn't:
+
+- The prediction's doubt is generous: 0.86 m (one sigma) 1 s on, against errors of
+  0.12-0.17 m, so the truth was always inside 2 sigma. An honest filter would be tighter
+  (its acceleration noise is 1.5 m/s²).
+- The crossing walker is held by the older rule first (the road ahead within 3 s), before
+  their circle meets the path: the stop for people did not have to act there.
+- In 2 of 3 runs a short WAIT(moving), about 1 s, as the car set off with the walker along
+  the sidewalk 18 m ahead: not yet explained (their tracked speed was steady, -1.2 m/s
+  along).
+
+**Before the fix, in `ladder all --sim`** (the same day, the dry run's simulator open on
+domain 147, rung 7's own on another): rungs 1 to 4 PASS, rung 7 FAIL on "found" (1.2-1.6
+s). The checker listened to `/world/things` only after placing the thing, so "found"
+held its own subscription's start (0.8 s alone, more beside a second simulator). It now
+listens first and places the thing through its own client, so the time is the things'
+own: 0.39 s.
 
 ## The full suite: rungs 1 to 4 in order
+
+**With rung 7 built, 29 Nov** (Ben's MacBook, a branch's worktree, ROS domain 147, a
+scratch progress file, no dry run open; `ladder all --sim` opened it): rungs 1 to 4 PASS
+(415, 55, 116, 30 s; rung 4 0.03 m off the plan, 0.78 m from the goal), so the stop for
+people changed nothing below rung 7; rung 7 FAIL on "found", a fault of its checker,
+fixed and run again 3 times alone, PASS ([rung 7](#rung-7-things-around-the-car-moving-ones-too)).
 
 **One wiring, the car's, 29 Nov** (Ben's MacBook, a branch's worktree, ROS domain 219, a
 scratch progress file and tests folder, no dry run open). The dry run's simulator is now
