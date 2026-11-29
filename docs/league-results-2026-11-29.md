@@ -61,12 +61,19 @@ but this tour should be run again on a quiet machine before judging `mpc` there.
 | **The default follower** | **keep `mppi_lag`** | every leg on every tour, and the smoothest ride everywhere (half the sway of the others) |
 | **The strongest challenger** | `mpc_lag_rs` | every leg; about 6 times less CPU (0.81 ms a tick, 5 %): worth it on the Orin. Its worst miss on the campus (3.40 m) is what to fix |
 | `mpc_lag` (Python) | keep as the reference for `mpc_lag_rs` | 2 legs lost on the lot; the Rust twin does as well or better |
-| `mpc` | run the campus again | the lot and the box were fine; the campus run was starved |
+| `mpc` | a challenger | every leg once the computer was quiet; sway like `mpc_lag_rs` |
 | `mpc_data` (research, off) | not in this league | its own lot league is in its README (11/12 legs) |
 
-## The objects in the road: to run again
+## Run again on a quiet machine (29 Nov, 13:54 to 14:20)
 
-`sim-check --obstacle` and `sim-check --movers-only --moving-only` ran right after, and
-their sensors came at 3 to 4 Hz instead of 10 (a starved computer, as above). Their
-❌ lines say nothing about the stack. The same checks passed on 29 Nov morning, 8 of 8
-(rung 7's run, TODO 313). Run both again on a quiet machine.
+`ROS_DOMAIN_ID=205`, nothing else running (load 2 to 11). Logs: `~/aav-tests/2026-11-29-quiet/`.
+
+| Check | Result |
+|---|---|
+| `ladder all --sim` on the proving ground (recorded) | rungs 1, 2, 3, 4 and 7 **PASS**, one simulator |
+| `sim-check --obstacle` | **PASS**: stopped by the stop zone 0.74 m from the box (top speed 1.10 m/s); once it was taken away, the goal 29.0 m on |
+| `sim-check --movers-only --moving-only` | **PASS**, every case: the walker ahead (1.14 m), the oncoming car (2.00 m clear), the person along the roadside (never held), cross traffic (18.93 m clear) |
+| `mpc` on the campus, 2 runs | **6/6 legs**, sway 0.467 m/s², 0.20 m off the path (worst 1.34), 1.97 m/s |
+
+So the morning's failures were the busy computer. `mpc` on the campus rides like
+`mpc_lag_rs` (sway 0.46): `mppi_lag` stays the smoothest.
