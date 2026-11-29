@@ -57,6 +57,8 @@ Switches:
                           another follower serves follow_path (aav_track's; mpc_lag_rs:
                           aav_mpc_lag). Each reverses with reversing:=true (TODO 174,
                           213)
+  tracker:=mpc_data       aav_mpc_data's data-driven MPC (DeePC; research: off by
+                          default, outside the capstone's scope); forward only
   mppi_lag_steer_gamma:=0.05  mppi_lag's steering control cost (TODO 168)
   mppi_lag_batch:=1000        mppi_lag's samples a tick (empty: 2000; TODO 152)
   mppi_lag_sampling:=smooth   mppi_lag samples the steering's change (TODO 212)
@@ -622,6 +624,16 @@ def nodes(context):
                                                        speed_loop, reversing=reversing),
                         {'use_sim_time': use_sim_time,
                          'map_correction': slew['map_correction'], **extra}]))
+    elif tracker == 'mpc_data':
+        # aav_mpc_data (Rust): a data-driven MPC (DeePC). Outside the capstone's scope: Ben's
+        # MASc research; only this switch starts it. The same speed and checks as the rest.
+        own = FindPackageShare('aav_mpc_data').perform(context) + '/config/mpc_data.yaml'
+        actions.append(Node(
+            package='aav_mpc_data', executable='mpc_data', name='mpc_data', namespace='/',
+            output='screen', respawn=True, respawn_delay=RESPAWN_DELAY,
+            parameters=[own, vehicle.mpc_data_params(nav2, cfg, ego, max_speed),
+                        {'use_sim_time': use_sim_time,
+                         'map_correction': slew['map_correction']}]))
     elif tracker == 'mppi_lag':
         # aav_mppi_lag (Rust): Nav2's MPPI with the actuators' lag in its model. nav2.yaml's
         # MPPI block and checks, vehicle.yaml's actuators, ego.yaml's ramps; our local
@@ -956,7 +968,8 @@ def generate_launch_description():
                                           '(mpc_lag, mpc_lag_rs: not lqi)'),
         DeclareLaunchArgument('tracker', default_value=vehicle.DEFAULT_TRACKER,
                               description='the path follower (mppi_lag: aav_mppi_lag, the '
-                                          'default; mpc_lag_rs: aav_mpc_lag; the rest '
+                                          'default; mpc_lag_rs: aav_mpc_lag; mpc_data: '
+                                          'aav_mpc_data, research, off by default; the rest '
                                           "aav_track's): " +
                                           ', '.join(vehicle.TRACKERS) +
                                           '. docs/trials.md'),

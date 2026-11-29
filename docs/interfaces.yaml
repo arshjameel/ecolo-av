@@ -976,9 +976,9 @@ topics:
 
   /cmd_vel_nav:
     type: geometry_msgs/msg/TwistStamped
-    pub: [mppi_lag, track, mpc_lag_rs]
+    pub: [mppi_lag, track, mpc_lag_rs, mpc_data]
     sub: [velocity_smoother]
-    note: Nav2's old name - the path follower's command, before the velocity smoother, the stop zone and /drivers/nav/cmd_vel. aav_mppi_lag's mppi_lag publishes it (tracker:=mppi_lag, the default, docs/mppi-lag.md), or aav_track's track node with a trial tracker on (tracker:=pure_pursuit|stanley|lqr|mpc|mpc_full|mpc_lag, docs/trials.md), or aav_mpc_lag's mpc_lag_rs (tracker:=mpc_lag_rs); one follower at a time.
+    note: Nav2's old name - the path follower's command, before the velocity smoother, the stop zone and /drivers/nav/cmd_vel. aav_mppi_lag's mppi_lag publishes it (tracker:=mppi_lag, the default, docs/mppi-lag.md), or aav_track's track node with a trial tracker on (tracker:=pure_pursuit|stanley|lqr|mpc|mpc_full|mpc_lag, docs/trials.md), or aav_mpc_lag's mpc_lag_rs (tracker:=mpc_lag_rs), or aav_mpc_data's mpc_data (tracker:=mpc_data, a data-driven MPC - research outside the capstone's scope, off by default; 10 Hz); one follower at a time.
   /drivers/nav/diffusion/status:
     type: diagnostic_msgs/msg/DiagnosticStatus
     pub: [diffusion_planner]
@@ -987,9 +987,9 @@ topics:
 
   /drivers/nav/track/status:
     type: diagnostic_msgs/msg/DiagnosticStatus
-    pub: [track, mppi_lag, mpc_lag_rs]
+    pub: [track, mppi_lag, mpc_lag_rs, mpc_data]
     sub: [controller_compare, debug_hud, dev_window, sensor_watchdog]
-    note: aav_track's debug, every tick while it follows a path (20 Hz) - name track, message the tracker's name; values tracker, loop_ms (this tick's work), loop_ms_max, missed_ticks (since the path came, by the node's clock), cross_track_m (+ left of the path), heading_error_rad, steer_rad, speed_mps, left_m (along the path to its end). Only with tracker:= on. aav_mppi_lag's mppi_lag (tracker:=mppi_lag) publishes the same keys, message mppi_lag, and adds model (lag or ideal), est_steering_rad (its model's wheel angle), best_cost and collided_share (MPPI's cheapest sample, the share of samples that hit the costmap). aav_mpc_lag's mpc_lag_rs (tracker:=mpc_lag_rs) publishes the same keys, message mpc_lag_rs, and the Python mpc_lag's debug ones - solve_ms, iterations, solved, wheels_est_rad, speed_limit_mps, feed_forward_rad - and map_gap_m; with mpc_lag_corridor:=true (the corridor, a challenger) also corridor_left_m and corridor_right_m, the room each side to the lane's lines here (nan - no lane known here, the tube).
+    note: aav_track's debug, every tick while it follows a path (20 Hz) - name track, message the tracker's name; values tracker, loop_ms (this tick's work), loop_ms_max, missed_ticks (since the path came, by the node's clock), cross_track_m (+ left of the path), heading_error_rad, steer_rad, speed_mps, left_m (along the path to its end). Only with tracker:= on. aav_mppi_lag's mppi_lag (tracker:=mppi_lag) publishes the same keys, message mppi_lag, and adds model (lag or ideal), est_steering_rad (its model's wheel angle), best_cost and collided_share (MPPI's cheapest sample, the share of samples that hit the costmap). aav_mpc_lag's mpc_lag_rs (tracker:=mpc_lag_rs) publishes the same keys, message mpc_lag_rs, and the Python mpc_lag's debug ones - solve_ms, iterations, solved, wheels_est_rad, speed_limit_mps, feed_forward_rad - and map_gap_m; with mpc_lag_corridor:=true (the corridor, a challenger) also corridor_left_m and corridor_right_m, the room each side to the lane's lines here (nan - no lane known here, the tube). aav_mpc_data's mpc_data (tracker:=mpc_data; research, off by default) publishes the same keys at 10 Hz, message mpc_data, and data_mode (learning, predicting or stopping - level WARN while stopping), data_samples, data_columns, data_excitation (the rank check's pivot share), data_slack and data_predicted_cross_m.
   /drivers/point/plan:
     type: nav_msgs/msg/Path
     pub: [point_driver]

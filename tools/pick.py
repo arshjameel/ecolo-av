@@ -45,6 +45,9 @@ FOLLOWERS = [
      ['tracker:=mpc_lag', 'reversing:=false']),
     ('mpc_lag_rs', 'ours: the same MPC in Rust, a challenger (about 7 times faster)',
      ['tracker:=mpc_lag_rs', 'reversing:=false']),
+    ('mpc_data', "research (Ben's, outside the capstone): an MPC from the car's own "
+     'driving data (DeePC), forward only',
+     ['tracker:=mpc_data', 'reversing:=false']),
 ]
 
 # Who draws the route (planner:=): ours (Nav2's planners went on 17 Nov), or the diffusion
