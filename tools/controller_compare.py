@@ -119,6 +119,16 @@ are aav_sim_models worlds/test_lot.sdf):
   obstacle  30 m east with the bench's 1 m box in the lane at 15.5 m (obstacle:=true).
             The global costmap holds only the map, so the planner's path goes through the
             box: only the follower and the stop zone can deal with it
+  straight  (only when asked for) the proving ground's road: 105 m east, 105 m west, each
+            from a standstill on the centre line, then 105 m east from 1 m off it turned
+            5 deg out. Before each leg the car is put there (sim_place.py's move). Scored
+            against the line too (tools/straight_metrics.py): the start swing, the steady
+            wander, the steering's rate, the recovery (Ben, 29 Nov: "stable straight lines")
+
+    pixi run measure controllers --tours straight --speed 3 --runs 3
+            --trackers mppi_lag mpc_lag_rs mpc_lag mpc safe_mpc   (one line)
+                    safe_mpc: mpc_lag_rs with mpc_barriers:=true ghost:=true (outside the
+                    capstone's scope: Ben's research, off by default; labelled so)
 
 What each number means: drive_metrics.py (COLUMNS). The results go to
 log/controller-compare/<time>/: results.md, a picture of each tour (<tour>.svg: where each
@@ -162,6 +172,7 @@ from rclpy.parameter import Parameter  # noqa: E402
 from robot_localization.srv import FromLL  # noqa: E402
 from std_msgs.msg import Bool, String  # noqa: E402
 from std_srvs.srv import Trigger  # noqa: E402
+import straight_metrics  # noqa: E402
 import yaml  # noqa: E402
 
 # The campus tours' geofence: a 600 m circle round lot P4, as docs/routes.md runs it. The
@@ -223,6 +234,20 @@ TOURS = {
     'fieldhouse': {'obstacle': False, 'world': worlds.CAMPUS, 'route': ('P4', 'Fieldhouse'),
                    'launch': [CAMPUS_FENCE],
                    'legs': [('P4 to the Fieldhouse', None, None, None)]},
+    # Ben, 29 Nov: "we want stable straight lines". The proving ground's road (y = 0, 6 m
+    # wide, tools/proving_ground.py), inside its empty map's 200 m square (x -100 to 100).
+    # Before each leg the car is put standing still at its 'places' pose (sim_place.py's
+    # move): on the centre line, or 1 m left of it turned 5 deg further left (the
+    # recovery: "curve then straightens out"). Each goal is 105 m on, on the centre line,
+    # facing along it: straight_metrics scores the drive against that line.
+    'straight': {'obstacle': False, 'world': 'proving_ground', 'straight': True,
+                 'launch': ['start_x:=-95'],
+                 'places': [(-95.0, 0.0, 0.0), (10.0, 0.0, 180.0), (-95.0, 1.0, 5.0)],
+                 'legs': [
+                     ('east from a standstill', 10.0, 0.0, 0.0),
+                     ('west from a standstill', -95.0, 0.0, 180.0),
+                     ('east from 1 m off, 5 deg out', 10.0, 0.0, 0.0),
+                 ]},
 }
 # --stacks: every navigation piece ours (mppi_lag follows), as it was or with a trial.
 STACKS = {
@@ -417,6 +442,7 @@ class Recorder(Node):
         self.diffusion = []  # each plan's status, with planner:=diffusion
         self.own_plans = []  # (total ms, cut) from our planner's status (planner:=own)
         self.last_truth = self.glob = None
+        self.seen = None     # place_car(): sim_place.move's {'truth', 'global'} while it runs
         self.lock, self.locked, self.states = None, False, set()
         self.monitor, self.monitor_stops = None, 0
         self.fence = set()   # the geofence's holds while driving (NEAR, OUTSIDE, ...)
@@ -484,8 +510,15 @@ class Recorder(Node):
         self.pose_check = {}
         self.recording = True
 
+    def remember(self, key, msg):
+        """Keep place_car()'s view of a pose current: (x, y, yaw)."""
+        if self.seen is not None:
+            p = msg.pose.pose.position
+            self.seen[key] = (p.x, p.y, yaw_of(msg.pose.pose.orientation))
+
     def on_truth(self, msg):
         self.last_truth = msg
+        self.remember('truth', msg)
         if self.recording:
             p = msg.pose.pose.position
             self.truth.append((seconds(msg.header.stamp), p.x, p.y,
@@ -493,6 +526,7 @@ class Recorder(Node):
 
     def on_global(self, msg):
         self.glob = msg
+        self.remember('global', msg)
         if self.recording:
             p = msg.pose.pose.position
             self.belief.append((seconds(msg.header.stamp), p.x, p.y,
@@ -934,13 +968,22 @@ def gps_off(rec, mode='stop'):
             else f'could not set the GPS to {mode}: {(out.stdout + out.stderr).strip()[:120]}')
 
 
+# --domain: every run on this one ROS domain (a shared computer's own, 29 Nov). Each run
+# starts only once the last one's process group is gone (stop()).
+FIXED_DOMAIN = []
+
+
 def private(used):
     """
     Pick an unused ROS domain, and set it, before rclpy.init.
 
-    The domain: AAV_SIM_DOMAIN's for the first run, the next ones up from it for the
-    later runs (never above 232: Fast DDS breaks there), else one from 150-230.
+    The domain: --domain's for every run; else AAV_SIM_DOMAIN's for the first run, the
+    next ones up from it for the later runs (never above 232: Fast DDS breaks there),
+    else one from 150-230.
     """
+    if FIXED_DOMAIN:
+        os.environ['ROS_DOMAIN_ID'] = FIXED_DOMAIN[0]
+        return FIXED_DOMAIN[0]
     first = os.environ.get('AAV_SIM_DOMAIN')
     above = [str(d) for d in range(int(first), 233) if str(d) not in used] if first else []
     if above:
@@ -1009,6 +1052,62 @@ def place_box(name, x, y):
 def tour_legs(tour, args):
     """Return the tour's legs to drive: all, or only the first --legs."""
     return TOURS[tour]['legs'][:args.legs]
+
+
+def place_car(rec, x, y, yaw):
+    """
+    Put the simulated car standing still at (x, y, yaw rad), as sim_place.py does.
+
+    The car, the global EKF's pose, then the latches the jump set. Return a note.
+    """
+    import sim_place
+    seen = {}
+    rec.seen = seen
+
+    def spin(seconds, done=lambda: False):
+        end = time.monotonic() + seconds
+        while time.monotonic() < end and not done():
+            rclpy.spin_once(rec, timeout_sec=0.05)
+        return done()
+
+    def call(srv_type, name, request, what):
+        return sim_place.service_call(rec, spin, 5.0, srv_type, name, request, what)
+
+    said = []
+    try:
+        spin(2.0, lambda: 'truth' in seen)
+        done = sim_place.move(rec, {'x': x, 'y': y, 'yaw': yaw}, call, spin, seen, said)
+    finally:
+        rec.seen = None
+    return ('placed: ' if done else 'NOT placed: ') + '; '.join(said)
+
+
+def straight_line(tour, leg_index):
+    """Return the line a straight tour's leg is scored against (its goal's), or None."""
+    plan = TOURS[tour]
+    if not plan.get('straight'):
+        return None
+    _, x, y, heading = plan['legs'][leg_index]
+    return (x, y, math.radians(heading))
+
+
+# --trackers words beyond vehicle.TRACKERS: a tracker with its own launch switches.
+# safe_mpc: mpc_lag_rs with its barriers on (outside the capstone's scope: Ben's MASc
+# research, off by default; mpc_barriers:= needs ghost:=true, and with no ghost placed the
+# barriers have nothing to keep off: what it costs on a plain road).
+TRACKER_VARIANTS = {'safe_mpc': ('mpc_lag_rs', ['ghost:=true', 'mpc_barriers:=true'])}
+RESEARCH_TRACKERS = ('safe_mpc', 'mpc_data')
+COLOURS['safe_mpc'] = '#c92a2a'
+
+
+def base_tracker(word):
+    """Return the tracker:= behind a --trackers word (mpc_lag_rs for safe_mpc)."""
+    return TRACKER_VARIANTS.get(word, (word, []))[0]
+
+
+def tracker_launch(word):
+    """Return a --trackers word's own launch switches, beyond tracker:= ([] for most)."""
+    return list(TRACKER_VARIANTS.get(word, (word, []))[1])
 
 
 def followers(args):
@@ -1086,9 +1185,10 @@ def planner_names(text):
 def tracker_names(text):
     """Return the trackers in a --trackers word: comma-separated, or one."""
     names = [n.strip().lower() for n in text.split(',') if n.strip()]
+    words = vehicle.TRACKERS + tuple(TRACKER_VARIANTS)
     for name in names:
-        if name not in vehicle.TRACKERS:
-            raise argparse.ArgumentTypeError(f'{name}: pick from {", ".join(vehicle.TRACKERS)}')
+        if name not in words:
+            raise argparse.ArgumentTypeError(f'{name}: pick from {", ".join(words)}')
     return names
 
 
@@ -1102,6 +1202,9 @@ def session(tour, follower, args, out_dir, body, used, run=1):
     extra = []
     if kind == 'stack':
         kind, controller, extra = STACKS[follower[1]]
+    elif kind == 'tracker' and controller in TRACKER_VARIANTS:
+        extra = tracker_launch(controller)
+        controller = base_tracker(controller)
     tag = f'{label}-{run}' if args.runs > 1 else label
     log_path = os.path.join(out_dir, f'sim-{tour}-{tag}.log')
     # Plain pictures, no season: the same pictures whatever the date (29 Nov).
@@ -1199,16 +1302,28 @@ def session(tour, follower, args, out_dir, body, used, run=1):
                     print('   no /fromLL: the route has no goal on the map', flush=True)
                     return [(tour, name, label, None, ['no /fromLL'], {'run': run})
                             for name, *_ in tour_legs(tour, args)]
-            for name, x, y, heading in tour_legs(tour, args):
+            for index, (name, x, y, heading) in enumerate(tour_legs(tour, args)):
                 if route:
                     (x, y), heading = goal_xy, math.degrees(route[-1].yaw)
+                placed = None
+                if plan.get('places'):
+                    # The straight tour: each leg from a standstill at its own start.
+                    px, py, pyaw = plan['places'][index]
+                    placed = place_car(rec, px, py, math.radians(pyaw))
+                    print(f'   {placed}', flush=True)
+                    rec.spin_for(2.0)
                 leg, notes = drive_leg(rec, launch.pid, (x, y, math.radians(heading)),
                                        args.speed or 1.0, body, obstacle,
                                        follower_process(kind, controller), args.amcl,
                                        args.ndt,
                                        lock if planner else None, args.kiss_icp,
                                        base_planner(planner) == 'own', route)
+                if placed and not placed.startswith('placed'):
+                    notes.insert(0, placed)
                 row = drive_metrics.summary(leg)
+                line = straight_line(tour, index)
+                if line is not None:
+                    row.update(straight_metrics.scores(leg['truth'], leg['steering'], line))
                 # t, x, y, yaw: where the car was, and where the global EKF put it.
                 drawn = {'run': run, 'goal': [round(x, 2), round(y, 2)],
                          'track': [[round(v, 3) for v in s]
@@ -1340,6 +1455,8 @@ def report(results, args, started):
         rows.sort(key=lambda r: drive_metrics.comfort_order(r[1]))
         lines += [f'## {tour}: which rides best', '',
                   drive_metrics.table(rows, columns=drive_metrics.COMFORT), '']
+        if TOURS[tour].get('straight'):
+            lines += straight_report(results, tour, columns)
     for tour in args.tours if args.kiss_icp else []:
         lines += [f'## {tour}: odometry over the whole tour', '',
                   drive_metrics.table(tour_odometry(results, tour, args.runs),
@@ -1362,13 +1479,50 @@ def report(results, args, started):
                     mine = [row for f, row, _, _ in legs if f == c]
                     rows.append((f'{c}, mean of {len(mine)}', drive_metrics.combine(mine)))
             if rows:
-                lines += [drive_metrics.table(rows), '']
+                columns = (straight_metrics.COLUMNS + drive_metrics.COLUMNS
+                           if TOURS[tour].get('straight') else None)
+                lines += [drive_metrics.table(rows, columns=columns), '']
             lines += [f'- {c}' + (f' #{r}' if args.runs > 1 else '') + f': {"; ".join(notes)}'
                       for c, _, notes, r in legs if notes]
             lines.append('')
     if args.ndt:
         lines += ndt_calibration(results)
     return '\n'.join(lines)
+
+
+def straight_report(results, tour, columns):
+    """
+    Return results.md's straight-line tables: the start swing, the wander, the steering.
+
+    One table for the legs that start on the line (each follower's mean over legs and
+    runs, then its worst), one for the recovery legs. A research follower is labelled.
+    """
+    plan = TOURS[tour]
+    recovery = set()
+    for k, ((name, *_), (px, py, _)) in enumerate(zip(plan['legs'], plan['places'])):
+        [(_, _, side, _)] = straight_metrics.along_line([(0.0, px, py, 0.0)],
+                                                        straight_line(tour, k))
+        if abs(side) > straight_metrics.OFF_START_M:
+            recovery.add(name)
+
+    def label(c):
+        return f'{c} (research, off by default)' if c in RESEARCH_TRACKERS else c
+
+    lines = []
+    for title, mine in (('from a standstill on the line', lambda n: n not in recovery),
+                        ('from 1 m off the line (the recovery)', lambda n: n in recovery)):
+        rows = []
+        for c in columns:
+            legs = [row for t, n, c2, row, *_ in results
+                    if t == tour and c2 == c and mine(n)]
+            if not legs:
+                continue
+            rows.append((f'{label(c)}, mean', straight_metrics.mean_row(legs)))
+            rows.append((f'{label(c)}, worst', straight_metrics.worst_row(legs)))
+        if rows:
+            lines += [f'## {tour}: straight lines, {title}', '',
+                      drive_metrics.table(rows, columns=straight_metrics.COLUMNS), '']
+    return lines
 
 
 ODOMETRY = [c for c in drive_metrics.COLUMNS
@@ -1532,6 +1686,9 @@ def main():
                              'folder (a subfolder a run), to replay offline: '
                              'pixi run diffusion replay')
     parser.add_argument('--out', help='where the results go (default: log/controller-compare/)')
+    parser.add_argument('--domain', type=int, default=None, metavar='ID',
+                        help='every run on this ROS domain (0 to 232), one after the other; '
+                             'by default each run its own')
     args = parser.parse_args()
     if args.trackers:
         args.trackers = list(dict.fromkeys(t for names in args.trackers for t in names))
@@ -1546,6 +1703,10 @@ def main():
                      'leave out --reversing')
     if args.runs < 1:
         parser.error('--runs must be 1 or more')
+    if args.domain is not None:
+        if not 0 <= args.domain <= 232:
+            parser.error('--domain: 0 to 232 (Fast DDS breaks above 232)')
+        FIXED_DOMAIN.append(str(args.domain))
     args.ndt = args.ndt or args.ndt_ekf or args.ndt_leads
     if args.ndt_map:
         NDT_MAP_GIVEN.append(os.path.abspath(args.ndt_map))

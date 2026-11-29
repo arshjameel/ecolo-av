@@ -181,17 +181,7 @@ def place(rung, wait=5.0, ready=0.0):
             return answer
 
         def call(srv_type, name, request, what):
-            client = node.create_client(srv_type, name)
-            try:
-                if not client.wait_for_service(timeout_sec=wait):
-                    return None, f'{what}: no {name}'
-                future = client.call_async(request)
-                spin(wait, future.done)
-                if not future.done():
-                    return None, f'{what}: {name} did not answer in {wait:g} s'
-                return future.result(), ''
-            finally:
-                node.destroy_client(client)
+            return service_call(node, spin, wait, srv_type, name, request, what)
 
         def set_jacks(up):
             from std_srvs.srv import SetBool
@@ -225,8 +215,28 @@ def place(rung, wait=5.0, ready=0.0):
         rclpy.try_shutdown()
 
 
+def service_call(node, spin, wait, srv_type, name, request, what):
+    """Call a service once, spinning `node` up to `wait` s; return (result or None, why)."""
+    client = node.create_client(srv_type, name)
+    try:
+        if not client.wait_for_service(timeout_sec=wait):
+            return None, f'{what}: no {name}'
+        future = client.call_async(request)
+        spin(wait, future.done)
+        if not future.done():
+            return None, f'{what}: {name} did not answer in {wait:g} s'
+        return future.result(), ''
+    finally:
+        node.destroy_client(client)
+
+
 def move(node, start, call, spin, seen, said):
-    """Do steps 2 to 4: the car, the global pose, the jump's latches; True when done."""
+    """
+    Do steps 2 to 4: the car, the global pose, the jump's latches; True when done.
+
+    seen: {'truth': (x, y, yaw), 'global': (x, y, yaw)}, kept current by the node's own
+    subscriptions while spin() runs (controller_compare.py's straight tour uses it too).
+    """
     from geometry_msgs.msg import PoseWithCovarianceStamped
     from robot_localization.srv import SetPose
     from simulation_interfaces.msg import Result
