@@ -1004,26 +1004,19 @@ Orin's acknowledgements; with the Arduino alone, leave it off (someone must ackn
 
 **Stop point:** both wheels' frames seen, or the reason written down.
 
-## Session 8: Foxglove from a laptop (gone)
+## Session 8: watch the car from a laptop
 
-Foxglove and Lichtblick went on 28 Nov ([as they were](history/foxglove-as-it-was.md)). Watch the
-car with `pixi run screens --car` or the Orin's web page instead. The steps below are kept
-for the record only: `foxglove.launch.py` and the layouts no longer exist.
+Foxglove and Lichtblick went on 28 Nov ([as they were](history/foxglove-as-it-was.md)).
 
-**Who:** anyone with a laptop. **How long:** 15 min. **Bring:** Lichtblick installed.
-Their `foxglove-bridge` already holds port 8765 on the Orin, so ours goes on 8766.
+**Who:** anyone with a laptop. **How long:** 15 min. **Bring:** a laptop set up with pixi.
 
 | # | Do | You should see | If not |
 |---|---|---|---|
-| 1 | Theirs, read-only: `pixi run python3 tools/layout_check.py ws://192.168.1.140:8765` | their topics (Humble, domain 0); ours aren't there | |
-| 2 | Ours, on the Orin: `~/aav-jazzy/aav.sh ros2 launch aav_bringup foxglove.launch.py foxglove_address:=0.0.0.0 foxglove_port:=8766 foxglove_control:=false` | `listening on port 8766` | |
-| 3 | `pixi run python3 tools/layout_check.py ws://192.168.1.140:8766 --data` | every layout topic of the running parts served, and kB/s each | missing ones: their part isn't running |
-| 4 | Lichtblick → Open connection → Foxglove WebSocket → `ws://192.168.1.140:8766`; Layouts → Import → `tools/foxglove/driving.json` (then the other two) | the car's model, the gate, the e-stop | [Watch from a laptop](history/foxglove-as-it-was.md) |
-| 5 | The same over the car's WiFi | under 2.5 MB/s for every laptop together | the WiFi drops multicast? ([Friday](history/friday-2026-10-16.md)) |
+| 1 | Join the car's network; `pixi run doctor` | every line OK | [Macs](mac.md) |
+| 2 | `pixi run screens --car` | the world view and the map, live, WATCH ONLY | no topics: the domain or the multicast ([Friday](history/friday-2026-10-16.md)) |
+| 3 | A browser: `http://192.168.1.140:8780` (the Orin's page) | CAR all OK, ROS live against the contract | not on the car yet: `car.launch.py` has no `web` part (TODO 310); on the virtual car, `http://localhost:8780` |
 
-The map panel needs the internet for its tiles: offline it shows the dots on a blank map.
-
-**Stop point:** a layout open on a laptop.
+**Stop point:** the car seen live on a laptop.
 
 ## Session 10: what to record
 
