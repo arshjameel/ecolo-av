@@ -55,7 +55,7 @@ impl<I2C: I2c> Devices<I2C> {
         Devices {
             steering: JrkG2::new(steering, a.steering),
             brake: JrkG2::new(brake, a.brake),
-            dac: Ad5311::with_limit(dac, a.dac, cal.throttle.full_code),
+            dac: Ad5311::with_limit(dac, a.dac, cal.throttle.full_code()),
             expander: Pca9555::new(expander, a.expander),
         }
     }
@@ -121,7 +121,7 @@ impl<I2C: I2c> Actuators<I2C> {
             dev: devices,
             cal,
             // Unknown until the first write: assume the worst.
-            throttle_code: cal.throttle.full_code,
+            throttle_code: cal.throttle.full_code(),
             reverse: false,
             expander_ready: false,
             last_ms: None,
@@ -205,7 +205,7 @@ impl<I2C: I2c> Actuators<I2C> {
         self.last_ms = Some(now_ms);
 
         let turning = out.reverse != self.reverse;
-        let mut want = self.cal.throttle.code(out.throttle);
+        let mut want = self.cal.throttle.code(out.throttle, out.reverse);
         let calibrating = steering != SteeringDrive::Spine;
         if out.brake > 0.0 || turning || !self.expander_ready || calibrating {
             want = 0;
@@ -389,6 +389,7 @@ mod tests {
     use embedded_hal::i2c::ErrorKind;
     use embedded_hal_mock::eh1::i2c::{Mock, Transaction as T};
     use spine_core::protocol::Mode;
+    use spine_core::Effort;
     use std::vec;
     use std::vec::Vec;
 
@@ -434,7 +435,7 @@ mod tests {
     fn out(throttle: f32, brake: f32, reverse: bool, steering: f32) -> Outputs {
         Outputs {
             mode: Mode::Computer,
-            throttle,
+            throttle: Effort::new(throttle),
             brake,
             reverse,
             steering_target: steering,

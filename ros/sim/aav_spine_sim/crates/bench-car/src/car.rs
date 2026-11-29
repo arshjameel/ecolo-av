@@ -129,7 +129,7 @@ mod tests {
     fn idle() -> Outputs {
         Outputs {
             mode: Mode::Manual,
-            throttle: 0.0,
+            throttle: spine_core::Effort::OFF,
             brake: 0.0,
             reverse: false,
             steering_target: 0.0,

@@ -4,7 +4,7 @@
 //! |---|---|---|
 //! | steering, rad (positive left) | steering Jrk target | 1950 centre, 3100 a radian, 400 to 3500 |
 //! | brake, 0 to 1 | brake Jrk target | 400 released to 3500 full |
-//! | throttle, 0 to 1 | DAC code | 0 to 700 of 1023, rising at most 600 a second |
+//! | throttle effort, 0 to 100 % | DAC code | off: 0; above off, from the start (475 forward, 525 back, where the wheels turn) to the cap (700 of 1023) in a straight line; rising at most 600 a second |
 //! | reverse | expander pin P00 | high forward, low reverse |
 //!
 //! The numbers come from the 2025-26 firmware. Where they are unconfirmed, or
@@ -13,6 +13,7 @@
 
 use ibus::RcMap;
 use pca9555::Pin;
+use spine_core::Effort;
 
 /// Everything about today's car that the board-independent code needs.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -75,13 +76,29 @@ pub struct Brake {
     pub full: u16,
 }
 
-/// The throttle: 0 to 1 into DAC codes.
+/// The throttle: an [`Effort`] into DAC codes, each way.
+///
+/// Off is code 0. Above off, the effort runs in a straight line from the way's start (the
+/// least code that turns the wheels) to its cap:
+/// `code = start + effort x (cap - start)`. These are the only copies of the motor
+/// controller's numbers: everything above the board speaks [`Effort`].
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Throttle {
-    /// The code for full throttle. The DAC never gets more.
-    pub full_code: u16,
+    /// Forward.
+    pub forward: CodeSpan,
+    /// In reverse (the direction output set), where the car may need more to start.
+    pub reverse: CodeSpan,
     /// The fastest the code may rise, in codes a second. It may fall at once.
     pub rise_per_s: u16,
+}
+
+/// One direction's DAC codes, from where the wheels start to the cap.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct CodeSpan {
+    /// The least code that turns the wheels: the code for the least effort above off.
+    pub start: u16,
+    /// The code for full effort. The DAC never gets more.
+    pub cap: u16,
 }
 
 /// The direction output on the I/O expander.
@@ -139,8 +156,20 @@ impl Calibration {
         // TODO(Q4): the throttle cap (DAC_MAX_CAP, "~68% of 1023") and the ramp.
         // The C++ stepped up 6 codes a loop (ACCEL_STEP); its loop rate is unknown,
         // so 600 a second assumes about 100 loops a second.
+        // The starts: Arsh, 27 Nov, on stands with the C++, the stick pushed slowly from
+        // the middle: the wheels started at 470 to 480 forward, and stop at about the
+        // same; 521 to 552 in reverse. (265, from 26 Nov, was read with the wheels
+        // already turning: the Rust's 410 from it gave no torque, #51.) The reverse
+        // cap is the C++'s one cap.
         throttle: Throttle {
-            full_code: 700,
+            forward: CodeSpan {
+                start: 475,
+                cap: 700,
+            },
+            reverse: CodeSpan {
+                start: 525,
+                cap: 700,
+            },
             rise_per_s: 600,
         },
         // TODO(Q4): high forward, low reverse (rc_handler.cpp, ros2_handler.cpp).
@@ -217,24 +246,76 @@ impl Brake {
     }
 }
 
-impl Throttle {
-    /// The fraction (0 to 1) for a DAC code: the inverse of [`Throttle::code`].
+impl CodeSpan {
+    /// The DAC code for an effort: 0 for off, otherwise from `start` to `cap`.
     #[must_use]
-    pub fn fraction(&self, code: u16) -> f32 {
-        if self.full_code == 0 {
-            return 0.0;
+    pub fn code(&self, effort: Effort) -> u16 {
+        if effort.is_off() {
+            return 0;
         }
-        (f32::from(code) / f32::from(self.full_code)).clamp(0.0, 1.0)
+        let (start, cap) = (f32::from(self.start), f32::from(self.cap));
+        let (lo, hi) = (self.start.min(self.cap), self.start.max(self.cap));
+        round_within(start + effort.get() * (cap - start), lo, hi)
     }
 
-    /// The DAC code for 0 to 1. Not a number gives 0.
+    /// The effort for a DAC code: the inverse of [`CodeSpan::code`]. A code under the
+    /// start doesn't turn the wheels: off. The start itself is [`Effort::LEAST`].
     #[must_use]
-    pub fn code(&self, throttle: f32) -> u16 {
-        if throttle > 0.0 {
-            round_within(throttle * f32::from(self.full_code), 0, self.full_code)
-        } else {
-            0
+    pub fn effort(&self, code: u16) -> Effort {
+        if code < self.start || code == 0 {
+            return Effort::OFF;
         }
+        if self.cap <= self.start {
+            return Effort::FULL;
+        }
+        let share = f32::from(code - self.start) / f32::from(self.cap - self.start);
+        if share > 0.0 {
+            Effort::new(share)
+        } else {
+            Effort::LEAST
+        }
+    }
+}
+
+impl Throttle {
+    /// The span for a direction.
+    #[must_use]
+    pub fn span(&self, reverse: bool) -> CodeSpan {
+        if reverse {
+            self.reverse
+        } else {
+            self.forward
+        }
+    }
+
+    /// The DAC code for an effort, forward or in reverse.
+    #[must_use]
+    pub fn code(&self, effort: Effort, reverse: bool) -> u16 {
+        self.span(reverse).code(effort)
+    }
+
+    /// The effort for a DAC code, forward or in reverse: the inverse of
+    /// [`Throttle::code`]; under the way's start, off.
+    #[must_use]
+    pub fn effort(&self, code: u16, reverse: bool) -> Effort {
+        self.span(reverse).effort(code)
+    }
+
+    /// The most the DAC ever gets: the larger of the two caps.
+    #[must_use]
+    pub fn full_code(&self) -> u16 {
+        self.forward.cap.max(self.reverse.cap)
+    }
+
+    /// A code as a share (0 to 1) of [`Throttle::full_code`]: the raw value, for what
+    /// still reads it that way (the uplink's `throttle_out`, Ravensim's actuator model).
+    #[must_use]
+    pub fn fraction(&self, code: u16) -> f32 {
+        let full = self.full_code();
+        if full == 0 {
+            return 0.0;
+        }
+        (f32::from(code) / f32::from(full)).clamp(0.0, 1.0)
     }
 
     /// How far the code may rise in `dt_ms`.
@@ -318,29 +399,128 @@ mod tests {
     #[test]
     fn throttle_codes() {
         let t = CAL.throttle;
-        assert_eq!(t.code(0.0), 0);
-        assert_eq!(t.code(1.0), 700);
-        assert_eq!(t.code(0.5), 350);
-        assert_eq!(t.code(2.0), 700); // the cap
-        assert_eq!(t.code(-0.5), 0);
-        assert_eq!(t.code(f32::NAN), 0);
+        let e = Effort::new;
+        // Off is 0; any effort above off at least the start; full is the cap.
+        for reverse in [false, true] {
+            assert_eq!(t.code(Effort::OFF, reverse), 0);
+            assert_eq!(t.code(Effort::FULL, reverse), 700);
+        }
+        assert_eq!(t.code(Effort::LEAST, false), 475);
+        assert_eq!(t.code(Effort::LEAST, true), 525);
+        assert_eq!(t.code(e(0.5), false), 588); // 475 + 112.5
+        assert_eq!(t.code(e(0.5), true), 613); // 525 + 87.5
+        assert_eq!(t.code(e(2.0), false), 700); // the cap
+        assert_eq!(t.code(e(f32::NAN), false), 0);
+        assert_eq!(t.full_code(), 700);
+    }
+
+    /// docs/firmware.md's table, "The throttle in percent".
+    #[test]
+    fn the_table_in_the_docs() {
+        let t = CAL.throttle;
+        let rows = [
+            (Effort::OFF, 0, 0),
+            (Effort::LEAST, 475, 525),
+            (Effort::new(0.08), 493, 539),
+            (Effort::new(0.15), 509, 551),
+            (Effort::new(0.5 / 3.0), 513, 554),
+            (Effort::new(1.0 / 3.0), 550, 583),
+            (Effort::new(0.5), 588, 613),
+            (Effort::FULL, 700, 700),
+        ];
+        for (effort, forward, reverse) in rows {
+            assert_eq!(
+                (t.code(effort, false), t.code(effort, true)),
+                (forward, reverse),
+                "{effort}"
+            );
+        }
     }
 
     #[test]
-    fn fractions_give_the_same_targets_back() {
+    fn a_reverse_cap_of_its_own() {
+        let t = Throttle {
+            reverse: CodeSpan {
+                start: 525,
+                cap: 650,
+            },
+            ..CAL.throttle
+        };
+        assert_eq!(t.code(Effort::FULL, true), 650);
+        assert_eq!(t.code(Effort::FULL, false), 700);
+        assert_eq!(t.full_code(), 700);
+        assert_eq!(t.effort(650, true), Effort::FULL);
+    }
+
+    #[test]
+    fn efforts_give_the_same_codes_back() {
         let (b, t) = (CAL.brake, CAL.throttle);
         for target in 400..=3500 {
             assert_eq!(b.target(b.fraction(target)), target);
         }
-        for code in 0..=700 {
-            assert_eq!(t.code(t.fraction(code)), code);
+        for (reverse, start) in [(false, 475), (true, 525)] {
+            for code in start..=700 {
+                assert_eq!(t.code(t.effort(code, reverse), reverse), code);
+            }
+            // Under the start the wheels don't turn: off.
+            for code in 0..start {
+                assert_eq!(t.effort(code, reverse), Effort::OFF);
+            }
+            assert_eq!(t.effort(1023, reverse), Effort::FULL);
         }
         let s = CAL.steering;
         for target in 400..=3500 {
             assert_eq!(s.target(s.angle(target)), target);
         }
         assert_eq!((b.fraction(0), b.fraction(9999)), (0.0, 1.0));
+        assert_eq!(t.fraction(350), 0.5);
         assert_eq!(t.fraction(1023), 1.0);
+    }
+
+    /// The open loop before 29 Nov, as it was: a fraction of the 700 cap, from the start
+    /// (475 or 525 of 700) to full at 3 m/s, into a code.
+    fn code_before(speed: f32, reverse: bool) -> u16 {
+        let start: f32 = if reverse { 525.0 } else { 475.0 } / 700.0;
+        let fraction = (start + (1.0 - start) * speed / 3.0).clamp(0.0, 1.0);
+        round_within(fraction * 700.0, 0, 700)
+    }
+
+    #[test]
+    fn the_same_codes_as_before_efforts_for_every_speed_asked_each_way() {
+        let t = CAL.throttle;
+        // Every speed from just past a stop to past full, both ways: the same code.
+        for step in 1..=400 {
+            let speed = step as f32 * 0.01;
+            for reverse in [false, true] {
+                let effort = spine_core::speed_loop::open_loop_effort(speed, 3.0);
+                let (now, before) = (t.code(effort, reverse), code_before(speed, reverse));
+                // Equal; or, where the exact code is a half (476.5 at 0.02 m/s), rounded
+                // the other way by the float's last bit.
+                let start = if reverse { 525.0 } else { 475.0 };
+                let exact = (start + (700.0 - start) * f64::from(speed) / 3.0).min(700.0);
+                let tie = (exact.fract() - 0.5).abs() < 1e-3;
+                assert!(
+                    now == before || (tie && now.abs_diff(before) == 1),
+                    "{speed} m/s, reverse {reverse}: {now} against {before}"
+                );
+            }
+        }
+        // The caps the spine puts on an open-loop command: 1.0 m/s forward, 0.5 back.
+        let config = spine_core::SpineConfig {
+            speed_feedback: spine_core::SpeedFeedback::None {
+                full_throttle_speed: 3.0,
+            },
+            ..spine_core::SpineConfig::default()
+        };
+        let cap = |reverse| {
+            config
+                .open_loop_throttle_cap(reverse)
+                .map(|e| t.code(e, reverse))
+        };
+        assert_eq!(cap(false), Some(550));
+        assert_eq!(cap(true), Some(554));
+        // The test mode's cap: 15 %, so 509 forward, over the start.
+        assert_eq!(t.code(spine_core::TEST_MAX_THROTTLE, false), 509);
     }
 
     #[test]

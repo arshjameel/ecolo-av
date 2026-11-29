@@ -31,7 +31,7 @@
 //! calibration press leaves it first.
 
 use legacy_link::{CalRequest, CalState};
-use spine_core::{TestRequest, TEST_MAX_SPEED, TEST_MAX_THROTTLE};
+use spine_core::{Effort, TestRequest, TEST_MAX_SPEED, TEST_MAX_THROTTLE};
 
 use crate::calibration::{CalPage, CalPress, CalSettings, CalSituation};
 
@@ -47,17 +47,19 @@ pub const SPEED_MAX: f32 = 0.4;
 pub const STEER_STEP: f32 = 0.05;
 /// The spine's steering target this close to the asked one (rad): steered.
 pub const STEERED: f32 = 0.0005;
-/// The throttle test's creep (0..1): under the spine's test-mode cap.
-pub const CREEP: f32 = 0.08;
-/// The speed hold: throttle a m/s short.
+/// The throttle test's creep: 8 % of the range that moves the car, under the spine's
+/// test-mode cap (15 %). On today's car 475 + 0.08 x 225, about 493 of 1023: the wheels
+/// turn. (Until 29 Nov it was 0.08 of the 700 cap, 56, which turned no wheel: TODO 295.)
+pub const CREEP: Effort = Effort::new(0.08);
+/// The speed hold: effort (0..1) a m/s short.
 pub const KP: f32 = 0.05;
-/// The speed hold: throttle a second, a m/s short.
+/// The speed hold: effort (0..1) a second, a m/s short.
 pub const KI: f32 = 0.05;
 /// The speed hold integrates only this close to the asked speed (m/s), so the throttle's
 /// lag can't wind it up on the way (Ravensim, 28 Nov: 0.35 asked overshot to 0.54).
 pub const INTEGRATE_WITHIN: f32 = 0.1;
 
-const _: () = assert!(CREEP <= TEST_MAX_THROTTLE);
+const _: () = assert!(CREEP.get() <= TEST_MAX_THROTTLE.get());
 const _: () = assert!(SPEED_MAX < TEST_MAX_SPEED);
 
 /// A press on the Drive tab (the panel's keys: Up/+, Down/−, Left, Right, C, S, E).
@@ -235,19 +237,20 @@ enum Entry {
     In,
 }
 
-/// The speed hold: a PI from the asked and measured speed to a throttle.
+/// The speed hold: a PI from the asked and measured speed to an effort.
 #[derive(Debug, Clone, Copy, PartialEq, Default)]
 struct SpeedHold {
     integral: f32,
 }
 
 impl SpeedHold {
-    fn throttle(&mut self, asked: f32, speed: f32, dt_s: f32) -> f32 {
+    fn throttle(&mut self, asked: f32, speed: f32, dt_s: f32) -> Effort {
+        let most = TEST_MAX_THROTTLE.get();
         let error = asked - speed;
         if error.abs() < INTEGRATE_WITHIN {
-            self.integral = (self.integral + KI * error * dt_s).clamp(0.0, TEST_MAX_THROTTLE);
+            self.integral = (self.integral + KI * error * dt_s).clamp(0.0, most);
         }
-        (KP * error + self.integral).clamp(0.0, TEST_MAX_THROTTLE)
+        Effort::new((KP * error + self.integral).min(most))
     }
 }
 
@@ -582,7 +585,7 @@ impl Controls {
             } else {
                 self.refused = None;
                 match self.hold.throttle(self.asked_speed, car.speed, dt_s) {
-                    t if t > 0.0 => TestRequest::Throttle(t),
+                    t if !t.is_off() => TestRequest::Throttle(t),
                     _ => TestRequest::Brake(0.0),
                 }
             }
@@ -657,7 +660,7 @@ mod tests {
                     let step = (a - self.car.steering_target).clamp(-0.006, 0.006);
                     self.car.steering_target += step;
                 }
-                Some(TestRequest::Throttle(t)) if self.car.in_test => self.throttle = t,
+                Some(TestRequest::Throttle(t)) if self.car.in_test => self.throttle = t.get(),
                 _ => {}
             }
             // Free wheels as Ravensim's on its jacks (28 Nov): about 13 m/s² a unit of

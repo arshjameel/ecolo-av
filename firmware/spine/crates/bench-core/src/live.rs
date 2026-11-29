@@ -21,7 +21,8 @@ pub struct Point {
     pub steer_asked: f32,
     /// The measured steering, rad (NaN: none).
     pub steer: f32,
-    /// The throttle the spine gave, 0..1.
+    /// The throttle's effort the spine gave, 0..1 of the range that moves the car (the page
+    /// shows it in %).
     pub throttle: f32,
     /// The brake the spine asked for, 0..1 of its travel (Ben, 29 Nov: "braking in the
     /// esp32 graph").

@@ -327,7 +327,7 @@ mod loop_tests {
     use spine_core::protocol::{
         Mode, VehicleFeedback, VehicleStatus, DRIVE_CMD_ID, VEHICLE_FEEDBACK_ID, VEHICLE_STATUS_ID,
     };
-    use spine_core::{faults, TestRequest, TEST_MAX_THROTTLE};
+    use spine_core::{faults, Effort, TestRequest, TEST_MAX_THROTTLE};
     use std::vec;
 
     #[test]
@@ -393,7 +393,7 @@ mod loop_tests {
         rig.sb.board().estop_open = true;
         rig.drive(1.0, true);
         let out = rig.tick();
-        assert_eq!((out.throttle, out.brake), (0.0, 1.0));
+        assert_eq!((out.throttle.get(), out.brake), (0.0, 1.0));
         let throttle_off = rig.position(DAC, 0).unwrap();
         let brake_on = rig.position(BRAKE, 3500).unwrap();
         assert!(throttle_off < brake_on);
@@ -457,7 +457,7 @@ mod loop_tests {
             rig.tick();
         }
         let out = rig.ticks(15); // 150 ms without a frame
-        assert_eq!((out.throttle, out.brake), (0.0, 1.0));
+        assert_eq!((out.throttle.get(), out.brake), (0.0, 1.0));
         assert_ne!(out.faults & faults::RC_SIGNAL_LOST, 0);
         assert_eq!(rig.sb.actuators().throttle_code(), 0);
     }
@@ -502,7 +502,7 @@ mod loop_tests {
         rig.drive(1.0, true);
         let out = rig.tick();
         assert_ne!(out.faults & faults::THROTTLE_DAC, 0);
-        assert_eq!((out.throttle, out.brake), (0.0, 1.0));
+        assert_eq!((out.throttle.get(), out.brake), (0.0, 1.0));
     }
 
     #[test]
@@ -515,7 +515,7 @@ mod loop_tests {
         rig.drive(1.0, true);
         let out = rig.tick();
         assert_ne!(out.faults & faults::BRAKE_DRIVER, 0);
-        assert_eq!((out.throttle, out.brake), (0.0, 1.0));
+        assert_eq!((out.throttle.get(), out.brake), (0.0, 1.0));
     }
 
     /// The page's way in (bench-core): Exit, then Enter, then a move, one a tick.
@@ -545,14 +545,19 @@ mod loop_tests {
         in_test_mode(&mut rig);
         rig.clear();
         let mut out = rig.tick();
-        for _ in 0..50 {
-            rig.sb.request_test(TestRequest::Throttle(1.0));
+        for _ in 0..100 {
+            rig.sb.request_test(TestRequest::Throttle(Effort::new(1.0)));
             out = rig.tick();
-            assert!(out.throttle <= TEST_MAX_THROTTLE, "{}", out.throttle);
+            assert!(out.throttle <= TEST_MAX_THROTTLE, "{}", out.throttle.get());
         }
         assert_eq!(out.mode, Mode::Test);
         assert!(out.throttle > 0.0);
-        let cap = (TEST_MAX_THROTTLE * 700.0).ceil() as u16;
+        // 15 % of the way from the start (475) to the cap (700): 509, over the start.
+        let cap = crate::Calibration::TODAY
+            .throttle
+            .code(TEST_MAX_THROTTLE, false);
+        assert_eq!(cap, 509);
+        assert!(rig.dac_codes().iter().any(|&c| c >= 475), "the wheels turn");
         assert!(
             rig.dac_codes().iter().all(|&c| c <= cap),
             "{:?}",
@@ -569,7 +574,7 @@ mod loop_tests {
         let out = rig.tick();
         assert!(out.estop_active);
         assert_ne!(out.mode, Mode::Test);
-        assert_eq!((out.throttle, out.brake), (0.0, 1.0));
+        assert_eq!((out.throttle.get(), out.brake), (0.0, 1.0));
         rig.sb.page_estop(false);
         assert!(!rig.ticks(3).estop_active);
     }
@@ -580,7 +585,7 @@ mod loop_tests {
         in_test_mode(&mut rig);
         let out = rig.ticks(15);
         assert_ne!(out.mode, Mode::Test);
-        assert_eq!((out.throttle, out.brake), (0.0, 1.0));
+        assert_eq!((out.throttle.get(), out.brake), (0.0, 1.0));
     }
 
     #[test]
@@ -631,8 +636,6 @@ mod legacy_loop_tests {
             let config = SpineConfig {
                 speed_feedback: SpeedFeedback::None {
                     full_throttle_speed: 3.0,
-                    start_throttle: 0.0,
-                    start_throttle_reverse: 0.0,
                 },
                 ..SpineConfig::default()
             };
@@ -722,17 +725,18 @@ mod legacy_loop_tests {
     #[test]
     fn drive_frames_after_a_reboot_do_not_drive_until_a_stop_frame() {
         let mut rig = LegacyRig::new();
-        let out = rig.frames(10, 0.0, 0.5, 0.0);
+        let out = rig.frames(10, 0.0, 0.9, 0.0);
         assert_eq!(out.mode, Mode::Manual);
         assert_eq!(rig.dac(), 0);
         // The bridge sends stop frames whenever ego is stale, so this comes first anyway.
         rig.arm();
         assert_eq!(rig.last(BRAKE), Some(set_target(3500).to_vec()));
-        let out = rig.frames(100, 0.0, 0.5, 0.0);
+        let out = rig.frames(100, 0.0, 0.9, 0.0);
         assert_eq!(out.mode, Mode::Computer);
-        // The C++'s code for speed 0.5 is 350; the spine caps it at MAX_SPEED's throttle (1.0
-        // of 3.0 m/s, of 700), reached through the ramp; the brake let go.
-        assert_eq!(rig.dac(), 233);
+        // The C++'s code for speed 0.9 is 630; the spine caps it at MAX_SPEED's effort (1.0
+        // of 3.0 m/s: a third of the way from the start, 475, to the cap, 700), so 550,
+        // reached through the ramp; the brake let go.
+        assert_eq!(rig.dac(), 550);
         assert_eq!(rig.last(BRAKE), Some(set_target(400).to_vec()));
     }
 
@@ -761,13 +765,13 @@ mod legacy_loop_tests {
     fn silence_brakes_fully_within_the_timeout() {
         let mut rig = LegacyRig::new();
         rig.arm();
-        rig.frames(100, 0.0, 0.5, 0.0);
+        rig.frames(100, 0.0, 0.9, 0.0);
         let mut out = rig.sb.tick();
         for _ in 0..25 {
             rig.sb.board().now += 10;
             out = rig.sb.tick();
         }
-        assert_eq!((out.throttle, out.brake), (0.0, 1.0));
+        assert_eq!((out.throttle.get(), out.brake), (0.0, 1.0));
         assert_ne!(out.faults & faults::CMD_TIMEOUT, 0);
         assert_eq!(rig.dac(), 0);
         assert_eq!(rig.last(BRAKE), Some(set_target(3500).to_vec()));
@@ -840,7 +844,7 @@ mod legacy_loop_tests {
     fn the_rc_override_beats_the_motor_pi() {
         let mut rig = LegacyRig::new();
         rig.arm();
-        rig.frames(100, 0.0, 0.5, 0.0);
+        rig.frames(100, 0.0, 0.9, 0.0);
         let mut ch = [1500; ibus::CHANNELS];
         ch[5] = 2000; // the mode switch on manual; the left stick in its middle
         let rc = ibus::encode(&ibus::Channels(ch));
@@ -851,14 +855,14 @@ mod legacy_loop_tests {
 
     // --- Version 2: the Orin's heartbeat (TODO 50) ---
 
-    /// Armed (a stand-still frame: the hold brake is a stop), then driving at speed 0.5.
+    /// Armed (a stand-still frame: the hold brake is a stop), then driving at speed 0.9.
     fn driving_v2() -> (LegacyRig, u8) {
         let mut rig = LegacyRig::with_version(FrameVersion::V2);
         let mut counter = 0;
         rig.moving(5, 0.0, -0.3, &mut counter);
-        let out = rig.moving(100, 0.5, 0.0, &mut counter);
+        let out = rig.moving(100, 0.9, 0.0, &mut counter);
         assert_eq!(out.mode, Mode::Computer);
-        assert_eq!(rig.dac(), 233);
+        assert_eq!(rig.dac(), 550);
         (rig, counter)
     }
 
@@ -873,10 +877,10 @@ mod legacy_loop_tests {
         // The Pi keeps sending the same drive frame at 50 Hz: the Orin stopped.
         let mut braked_after = None;
         for i in 1..=15 {
-            let out = rig.frame_v2(0.5, 0.0, counter, true);
+            let out = rig.frame_v2(0.9, 0.0, counter, true);
             if braked_after.is_none() && out.faults & faults::CMD_TIMEOUT != 0 {
                 braked_after = Some(i * 20);
-                assert_eq!((out.throttle, out.brake), (0.0, 1.0));
+                assert_eq!((out.throttle.get(), out.brake), (0.0, 1.0));
             }
         }
         // 100 ms after the last new counter, at the next 20 ms tick.
@@ -891,18 +895,18 @@ mod legacy_loop_tests {
     fn v2_after_a_heartbeat_loss_it_stays_braked_until_a_stop() {
         let (mut rig, mut counter) = driving_v2();
         for _ in 0..10 {
-            rig.frame_v2(0.5, 0.0, counter, true);
+            rig.frame_v2(0.9, 0.0, counter, true);
         }
         // The counter moves again, still driving: latched, no throttle.
-        let out = rig.moving(20, 0.5, 0.0, &mut counter);
+        let out = rig.moving(20, 0.9, 0.0, &mut counter);
         assert_eq!(out.mode, Mode::Manual);
         assert_ne!(out.faults & faults::CMD_TIMEOUT, 0);
         assert_eq!(rig.dac(), 0);
         // A stop with a new counter (ego standing still), then driving again: re-armed.
         rig.moving(3, 0.0, -0.3, &mut counter);
-        let out = rig.moving(100, 0.5, 0.0, &mut counter);
+        let out = rig.moving(100, 0.9, 0.0, &mut counter);
         assert_eq!(out.mode, Mode::Computer);
-        assert_eq!(rig.dac(), 233);
+        assert_eq!(rig.dac(), 550);
     }
 
     #[test]
@@ -913,7 +917,7 @@ mod legacy_loop_tests {
         for _ in 0..20 {
             rig.frame_v2(0.0, -1.0, counter, false);
         }
-        let out = rig.moving(30, 0.5, 0.0, &mut counter);
+        let out = rig.moving(30, 0.9, 0.0, &mut counter);
         assert_eq!(out.mode, Mode::Manual);
         assert_eq!(rig.dac(), 0);
     }
@@ -951,7 +955,7 @@ mod legacy_loop_tests {
     fn v2_ignores_version_1_frames_so_never_drives() {
         let mut rig = LegacyRig::with_version(FrameVersion::V2);
         rig.arm(); // version 1 stop frames
-        let out = rig.frames(100, 0.0, 0.5, 0.0);
+        let out = rig.frames(100, 0.0, 0.9, 0.0);
         assert_eq!(out.mode, Mode::Manual);
         assert_eq!(rig.dac(), 0);
     }
@@ -996,8 +1000,6 @@ mod uplink_loop_tests {
             let config = SpineConfig {
                 speed_feedback: SpeedFeedback::None {
                     full_throttle_speed: 3.0,
-                    start_throttle: 0.0,
-                    start_throttle_reverse: 0.0,
                 },
                 ..SpineConfig::default()
             };
@@ -1093,7 +1095,7 @@ mod uplink_loop_tests {
     fn the_uplink_echoes_the_counter_at_50_hz() {
         let mut rig = Rig::new();
         rig.steps(5, 0.0, -0.3, None); // the arming stop
-        let out = rig.steps(50, 0.5, 0.0, None);
+        let out = rig.steps(50, 0.9, 0.0, None);
         assert_eq!(out.mode, Mode::Computer);
         let ups = rig.uplinks();
         assert_eq!(ups.len(), 55); // one every 20 ms: 110 ticks of 10 ms
@@ -1122,8 +1124,8 @@ mod uplink_loop_tests {
         assert_eq!(up.mode, DriveMode::Computer);
         assert_eq!(up.sticks.throttle, 1.0);
         // The frames drive (as the ROS driver's commands would): the DAC follows them.
-        rig.steps(100, 0.5, 0.0, rc);
-        assert_eq!(rig.dac(), 233);
+        rig.steps(100, 0.9, 0.0, rc);
+        assert_eq!(rig.dac(), 550);
     }
 
     #[test]
@@ -1148,11 +1150,11 @@ mod uplink_loop_tests {
         let mut rig = Rig::new();
         let rc = Some((VIA_ROS, 1500));
         rig.steps(5, 0.0, -0.3, rc);
-        rig.steps(100, 0.5, 0.0, rc);
-        assert_eq!(rig.dac(), 233);
+        rig.steps(100, 0.9, 0.0, rc);
+        assert_eq!(rig.dac(), 550);
         // The receiver goes silent; the frames still drive. 100 ms later: braked.
-        let out = rig.steps(8, 0.5, 0.0, None);
-        assert_eq!((out.throttle, out.brake), (0.0, 1.0));
+        let out = rig.steps(8, 0.9, 0.0, None);
+        assert_eq!((out.throttle.get(), out.brake), (0.0, 1.0));
         assert_ne!(out.faults & faults::RC_SIGNAL_LOST, 0);
         assert_eq!(rig.dac(), 0);
         let up = rig.last_uplink();
@@ -1196,8 +1198,6 @@ mod steer_cal_loop_tests {
             let config = SpineConfig {
                 speed_feedback: SpeedFeedback::None {
                     full_throttle_speed: 3.0,
-                    start_throttle: 0.0,
-                    start_throttle_reverse: 0.0,
                 },
                 ..SpineConfig::default()
             };

@@ -125,6 +125,8 @@ nav small{align-self:center;margin-left:auto}
 const $ = id => document.getElementById(id);
 const post = path => fetch(path, {method: "POST"}).then(r => r.ok ? r.json() : null).catch(() => null);
 const fmt = (x, d = 3) => (x === null || x === undefined) ? "-" : Number(x).toFixed(d);
+// The throttle's effort, 0..1 of the range that moves the car, as a person reads it.
+const pct = x => (x === null || x === undefined) ? "-" : Math.round(Number(x) * 100) + " %";
 const tabs = ["drive", "cal", "graphs", "measure", "tests"];
 let tab = "drive", s = null;
 
@@ -252,8 +254,8 @@ async function state() {
   $("m-check").appendChild(span);
   $("state").textContent =
     `mode ${s.mode}  armed ${s.armed}  e-stop ${s.estop}  stopped ${s.stopped}  faults ${s.faults}  on stands ${s.on_stands}\n` +
-    `spine: steering ${fmt(s.steering_target)} rad  throttle ${fmt(s.throttle)}  brake ${fmt(s.brake)}\n` +
-    `devices: throttle ${fmt(s.devices && s.devices.throttle)}  brake ${fmt(s.devices && s.devices.brake)}  steering ${fmt(s.devices && s.devices.steering)}  limp ${s.devices && s.devices.limp}\n` +
+    `spine: steering ${fmt(s.steering_target)} rad  throttle ${pct(s.throttle)}  brake ${fmt(s.brake)}\n` +
+    `devices: throttle DAC ${s.devices ? s.devices.dac : "-"} of 1023  brake ${fmt(s.devices && s.devices.brake)}  steering ${fmt(s.devices && s.devices.steering)}  limp ${s.devices && s.devices.limp}\n` +
     `GO ${d.go}  driving ${d.driving}  in the test mode ${d.in_test}  page heard ${d.page_alive}\n` +
     `test: ${s.test ? s.test.name + " " + s.test.phase : "none"}`;
   const v = $("verdict");
