@@ -41,14 +41,16 @@ const SKY_PIXELS: u32 = 64;
 const FOG_START: f32 = 50.0;
 const FOG_END: f32 = 600.0;
 
-/// Spawns the world; returns every entity, to remove them when the world changes.
-/// `cameras` get the sky and fog with [`Graphics::Pretty`] (and lose them with simple).
+/// Spawns the world under `root` (ROS's axes in Bevy's); returns every entity, to remove
+/// them when the world changes. `cameras` get the sky and fog with [`Graphics::Pretty`]
+/// (and lose them with simple).
 pub(crate) fn spawn(
     ecs: &mut World,
     world: &SimWorld,
     car_layer: usize,
     graphics: Graphics,
     cameras: &[Entity],
+    root: Entity,
 ) -> Result<Vec<Entity>, RenderError> {
     let pretty = graphics == Graphics::Pretty;
     let sky = Color::linear_rgb(world.sky.r, world.sky.g, world.sky.b);
@@ -109,6 +111,7 @@ pub(crate) fn spawn(
                 // A directional light shines along its -z.
                 Transform::default().looking_to(dir, Vec3::Z),
                 RenderLayers::from_layers(&[0, car_layer]),
+                ChildOf(root),
             ))
             .id();
         out.push(id);
@@ -118,13 +121,18 @@ pub(crate) fn spawn(
             ecs,
             shape,
             RenderLayers::layer(0),
-            None,
+            Some(root),
             graphics,
         )?);
     }
     if !world.car.is_empty() {
         let root = ecs
-            .spawn((CarRoot, Transform::default(), Visibility::default()))
+            .spawn((
+                CarRoot,
+                Transform::default(),
+                Visibility::default(),
+                ChildOf(root),
+            ))
             .id();
         out.push(root);
         for shape in &world.car {
@@ -166,7 +174,8 @@ fn sky_and_fog(ecs: &mut World, world: &SimWorld, pretty: bool, cameras: &[Entit
                     image: Some(cube.clone()),
                     // The picture's linear colour comes out as it is.
                     brightness: 1.0 / exposure(),
-                    rotation: Quat::IDENTITY,
+                    // Bevy looks the sky up in its own axes; the cube is in ROS's.
+                    rotation: crate::grass::ros_to_bevy(),
                 },
                 DistanceFog {
                     color: haze,

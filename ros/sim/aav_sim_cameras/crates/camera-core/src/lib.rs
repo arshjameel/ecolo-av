@@ -21,6 +21,7 @@
 pub mod core_world;
 pub mod frame;
 pub mod geom;
+pub mod lawn;
 pub mod lens;
 pub mod obj;
 pub mod pretty;
@@ -32,6 +33,7 @@ use std::time::Duration;
 
 pub use frame::Frame;
 pub use geom::{Pose, Rotation, Vec3};
+pub use lawn::{Grass, Lawn};
 pub use lens::{Lens, Pixel};
 pub use obj::TriMesh;
 pub use pretty::{Detail, Graphics, Surface};

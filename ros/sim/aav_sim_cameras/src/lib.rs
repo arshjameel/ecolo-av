@@ -16,6 +16,7 @@
 //! shadows ([`scene`]); [`Graphics::Simple`] (the default drawn in software, and
 //! [`BevyRenderer::new`]'s) is exactly the plain look above.
 
+pub mod grass;
 pub mod scene;
 
 use std::{
@@ -45,7 +46,7 @@ use camera_core::{
     CameraRenderer, Frame, Pose, Rig, SimWorld,
 };
 
-pub use camera_core::Graphics;
+pub use camera_core::{Graphics, Grass};
 
 pub use camera_core;
 
@@ -150,6 +151,11 @@ struct Shot(usize);
 #[derive(Component)]
 struct CarRoot;
 
+/// The world and the cameras hang under this: ROS's axes (z up) in Bevy's (y up), which
+/// bevy_grass grows its blades along.
+#[derive(Component)]
+struct WorldRoot;
+
 /// Bevy's camera axes (x right, y up, looking along -z) in a camera link (x ahead, z up).
 fn bevy_camera_in_link() -> camera_core::Rotation {
     use camera_core::Vec3;
@@ -179,6 +185,9 @@ pub struct BevyRenderer {
     world_entities: Vec<Entity>,
     adapter: AdapterUsed,
     graphics: Graphics,
+    grass: Grass,
+    clock: grass::Clock,
+    root: Entity,
 }
 
 impl BevyRenderer {
@@ -198,21 +207,36 @@ impl BevyRenderer {
     }
 
     /// As [`BevyRenderer::with_adapter`], drawing `graphics`; `None` chooses by the adapter
-    /// it gets ([`Graphics::for_adapter`]: pretty on a GPU, simple in software).
+    /// it gets ([`Graphics::for_adapter`]: pretty on a GPU, simple in software). No blades.
     pub fn with_graphics(
         rig: &Rig,
         world: &SimWorld,
         adapter: Adapter,
         graphics: Option<Graphics>,
     ) -> Result<Self, RenderError> {
-        let app = panic::catch_unwind(AssertUnwindSafe(|| start_app(adapter))).map_err(|e| {
-            let why = e
-                .downcast_ref::<String>()
-                .cloned()
-                .or_else(|| e.downcast_ref::<&str>().map(|s| (*s).to_owned()))
-                .unwrap_or_else(|| "Bevy stopped while starting".to_owned());
-            RenderError::NoGpu(why)
-        })?;
+        Self::with_looks(rig, world, adapter, graphics, Grass::Off)
+    }
+
+    /// As [`BevyRenderer::with_graphics`], with grass blades (`grass`) on the world's
+    /// grass when it draws pretty ([`grass`]); simple draws none.
+    pub fn with_looks(
+        rig: &Rig,
+        world: &SimWorld,
+        adapter: Adapter,
+        graphics: Option<Graphics>,
+        grass: Grass,
+    ) -> Result<Self, RenderError> {
+        // Blades only where pretty is said: auto may still turn out simple below.
+        let blades = grass != Grass::Off && graphics != Some(Graphics::Simple);
+        let app =
+            panic::catch_unwind(AssertUnwindSafe(|| start_app(adapter, blades))).map_err(|e| {
+                let why = e
+                    .downcast_ref::<String>()
+                    .cloned()
+                    .or_else(|| e.downcast_ref::<&str>().map(|s| (*s).to_owned()))
+                    .unwrap_or_else(|| "Bevy stopped while starting".to_owned());
+                RenderError::NoGpu(why)
+            })?;
         let adapter = app
             .world()
             .get_resource::<RenderAdapterInfo>()
@@ -223,12 +247,29 @@ impl BevyRenderer {
             })
             .ok_or_else(|| RenderError::NoGpu("Bevy started with no adapter".to_owned()))?;
         let graphics = graphics.unwrap_or_else(|| Graphics::for_adapter(adapter.software));
+        let grass = if blades && graphics == Graphics::Pretty {
+            grass
+        } else {
+            Grass::Off
+        };
+        let mut app = app;
+        let root = app
+            .world_mut()
+            .spawn((
+                WorldRoot,
+                Transform::from_rotation(grass::ros_to_bevy()),
+                Visibility::default(),
+            ))
+            .id();
         let mut renderer = Self {
             app,
             slots: Vec::new(),
             world_entities: Vec::new(),
             adapter,
             graphics,
+            grass,
+            clock: grass::Clock::default(),
+            root,
         };
         renderer.add_cameras(rig);
         renderer.set_world(world)?;
@@ -244,6 +285,11 @@ impl BevyRenderer {
     /// How much it draws: simple or pretty.
     pub fn graphics(&self) -> Graphics {
         self.graphics
+    }
+
+    /// Whether it draws grass blades: off unless pretty with blades was asked for.
+    pub fn grass(&self) -> Grass {
+        self.grass
     }
 
     fn add_cameras(&mut self, rig: &Rig) {
@@ -281,8 +327,12 @@ impl BevyRenderer {
                     Msaa::Sample4,
                     layers,
                     Transform::default(),
+                    ChildOf(self.root),
                 ))
                 .id();
+            if let Some(share) = grass::for_camera(self.grass, spec.sees_car) {
+                world.entity_mut(entity).insert(share);
+            }
             self.slots.push(Slot {
                 entity,
                 image,
@@ -317,7 +367,7 @@ impl BevyRenderer {
     }
 }
 
-fn start_app(adapter: Adapter) -> App {
+fn start_app(adapter: Adapter, blades: bool) -> App {
     // Bevy's own defaults (and its WGPU_* variables), with the software renderer if asked.
     let settings = WgpuSettings {
         force_fallback_adapter: adapter == Adapter::Software,
@@ -344,6 +394,10 @@ fn start_app(adapter: Adapter) -> App {
             // between our steps.
             .disable::<PipelinedRenderingPlugin>(),
     );
+    if blades {
+        app.add_plugins(grass::plugins());
+        grass::start(&mut app);
+    }
     app.init_resource::<Arrived>();
     app.add_observer(
         |event: On<ReadbackComplete>,
@@ -376,7 +430,11 @@ impl CameraRenderer for BevyRenderer {
             }
         }
         let cameras: Vec<Entity> = self.slots.iter().map(|s| s.entity).collect();
-        self.world_entities = scene::spawn(ecs, world, CAR_LAYER, self.graphics, &cameras)?;
+        self.world_entities =
+            scene::spawn(ecs, world, CAR_LAYER, self.graphics, &cameras, self.root)?;
+        if self.grass != Grass::Off {
+            self.world_entities.extend(grass::spawn_field(ecs, world)?);
+        }
         Ok(())
     }
 
@@ -412,6 +470,9 @@ impl CameraRenderer for BevyRenderer {
                 }
             }
             ecs.resource_mut::<Arrived>().0.clear();
+            if self.grass != Grass::Off {
+                self.clock.step_to(ecs, stamp);
+            }
         }
         let mut steps = 0;
         while self.app.world().resource::<Arrived>().0.len() < which.len() {
@@ -424,6 +485,9 @@ impl CameraRenderer for BevyRenderer {
                 // That step drew and copied each picture once: no more drawing or copies
                 // while the copies come back.
                 let ecs = self.app.world_mut();
+                if self.grass != Grass::Off {
+                    grass::Clock::hold(ecs);
+                }
                 for slot in &self.slots {
                     if let Some(mut cam) = ecs.get_mut::<Camera>(slot.entity) {
                         cam.is_active = false;
