@@ -110,7 +110,7 @@ rungs:
     after: >-
       The car drives on from where it stands, up to about 170 m forward on open ground
       (as rung 2; put back at the west end first).
-    car: pixi run actuator-test hold, then pixi run actuator-test straight (each asks for its name; 1 m/s cap)
+    car: pixi run actuator-test hold, then pixi run actuator-test straight (each asks for its name; 1 m/s cap; the bridge on speed_loop.mode pi, as in the simulator)
     how: docs/proving-it.md
   - number: '4'
     id: navigate

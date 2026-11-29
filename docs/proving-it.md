@@ -83,6 +83,7 @@ nice if we could see the tests being run in the sim").
 | The simulator | the one open on this computer (`pixi run dry-run`, `pixi run virtualcar`); none: the dry run's simulator and its picture are opened first (`tools/dry_run.py`), and stopped by their process groups at the end. Refused beside anything that is not a simulator |
 | Each rung's start | `tools/ladder/rungs.yaml` `start:`, by world. `tools/sim_place.py` puts the car there, standing still: on stands for rung 1, on the ground for 2 to 4; with the global pose set there too, and the two latches the move itself set (the watchdog's GPS jump, the geofence's JUMP) cleared, as the person who moved the car would |
 | The road world's starts | rungs 1 to 3 at x = -180 m (the far west of the 400 m plane: 370 m ahead, rung 3 needs up to 169 m); rung 4 at -15 m, down the lane to +15 m, 10 m short of the stop sign (2 m right of the lane, never in the way) |
+| Rungs 2 and 3 | only in a simulator wired as the car (`esp32:=true`, TODO 308). The dry run's is not, so since 29 Nov they start their own, with no picture (TODO 309) |
 | `--headless` | each rung starts its own simulator (its command without `--attach`), no picture, nothing placed: CI, a computer with no screen |
 | Live | `<session>/status.yaml`, written whole each time: the rung, its step, the step's newest lines, each answer as it lands. `pixi run ladder live`; the tests window shows it at the top |
 | Each rung | run and recorded as `ladder run <rung>` does, its report page saved |
@@ -202,7 +203,7 @@ one saved page (`~/aav-tests/<time>-<rung>-sim/rung-<n>-report.html`).
 | | |
 |---|---|
 | What runs | `pixi run car-test --lot --sim --attach --rung speed`: the `speed-up` and `brake` tests, up to 3 m/s (the car: 1 m/s) |
-| Where | the open simulator if its world is `empty` or `road` (room ahead: about 80 m); else its own empty world |
+| Where | the open simulator if its world is `empty` or `road` (room ahead: about 80 m) **and it is wired as the car** (`esp32:=true`: the Motor Pi bridge's `pi` loop); else its own empty world, wired so (TODO 308) |
 | Passes when | the car model, with `vehicle.yaml`'s numbers, predicts the car: its speed within **10 %** (rms, of the run's top speed) in both runs, and every stop within **0.2 m** of the model's. The hallway's rule ([the model against the car](actuator-tests.md#the-model-against-the-car)) |
 | On the car | `pixi run actuator-test speed-up`, then `pixi run actuator-test brake` |
 
@@ -232,7 +233,7 @@ its keep on the car, where `vehicle.yaml`'s guesses meet the real one.
 | | |
 |---|---|
 | What runs | `pixi run car-test --lot --sim --attach --rung straight`: `straight` (10 m at 0.5 m/s) and the new **`hold`** (test 4.27, TODO 266: 1 m/s for 30 s, then 2 m/s for 30 s; on the car only 1 m/s, its cap) |
-| Where | as rung 2: about 100 m forward |
+| Where | as rung 2: about 100 m forward, wired as the car |
 | Passes when | each hold **wanders under 0.1 m/s** from the speed asked, after its first 5 s; the straight **drifts under 0.2 m** to the side in 10 m |
 | On the car | `pixi run actuator-test hold`, then `pixi run actuator-test straight` |
 
@@ -241,7 +242,39 @@ its keep on the car, where `vehicle.yaml`'s guesses meet the real one.
 | Holding a speed | asked (dashed) and measured, against time; a row a hold: mean, spread, the most it wandered |
 | Driving straight | the side offset against the metres along the start heading (the local EKF) |
 
-**Run twice on 28 Nov, Ben's MacBook** (its own Ravensim, ROS domain 117): **FAIL** both times.
+**29 Nov: PASS** (TODO 308). The hold failed on 28 Nov because the simulator's car ran
+the wrong speed loop. Now it runs the car's own.
+
+| | Before (28-29 Nov) | After (29 Nov) |
+|---|---|---|
+| The car in the simulator | the plain simulator's car: the **spine's speed loop stand-in** (`sim_adapter`, the `default` gains, kp 0.3, ki 0.1) | **wired as the car** (`esp32:=true`): ego → the car's own `legacy_uart_bridge`, its `pi` loop → the ESP32 stand-in (open loop) → the car model |
+| Who closes the loop on the real car | nobody on the spine: the ESP32 is open loop, and the loop is on the Motor Pi (decided 29 Nov) | the same code as the Motor Pi's |
+
+**Why it failed: not noise.** Ravensim's wheels have no noise unless asked
+(`wheel_noise:=0`); `/vehicle/odom` is the car model's own speed, the truth. The speed went
+up past the target once and crept back: a peak of 1.15 m/s about 2.5 s into the 1 m/s
+hold, still 0.11 m/s over at 5 s, back on 1.00 after about 15 s. That is the `default`
+gains' known overshoot (the PI's zero, TODO 27, [vehicle model](vehicle-model.md#why-it-overshoots-the-pis-zero)).
+The car model alone, with no ROS, gives the same: 0.106 and 0.114 m/s.
+
+**Run on 29 Nov, Ben's MacBook** (its own Ravensim each run, ROS domain 211, a scratch
+progress file):
+
+| Run | Before: 1 m/s wandered (mean, sd) | Before: 2 m/s | After: 1 m/s wandered (mean, sd) | After: 2 m/s | After: to the side in 10 m |
+|---|---|---|---|---|---|
+| 1 | 0.110 (1.009, 0.025) | 0.114 (2.010, 0.027) | **0.011** (1.001, 0.002) | **0.012** (2.002, 0.003) | +0.026 m |
+| 2 | 0.110 | 0.114 | **0.011** | **0.012** | -0.014 m |
+| 3 | 0.110 | 0.114 | **0.011** | **0.012** | -0.009 m |
+| Allowed | 0.1 | 0.1 | 0.1 | 0.1 | 0.20 m |
+
+Rungs 1 and 2, the same day, before and after: both PASS (rung 2's model within 1.2 % and
+0.9 % before, 0.9 % and 0.6 % after; its stops within 0.13 m before, 0.01 m after).
+
+The pass mark did not change. On the car, the hold needs the bridge on
+`speed_loop.mode pi` (`legacy.yaml` says `open` until pi is proven on the ground: this
+rung is that proof).
+
+**Earlier: run twice on 28 Nov, Ben's MacBook** (its own Ravensim, ROS domain 117): **FAIL** both times.
 
 | Part | First run | In `ladder all --sim` | Allowed | |
 |---|---|---|---|---|
@@ -251,7 +284,7 @@ its keep on the car, where `vehicle.yaml`'s guesses meet the real one.
 
 The wander is slow, not noise: averaged over 0.5 s it is still 0.10 and 0.19 m/s, and the
 speed crosses its own mean about once in 25 s. Ravensim's `default` speed loop is still
-settling 5 s into a hold (its overshoot, TODO 27). A fail is a result: the pass mark stays.
+settling 5 s into a hold (its overshoot, TODO 27). Fixed 29 Nov (above).
 
 ## Rung 4: Navigate, an empty costmap
 

@@ -350,6 +350,9 @@ def test_the_lot_is_the_simulators_only_and_at_speed():
     assert args[0] == 'speed-up' and '--sim' in args and '--stands' not in args
     assert args[args.index('--max-speed') + 1] == '3'
     assert 'sim_speed:=3' in ct.lot_launch_args() and 'nav:=false' in ct.lot_launch_args()
+    # The car as wired (TODO 308): the Motor Pi bridge's pi loop and the ESP32 stand-in, not
+    # the plain simulator's spine stand-in.
+    assert {'esp32:=true', 'esp32_loop:=pi'} <= set(ct.lot_launch_args())
 
 
 def test_a_rung_on_the_ground_is_some_of_the_lots_tests_in_its_own_folder():
@@ -370,17 +373,25 @@ def test_a_rung_on_the_ground_is_some_of_the_lots_tests_in_its_own_folder():
 
 def test_a_rung_on_the_ground_uses_the_open_simulator_only_with_room_ahead():
     for world in ct.ROOMY_WORLDS:
-        assert ct.attach_world(world)[0]
-    use, why = ct.attach_world('campus')
+        assert ct.attach_world(world, 'pi')[0]
+    use, why = ct.attach_world('campus', 'pi')
     assert not use and 'campus' in why and 'our own simulator' in why
-    assert not ct.attach_world('')[0]
+    assert not ct.attach_world('', 'pi')[0]
+
+
+def test_a_rung_on_the_ground_uses_the_open_simulator_only_wired_as_the_car():
+    # TODO 308: the plain simulator's car runs the spine's loop stand-in, not the car's.
+    use, why = ct.attach_world('road', '')
+    assert not use and 'no Motor Pi bridge' in why and 'our own simulator' in why
+    use, why = ct.attach_world('road', 'open')
+    assert not use and 'open' in why
 
 
 def test_a_world_file_path_is_its_name():
     """Ravensim's `world` may be the file's path (the dry run's road.sdf): still 'road'."""
     path = '/x/install/aav_sim_models/share/aav_sim_models/worlds/road.sdf'
     assert ct.world_name(path) == ct.world_name(' road\n') == 'road'
-    assert ct.attach_world(ct.world_name(path))[0]
+    assert ct.attach_world(ct.world_name(path), 'pi')[0]
     assert ct.world_name('') == ''
 
 
