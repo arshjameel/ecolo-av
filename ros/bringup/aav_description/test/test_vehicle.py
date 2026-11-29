@@ -506,7 +506,22 @@ def test_trackers_sit_beside_the_controllers_and_mppi_lag_is_the_default():
     assert vehicle.check_tracker('mppi_lag', reversing=True) == 'mppi_lag'
     assert vehicle.check_tracker('mpc_full', reversing=True) == 'mpc_full'
     assert vehicle.check_tracker('mpc_lag_rs', reversing=True) == 'mpc_lag_rs'
-    assert set(vehicle.FORWARD_ONLY_TRACKERS) == set()
+    # mpc_data (research, off by default) drives forward only.
+    assert set(vehicle.FORWARD_ONLY_TRACKERS) == {'mpc_data'}
+    assert vehicle.check_tracker('mpc_data') == 'mpc_data'
+    with pytest.raises(ValueError, match='forwards only'):
+        vehicle.check_tracker('mpc_data', reversing=True)
+
+
+def test_mpc_data_params_are_the_followers_own_terms():
+    nav2 = yaml.safe_load(NAV2_YAML.read_text())
+    cfg = vehicle.load(CONFIG)
+    ego = yaml.safe_load(EGO_YAML.read_text())['ego']['ros__parameters']
+    p = vehicle.mpc_data_params(nav2, cfg, ego, max_speed=2.5)
+    track = vehicle.track_params(nav2, cfg, ego, 2.5)
+    assert set(p) == set(vehicle.MPC_DATA_KEYS)
+    assert all(p[k] == track[k] for k in p)
+    assert p['cruise_speed'] == 2.5 and p['wheelbase'] == cfg['vehicle']['wheelbase']
 
 
 def test_track_params_are_nav2s_own_checks_and_speeds():

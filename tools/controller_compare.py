@@ -303,6 +303,7 @@ MAP_SPEC = os.path.join(ROOT, 'ros', 'drivers', 'aav_navigation', 'maps',
                         'example_lot.spec.yaml')
 COLOURS = {'rpp': '#1f6fb4', 'mppi': '#e8590c', 'mpc': '#e67700', 'mpc_full': '#5f3dc4',
            'mpc_lag': '#087f5b', 'mppi_lag': '#0b7285', 'mpc_lag_rs': '#2f9e44',
+           'mpc_data': '#a61e4d',
            # --planners: a column is a planner's name when one follower drives them all.
            'hybrid': '#e8590c', 'lattice': '#1f6fb4', 'smac2d': '#2b8a3e',
            'navfn': '#862e9c', 'theta_star': '#c92a2a', 'lattice32': '#5f3dc4',
@@ -338,12 +339,15 @@ PROCESS = {'controller': 'lib/aav_mppi_lag/mppi_lag', 'tracker': 'lib/aav_track/
            # tracker:=mppi_lag runs aav_mppi_lag's Rust node, not aav_track's.
            'mppi_lag': 'lib/aav_mppi_lag/mppi_lag',
            # tracker:=mpc_lag_rs runs aav_mpc_lag's Rust node.
-           'mpc_lag_rs': 'lib/aav_mpc_lag/mpc_lag_rs'}
+           'mpc_lag_rs': 'lib/aav_mpc_lag/mpc_lag_rs',
+           # tracker:=mpc_data runs aav_mpc_data's Rust node (research, off by default).
+           'mpc_data': 'lib/aav_mpc_data/mpc_data'}
 
 
 def follower_process(kind, controller):
     """Return the command-line piece of the process to time for this follower."""
-    return PROCESS[controller] if controller in ('mppi_lag', 'mpc_lag_rs') else PROCESS[kind]
+    own = ('mppi_lag', 'mpc_lag_rs', 'mpc_data')
+    return PROCESS[controller] if controller in own else PROCESS[kind]
 
 
 def seconds(stamp):

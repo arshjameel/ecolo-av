@@ -348,14 +348,17 @@ TUNED_CONTROLLERS = ('rpp', 'mppi')
 # (Rust): aav_track's mpc_lag ported, a challenger beside it (TODO 132, 199). The rest are
 # aav_track's (Python). 'none' (Nav2's controller_server) went with Nav2; pure_pursuit,
 # stanley and lqr on 26 Nov (Ben: "aren't used really at all"; git tag
-# save/trackers-stanley-lqr-pp-2026-11-26).
-TRACKERS = ('mpc', 'mpc_full', 'mpc_lag', 'mppi_lag', 'mpc_lag_rs')
+# save/trackers-stanley-lqr-pp-2026-11-26). mpc_data is aav_mpc_data's node (Rust): a
+# data-driven MPC (DeePC), outside the capstone's scope (Ben's MASc research), never a
+# default: only tracker:=mpc_data starts it.
+TRACKERS = ('mpc', 'mpc_full', 'mpc_lag', 'mppi_lag', 'mpc_lag_rs', 'mpc_data')
 DEFAULT_TRACKER = 'mppi_lag'
 # The trackers that drive forwards only: refused with reversing:=true. None since 20 Nov:
 # mppi_lag reverses as Nav2's MPPI does (Ben, 14 Nov: "The car can reverse"); aav_track's
 # since 19 Nov (TODO 174: each backwards stretch mirrored, aav_track gears.py); mpc_lag_rs
-# since 20 Nov (TODO 213, the same, in aav_mpc_lag's gears.rs). Kept for a challenger.
-FORWARD_ONLY_TRACKERS = ()
+# since 20 Nov (TODO 213, the same, in aav_mpc_lag's gears.rs). mpc_data (research) drives
+# forward only.
+FORWARD_ONLY_TRACKERS = ('mpc_data',)
 
 
 def check_tracker(tracker, reversing=False):
@@ -1141,6 +1144,25 @@ def mpc_lag_rs_params(nav2, cfg, ego=None, max_speed=None, speed_loop=DEFAULT_SP
     act = cfg['actuators']
     params.update({f'actuators.{k}': float(act.get(k, 0.0)) for k in MPPI_LAG_ACTUATORS})
     return params
+
+
+# The keys of track_params that aav_mpc_data's node (mpc_data) declares.
+MPC_DATA_KEYS = ('odom_topic', 'cruise_speed', 'acceleration', 'deceleration',
+                 'transform_tolerance', 'xy_goal_tolerance', 'yaw_goal_tolerance',
+                 'progress_radius', 'progress_angle', 'progress_time', 'wheelbase',
+                 'max_steering_angle', 'max_steering_rate', 'stamped')
+
+
+def mpc_data_params(nav2, cfg, ego=None, max_speed=None):
+    """
+    Return aav_mpc_data's parameters (tracker:=mpc_data): track_params' MPC_DATA_KEYS.
+
+    Outside the capstone's scope (Ben's MASc research; off by default). The same speed,
+    ramps, checks and steering limits as the other followers get, so they race on the
+    same terms; the data-driven MPC's own settings are in its config/mpc_data.yaml.
+    """
+    params = track_params(nav2, cfg, ego, max_speed)
+    return {key: params[key] for key in MPC_DATA_KEYS}
 
 
 # nav2.yaml's MPPI settings it takes under the same name, and their types.
