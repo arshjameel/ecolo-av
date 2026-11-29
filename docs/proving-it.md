@@ -175,15 +175,17 @@ Pictures: Ravensim's chase camera, `pixi run sim-cameras --world .../proving_gro
 | ![The straight: posts and numbers going past; the title says the car is moving](img/proving-ground-straight-live.png) | ![The crosswalk ahead; the title says the car is standing still](img/proving-ground-crosswalk-live.png) |
 
 **The results** (29 Nov, Ben's MacBook, ROS domain 187 kept on the Mac, `tools/ros.sh
---local`, scratch progress file; one proving-ground sim for every rung):
+--local`, scratch progress file; one proving-ground sim for every rung. Run 1: a proving ground
+opened first, with the dev window; run 2: none open, so the ladder opened the dry run's
+and closed it after):
 
 | Rung | Run 1 | Run 2 |
 |---|---|---|
-| 1 On stands | PASS, 233 s (2 steps not run: the hand-only ones) | RUN2_1 |
-| 2 Speed up, slow down | PASS, 56 s | RUN2_2 |
-| 3 A straight line | PASS, 116 s | RUN2_3 |
-| 4 Navigate the lot | PASS, 27 s: 21.2 m, off the plan 0.25 m mean (0.69 worst), stopped 0.75 m from the goal | RUN2_4 |
-| 7 Things | PASS, 101 s: each thing found in 0.39 s, 0.10-0.12 m off; no false stop; the crossing walker 2.15 m clear | RUN2_7 |
+| 1 On stands | PASS, 233 s (2 steps not run: the hand-only ones) | PASS, 238 s |
+| 2 Speed up, slow down | PASS, 56 s | PASS, 57 s |
+| 3 A straight line | PASS, 116 s | PASS, 117 s |
+| 4 Navigate the lot | PASS, 27 s: 21.2 m, off the plan 0.25 m mean (0.69 worst), stopped 0.75 m from the goal | PASS, 28 s: 21.6 m, off the plan 0.16 m mean (0.49 worst), stopped 0.55 m from the goal |
+| 7 Things | PASS, 101 s: each thing found in 0.39 s, 0.10-0.12 m off; no false stop; the crossing walker 2.15 m clear | PASS, 100 s: each found in 0.39 s, 0.11-0.13 m off; no false stop; the crossing walker 1.78 m clear |
 
 ## Rung 1: On stands: accelerate, brake, turn
 
