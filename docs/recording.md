@@ -17,6 +17,17 @@ pixi run record-drive --sim --loop --sim-box 22 -6.5   # ... with a parked car (
 `tools/record.sh --mapping` is the same command. The short `tools/record.sh` (cameras as
 JPEG, what the stack decided) stays for everyday drives.
 
+## The cameras as video: `tools/record.sh --video`
+
+| What | How |
+|---|---|
+| What it keeps | the front cameras' H.264 straight from the camera Pi (`rtsp://<the camera Pi>:8554/<camera>`), **not decoded**: nothing for the Orin's CPU |
+| Where | the bag's folder, `video/<camera>.ts` (MPEG-TS: a cut-off file still plays) and `video/<camera>.start` (when it began, s since 1970: the bag's clock) |
+| How big | a few MB a minute a camera (the Pi's bit rate) |
+| Alone | `pixi run bash tools/record_video.sh <folder>`; `--print` shows the streams (from `machines/orin.yaml`) |
+| Checked | on a Mac against MediaMTX with two test streams, 29 Nov: both files play, 141 frames in 9.4 s, after Ctrl-C. [[untested]] on the car |
+| Then | at a desk: the detector over the video, the lidar's things named, what can move taken out of the map (TODO 312; `label-drive`, `map-area` today read pictures from the bag) |
+
 !!! warning "Not yet run on the car"
     Built and tested in Ravensim (19 Nov). The car's clocks, its disk and its real rates
     are untested.
