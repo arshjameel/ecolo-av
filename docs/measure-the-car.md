@@ -235,6 +235,6 @@ track (75 cm in the file: 65 front, 85 rear) lowers the speed at which it could 
 |---|---|
 | ☐ | Fill in every "Measured" box, or write "?" |
 | ☐ | Photograph the sheet, and the IMU's arrows |
-| ☐ | Send it to Ben. The numbers go into `vehicle.yaml`, then `pixi run test` and a look in RViz (`pixi run view`) to check the model matches the photos |
+| ☐ | Send it to Ben. The numbers go into `vehicle.yaml`, then `pixi run test` and a look at the developer window's CAR tab (`pixi run dev-window`) to check the frames match the photos |
 
 Programmer's detail (what reads each number, the maths): [docs/car_measurements.md](car_measurements.md).

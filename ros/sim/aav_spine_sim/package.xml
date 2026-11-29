@@ -20,7 +20,6 @@
   <depend>aav_interfaces</depend>
   <!-- rc_pad.launch.py: the gamepad and the view -->
   <exec_depend>joy</exec_depend>
-  <exec_depend>rviz2</exec_depend>
 
   <export>
     <build_type>ament_cmake</build_type>

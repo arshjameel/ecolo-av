@@ -13,7 +13,6 @@ parts:
   lidar: true           # the roof Velodyne VLP-16: its UDP packets go to the Jetson only
   camera_stream: true   # the two front cameras' streams from the camera Pi
   localization: true    # the EKFs: where the car is, from the wheels, the IMU and the GPS
-  foxglove: true        # watch it live from a laptop (watch only on the car)
 
 # The camera streams: the same as orin.yaml's, with no detector (only the pictures are
 # wanted; nothing here acts on a stop sign).

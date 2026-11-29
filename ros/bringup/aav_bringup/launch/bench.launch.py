@@ -1,8 +1,8 @@
 """
 Bench mode: the real car's software on one computer, with stand-ins for the hardware.
 
-  ros2 launch aav_bringup bench.launch.py [nav:=true] [teleop:=false|true|stand_in] [rviz:=false]
-      [perception:=false] [lane:=false|true] [hud:=false] [arm:=true] [foxglove:=false]
+  ros2 launch aav_bringup bench.launch.py [nav:=true] [teleop:=false|true|stand_in]
+      [perception:=false] [lane:=false|true] [hud:=false] [arm:=true]
       [start_y:=0.0] [start_yaw:=0.0] [bend_radius:=] [obstacle:=false]
       [camera_obstacles:=false] [reversing:=true] [lidar:=false] [plan_around:=true]
       [bridge:=rust|python] [speed_loop:=default|smooth|lqi|firm] [speed_loop_model:=]
@@ -82,7 +82,7 @@ def include(package, launch_file, **args):
 
 def launch_setup(context):
     flag = {n: LaunchConfiguration(n).perform(context).lower() == 'true'
-            for n in ('nav', 'rviz', 'perception', 'hud', 'arm', 'foxglove',
+            for n in ('nav', 'perception', 'hud', 'arm',
                       'obstacle', 'camera_obstacles', 'reversing', 'lidar', 'plan_around')}
     lane = LaunchConfiguration('lane').perform(context).lower()
     if lane not in ('false', 'true'):
@@ -205,17 +205,6 @@ def launch_setup(context):
                                    LaunchConfiguration('lane_finder_impl').perform(context))))
     if flag['hud']:
         actions.append(include('aav_hud', 'hud.launch.py'))
-    if flag['foxglove']:
-        # This computer only, like the rest of the bench (tools/ros.sh --local), with the
-        # pretend camera's small preview, as camera_stream makes on the car.
-        actions.append(include('aav_bringup', 'foxglove.launch.py',
-                               foxglove_address='127.0.0.1', foxglove_port='8765',
-                               use_sim_time='false', foxglove_control='true',
-                               foxglove_topics='wifi', foxglove_preview='front_left'))
-    if flag['rviz']:
-        actions.append(Node(
-            package='rviz2', executable='rviz2', name='rviz2',
-            arguments=['-d', os.path.join(share('aav_bringup'), 'rviz', 'bench.rviz')]))
     if flag['arm']:
         # Once the safety gate is OPEN: spine_bridge refuses before.
         actions.append(TimerAction(period=12.0, actions=[Node(
@@ -235,7 +224,6 @@ def generate_launch_description():
                               description='true if a joystick is plugged into this computer; '
                                           'stand_in: the joystick path, a script plays '
                                           'the pad (no joy_node)'),
-        DeclareLaunchArgument('rviz', default_value='false'),
         DeclareLaunchArgument('stop_sign_impl', default_value=vehicle.DEFAULT_STOP_SIGN_IMPL,
                               description='rust (aav_stop_sign_rs; the Python removed 22 Nov): '
                                           'the stop-sign watcher, with perception'),
@@ -273,9 +261,6 @@ def generate_launch_description():
                                           'needs a screen'),
         DeclareLaunchArgument('arm', default_value='true',
                               description='arm the spine after 12 s'),
-        DeclareLaunchArgument('foxglove', default_value='false',
-                              description='foxglove_bridge on 127.0.0.1:8765, for Lichtblick '
-                                          'or Foxglove (foxglove.launch.py)'),
         DeclareLaunchArgument('start_y', default_value='0.0',
                               description="m: start the car this far left of the road's centre"),
         DeclareLaunchArgument('start_yaw', default_value='0.0',

@@ -53,7 +53,7 @@ Switches:
                           on nav2.yaml's GridBased block (Reeds-Shepp with reversing:=true)
   lattice_headings:=32, lattice_moves:=smooth|smooth_fast, plan_smoothing:=strong
                           the lattice's trial files and its smoother (docs/own-planner.md)
-  tracker:=pure_pursuit|stanley|lqr|mpc|mpc_full|mpc_lag|mpc_lag_rs
+  tracker:=mpc|mpc_full|mpc_lag|mpc_lag_rs
                           another follower serves follow_path (aav_track's; mpc_lag_rs:
                           aav_mpc_lag). Each reverses with reversing:=true (TODO 174,
                           213)
@@ -61,6 +61,9 @@ Switches:
   mppi_lag_batch:=1000        mppi_lag's samples a tick (empty: 2000; TODO 152)
   mppi_lag_sampling:=smooth   mppi_lag samples the steering's change (TODO 212)
   mpc_lag_tube:=0             mpc_lag_rs's tube off (empty: 0.3 m, tuned 21 Nov)
+  mpc_lag_corridor:=true      mpc_lag_rs keeps between its lane's two lines (a challenger,
+                              off by default): the room from the lane map (lane_route:=,
+                              else lane_costs:=, else lane_map:=); the tube elsewhere
   mpc_barriers:=true          mpc_lag_rs keeps off the ghost (research: off by default)
   mpc_barrier_gamma:=1        with mpc_barriers: the share of the room a tick may use, above
                               0 up to 1 (empty: 0.05; 1: a plain distance limit, the "step")
@@ -84,7 +87,8 @@ Switches:
                           costmap's kerb_layer and the stop zone's steps source (TODO 119)
   behaviour:=true         the behaviour planner (aav_behaviour_rs):
                           the states and a speed cap, in /world/road_ahead's limits; lane_map:=
-                          a lanes.yaml for the road ahead's line
+                          a lanes.yaml for the road ahead's line; map_stops:= a lanes.yaml
+                          whose stops (the map's stop lines) it stops at too
   lane_costs:=, lane_source:=, costmap_chunks:=, local_chunks:=true, lane_route:=,
   lane_pass:=, lane_corners:=, lane_pass_shape:=jerk,
   lane_graph:=            our costmap's lanes and chunks, our planner's lane-centre route
@@ -114,7 +118,7 @@ Reversing: nothing but the lidar senses behind the car, so it is off unless aske
 
 The car's footprint, turning radius and reverse speed come from
 aav_description/config/vehicle.yaml.
-Send a goal: RViz "2D Goal Pose" (publishes /goal_pose), or
+Send a goal: click the world view's map (pixi run ravensim; publishes /goal_pose), or
   ros2 action send_goal /navigate_to_pose nav2_msgs/action/NavigateToPose ...
     "{pose: {header: {frame_id: map}, pose: {position: {x: 20.0, y: 5.0}}}}"
 """
@@ -391,6 +395,8 @@ def nodes(context):
                                                  speed_loop),
                         {'obstacles': lidar and not voxels, 'use_sim_time': use_sim_time,
                          'lane_map': LaunchConfiguration('lane_map').perform(context),
+                         # The map's stop lines (lanes.yaml's stops): stand 2 s at each.
+                         'map_stops': LaunchConfiguration('map_stops').perform(context),
                          # The things: wait only for what moves, a parked thing is the
                          # planner's to go round (behaviour.py moving_ahead).
                          'things': things,
@@ -588,6 +594,17 @@ def nodes(context):
         # Barriers (outside the capstone's scope: Ben's MASc research; off by default): the
         # plan may only creep up to the ghost's keep-out circle, and goes round it where
         # it can.
+        # The corridor (Ben, 26 Nov; a challenger, off by default): the room each side to
+        # the lane's two lines, from the lane map the planner or the costmap reads.
+        if vehicle.check_mpc_lag_corridor(
+                LaunchConfiguration('mpc_lag_corridor').perform(context)):
+            lanes_file = (lane_route or lane_costs
+                          or LaunchConfiguration('lane_map').perform(context).strip())
+            if lanes_file:
+                extra.update(vehicle.mpc_lag_corridor_params(cfg, lanes_file))
+            else:
+                print('[navigation.launch.py] mpc_lag_corridor:=true, but no lane map '
+                      '(lane_route:=, lane_costs:= or lane_map:=): the tube only', flush=True)
         if LaunchConfiguration('mpc_barriers').perform(context).strip().lower() == 'true':
             extra['barriers.topic'] = '/safety/ghost/marker'
             gamma = LaunchConfiguration('mpc_barrier_gamma').perform(context).strip()
@@ -823,6 +840,10 @@ def generate_launch_description():
                                           'to the ghost a tick may use, above 0 up to 1; '
                                           "empty: the tracker's 0.05. 1: only a distance "
                                           'limit (research, as mpc_barriers)'),
+        DeclareLaunchArgument('mpc_lag_corridor', default_value='false',
+                              description='with tracker:=mpc_lag_rs: true, it keeps between '
+                                          "its lane's two lines (the lane map's; a "
+                                          'challenger, Ben 26 Nov); false: the tube only'),
         DeclareLaunchArgument('mpc_lag_tube', default_value='',
                               description='with tracker:=mpc_lag_rs: m each side of the '
                                           'path where being off it costs nothing; empty: '
@@ -860,6 +881,9 @@ def generate_launch_description():
         DeclareLaunchArgument('lane_map', default_value='',
                               description="with behaviour: a lanes.yaml, so the road ahead's "
                                           "line is the lane's centre; empty: /plan's line"),
+        DeclareLaunchArgument('map_stops', default_value='',
+                              description='with behaviour: a lanes.yaml whose stops (the '
+                                          "map's stop lines) are stops too; empty: none"),
         DeclareLaunchArgument('lane_costs', default_value='',
                               description='with costmap:=own: a lanes.yaml, drawn into our '
                                           'global costmap as soft costs, lowest at the right '
@@ -933,7 +957,7 @@ def generate_launch_description():
         DeclareLaunchArgument('live_swap', default_value='false',
                               description='true (sim.launch.py sets it): the tracker can be '
                                           'changed while it runs, `ros2 param set /track '
-                                          'tracker lqr`. Never on the car'),
+                                          'tracker mpc_full`. Never on the car'),
         DeclareLaunchArgument('amcl', default_value='false',
                               description='true (with lidar:=true): AMCL as a trial, '
                                           'scored only: /localization/amcl/pose'),

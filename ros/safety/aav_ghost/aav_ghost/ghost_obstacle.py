@@ -9,7 +9,7 @@ Publishes   safety/ghost/scan    sensor_msgs/LaserScan, in base_link, at rate_hz
                                  ghost:=true): their own layer and source, so the ghost only
                                  ever adds an obstacle, and never clears or hides a real one
             safety/ghost/marker  visualization_msgs/Marker: the ghost as a cylinder, for
-                                 RViz and Lichtblick; DELETE when it goes
+                                 the screens; DELETE when it goes
 Calls       TF: frame -> base_link (where the car is)
 
 Parameters (config/ghost_obstacle.yaml; change them live, or with `pixi run ghost`):

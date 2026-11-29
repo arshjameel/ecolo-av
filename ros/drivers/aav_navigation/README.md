@@ -6,7 +6,7 @@ itself went on 17 Nov, TODO 184: [Nav2, as it was](../../../docs/history/nav2-as
 This package is the launch file and the settings.
 
 ```
-goal (RViz, HUD, street_router, language_drive) -> navigator -> planner + mppi_lag
+goal (the screens, street_router, language_drive) -> navigator -> planner + mppi_lag
   -> velocity_smoother (ours) -> [stop zone] -> /drivers/nav/cmd_vel -> twist_mux -> ego
 ```
 
@@ -53,7 +53,7 @@ Launch: `ros2 launch aav_navigation navigation.launch.py [args]`
 | `lattice_moves` | `nav2` | `smooth` (1 m/s) or `smooth_fast` (2.5 m/s), a trial: moves whose curvature changes no faster than the steering turns (`config/lattice_ackermann_smooth*.json`), and the lattice's smoother off |
 | `planner_search` | `lattice` | `hybrid`, a challenger: our planner runs Nav2's Hybrid-A* ported instead of the State Lattice, on `nav2.yaml`'s `GridBased` block (Reeds-Shepp with `reversing:=true`, else Dubins; `docs/own-planner.md`) |
 | `plan_around` | true | false: the planner sees only the map, so the car stops (stop tests) |
-| `tracker` | `mppi_lag` | the path follower: `mppi_lag` (`aav_mppi_lag`: Nav2's MPPI with the lag, the champion); a trial (`aav_track`): `pure_pursuit`, `stanley`, `lqr`, `mpc`, `mpc_full`, `mpc_lag`; or `mpc_lag_rs` (`aav_mpc_lag`). It serves `follow_path`. `aav_track`'s reverse since 19 Nov (TODO 174); `mpc_lag_rs` since 20 Nov (TODO 213; `docs/trials.md`) |
+| `tracker` | `mppi_lag` | the path follower: `mppi_lag` (`aav_mppi_lag`: Nav2's MPPI with the lag, the champion); a trial (`aav_track`): `mpc`, `mpc_full`, `mpc_lag` (pure pursuit, Stanley and LQR went on 26 Nov); or `mpc_lag_rs` (`aav_mpc_lag`). It serves `follow_path`. `aav_track`'s reverse since 19 Nov (TODO 174); `mpc_lag_rs` since 20 Nov (TODO 213; `docs/trials.md`) |
 | `navigator`, `costmap`, `smoother` | `own` | ours, the only option each since Nav2 went (`docs/own-navigator.md`, `docs/own-costmap.md`, `docs/own-smoother.md`) |
 | `replan_hz` | 1 | how often the navigator replans while it drives; 0: plan once |
 | `plan_smoothing` | `nav2` | the planner's smoother: `nav2`, Nav2's weights; `strong` (TODO 168): w_data 0.02 in the GridBased block's `smoother`, so a road at an angle is no staircase. our planner reads it (`vehicle.PLAN_SMOOTHINGS`). The sim's `ours` stack picks `strong` |
@@ -61,6 +61,7 @@ Launch: `ros2 launch aav_navigation navigation.launch.py [args]`
 | `mppi_lag_batch` | empty | with `tracker:=mppi_lag`: its samples a tick (`batch_size`); empty: nav2.yaml's 2000. 1000 (TODO 152): half the work a tick, a challenger (`steer:=mppi_lag_1k`) |
 | `map_correction` | `newest` | with a `tracker`: `slow` (TODO 186; the sim's `ours` stack picks it), the follower's held map -> odom moves toward the newest at most 0.1 m/s and 1°/s at the car, so the GPS's jitter never jumps the path under the car; `newest`: each new path by the newest map -> odom, as until 15 Nov. The follower gets it as its bool parameter `map_correction`, never in its own yaml (the file would win) |
 | `speed_loop` | `default` | the spine's speed loop profile the car runs (`default`, `smooth`, `lqi`, `firm`): the follower's model (`mppi_lag`, `mpc_lag`, `mpc_lag_rs`; the two MPCs refuse `lqi`) and the behaviour planner's stopping law assume it. `sim.launch.py` and `bench.launch.py` pass their own (TODO 163); the car's spine runs `default` |
+| `map_stops` | empty | with `behaviour`: a `lanes.yaml` whose `stops` (the map's stop lines) the behaviour planner stops at too (`sim.launch.py map_stops:=world`, the default, passes the world's lane map) |
 | `lane_costs` | empty | a `lanes.yaml`, drawn into our global costmap as soft costs, lowest at the right lane's centre (which lane by `/plan`), so our planner keeps right and crosses a line only when it pays. A challenger (TODO 148, `docs/own-costmap.md`). `sim.launch.py lane_costs:=true` passes the world's lane map |
 | `costmap_chunks` | empty | a folder of the map's 64 m chunks (`chunks.yaml`, `fine/`; `pixi run campus` writes the campus's). Our global costmap then holds only the chunks round the car and along the route ahead (`/drivers/nav/planner/route`), each read and inflated on its own core, not `/map`; our planner plans a goal off it in steps (TODO 175, `docs/own-costmap.md`). `sim.launch.py costmap_chunks:=auto` passes the campus's |
 | `lane_route` | empty | a `lanes.yaml`; our planner then plans the right lane's centre along it (routed by its roads), the lattice joining the car and the goal to it, and the lattice alone off the map. A challenger (TODO 148, the league's `path:=lane`; `docs/own-planner.md`). `sim.launch.py lane_route:=true` passes the world's lane map |

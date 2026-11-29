@@ -142,6 +142,8 @@ if command -v cargo >/dev/null; then
   (cd ros/sim/aav_simulator && cargo test -q --locked -p sim-core --features shared)
   section "ros/sim/aav_spine_sim: bench mode's car: the spine's real logic on a model car"
   (cd ros/sim/aav_spine_sim && cargo test -q --locked -p bench-car)
+  section "ros/sim/aav_spine_sim: the virtual car's ESP32 (the Rust firmware's logic on a laptop)"
+  (cd ros/sim/aav_spine_sim && cargo test -q --locked -p virtual-esp32)
   # The closed-loop runs (tests/closed_loop.rs) are the slowest Rust tests we have. Inside
   # `pixi run test` (AAV_COLCON_TEST_FOLLOWS=1), colcon test runs the whole crate again in
   # release, so they run once, there; alone, tools/test.sh runs them too (TODO 209).
@@ -153,8 +155,14 @@ if command -v cargo >/dev/null; then
     section "ros/drivers/aav_mppi_lag: MPPI with the lag, its critics, the closed-loop runs"
     (cd ros/drivers/aav_mppi_lag && cargo test -q --locked -p mppi-lag --features shared)
   fi
-  section "ros/drivers/aav_mpc_lag: the lag-aware MPC in Rust, against the Python's vectors; closed loop"
-  (cd ros/drivers/aav_mpc_lag && cargo test -q --locked -p mpc-lag)
+  # The same for aav_mpc_lag (26 Nov): its colcon test runs the whole crate in release.
+  if [[ ${AAV_COLCON_TEST_FOLLOWS:-0} == 1 ]]; then
+    section "ros/drivers/aav_mpc_lag: the lag-aware MPC in Rust, against the Python's vectors (closed loop: in colcon test)"
+    (cd ros/drivers/aav_mpc_lag && cargo test -q --locked -p mpc-lag --lib --test vectors)
+  else
+    section "ros/drivers/aav_mpc_lag: the lag-aware MPC in Rust, against the Python's vectors; closed loop"
+    (cd ros/drivers/aav_mpc_lag && cargo test -q --locked -p mpc-lag)
+  fi
   section "ros/drivers/aav_costmap: our own costmap's layers and hand-made scenes"
   (cd ros/drivers/aav_costmap && cargo test -q --locked -p costmap)
   section "ros/drivers/aav_planner: our own planner's curves and hand-made maps"
@@ -166,6 +174,9 @@ if command -v cargo >/dev/null; then
   # Only the logic: the window (raylib) needs a screen's libraries, and colcon builds it.
   section "ros/hud/aav_hud: the HUD's state, GPS, e-stop and formatting; the map's maths; the hardware panel's buttons"
   (cd ros/hud/aav_hud && cargo test -q --locked -p hud-core -p map-core -p debug-core -p panel-core)
+  # The Orin's web page without ROS: its contract check, its snapshot, its read-only page.
+  section "ros/hud/aav_hud: the Orin's web page (aav_web): the contract check, the snapshot"
+  (cd ros/hud/aav_hud && cargo test -q --locked -p web-app --no-default-features)
   # Only the logic crate: -p keeps Bevy (the windows themselves) out of the build.
   section "ros/hud/aav_dev_window: the test ladder's window (TODO 271) and the navigation view (TODO 276): their logic"
   (cd ros/hud/aav_dev_window && cargo test -q --locked -p ladder-core -p nav-core)
@@ -214,7 +225,7 @@ if command -v cargo >/dev/null; then
   rust_style ros/localization/aav_ndt -p ndt-core
   rust_style ros/localization/aav_pose_check -p pose-check-core
   rust_style ros/sim/aav_simulator -p sim-core --features shared
-  rust_style ros/sim/aav_spine_sim -p bench-car
+  rust_style ros/sim/aav_spine_sim -p bench-car -p virtual-esp32
   rust_style ros/drivers/aav_mppi_lag -p mppi-lag --features shared
   rust_style ros/drivers/aav_mpc_lag -p mpc-lag
   rust_style ros/drivers/aav_costmap -p costmap
@@ -222,6 +233,7 @@ if command -v cargo >/dev/null; then
   rust_style ros/drivers/aav_navigator -p navigator
   rust_style ros/drivers/aav_smoother -p car-smoother
   rust_style ros/hud/aav_hud -p hud-core -p map-core -p debug-core -p panel-core
+  rust_style ros/hud/aav_hud -p web-app -p panel-feed --no-default-features
   rust_style ros/hud/aav_dev_window -p ladder-core -p nav-core
   rust_style ros/sim/aav_sim_cameras -p camera-core
   for board in firmware/spine/boards/*/; do
@@ -259,12 +271,12 @@ else
 fi
 
 section "the stand-ins stay on this computer"
-# turtle, sim, bench and view must never meet a real car on the same network and domain.
+# turtle, sim and bench must never meet a real car on the same network and domain.
 python3 - <<'PY'
 import re
 import sys
 tasks = dict(re.findall(r'^([\w-]+) = \{ cmd = "([^"]*)"', open('pixi.toml').read(), re.M))
-bad = [t for t in ('turtle', 'sim', 'bench', 'bench-check', 'view', 'sim-check', 'sim-fault',
+bad = [t for t in ('turtle', 'sim', 'virtualcar', 'bench', 'bench-check', 'sim-check', 'sim-fault',
                    'demo', 'ravensim', 'ndt-map', 'carla-car', 'laptop-bench',
                    'barrier-watch', 'dry-run', 'jacks')
        if not tasks.get(t, '').startswith('tools/ros.sh --local ')]

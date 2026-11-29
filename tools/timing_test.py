@@ -363,7 +363,7 @@ def main():
             ['ros2', 'launch', 'aav_bringup', 'sim.launch.py', 'world:=test_lot',
              # Reversing, as the car's reversing:=true (Ben, 22 Oct): forward only, the lot tour's
              # U-turn can end facing a wall, and the drive stops there (23 Oct).
-             'rviz:=false', 'reversing:=true',
+             'reversing:=true',
              # The champions' stack (best): until 17 Nov this was Nav2's (stack:=stock),
              # as every timing run before 14 Nov; Nav2 went (TODO 184).
              'stack:=best'],

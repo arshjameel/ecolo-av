@@ -31,7 +31,7 @@ Inputs (`config/twist_mux.yaml`), all `TwistStamped`, timeout 0.5 s:
 |---|---|---|---|
 | joy | `/drivers/joy/cmd_vel` | 100 | safety driver on the joystick (`aav_teleop`) |
 | rc | `/drivers/rc/cmd_vel` | 95 (proposed) | RC transmitter on RC via ROS (`aav_rc`) |
-| keyboard | `/drivers/keyboard/cmd_vel` | 90 | a laptop (`pixi run keyboard`, Foxglove) |
+| keyboard | `/drivers/keyboard/cmd_vel` | 90 | a laptop (`pixi run keyboard`) |
 | tests | `/drivers/tests/cmd_vel` | 60 | `aav_actuator_tests` |
 | scripted | `/drivers/scripted/cmd_vel` | 50 | `aav_scripted` |
 | buttons | `/drivers/buttons/cmd_vel` | 45 | the hardware panel's buttons (`aav_hud` `hw_panel`), only while GO is held |

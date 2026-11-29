@@ -7,8 +7,9 @@ A rung's answer, from one run's own files: the verdict, the graphs, the numbers,
     save(rung, folder, entry)     the same as one HTML page in the run's folder
                                   (rung-1-report.html), graphs inline; returns its path
 
-Built for rung 1 (`stands`, a car-test --stands run): docs/wrap-up.md. A rung with no
-builder here has no answer yet (None).
+Built for rung 1 (`stands`, a car-test --stands run) here, and rungs 2 to 4 (`speed`,
+`straight`, `navigate`) in tools/rung_ground.py, the same shape: docs/wrap-up.md. A rung
+with no builder has no answer yet (None).
 
 Where every number comes from, for rung 1:
 
@@ -391,6 +392,9 @@ def verdict(steps, expected, faults):
     return {'state': state, 'words': f'{state}: {words}'}
 
 
+BUILT = ('stands', 'speed', 'straight', 'navigate')   # the rungs with an answer here
+
+
 def answer(rung, folder, entry=None, points=SCREEN_POINTS):
     """
     Return a rung's answer from one run's folder, or None for a rung with no builder.
@@ -398,7 +402,7 @@ def answer(rung, folder, entry=None, points=SCREEN_POINTS):
     entry: the ladder's own line for this run (its commit and date), or None: the run was
     not recorded (a single test, or a run from a terminal).
     """
-    if rung.get('tests') != 'stands':
+    if rung['id'] not in BUILT:
         return None
     out = {'rung': rung['id'], 'number': str(rung['number']), 'title': rung['title'],
            'question': rung['question'].strip(), 'passes': rung['passes'].strip(),
@@ -414,9 +418,6 @@ def answer(rung, folder, entry=None, points=SCREEN_POINTS):
         report = yaml.safe_load(f) or {}
     steps = report.get('steps', [])
     sim = os.path.basename(folder.rstrip('/')).endswith('-sim')
-    import ladder_report
-    expected = [name for name, _, _ in ladder_report.single_tests('stands')] if sim else []
-    faults = faults_table(steps)
     page = os.path.join(folder, file_name(rung))
     out.update(
         found=True, started=str(report.get('started', '')),
@@ -425,13 +426,20 @@ def answer(rung, folder, entry=None, points=SCREEN_POINTS):
         'not recorded: the ladder did not start this run, so nothing wrote its commit down',
         command=rung['sim' if sim else 'car'] if entry else
         'not recorded: the ladder did not start this run',
-        verdict=verdict(steps, expected, faults),
-        graphs=[wheels_graph(folder, steps, points), steering_graph(folder, steps, points),
-                brake_graph(folder, steps, points)],
-        faults=faults,
         steps=[{'number': str(s.get('number', '')), 'name': s['step'], 'status': s['status'],
                 'detail': s.get('detail', '')} for s in steps],
         report_file=page if os.path.isfile(page) else '')
+    if rung['id'] == 'stands':
+        import ladder_report
+        expected = [name for name, _, _ in ladder_report.single_tests('stands')] if sim else []
+        faults = faults_table(steps)
+        out.update(verdict=verdict(steps, expected, faults), faults=faults,
+                   graphs=[wheels_graph(folder, steps, points),
+                           steering_graph(folder, steps, points),
+                           brake_graph(folder, steps, points)])
+        return out
+    import rung_ground
+    out.update(rung_ground.build(rung['id'], folder, steps, sim, points))
     return out
 
 
@@ -474,7 +482,9 @@ def svg(g):
     low, high = min(values), max(values)
     room = max((high - low) * 0.08, 0.01)
     low, high = (low - room if low < 0 else 0.0), high + room
-    t0, t1 = g['t'][0], g['t'][-1]
+    # The asked line may have x values of its own (a plan under a path): asked_t.
+    asked_t = g.get('asked_t') or g['t']
+    t0, t1 = min(g['t'] + asked_t), max(g['t'] + asked_t)
 
     def x(t):
         return LEFT + (W - LEFT - RIGHT) * (t - t0) / ((t1 - t0) or 1.0)
@@ -482,8 +492,8 @@ def svg(g):
     def y(v):
         return H - BOTTOM - (H - TOP - BOTTOM) * (v - low) / (high - low)
 
-    def line(vals):
-        return ' '.join(f'{x(t):.1f},{y(v):.1f}' for t, v in zip(g['t'], vals))
+    def line(vals, ts=None):
+        return ' '.join(f'{x(t):.1f},{y(v):.1f}' for t, v in zip(ts or g['t'], vals))
 
     esc = html_lib.escape
     out = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {W} {H}" width="{W}" '
@@ -511,7 +521,7 @@ def svg(g):
             f'stroke-width="2"/><text x="{W - 158}" y="14" fill="{INK}">'
             f'{esc(g["measured_words"])}</text>',
             f'<polyline fill="none" stroke="{ORANGE}" stroke-width="2" '
-            f'stroke-dasharray="8 5" points="{line(g["asked"])}"/>',
+            f'stroke-dasharray="8 5" points="{line(g["asked"], asked_t)}"/>',
             f'<polyline fill="none" stroke="{BLUE}" stroke-width="2" '
             f'stroke-linejoin="round" points="{line(g["measured"])}"/>', '</svg>']
     return '\n'.join(out)
@@ -589,6 +599,8 @@ def page(a):
             inner += '<ul class="notes">' + ''.join(f'<li>{esc(n)}</li>' for n in notes) + '</ul>'
         out.append(pair(inner, a['place']))
     faults = a['faults']
+    if faults is None:      # rungs 2 to 4 try no fault
+        return steps_html(out, a)
     out.append('<h2>Faults on purpose: did each stop the car?</h2>'
                '<p>The run breaks one thing at a time while the wheels turn, and times '
                'how long the car takes to stand still.</p>')
@@ -601,6 +613,11 @@ def page(a):
         inner += ("<ul class=\"notes\"><li>From report.yaml: each fault step's result, and "
                   "the times in the runner's own sentence.</li></ul>")
     out.append(pair(inner, a['place']))
+    return steps_html(out, a)
+
+
+def steps_html(out, a):
+    """Close the page: every step of the run, folded away."""
     out.append('<h2>Every step of the run</h2><details><summary>The full table '
                f'({len(a["steps"])} steps)</summary>')
     out.append(table_html(['#', 'step', 'result', 'what happened'], [

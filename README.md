@@ -32,12 +32,14 @@ Every page is in [`docs/`](docs/). The ones people ask for most:
 ## Read the docs
 
 What we built, on one page to share: [What we built](docs/what-we-built.md)
-(a PDF of it: `docs/html/aav-what-we-built.pdf`).
+(a PDF of it: `docs/html/aav-what-we-built.pdf`, once built).
 Each area of 0.4 with a picture, for the team: [The 0.4 guide](docs/release-0.4-guide.md)
 (`docs/html/aav-0.4-guide.pdf`).
 
-Open **`docs/html/index.html`** in a browser: short pages with pictures. There's also a
-single PDF, built by `pixi run docs` into `docs/html/aav-docs.pdf`.
+Run `pixi run docs`, then open **`docs/html/index.html`** in a browser: short pages with
+pictures. It also builds a single PDF, `docs/html/aav-docs.pdf`. Nothing in `docs/html/`
+is in git (26 Nov): CI builds it on every push to main and keeps it as the run's `docs`
+artifact (the Actions tab, workflow `docs`).
 
 The pages are made from the markdown in `docs/`. Edit those, then run `pixi run docs`.
 
@@ -53,7 +55,7 @@ New to the team? Do these in order, on a Mac or on Linux.
 | 3 | Get the code: fork `AAV-2025-2026/ecolo-av` on GitHub, then clone your fork ([CONTRIBUTING.md](CONTRIBUTING.md)) | a minute |
 | 4 | `pixi install` | the first time, a few minutes: about 7 GB |
 | 5 | `pixi run build`, then `pixi run test` | a few minutes the first time |
-| 6 | `pixi run turtle`, or `pixi run sim` | ready |
+| 6 | `pixi run turtle`, or `pixi run virtualcar` | ready |
 
 The same steps, as commands:
 
@@ -100,15 +102,23 @@ reaches a real car on the same network. A family is one command and a word after
 
 ### The four commands
 
-Four for every day (Ben, 25 Nov; [the plan](docs/wrap-up.md#3-the-commands-71-today-four-for-every-day)).
-The rest are below, grouped by which of the four they belong to.
+For every day (Ben, 25 and 26 Nov; [the plan](docs/wrap-up.md#3-the-commands-71-today-four-for-every-day)).
+The rest are below, grouped by which of these they belong to.
+
+```text
+pixi run virtualcar  ──▶  everything the car provides, no windows (Carleton's campus)
+   pixi run ravensim      the world view: watch it          ┐
+   pixi run screens       the HUD and the map (F2: hardware) ├ all on the same map
+   pixi run ladder        the tests window                  ┘
+```
 
 | Want to | Command | What it does |
 |---|---|---|
-| Start the virtual car | `sim` | Ravensim as today's car (`setup:=car`: the road world and the simulated ESP32), every topic the car has (`pixi run check virtual`), driven by our own stack. A switch by hand wins: `sim world:=test_lot`, `sim stack:=best`, `sim_speed:=3`. With no GPU: `tools/software_gl.sh pixi run sim`. This computer only |
+| Start the virtual car | `virtualcar` | everything the car provides, and no windows: Ravensim's physics and sensors on Carleton's campus (`setup:=car`: `world:=campus`, the street map's own place), the ESP32 stand-in, the Motor Pi's bridge, the Orin's whole stack (localization, the stop-sign detector, planning, behaviour), the battery. Every topic the car has (`pixi run check virtual`), driven by our own stack. A switch by hand wins: `virtualcar world:=road`, `virtualcar perception:=false`, `stack:=best`. With no GPU: `tools/software_gl.sh pixi run virtualcar`. `sim` is its old name. This computer only |
+| Watch it | `ravensim` | the world view (Bevy), live on the virtual car running here, on its world's own maps: the scene, the lidar, the map, the console. It starts no simulator. A click sends a goal, only while every sensor says SIM; `--screenshot FILE` |
 | Start the real car | `car` | `car orin` (or `motor_pi`, `laptop`, `all`) |
-| Open the screens | `screens` | the world view (Bevy), the HUD and the map window (F2: its hardware page; its LADDER tab is the test bench), for whichever car runs: it asks `/system/source`, or say `--sim` or `--car`. The real car is only watched (no HUD: its heartbeat is the car screen's). `--only world`, `hud` or `map`; `--print`; Ctrl-C stops all three |
-| Run the tests | `ladder` | the test ladder: ten rungs named for what the car can do, the progress kept between days. `ladder all --sim`: the full suite on the virtual car, one report. `ladder next`, `ladder run 1`, `ladder report 1 --open`, `ladder run code`, `ladder record 1 pass --car`. It never moves the car ([Proving it](docs/proving-it.md)) |
+| Open the screens | `screens` | the HUD and the map window (F2: its hardware page; its LADDER tab is the test bench), for whichever car runs: it asks `/system/source`, or say `--sim` or `--car`. For the real car the world view too, listen only (no HUD: its heartbeat is the car screen's); the virtual car's world view is `ravensim`. `--only world`, `hud` or `map`; `--print`; Ctrl-C stops them all |
+| Run the tests | `ladder` | the tests window: the ten rungs, the simulator and the car side by side, a rung's **Run** and **Stop**, its answer (`--pretend`: sample data). With a word after it, the text tool: `ladder table`, `ladder all --sim` (the full suite on the virtual car, one report), `ladder next`, `ladder run 1`, `ladder report 1 --open`, `ladder run code`, `ladder record 1 pass --car`. It never moves the car ([Proving it](docs/proving-it.md)) |
 
 ### Build and keep the code right
 
@@ -117,7 +127,7 @@ The rest are below, grouped by which of the four they belong to.
 | `build` | compiles our ROS packages |
 | `test` | every test and the style check, on this computer only |
 | `lint` | checks our Python against ROS's style rules |
-| `docs` | rebuilds the web pages and the PDFs in `docs/html/` |
+| `docs` | builds the web pages and the PDFs into `docs/html/` (not in git) |
 
 ### Start the virtual car: the others (this computer only)
 
@@ -125,14 +135,14 @@ The rest are below, grouped by which of the four they belong to.
 
 | Command | What it does |
 |---|---|
-| `demo` | old name: use `sim` and `screens`. The simulator in the test lot, the nav screen, the HUD and the map window; `--rviz`, `--debug`, `--fullscreen` |
+| `sim` | old name: use `virtualcar`, the same command |
+| `demo` | old name: use `sim` and `screens`. The simulator in the test lot, the nav screen, the HUD and the map window; `--debug`, `--fullscreen` |
 | `dry-run` | old name: use `sim`, `screens` and `ladder`. Ravensim, its picture and the test ladder's window attached to it; `--panel`, `--debug`. Ctrl-C stops everything ([Proving it](docs/proving-it.md#the-dry-run-pixi-run-dry-run)) |
-| `ravensim` | old name: use `sim` and `screens --only world`. The sim and the developer window live on it; `world:=campus` or any sim switch |
 | `sim-cameras` | Ravensim's cameras (Bevy, offscreen) on their own: the timing check; `--ros` publishes the car's camera topics. `sim` starts them itself |
 | `turtle` | turtlesim plays the car |
 | `bench` | the real car's software, with stand-ins for the hardware |
 | `carla-car` | CARLA plays the car: `carla-car host:=<the CARLA computer>` |
-| `rc-pad` | the RC's rules without the car: a PS4 gamepad as the FS-i6X (left stick the pedal, right stick stop, give and steering, R1 the mode switch, L1 held the radio lost), through the firmware's own RC logic, driving `spine_sim`'s model car in rviz. `mode_start:=low` starts in normal |
+| `rc-pad` | the RC's rules without the car: a PS4 gamepad as the FS-i6X (left stick the pedal, right stick stop, give and steering, R1 the mode switch, L1 held the radio lost), through the firmware's own RC logic, driving `spine_sim`'s model car. `mode_start:=low` starts in normal |
 | `pick` | a menu of the sim's switches (who steers, where-am-I, speed loop): prints the command, saves it, runs it; `pick last` runs it again ([Switches](docs/switches.md)) |
 | `keyboard` | drive from the keyboard, in a second terminal: `keyboard --local` with `turtle` or `bench`, `keyboard --sim` with `sim`. With no flag it drives whatever shares the ROS domain: on the car's network, the car |
 | `drive-to-point` | drive to one point and stop smoothly: `drive-to-point --sim --ahead 20` |
@@ -152,10 +162,8 @@ Add `--demo` to `hud`, `map`, `debug-hud` or `hw-panel` for pretend data: no ROS
 | `dev-window` | the world view (Bevy): pretend data; `--live` beside `sim`; `--watch` listens only; `screens` opens it |
 | `debug-hud` | old name: use `screens` (the world view has its pages). The debug screen: the lidar's cubes, the localizers, every sensor |
 | `hw-panel` | old name: use `map` (F2, the hardware page). The hardware panel: every sensor's number, and simple buttons (hold Space to drive) for Ravensim or the bench (this computer only) |
-| `nav-view` | old name: use `screens --only world`. The world view's map panel alone in a small window ([what RViz was for](docs/hud.md#rviz-and-ours)) |
-| `ladder-window` | old name: use `map`'s LADDER tab (the test bench), or `ladder`. The tests screen (Bevy, no ROS): the ten rungs, a rung's **Run**, its answer; `--pretend` ([Proving it](docs/proving-it.md#the-tests-screen-pixi-run-ladder-window)) |
-| `rviz` | old name: use `screens`. RViz with the driving layout; nothing opens it by default |
-| `view` | old name: use `screens --only world`. The car's model in RViz |
+| `nav-view` | old name: use `screens --only world`. The world view's map panel alone in a small window ([what replaced RViz](docs/hud.md#rviz-and-ours)) |
+| `ladder-window` | old name: use `ladder` (the same window) or `map`'s LADDER tab (the test bench). The tests screen (Bevy, no ROS): the ten rungs, a rung's **Run**, its answer; `--pretend` ([Proving it](docs/proving-it.md#the-tests-screen-pixi-run-ladder-window)) |
 | `graph` | a live picture of the nodes and topics |
 
 ### Run the tests: what a rung runs, and the checks
@@ -164,7 +172,7 @@ Add `--demo` to `hud`, `map`, `debug-hud` or `hw-panel` for pretend data: no ROS
 |---|---|
 | `car-test` | rung 1's runner: phase A on stands, one command and one report: `car-test --stands` runs the preflight, every sensor, the steering, throttle on free wheels and the faults on purpose; `--sim` against its own Ravensim, `--sim --attach` against the one already running here, `--no-manual`, `--only` ([docs](docs/actuator-tests.md#car-test-the-whole-stands-test)). Phase B in a measured hallway: `car-test --hallway` (`--sim` a pretend hallway; `--analyse <session>`) ([docs](docs/actuator-tests.md#car-test-hallway-the-transfer-functions)) |
 | `actuator-test` | the actuator tests, on stands and in a lot: `actuator-test --list`. The preflight on stands, every sensor checked: `actuator-test preflight --stands` |
-| `check` | the running graph against the contract: `check virtual` beside `sim` (or `turtle`, `sim`, `road`, `spine`, `car`, `replay`, `bench`) |
+| `check` | the running graph against the contract: `check virtual` beside `virtualcar` (or `turtle`, `sim`, `road`, `spine`, `car`, `replay`, `bench`) |
 | `drop-in` | is what's running a true drop-in? Each stream's rate and frame against the contract; only listens |
 | `sim-check` | starts the road world headless and tests the whole graph in it, on our own stack (2 min); `--stack best` for the champions; with no GPU, `tools/software_gl.sh` in front |
 | `bench-check` | starts bench mode and tests the whole graph: contract, drive, e-stops (2 min) |
@@ -185,7 +193,7 @@ Add `--demo` to `hud`, `map`, `debug-hud` or `hw-panel` for pretend data: no ROS
 | Command | What it does |
 |---|---|
 | `diffusion` | the diffusion planner trial (`planner:=diffusion`): `diffusion data` (the lattice's and Hybrid-A*'s paths on random maps, no simulator), `diffusion train` (into `models/diffusion/planner.onnx`; `pixi install --locked -e learn` first), `diffusion score`, `diffusion replay <folder>`, `diffusion export --fp16` |
-| `campus` | Carleton for the simulators, navigation and NDT, from OpenStreetMap, into `maps/campus/`: then `pixi run sim world:=campus` ([docs](docs/campus.md)) |
+| `campus` | Carleton for the simulators, navigation and NDT, from OpenStreetMap, into `maps/campus/`, with a stop sign at each of OpenStreetMap's: the virtual car's world ([docs](docs/campus.md)) |
 | `campus-route` | directions on the campus, without ROS: `campus-route "Mackenzie Building"` (from P4), `--from`, `--waypoints`, `--list` ([docs](docs/routes.md#on-the-campus)) |
 | `ndt-map` | NDT's map of the simulator's test lot: `drive` the mapping route headless, or `build` from a bag; into `maps/ndt/` |
 | `record-drive` | record a mapping drive: every raw sensor at full rate, checked before, summarised after; `--sim` tests it in Ravensim ([docs](docs/recording.md)) |
@@ -226,7 +234,7 @@ Flashing writes a board: on the bench only.
 | `talk` | tell the car what to do in plain English; a local model plans it (turtle, sim or bench only) |
 | `-e mcp mcp`, `-e mcp drive-server` | the MCP servers for Claude: read-only, and the drive tools. Claude starts them |
 | `-e routes router` | the street router on 127.0.0.1:8002 (needs `get routes`) |
-| `-e rerun view-bag` | a recording in Rerun, a trial viewer beside Foxglove: `view-bag bags/<drive>/<drive>_0.mcap` (TODO 197) |
+| `-e rerun view-bag` | a recording in Rerun, a trial viewer for recordings: `view-bag bags/<drive>/<drive>_0.mcap` (TODO 197) |
 
 ### Without a task
 
@@ -253,7 +261,7 @@ script and how to run it. Some you may want:
 | [`ros/`](ros/README.md) | ROS 2 packages, one folder per area: sources (sensors), localization, perception, drivers, command_mux, io_mux, ego, can_bridge (the real car), sim, safety, hud; bringup has the launch profiles and the car description; ecolo_msgs has the team's own message and action types |
 | [`firmware/`](firmware/README.md) | the CAN contract (`can/aav.dbc`), the wheel encoder's UDP packet vectors (`udp/`), the spine's Rust logic and device drivers (`spine/`), and the inherited C++ firmware (`legacy/`) |
 | [`tools/`](tools/README.md) | tests, keyboard, graph check, the network doctor, recording, the docs builder, the progress mailer, the MCP server for AI apps |
-| `docs/` | the docs (markdown sources, the HTML in `docs/html/`), the topic contract, and the history |
+| `docs/` | the docs (markdown sources; `pixi run docs` builds the HTML into `docs/html/`, not in git), the topic contract, and the history |
 | [`models/`](models/README.md) | the detector models: RF-DETR Nano (the default) and YOLO11n, downloaded by `pixi run get models`, and their exports (`.onnx`, `.mlpackage`); the diffusion planner's model (`pixi run diffusion train`). Not in git |
 | [`vendor/`](vendor/README.md) | the ROS 2 and ros2-rust source, for looking things up (`pixi run get vendor`); also the downloaded tools: MediaMTX, PlatformIO, QEMU, `cargo-tools`, `esp`, `car-kit-cache`. Not ours, and not in git |
 | `archive/` | the 2025-26 and 2024-25 teams' repos, as they were (in git), and our port of their Flutter HUD (`2026-27-flutter-hud/`, put away 25 Oct). Reference only: never build or fix them (`docs/older-code.md`) |

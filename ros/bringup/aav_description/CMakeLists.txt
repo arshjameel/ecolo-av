@@ -4,7 +4,7 @@ project(aav_description)
 find_package(ament_cmake REQUIRED)
 find_package(ament_cmake_python REQUIRED)
 
-install(DIRECTORY config launch rviz urdf
+install(DIRECTORY config launch urdf
   DESTINATION share/${PROJECT_NAME})
 
 # aav_description.vehicle: lets launch files read config/vehicle.yaml.

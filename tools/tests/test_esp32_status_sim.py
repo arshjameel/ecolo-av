@@ -124,3 +124,32 @@ def test_the_server_gives_the_page_status_and_a_websocket():
     got = asyncio.run(run())
     assert all(line['schema'] == 1 for line in got)
     assert [line['seq'] for line in got] == sorted(line['seq'] for line in got)
+
+
+def test_a_live_board_carries_the_firmwares_own_numbers():
+    """The virtual car's sim_esp32: the lines say what its firmware drives, not a made-up drive."""
+    now = {'steering': 0.5, 'dac': 210, 'brake': 400, 'frames': 0}
+    board = sim.Board(rate_hz=10.0, live=lambda: dict(now))
+    now['frames'] = 5
+    lines = [json.loads(line) for line in board.step()]
+    status = next(line for line in lines if line['t'] == 'status')
+    assert status['out']['steer_counts'] == 1950 + 975
+    assert status['out']['dac'] == 210
+    assert status['out']['brake_counts'] == 400
+    assert status['state']['mode'] == 'computer'
+    # No new frames: the Pi went quiet.
+    lines = [json.loads(line) for line in board.step()]
+    status = next(line for line in lines if line['t'] == 'status')
+    assert status['state']['mode'] == 'rc'
+    assert status['link']['verdict'] == 'counter_frozen'
+
+
+def test_a_live_boards_rx_is_the_frame_it_got():
+    """The rx pairs with what the Pi wrote: the last good frame's numbers, counter and check."""
+    got = {'steer': -0.1234, 'speed': 0.3, 'accel': -0.5, 'counter': 0, 'check': 77}
+    now = {'steering': -0.1234, 'dac': 0, 'brake': 1750, 'frames': 3, 'rx': got}
+    board = sim.Board(rate_hz=10.0, live=lambda: dict(now))
+    lines = [json.loads(line) for line in board.step()]
+    rx = next(line for line in lines if line['t'] == 'status')['rx']
+    assert (rx['counter'], rx['check']) == (0, 77)
+    assert (rx['steer'], rx['speed'], rx['accel']) == (-0.123, 0.3, -0.5)

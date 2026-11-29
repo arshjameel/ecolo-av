@@ -3,7 +3,7 @@ project(aav_bringup)
 
 find_package(ament_cmake REQUIRED)
 
-install(DIRECTORY config launch rviz
+install(DIRECTORY config launch
   DESTINATION share/${PROJECT_NAME})
 
 if(BUILD_TESTING)
@@ -18,9 +18,6 @@ if(BUILD_TESTING)
     APPEND_ENV AMENT_PREFIX_PATH=${CMAKE_INSTALL_PREFIX})
   # target:= and source:=: one launch for every target, and each profile's two muxes.
   ament_add_pytest_test(test_stack_launch test/test_stack_launch.py
-    APPEND_ENV AMENT_PREFIX_PATH=${CMAKE_INSTALL_PREFIX})
-  # foxglove_bridge for Lichtblick: where each profile binds it, its topic list, previews.
-  ament_add_pytest_test(test_foxglove_launch test/test_foxglove_launch.py
     APPEND_ENV AMENT_PREFIX_PATH=${CMAKE_INSTALL_PREFIX})
   # Nav2's settings with and without reversing, as navigation.launch.py writes them.
   ament_add_pytest_test(test_navigation_launch test/test_navigation_launch.py

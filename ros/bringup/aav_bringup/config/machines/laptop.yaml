@@ -1,4 +1,4 @@
-# The safety driver's laptop, joystick plugged in. RViz/Foxglove run here too, by hand.
+# The safety driver's laptop, joystick plugged in. The screens run here too: pixi run screens --car.
 parts:
   teleop: true
   detector: true    # RF-DETR on this laptop's GPU, as object_detector_laptop: pixi run -e ml car laptop

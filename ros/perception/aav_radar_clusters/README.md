@@ -3,7 +3,7 @@
 ## Overview
 
 A Rust ROS node (rclrs). DBSCAN groups the radar's points into objects, and draws a box
-round each for RViz. It is a rewrite of the 2025-26 team's C++ `dbscan` node
+round each for the screens. It is a rewrite of the 2025-26 team's C++ `dbscan` node
 (`aav_object_detection`), which it replaced on 15 Oct. It gives the same clusters and
 boxes, bit for bit, on 94 recorded clouds. `PROVENANCE.md` has the full story.
 
@@ -35,8 +35,7 @@ and installs the binary. So `ros2 run` and launch files treat it like any other 
 ### Launch
 
 `launch/radar_clusters.launch.py`: the node, plus `mock:=true` (aav_radar_ti's pretend
-radar: use `minimum_points:=5` with it) and `radar_rviz:=true` (RViz with
-`rviz/radar_clusters.rviz`). Arguments `eps`, `minimum_points`.
+radar: use `minimum_points:=5` with it). Arguments `eps`, `minimum_points`.
 
 ### `radar-clustering` crate
 

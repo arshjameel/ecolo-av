@@ -31,7 +31,14 @@ use nav_core::{
     zone::ZoneAction,
 };
 
-use crate::feed::{self, Feed, Level, RoadAhead, Update};
+use crate::{
+    car_frames,
+    diagnostics::{DiagLevel, Status},
+    events::{self, Channel},
+    feed::{self, Feed, Level, RoadAhead, Update},
+    plots::Signal,
+    radar::{self, Mount},
+};
 
 /// A straight piece of wall on the map, metres.
 pub type Wall = (Point, Point);
@@ -304,6 +311,163 @@ pub struct PretendFeed {
     plan: Option<Point>,
 }
 
+/// The PLOTS tab's samples at `t`: the command swings round 1 m/s, the wheels follow it
+/// 0.4 s late, the local EKF reads the wheels a little noisily; the steering command
+/// swings and the actuator follows it 0.3 s late.
+pub fn samples_at(t: f64) -> Vec<Update> {
+    let command = |t: f64| 1.0 + 0.3 * (t / 3.0).sin();
+    let steer = |t: f64| 0.15 + 0.1 * (t / 2.0).sin();
+    let wobble = 0.03 * f64::from(noise((t * 10.0) as u32, 5) - 0.5);
+    vec![
+        Update::Sample(Signal::CommandSpeed, command(t)),
+        Update::Sample(Signal::WheelSpeed, command(t - 0.4)),
+        Update::Sample(Signal::EkfSpeed, command(t - 0.4) + wobble),
+        Update::Sample(Signal::SteeringCommand, steer(t)),
+        Update::Sample(Signal::SteeringMeasured, steer(t - 0.3)),
+    ]
+}
+
+/// Whether the pretend watchdog's lock is on at `t`: 2 s in every 20.
+fn pretend_locked(t: f64) -> bool {
+    t % 20.0 > 18.0
+}
+
+/// The EVENTS tab's states at `t`: the output mux waits its first 2 s, the watchdog
+/// locks 2 s in 20 (nobody drives then), behaviour goes round a stop sign every 16 s.
+pub fn states_at(t: f64) -> Vec<Update> {
+    let locked = pretend_locked(t);
+    let (level, words) = events::lock_words(locked);
+    let gate = if t < 2.0 {
+        "WAIT - settling for 2 s after all clear"
+    } else {
+        "OPEN - sim: every source SIM"
+    };
+    let driving = if locked {
+        "nobody; held: nav by sensors 30"
+    } else {
+        "nav (20)"
+    };
+    let behaviour = match (t % 16.0) as u32 {
+        0..=7 => ("DRIVE", "", Level::Info),
+        8..=10 => ("APPROACH", "sign", Level::Info),
+        11..=13 => ("STOPPED", "sign", Level::Warn),
+        _ => ("GO", "sign", Level::Info),
+    };
+    let (sensor_level, sensor_words) = events::sensor_mux_words(true, &[], &[]);
+    vec![
+        Update::State(Channel::WatchdogLock, level, words.to_owned()),
+        Update::State(Channel::SensorMux, sensor_level, sensor_words),
+        Update::State(
+            Channel::Behaviour,
+            behaviour.2,
+            events::behaviour_words(Some(behaviour.0), Some(behaviour.1), ""),
+        ),
+        Update::Gate(gate.to_owned()),
+        Update::Driving(driving.to_owned()),
+    ]
+}
+
+/// The DIAGNOSTICS tab's statuses at `t`, as the watchdog, twist_mux, the EKF and a
+/// camera stream send them; the GPS one WARNs while the pretend lock is on.
+pub fn diagnostics_at(t: f64) -> Vec<Status> {
+    let status = |name: &str, level, message: &str, values: &[(&str, &str)]| Status {
+        name: name.to_owned(),
+        hardware_id: String::new(),
+        level,
+        message: message.to_owned(),
+        values: values
+            .iter()
+            .map(|(k, v)| ((*k).to_owned(), (*v).to_owned()))
+            .collect(),
+    };
+    let gps = if pretend_locked(t) {
+        status(
+            "sensor_watchdog: gps",
+            DiagLevel::Error,
+            "STALE: nothing for 2.3 s (more than 2 s)",
+            &[("rate_hz", "0.0"), ("longest_gap_s", "2.30")],
+        )
+    } else {
+        status(
+            "sensor_watchdog: gps",
+            DiagLevel::Ok,
+            "OK: 10.0 Hz, longest gap 0.11 s",
+            &[("rate_hz", "10.0"), ("longest_gap_s", "0.11")],
+        )
+    };
+    vec![
+        status(
+            "sensor_watchdog: imu",
+            DiagLevel::Ok,
+            "OK: 200.0 Hz, longest gap 0.01 s",
+            &[("rate_hz", "200.0"), ("longest_gap_s", "0.01")],
+        ),
+        gps,
+        status(
+            "sensor_watchdog: wheels",
+            DiagLevel::Ok,
+            "OK: 50.0 Hz, longest gap 0.03 s",
+            &[
+                ("rate_hz", "50.0"),
+                ("longest_gap_s", "0.03"),
+                ("speed_gap", "0.04"),
+                ("turn_gap", "0.01"),
+            ],
+        ),
+        // twist_mux's own shape: one status, a value for each input and lock.
+        status(
+            "twist_mux: Twist mux status",
+            DiagLevel::Ok,
+            "ok",
+            &[
+                (
+                    "velocity topics.keyboard",
+                    " masked (listening to /drivers/keyboard/cmd_vel @ 0.500000s with priority #90)",
+                ),
+                (
+                    "velocity topics.nav",
+                    " masked (listening to /drivers/nav/cmd_vel @ 0.500000s with priority #20)",
+                ),
+                (
+                    "lock locks.estop",
+                    " free (listening to /safety/estop @ 0.000000s with priority #255)",
+                ),
+                (
+                    "lock locks.sensors",
+                    " free (listening to /safety/sensor_watchdog/lock @ 1.000000s with priority #30)",
+                ),
+                ("current priority", "20"),
+            ],
+        ),
+        status("ekf_local: odometry", DiagLevel::Ok, "OK", &[]),
+        status(
+            "camera_stream - front_left",
+            DiagLevel::Warn,
+            "under half the frame rate",
+            &[("fps_in", "12.0"), ("fps_out", "11.8"), ("dropped", "3")],
+        ),
+    ]
+}
+
+/// The radar at `t`, in base_link: two clusters ahead (a car, a person drifting across)
+/// and three stray points, as `aav_radar_clusters` would send them.
+pub fn radar_at(t: f64) -> (Vec<(f64, f64)>, Vec<radar::Cluster>) {
+    let drift = 1.5 * (t / 4.0).sin();
+    let car = [[14.0, -2.0], [14.3, -1.4], [14.1, -2.6], [14.6, -2.1]];
+    let person = [[8.0, drift], [8.2, drift + 0.2], [7.9, drift - 0.1]];
+    let stray = [[5.0, 4.0], [20.0, 6.0], [11.0, -6.0]];
+    let in_cloud: Vec<([f64; 2], u32)> = car
+        .iter()
+        .map(|&p| (p, 0))
+        .chain(person.iter().map(|&p| (p, 1)))
+        .collect();
+    let all: Vec<[f64; 2]> = in_cloud.iter().map(|&(p, _)| p).chain(stray).collect();
+    (
+        radar::points(Mount::BASE, &all),
+        radar::clusters(Mount::BASE, &in_cloud),
+    )
+}
+
 /// The squiggly line's four updates at `t` seconds (`hud_core::ahead::pretend`), base_link.
 pub fn ahead_at(t: f64) -> Vec<Update> {
     let ahead = hud_core::ahead::pretend(std::time::Duration::from_secs_f64(t.max(0.0)));
@@ -438,6 +602,10 @@ impl Feed for PretendFeed {
             };
             updates.extend(lot_grid(occupied).map(Update::Map));
             updates.push(Update::RoadAhead(road_ahead()));
+            // The car's frames, as robot_state_publisher sends them from vehicle.yaml.
+            if let Ok(mounts) = car_frames::vehicle_mounts() {
+                updates.push(Update::StaticFrames(car_frames::as_static(&mounts)));
+            }
             updates.push(Update::Route(route()));
             updates.extend(lot_grid(cost).map(Update::Costmap));
             let (ghost, keep_out) = ghost_and_keep_out();
@@ -475,6 +643,11 @@ impl Feed for PretendFeed {
             updates.extend(ahead_at(t));
             // things sends at 10 Hz too.
             updates.push(Update::Things(things_at(t, car_odom)));
+            // The plots' topics and the radar: 10 Hz here.
+            updates.extend(samples_at(t));
+            let (points, clusters) = radar_at(t);
+            updates.push(Update::RadarPoints(points));
+            updates.push(Update::RadarClusters(clusters));
             // The stop zone's box rides with the car; it says STOP for a second in six.
             updates.push(Update::StopBox("base_link".to_owned(), STOP_BOX.to_vec()));
             updates.push(Update::StopAction(ZoneAction::from_code(u8::from(
@@ -501,9 +674,9 @@ impl Feed for PretendFeed {
                 car_map.position.y,
                 car_map.yaw,
             )));
-            updates.push(Update::Gate("OPEN - sim: every source SIM".to_owned()));
+            updates.extend(states_at(t));
+            updates.push(Update::Diagnostics(diagnostics_at(t)));
             updates.push(Update::Watchdog("OK".to_owned()));
-            updates.push(Update::Driving("nav (20)".to_owned()));
             updates.push(Update::Vehicle(VehicleStatus {
                 mode: Mode::from(0),
                 armed: true,
@@ -547,6 +720,43 @@ impl Feed for PretendFeed {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_pretend_feed_fills_the_new_tabs() {
+        let mut feed = PretendFeed::new(10);
+        let updates = feed.drain(Instant::now());
+        assert!(updates.iter().any(|u| matches!(u, Update::Sample(..))));
+        assert!(updates.iter().any(|u| matches!(u, Update::State(..))));
+        assert!(updates
+            .iter()
+            .any(|u| matches!(u, Update::Diagnostics(d) if !d.is_empty())));
+        assert!(updates
+            .iter()
+            .any(|u| matches!(u, Update::RadarClusters(c) if c.len() == 2)));
+        assert!(updates
+            .iter()
+            .any(|u| matches!(u, Update::StaticFrames(f) if f.len() >= 4)));
+    }
+
+    #[test]
+    fn the_pretend_lock_stops_the_driver_and_the_gps() {
+        let locked = states_at(19.0);
+        assert!(locked
+            .iter()
+            .any(|u| matches!(u, Update::Driving(d) if d.starts_with("nobody"))));
+        let gps = diagnostics_at(19.0)
+            .into_iter()
+            .find(|s| s.name.ends_with("gps"))
+            .map(|s| s.level);
+        assert_eq!(gps, Some(DiagLevel::Error));
+        assert_eq!(
+            diagnostics_at(1.0)
+                .into_iter()
+                .find(|s| s.name.ends_with("gps"))
+                .map(|s| s.level),
+            Some(DiagLevel::Ok)
+        );
+    }
 
     #[test]
     fn the_car_stays_inside_the_lot() {

@@ -21,8 +21,7 @@ computer.
 The Flutter HUD's scripts (`flutter.sh`, `get_flutter.sh`, `hud_test.sh`,
 `hud_fake_backend.py`) went to `archive/2026-27-flutter-hud/tools/` on 25 Oct.
 
-Folders: [foxglove/](./foxglove/README.md) (the Foxglove/Lichtblick layouts),
-[screens/](./screens/README.md) (the car screens' systemd units),
+Folders: [screens/](./screens/README.md) (the car screens' systemd units),
 [systemd/](./systemd/README.md) (our stack at boot, per car computer),
 [udev/](./udev/README.md) (stable device names), `tests/` (the tools' own tests).
 
@@ -45,15 +44,14 @@ so add `--local`: `pixi run tools/ros.sh --local python3 tools/<script>.py`.
 | `bench_check.py` | starts bench mode, tests the whole graph: contract, drive, e-stops | `bench-check` |
 | `sim_check.py` | Ravensim's road world headless, the whole graph, a drive (`--voxels`: the costmap on the lidar's cubes) | `sim-check` |
 | `drop_in_check.py`, `drop_in.py` | is what's running a true drop-in: each stream's rate and frame against the contract's `drop_in` rules (`drop_in.py`: the logic, no ROS) | `drop-in` |
-| `layout_check.py` | is every topic in `foxglove/` served by a bridge? | - |
 | `ci_annotate.py` | a failed test log into GitHub annotations | (CI) |
-| `ci_docs_only.py` | does a pull request change the docs only (Markdown, `docs/html/`, `docs/img/`)? Then CI skips the build and the tests | (CI) |
+| `ci_docs_only.py` | does a pull request change the docs only (Markdown, `docs/img/`; `docs/html/`, out of git since 26 Nov, still counts)? Then CI skips the build and the tests | (CI) |
 
 ### Docs
 
 | Script | Does | Task |
 |---|---|---|
-| `build_docs.py` | `docs/*.md` into HTML and the PDFs | `docs` |
+| `build_docs.py` | `docs/*.md` into HTML and the PDFs in `docs/html/` (not in git; CI's `docs` workflow builds them on main) | `docs` |
 | `gen_interfaces_md.py` | `docs/interfaces.yaml` into `docs/interfaces.md`; `--check` | - (test.sh checks) |
 | `codemap.py` | `docs/codemap.md`, the code map: one line per package; `--check` | - (test.sh checks) |
 | `graph_picture.py` | the running graph as `docs/img/graph.svg` and `.png` | - (ros.sh) |
@@ -76,9 +74,13 @@ so add `--local`: `pixi run tools/ros.sh --local python3 tools/<script>.py`.
 | `survey_car.sh` | runs that on every machine in a hosts file | - |
 | `keychain_askpass.sh` | ssh's password helper: the login from the Mac's Keychain | (survey_car.sh) |
 | `actuator_test.sh` | the actuator tests, stages 3-4 (`--sim`, `--stands`), and the preflight | `actuator-test` |
-| `ladder.py`, `ladder/rungs.yaml` | the test ladder and its saved progress: the plan's ten rungs (each its question, graphs, pass mark, commands, report chapter; `built: false` = listed only) and the checks that move no car; `run <rung>` (in the simulator, recorded, its report page saved; `--only <test>`: one part, not recorded), `record`, `session <rung>` (the newest run and its answer), `report <rung> [--open]`, `all --sim` (every built rung in turn, one report: `<time>-all-sim/ladder-all.html`; not built: skipped; `--car` refused), `--json` for the tests screen. It never moves the car (`docs/proving-it.md`) | `ladder` |
-| `rung_answer.py` | a rung's answer from one run's own files: the verdict line, the graphs with their numbers, the faults table, and the run's report page (one HTML file, graphs inline). Built for rung 1; a number the files do not hold is "not measured" (no ROS, tested) | (`ladder session`, `ladder report`) |
+| `ladder.py`, `ladder/rungs.yaml` | the test ladder and its saved progress: the plan's ten rungs (each its question, graphs, pass mark, commands, report chapter; `built: false` = listed only) and the checks that move no car; `run <rung>` (in the simulator, recorded, its report page saved; `--only <test>`: one part, not recorded), `record`, `session <rung>` (the newest run and its answer), `report <rung> [--open]`, `all --sim` (every built rung in turn, in one simulator on screen: the open one or the dry run's; each car put at its start, `sim_place.py`; one report: `<time>-all-sim/ladder-all.html`, and `status.yaml` while it runs; `--headless`: each rung its own simulator; not built: skipped; `--car` refused), `live` (the session as it runs), `--json` for the tests screen. It never moves the car (`docs/proving-it.md`) | `ladder` |
+| `ladder.sh` | `pixi run ladder`: alone, the tests window (`ladder_window`); `table`, or any other word, `ladder.py`'s text (26 Nov) | `ladder` |
+| `rung_answer.py` | a rung's answer from one run's own files: the verdict line, the graphs with their numbers, the faults table, and the run's report page (one HTML file, graphs inline). Rung 1 here; rungs 2 to 4 through `rung_ground.py`; a number the files do not hold is "not measured" (no ROS, tested) | (`ladder session`, `ladder report`) |
 | `step_response.py` | the maths under it: the steps in what was asked, and for each the delay, the 10 to 90 % time and how far off it ended; nothing fitted or smoothed (no ROS, no files, tested) | - |
+| `rung_ground.py` | rungs 2 to 4's answers in rung 1's shape: the verdict on each pass mark, the graphs (the model over the car, the speed held, the drift, the path over the plan, metres off it), for the screen and the page (no ROS, tested) | (`ladder session`, `ladder report`) |
+| `rung_measures.py` | the numbers under them, each pass mark fixed here: the car model fed a run's pedals (`hallway.replay`), each stop both ways; each hold's wander; the straight's drift; metres off the plan (`scorecard.off_plan`); rung 4's routes (no ROS, tested) | - |
+| `rung_navigate.py` | rung 4 in the simulator: the open Ravensim if it has a route (the road, the campus from the EDC, the test lot), else its own test lot; one goal to the navigator; the true path and every plan into `<time>-navigate-sim/` (`drive.yaml`, `report.yaml`); `--sim` only | (`ladder run 4`; - (ros.sh --local)) |
 | `ladder_report.py` | a session's report folder read for a screen: each step, its numbers, its `vehicle.yaml` lines, one graph (commanded against measured), a hallway's fits; a rung's single tests from `car-test`'s own lists (no ROS, tested) | (`ladder session`) |
 | `clear.sh` | a person clears the e-stop or a safety latch; `--sim`: a simulator on this computer only (`tools/ros.sh --local`) | `clear <estop, gate, geofence, watchdog> [--sim]` |
 | `drive_to_point.sh` | drive to one point and stop (`--sim`) | `drive-to-point` |
@@ -96,14 +98,15 @@ so add `--local`: `pixi run tools/ros.sh --local python3 tools/<script>.py`.
 | Script | Does | Task |
 |---|---|---|
 | `ros.sh` | the workspace sourced; `--local` for stand-ins | (most tasks) |
-| `dev_window.sh` | the developer window (Bevy): pretend data, `--live` beside a sim here, or `--watch`; `--map-only` first: the navigation view | `dev-window`, `nav-view` |
+| `dev_window.sh` | the developer window (Bevy): pretend data, `--live` beside a sim here (it asks `/simulator` its world and draws that world's NDT map, chunks and lanes), or `--watch`; `--map-only` first: the navigation view | `dev-window`, `nav-view` |
 | `sim_cameras.sh` | our simulator's cameras (Bevy, offscreen): the timing check, `--bench`, `--save`; `--ros` publishes the camera topics, here only | `sim-cameras` |
 | `screen.sh` | one of the four raylib screens, live or with pretend data (`--demo`) | `hud`, `map`, `debug-hud`, `hw-panel` |
 | `screens.py` | the screens for whichever car runs (wrap-up step 5): the world view, the HUD and the map window, each in its own process group; `--sim` (every window `tools/ros.sh --local`), `--car` (listen only: no HUD, the map with `hardware:=false`), or it asks `/system/source` (`jacks.py`'s check); `--only`, `--print`. Ctrl-C or one window closing stops all (`dry_run.py`'s start and stop) | `screens` |
-| `ravensim.sh` | Ravensim and the developer window live on it, one process group; sim switches pass through (`world:=campus` adds its RavenTiles and lanes) | `ravensim` |
-| `barrier_watch.py` | **outside the capstone's scope (Ben's research)**: one drive past a ghost in Ravensim with the follower plain, with a hard distance limit, or with the barrier; our navigation view from above (`--rviz`: RViz too, `rviz/barrier.rviz`), one line of result, a CSV in `/tmp/aav-barrier-watch/`; `--side-by-side`, `--headless` ([Barriers](../docs/barriers.md)). The maths: `barrier_run.py` (no ROS, tested) | `barrier-watch` |
-| `dry_run.py` | the dry run (TODO 273): Ravensim (`world:=road nav:=false faults:=true sim_speed:=3`), its picture (the developer window), the hardware panel and the test ladder's window, each in its own process group: the three screens; `--nav`, `--debug`, `--no-panel`, `--no-picture`; Ctrl-C stops them all. The ladder's runs attach to it | `dry-run` |
-| `demo_all.sh` | Ravensim, the nav screen (ours, `nav-view`), the HUD and the map window in one go (`--debug`: the debug HUD too; `--rviz`: RViz too) | `demo` |
+| `ravensim.sh` | watch the virtual car: the world view (`dev_window.sh --live`) on the one running here, no simulator of its own (26 Nov); a `name:=value` is refused (it goes to `virtualcar`) | `ravensim` |
+| `barrier_watch.py` | **outside the capstone's scope (Ben's research)**: one drive past a ghost in Ravensim with the follower plain, with a hard distance limit, or with the barrier; our navigation view from above, one line of result, a CSV in `/tmp/aav-barrier-watch/`; `--side-by-side`, `--headless` ([Barriers](../docs/barriers.md)). The maths: `barrier_run.py` (no ROS, tested) | `barrier-watch` |
+| `dry_run.py` | the dry run (TODO 273): Ravensim (`world:=road nav:=true faults:=true sim_speed:=3 start_x:=-180`), its picture (the developer window), the hardware panel and the test ladder's window, each in its own process group: the three screens; `--nav`, `--debug`, `--no-panel`, `--no-picture`; Ctrl-C stops them all. The ladder's runs attach to it; `ladder all --sim` opens its simulator and picture when none is open (`session_parts`, `open_parts`, `close`). Its notes go to `/tmp/aav-dry-run/domain-<id>/` | `dry-run` |
+| `sim_place.py` | the open Ravensim's car at a rung's start (`rungs.yaml` `start:`, by world), before the ladder runs it: the jacks, `set_entity_state`, the global EKF's pose, then the watchdog's and geofence's latches the move itself set; `--ready S` first waits for the gate OPEN; `--sim` only, SIM only (`jacks.py`'s rule) | (`ladder run`, `ladder all --sim`; - (ros.sh --local)) |
+| `demo_all.sh` | Ravensim, the nav screen (ours, `nav-view`), the HUD and the map window in one go (`--debug`: the debug HUD too) | `demo` |
 | `pick.py` | a plain-words menu of the sim's switches (route, follower, where-am-I, speed loop): prints, saves and runs the command (`docs/switches.md`) | `pick` |
 | `sim_fault.sh` | make a simulated sensor fail on purpose, or mend it | `sim-fault` |
 | `jacks.py` | Ravensim's car on stands or on the ground: `up`, `down`, `status`, always `--sim`; refuses unless `/system/source` says only SIM | `jacks` |
@@ -115,7 +118,7 @@ so add `--local`: `pixi run tools/ros.sh --local python3 tools/<script>.py`.
 | `lattice_primitives.py` | the State Lattice planner's primitives for our car, by Nav2's generator (`--check`: still right for `vehicle.yaml`?) | - (needs `pixi run get vendor`) |
 | `lattice_smooth.py` | the lattice's smooth moves (`lattice_moves:=smooth`, `smooth_fast`): curvature no faster than the steering turns; our own generator, no ROS (`--check`) | - |
 | `heading_check.py` | the global EKF's heading against Ravensim's truth | - (ros.sh --local) |
-| `campus_world.py` | Carleton from OpenStreetMap: a Ravensim world (SDF), its RavenTiles, one map of the whole campus (Nav2's PGM format), and NDT's guessed map (tested without ROS) | `campus` |
+| `campus_world.py` | Carleton from OpenStreetMap: a Ravensim world (SDF, a stop sign at each OSM stop), its RavenTiles, one map of the whole campus (Nav2's PGM format), the lane map with its stop lines, and NDT's guessed map (tested without ROS) | `campus` |
 | `ndt_map.py` | NDT's map of the test lot: drive the mapping route, or build from a bag, placed by a topic or a TUM file (`--poses-file`) (its maths without ROS) | `ndt-map` |
 | `map_drive.py` | a map from a recorded drive, no ROS (the slam env): KISS-SLAM, the GPS fit, NDT's map, a 2D map, chunks, scores in Ravensim; `--merge` two drives or more, their 2D maps too (`docs/maps-from-drives.md`). The maths: `slam_map.py` | `map-drive` |
 | `map_area.py` | one area's map from several drives, no ROS (the slam env): `map-drive` each, ICP onto the first, occupancy across passes (parked cars out, what one drive saw labelled `seen_in`), chunks, one report (TODO 259, 260). The maths: `passes.py` | `map-area` |
@@ -243,7 +246,7 @@ Each lands outside git, checksum pinned where the script says.
 | `replay_commands.sh` (always: it has no `--sim`) | **moves whatever shares the ROS domain**: on the car's network, the car |
 | `get.sh`, `get_*.sh`, `vendor.py`, `car_kit.sh` | download into `vendor/` (`car_kit.sh` caches in `vendor/car-kit-cache`), `models/`, `maps/`, `car-kit/` |
 | `car_day_build.sh` | writes `car-day/esp32/` and `docs/html/` |
-| `build_docs.py`, `graph_picture.py`, `teach_figures.py`, `control_figures.py`, `vehicle_model.py`, `state_space_demo.py`, `measure_map.py` | write `docs/html/`, `docs/img/` (`measure_map.py` also its table in `docs/measure-the-car.md`) |
+| `build_docs.py`, `graph_picture.py`, `teach_figures.py`, `control_figures.py`, `vehicle_model.py`, `state_space_demo.py`, `measure_map.py` | write `docs/html/` (not in git), `docs/img/` (`measure_map.py` also its table in `docs/measure-the-car.md`) |
 | `make_stop_sign.py`, `make_map.py` | write the stop sign's files in `ros/sim/aav_sim_models/models/`; a map's PGM and YAML |
 | `map_drive.py` | writes `<drive>/map/` (or `--out`); runs `cargo` for the chunks |
 | `map_area.py` | writes `maps/<area>/` (or `--out`), each drive's map in its `drives/`; runs `cargo` for the chunks |

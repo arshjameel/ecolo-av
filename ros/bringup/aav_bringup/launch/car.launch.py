@@ -163,9 +163,6 @@ Parts and what they start:
                   runs: both would publish /vehicle/odom, and the output mux stops for two
   ndt             NDT (aav_ndt) on ndt_map, only with ndt:=true: on the Orin, where the
                   lidar's packets go
-  foxglove        foxglove_bridge on port 8765 (foxglove.launch.py), for Foxglove or
-                  Lichtblick on a laptop: watch only, and no raw cameras or full lidar
-                  over the WiFi (docs/foxglove.md)
 
 The detector runs as `python3 -m aav_detector.detector`, the python3 of the environment that
 starts this file: on a laptop, the ml environment's PyTorch (pixi run -e ml car laptop);
@@ -194,7 +191,7 @@ PARTS = ('description', 'mux', 'ego', 'teleop', 'scripted', 'drive_to_point', 'i
          'radar', 'lidar', 'battery', 'camera', 'camera_stream', 'detector', 'stop_signs',
          'radar_clusters',
          'camera_obstacles', 'lane', 'localization', 'navigation', 'spine', 'legacy_uart',
-         'legacy_encoder', 'foxglove', 'ndt', 'hud', 'map')
+         'legacy_encoder', 'ndt', 'hud', 'map')
 # What a machine file holds: the parts, the detector's settings and the camera streams'.
 SECTIONS = ('parts', 'detector', 'camera_stream', 'geofence')
 # Each model format: what runs it, besides PyTorch and Ultralytics, and how to make it.
@@ -665,7 +662,7 @@ def launch_setup(context):
                 'wrong at 1280x720. Calibrate them: pixi run calibrate-camera')
     if on('radar_clusters'):
         actions.append(include('aav_radar_clusters', 'radar_clusters.launch.py',
-                               mock=False, eps=0.8, minimum_points=15, radar_rviz=False))
+                               mock=False, eps=0.8, minimum_points=15))
     if on('camera_obstacles'):
         config_file = os.path.join(get_package_share_directory('aav_detector'), 'config',
                                    'camera_obstacles.yaml')
@@ -798,15 +795,6 @@ def launch_setup(context):
             self_test_locks='watchdog,geofence,output_gate' + (',stop_zone' if stop_zone
                                                                else ''),
             self_test_clocks='imu,odom' + (',gps' if flag('gps') else '')))
-    if on('foxglove'):
-        # On the car's network (every interface: its addresses aren't fixed yet), for
-        # watching only: anyone on its WiFi reaches the bridge, so no client may publish,
-        # set parameters or call services. The WiFi topic list; camera_stream makes the
-        # pictures' previews itself.
-        actions.append(include('aav_bringup', 'foxglove.launch.py',
-                               foxglove_address='0.0.0.0', foxglove_port=8765,
-                               use_sim_time=False, foxglove_control=False,
-                               foxglove_topics='wifi', foxglove_preview=''))
     return actions
 
 

@@ -24,3 +24,10 @@ when and why it went, and where its code and scores are kept.
 | HUD back end (Flask, `hud_server`): **archived 25 Oct** to `archive/2026-27-flutter-hud/` | Kept the 2025-26 touchscreen working, on our topics, until the raylib HUD replaced it (Q29) | the 2025-26 team, ported by Ben | 2026-10-10 | sim |
 | Flutter HUD app: e-stop button, Cancel, camera: **archived 25 Oct** to `archive/2026-27-flutter-hud/` | The app could never reach its back end; then its e-stop stopped the bench car in 0.3 s | the 2025-26 team, changed by Ben | 2026-10-11 | sim |
 
+## Tools
+
+| Feature | Why | Who | Date | Status |
+|---|---|---|---|---|
+| [Watch from a laptop](foxglove-as-it-was.md) (Foxglove and Lichtblick) | One bridge and four layouts to watch any profile from a laptop. **Removed 28 Nov** (Ben: "Remove it"; the developer window took its plots and timeline) | Ben | 2026-10-24 | sim |
+| [Cockpit layout](foxglove-as-it-was.md#cockpit) and Gazebo's chase camera | Every driving detail on one screen, like Foxglove's nuScenes demo, so one window replaces Gazebo's, RViz and the HUD while we try the algorithms. **Removed 28 Nov** (Ben: "Remove it"; the developer window took its plots and timeline) | Ben | 2026-11-01 | sim |
+| [Drive screen](foxglove-as-it-was.md#cockpit): the cockpit with the localizers and the algorithms table (`aav_run_info`, `/system/algorithms`) | Ben, 3 Nov: one screen for driving (Gazebo, Nav2, the cubes), one for the hardware, "just the stuff we control"; the cockpit now also shows each localizer and which algorithms the run uses. **Removed 28 Nov** (Ben: "Remove it"; the developer window took its plots and timeline) | Ben | 2026-11-03 | sim |

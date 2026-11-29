@@ -77,7 +77,7 @@ current): after adding, moving or removing a package, run
 | [aav_scripted](../ros/drivers/aav_scripted/README.md) | Python | Scripted driver | `aav_scripted/speed_profile.py` | `aav_scripted/scripted_driver.py` | `test/` | `config/`, `launch/` |
 | [aav_smoother](../ros/drivers/aav_smoother/README.md) | Rust | Our own velocity smoother in Rust (rclrs), for a car | `crates/car-smoother` | `crates/smoother-node` | - | - |
 | [aav_teleop](../ros/drivers/aav_teleop/README.md) | launch, config | Human drivers | - | - | `test/` | `config/`, `launch/` |
-| [aav_track](../ros/drivers/aav_track/README.md) | Python | Trial path followers (pure pursuit, Stanley, LQR, MPC) that stand in for mppi_lag | `aav_track/(8 modules)` | `aav_track/track_node.py` | `test/` | `config/` |
+| [aav_track](../ros/drivers/aav_track/README.md) | Python | Trial path followers (MPC, MPC with speed, lag-aware MPC) that stand in for mppi_lag | `aav_track/(8 modules)` | `aav_track/track_node.py` | `test/` | `config/` |
 
 ## ros/command_mux
 
@@ -129,9 +129,9 @@ current): after adding, moving or removing a package, run
 | [aav_bench](../ros/sim/aav_bench/README.md) | Python | Bench mode's pretend sensors | `aav_bench/(4 modules)` | - | `test/` | `config/` |
 | [aav_carla](../ros/sim/aav_carla/README.md) | Python | CARLA (0.10 on Unreal Engine 5, or 0.9.16) as the car, behind the same topics as the real one, through CARL... | `aav_carla/(5 modules)` | `aav_carla/carla_adapter.py`, `aav_carla/georef.py` | `test/` | `launch/` |
 | [aav_sim_cameras](../ros/sim/aav_sim_cameras/README.md) | Rust | The simulator's cameras | `crates/camera-core` | - | `tests/` | `config/` |
-| [aav_sim_models](../ros/sim/aav_sim_models/README.md) | Python | Ravensim's Python side (Ravensim | `aav_sim_models/(13 modules)` | `aav_sim_models/sim_adapter.py`, `aav_sim_models/sim_camera_relay.py`, `aav_sim_models/sim_esp32.py`, `aav_sim_models/sim_gps.py`, `aav_sim_models/sim_imu.py`, `aav_sim_models/sim_lidar_relay.py`, `aav_sim_models/sim_radar.py`, `aav_sim_models/truth_localizer.py` | `test/` | `launch/` |
+| [aav_sim_models](../ros/sim/aav_sim_models/README.md) | Python | Ravensim's Python side (Ravensim | `aav_sim_models/(13 modules)` | `aav_sim_models/esp32_page.py`, `aav_sim_models/sim_adapter.py`, `aav_sim_models/sim_camera_relay.py`, `aav_sim_models/sim_esp32.py`, `aav_sim_models/sim_gps.py`, `aav_sim_models/sim_imu.py`, `aav_sim_models/sim_lidar_relay.py`, `aav_sim_models/sim_radar.py`, `aav_sim_models/truth_localizer.py` | `test/` | `launch/` |
 | [aav_simulator](../ros/sim/aav_simulator/README.md) | Rust | Ravensim, our own simulator, in Rust (rclrs) | `crates/sim-core` | `crates/sim-node` | - | - |
-| [aav_spine_sim](../ros/sim/aav_spine_sim/README.md) | Rust | spine_sim, for bench mode | `crates/bench-car`, `crates/spine-sim` | - | - | `config/`, `launch/` |
+| [aav_spine_sim](../ros/sim/aav_spine_sim/README.md) | Rust | spine_sim, for bench mode | `crates/bench-car`, `crates/spine-sim`, `crates/virtual-esp32` | - | - | `launch/` |
 | [aav_turtlesim](../ros/sim/aav_turtlesim/README.md) | Python | Backend that drives turtlesim like a car (bicycle model) and reports its speed as /vehicle/odom | - | `aav_turtlesim/turtlesim_adapter.py` | - | `launch/` |
 
 ## ros/hud
@@ -139,7 +139,7 @@ current): after adding, moving or removing a package, run
 | Package | Language | What | Logic | Node | Tests | Config |
 |---|---|---|---|---|---|---|
 | [aav_dev_window](../ros/hud/aav_dev_window/README.md) | Rust | The developer window, as a test of Bevy | `crates/ladder-core`, `crates/nav-core` | - | - | `config/` |
-| [aav_hud](../ros/hud/aav_hud/README.md) | Rust | hud | `crates/debug-app`, `crates/debug-core`, `crates/hud-app`, `crates/hud-core`, `crates/map-app`, `crates/map-core`, `crates/panel-app`, `crates/panel-core` | - | - | `config/`, `launch/` |
+| [aav_hud](../ros/hud/aav_hud/README.md) | Rust | hud | `crates/debug-app`, `crates/debug-core`, `crates/hud-app`, `crates/hud-core`, `crates/map-app`, `crates/map-core`, `crates/panel-app`, `crates/panel-core`, `crates/panel-feed`, `crates/web-app` | - | - | `config/`, `launch/` |
 
 ## ros/bringup
 
@@ -163,6 +163,7 @@ current): after adding, moving or removing a package, run
 | `ad5311` | The throttle DAC |
 | `adaptive-brake` | The adaptive brake |
 | `app-update` | The checks around a firmware update over WiFi (the ESP32's wifi-update) |
+| `bench-core` | The ESP32 page's bench |
 | `hd44780` | A character LCD with an HD44780 controller (16x2, 20x4), on six GPIO pins in 4-bit mode, write only |
 | `ibus` | The FlySky iBUS protocol from the RC receiver |
 | `jrk-g2` | Pololu Jrk G2 motor controller over I2C |

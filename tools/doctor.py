@@ -162,7 +162,7 @@ def main():
     if sys.platform == 'darwin':
         state = run(['/usr/libexec/ApplicationFirewall/socketfilterfw', '--getglobalstate'])
         if 'enabled' in state:
-            say('WARN', 'Mac firewall', 'on: click Allow when python3 or rviz2 asks')
+            say('WARN', 'Mac firewall', 'on: click Allow when python3 or a ROS program asks')
         elif state:
             say('OK', 'Mac firewall', 'off')
 
@@ -179,7 +179,7 @@ def main():
         elif abs(offset) < 0.5:
             say('OK', 'Clock', f"within {abs(offset):.2f} s of the car's")
         else:
-            say('WARN', 'Clock', f"{offset:+.1f} s from the car's: RViz will drop data. "
+            say('WARN', 'Clock', f"{offset:+.1f} s from the car's: the screens will drop data. "
                                  'Sync the clocks (docs/mac.md)')
     elif nodes:
         say('WARN', 'The car', f'{len(nodes)} nodes, but not ego or twist_mux: is this '

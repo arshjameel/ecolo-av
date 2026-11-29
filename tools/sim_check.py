@@ -29,7 +29,7 @@ docs/league-results-2026-11-16.md).
     pixi run sim-check --stack best        (every run with a named stack from stacks.yaml,
                                             stack:=, docs/league.md: ours, best, car; a
                                             flag below still wins over it)
-    pixi run sim-check --tracker lqr       (every run with that path follower, tracker:=;
+    pixi run sim-check --tracker mpc       (every run with that path follower, tracker:=;
                                             also --planner, --costmap and --navigator, each
                                             with only ours left since Nav2 went)
     pixi run sim-check --legs-only --lidar-obstacle --plan-around
@@ -160,7 +160,7 @@ bench_check.py tests the car's software against pretend sensors that draw a flat
 this tests it against Ravensim's cameras and radar stand-in, which see the road world
 (aav_sim_models worlds/road.sdf: the bench road and its stop sign, in 3D).
 
-1. Starts sim.launch.py world:=road rviz:=false on a private ROS domain,
+1. Starts sim.launch.py world:=road on a private ROS domain,
    on this computer only.
 2. Start-up: the truth, the global EKF, the camera and the radar stand-in all run,
    and navigation is up (unless nav:=false).
@@ -3158,7 +3158,7 @@ def session(launch_args, checks, log_path, label='', ignore=(), radar=True, spin
           f"{env['ROS_DOMAIN_ID']} (this computer only)...", flush=True)
     log = open(log_path, 'w')
     launch = subprocess.Popen(['ros2', 'launch', 'aav_bringup', 'sim.launch.py', f'world:={world}',
-                               'rviz:=false', *launch_args, *EVERY_RUN],
+                               *launch_args, *EVERY_RUN],
                               cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT,
                               start_new_session=True)
     LAUNCH.update(pgid=launch.pid, log=log_path)

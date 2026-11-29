@@ -81,7 +81,7 @@ the ESP32, and the CAN bus goes to the Orin with the wheel sensors on it
 
 | Machine file | Runs |
 |---|---|
-| `orin.yaml` | description, mux, ego, scripted, drive_to_point, the roof lidar (Velodyne), localization, navigation, Foxglove; the two front camera streams (`camera_stream`, RF-DETR inside each) and the stop-sign watcher; the CAN bus (`spine_bridge role:=sensors`: the wheels) |
+| `orin.yaml` | description, mux, ego, scripted, drive_to_point, the roof lidar (Velodyne), localization, navigation; the two front camera streams (`camera_stream`, RF-DETR inside each) and the stop-sign watcher; the CAN bus (`spine_bridge role:=sensors`: the wheels) |
 | `motor_pi.yaml` | `legacy_uart_bridge`: the ESP32 is wired to it. The joystick too (`teleop`): it is plugged into this Pi (seen 21 Nov); a laptop's own joystick is instead of it, never beside it. The 2025-26 UDP encoder (`encoder_udp`) is off: the wheels are on CAN now |
 | `motor_pi_alone.yaml` | the Motor Pi without the Orin, for the stands: mux, ego, the stop-sign watcher, the joystick, `legacy_uart_bridge`. Never beside the Orin's stack ([Rolling out](rollout.md)) |
 | `localization.yaml` | the IMU and GPS drivers only, on the localization Pi they are plugged into; the Orin does the maths |
@@ -124,7 +124,6 @@ hardware: the cameras (Q22), the radar, or which USB port a device is on.
 | `localization`, `navigation` | the two EKFs and `navsat_transform`; navigation (ours). Its costmap reads the `radar` and `camera_obstacles` parts on the same computer, and the stop zone comes with the radar |
 | `spine` | the CAN bus (Linux only): with `actuators:=uart`, the wheel sensors only (`spine_bridge role:=sensors`, no CAN sender); with `actuators:=can`, the CAN spine backend |
 | `legacy_uart`, `legacy_encoder` | today's backend, the ESP32 over UART (not with `actuators:=can`); the 2025-26 UDP wheel encoder (never beside `spine`) |
-| `foxglove` | `foxglove_bridge`, on port 8765: watch only, the WiFi topic list ([Watch from a laptop](foxglove.md)) |
 
 A part that can't run on that computer (no PyTorch, no model file, no `usb_cam`) is
 skipped with a warning, and the rest starts.

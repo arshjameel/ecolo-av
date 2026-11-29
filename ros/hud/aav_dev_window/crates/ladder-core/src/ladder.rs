@@ -2,6 +2,8 @@
 
 use serde::Deserialize;
 
+use crate::live::Live;
+
 /// Where a rung is run. The two are never mixed: a pass in one says nothing of the other.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Place {
@@ -171,7 +173,7 @@ impl Rung {
 }
 
 /// The whole ladder, bottom rung first, as the tool prints it.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize)]
 pub struct Ladder {
     /// The progress file the tool reads and writes. The window never opens it.
     pub file: String,
@@ -182,6 +184,9 @@ pub struct Ladder {
     /// A line about older results that are kept and not shown, or empty.
     #[serde(default)]
     pub note: String,
+    /// The newest `ladder all --sim` session, as it runs or as it ended; `None`: none yet.
+    #[serde(default)]
+    pub live: Option<Live>,
 }
 
 /// The tool's output was not the ladder.
@@ -261,7 +266,7 @@ mod tests {
             }
             assert!(!rung.today.is_empty(), "{} says what exists today", rung.id);
         }
-        assert_eq!(ladder.rungs.iter().filter(|r| r.built).count(), 1);
+        assert_eq!(ladder.rungs.iter().filter(|r| r.built).count(), 4);
         assert_eq!(State::NotBuilt.word(), "not built yet");
         Ok(())
     }
@@ -305,8 +310,16 @@ mod tests {
             ladder.first_not_passed().map(|r| r.id.as_str()),
             Some("stands")
         );
-        // Every built rung passed: it still opens on a rung, never on one not built.
+        // Rung 1 passed: it opens on the next built rung, never on one not built.
         ladder.rungs[0].sim.state = State::Pass;
+        assert_eq!(
+            ladder.first_not_passed().map(|r| r.id.as_str()),
+            Some("speed")
+        );
+        // Every built rung passed: it still opens on a rung.
+        for rung in ladder.rungs.iter_mut().filter(|r| r.built) {
+            rung.sim.state = State::Pass;
+        }
         assert_eq!(
             ladder.first_not_passed().map(|r| r.id.as_str()),
             Some("stands")
@@ -328,7 +341,15 @@ mod tests {
             assert!(test.command.contains(" --sim "), "{}", test.command);
             assert!(test.command.ends_with(&test.name), "{}", test.command);
         }
-        assert!(ladder.rungs[1].tests.is_empty());
+        assert!(ladder
+            .rung("navigate")
+            .ok_or_else(missing)?
+            .tests
+            .is_empty());
+        assert!(
+            ladder.rungs[4].tests.is_empty(),
+            "a rung not built has no tests"
+        );
         Ok(())
     }
 

@@ -107,9 +107,9 @@ Drive it with `pixi run keyboard --sim` in another terminal. Then run
 
 ## 5. A goal through a costmap (10 minutes)
 
-In RViz:
-1. Click **2D Goal Pose** in the toolbar.
-2. Click on the map about 8 m ahead of the car, and drag to set the direction.
+In the developer window (`pixi run ravensim`, in another terminal):
+1. Find the car on its map (Follow car, F).
+2. Click on the map about 8 m ahead of the car.
 
 **You should see** a planned path appear, and the car drive along it and stop at the goal.
 Any keyboard or joystick input overrides the navigator at once.
@@ -139,7 +139,7 @@ For walls to plan around, start Ravensim with the test lot instead:
 | 3. rqt_graph, and the graph check | [[works]] | [[works]] the check. The window opened; a person still has to look at it |
 | 4. Ravensim, headless (`sim-check`) | [[untested]] with software GL (TODO 240) | [[works]] |
 | 4. Ravensim with the developer window (`pixi run ravensim`) | [[untested]] (no screen on oirp-spss) | [[untested]] (new, 17 Nov) |
-| 4. RViz | [[untested]] (no screen on oirp-spss) | [[untested]] it opens; nobody has looked at it yet |
+| 4. The developer window | [[untested]] (no screen on oirp-spss) | [[works]] on Ben's MacBook, 28 Nov (RViz before) |
 | 5. A goal | [[untested]] (TODO 240) | [[works]] (`sim-check`'s drive) |
 
 ## Where next
@@ -161,5 +161,5 @@ For walls to plan around, start Ravensim with the test lot instead:
 | "Not built yet" | `pixi run build` |
 | A test fails | run `pixi run test` again. If it still fails, paste the last 20 lines into the team chat or into Claude |
 | The turtle doesn't move | click into the keyboard terminal and hold the key; see [when nothing moves](simulation.md#when-nothing-moves) |
-| macOS asks whether `python3` or `rviz2` may accept connections | click Allow |
+| macOS asks whether `python3` or a ROS program may accept connections | click Allow |
 | Two laptops see each other's robots | give each its own `ROS_DOMAIN_ID`, 0–101 (safe on Linux; Fast DDS breaks above 232) |

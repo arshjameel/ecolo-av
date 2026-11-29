@@ -7,7 +7,7 @@ started beside it. The plan: [the design](designs/2026-11-05_own-simulator.md).
 Every argument, the worlds and `sim-check`: [Simulation](simulation.md).
 
 ```sh
-pixi run sim world:=test_lot rviz:=false               # Ravensim (simulator:=ravensim)
+pixi run sim world:=test_lot               # Ravensim (simulator:=ravensim)
 pixi run sim-check                                     # the road world's checks
 tools/software_gl.sh pixi run sim-check                # no GPU: the cameras in lockstep
 ```
@@ -23,7 +23,7 @@ pixi run ravensim world:=campus      # Carleton, with its RavenTiles and lanes
 ```
 
 Any `sim.launch.py` switch (`name:=value`) goes to the sim. It runs on this computer only.
-Ctrl-C, or closing the window, stops both. RViz stays off (`rviz:=false`).
+Ctrl-C, or closing the window, stops both. RViz went on 28 Nov.
 
 | Part | Package | Language |
 |---|---|---|

@@ -36,11 +36,15 @@ use nav_core::{
 };
 
 use crate::{
+    car_frames::{self, Agreement, CarFrames},
     chunks,
+    diagnostics::{DiagLevel, Diagnostics},
+    events::{self, Channel, Events},
     feed::{self, Heard, Level, Update},
     map_nav::{Gesture, MapNav},
     pages::{self, Light as RowLight, Page},
-    set_viewport, CubesCamera, PictureImage, Source,
+    plots::{self, Plot, Plots},
+    radar, set_viewport, CubesCamera, PictureImage, Source,
 };
 
 /// Height of the status strip, in points.
@@ -159,6 +163,8 @@ pub struct Layers {
     pub localizers: bool,
     /// AMCL's particles, small orange arrows in 3D (key A, as on the debug screen).
     pub particles: bool,
+    /// The radar's points and clusters on the map (key X; on: drawn only while heard).
+    pub radar: bool,
 }
 
 impl Default for Layers {
@@ -181,6 +187,7 @@ impl Default for Layers {
             grid: true,
             localizers: true,
             particles: false,
+            radar: true,
         }
     }
 }
@@ -207,14 +214,42 @@ impl Goal {
     }
 }
 
-/// The corner's tabs: the world view's four pages (wrap-up step 4), then the keys and
-/// the algorithms.
+/// The corner's tabs: the world view's four pages (wrap-up step 4), what Foxglove's
+/// layouts showed (28 Nov: plots, events, diagnostics), then the keys and the algorithms.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub enum Tab {
     Page(Page),
+    /// Speed and steering over the last 20 s (`plots`).
+    Plots,
+    /// Each change of a safety or driving state, newest first (`events`).
+    Events,
+    /// Every `/diagnostics` status (`diagnostics`).
+    Diagnostics,
+    /// The car's body and every sensor frame from `/tf_static`, against `vehicle.yaml`
+    /// (`car`): what `pixi run view`'s RViz showed.
+    Car,
     #[default]
     Keys,
     Algorithms,
+}
+
+impl Tab {
+    /// From `--page`'s word: a page's (sensors, where, sees, plan), or plots, events,
+    /// diagnostics.
+    pub fn from_word(word: &str) -> Option<Self> {
+        match word {
+            "plots" => Some(Self::Plots),
+            "events" => Some(Self::Events),
+            "diagnostics" => Some(Self::Diagnostics),
+            "car" => Some(Self::Car),
+            _ => Page::from_word(word).map(Self::Page),
+        }
+    }
+
+    /// Whether it needs the bigger corner: everything but the keys and the algorithms.
+    fn is_tall(self) -> bool {
+        !matches!(self, Self::Keys | Self::Algorithms)
+    }
 }
 
 /// One grid, and its picture once it's been made into a texture.
@@ -391,6 +426,21 @@ pub struct WorldNews {
     /// What the debug screen keeps (debug-core's own state): the world view's pages and
     /// the other localizers (wrap-up step 4).
     pub debug: DebugNews,
+    /// The PLOTS tab's lines: speed and steering, the last 20 s.
+    pub plots: Plots,
+    /// The EVENTS tab: each change of a safety or driving state.
+    pub events: Events,
+    /// The DIAGNOSTICS tab: every `/diagnostics` status, newest of each.
+    pub diagnostics: Diagnostics,
+    /// The radar's points and clusters (base_link), and when each was last heard.
+    radar_points: Vec<(f64, f64)>,
+    radar_points_heard: Option<Instant>,
+    radar_clusters: Vec<radar::Cluster>,
+    radar_clusters_heard: Option<Instant>,
+    /// The CAR tab: every frame `/tf_static` joins to base_link.
+    pub car_frames: CarFrames,
+    /// `vehicle.yaml`'s sensor mounts, to check `/tf_static` against.
+    pub file_mounts: Vec<car_frames::Mount>,
 }
 
 /// debug-core's [`DebugState`], with the debug screen's built-in settings.
@@ -505,10 +555,22 @@ impl WorldNews {
             Update::Map(grid) => self.map.set(grid),
             Update::Costmap(grid) => self.costmap.set(grid),
             Update::Origin(announcement) => self.origins.apply(announcement),
-            Update::Vehicle(status) => self.vehicle = Some(status),
-            Update::Gate(text) => self.gate.set(text, now),
+            Update::Vehicle(status) => {
+                let (level, words) = events::estop_words(status.estop_active);
+                self.events.observe(Channel::Estop, level, words, now);
+                self.vehicle = Some(status);
+            }
+            Update::Gate(text) => {
+                let level = events::output_mux_level(&text);
+                self.events.observe(Channel::OutputMux, level, &text, now);
+                self.gate.set(text, now);
+            }
             Update::Watchdog(text) => self.watchdog.set(text, now),
-            Update::Driving(text) => self.driving.set(text, now),
+            Update::Driving(text) => {
+                let level = events::command_mux_level(&text);
+                self.events.observe(Channel::CommandMux, level, &text, now);
+                self.driving.set(text, now);
+            }
             Update::Trace(points) => {
                 self.ahead.trace = points;
                 self.trace_heard = Some(now);
@@ -525,6 +587,20 @@ impl WorldNews {
             }
             Update::Route(points) => self.route = points,
             Update::Debug(news) => self.debug.0.apply(news, now),
+            Update::Sample(signal, value) => self.plots.push(signal, now, value),
+            Update::State(channel, level, words) => {
+                self.events.observe(channel, level, &words, now);
+            }
+            Update::Diagnostics(statuses) => self.diagnostics.apply(statuses, now),
+            Update::RadarPoints(points) => {
+                self.radar_points = points;
+                self.radar_points_heard = Some(now);
+            }
+            Update::RadarClusters(clusters) => {
+                self.radar_clusters = clusters;
+                self.radar_clusters_heard = Some(now);
+            }
+            Update::StaticFrames(transforms) => self.car_frames.apply(&transforms),
         }
     }
 
@@ -564,6 +640,25 @@ impl WorldNews {
             Some(at) if now.saturating_duration_since(at) <= feed::STALE_AFTER => &self.things,
             _ => &[],
         }
+    }
+
+    /// The radar's points and clusters (base_link) while each is fresh: none once quiet 2 s.
+    pub fn radar_now(&self, now: Instant) -> (&[(f64, f64)], &[radar::Cluster]) {
+        let fresh = |at: Option<Instant>| {
+            at.is_some_and(|at| now.saturating_duration_since(at) <= feed::STALE_AFTER)
+        };
+        (
+            if fresh(self.radar_points_heard) {
+                &self.radar_points
+            } else {
+                &[]
+            },
+            if fresh(self.radar_clusters_heard) {
+                &self.radar_clusters
+            } else {
+                &[]
+            },
+        )
     }
 
     /// The squiggly line while ego's trace is fresh, with its numbers while they are.
@@ -694,18 +789,7 @@ const ALGORITHMS: [(&str, &[&str]); 5] = [
             "diffusion",
         ],
     ),
-    (
-        "Follower",
-        &[
-            "mppi",
-            "rpp",
-            "pure_pursuit",
-            "stanley",
-            "lqr",
-            "mpc",
-            "mpc_full",
-        ],
-    ),
+    ("Follower", &["mppi", "rpp", "mpc", "mpc_full"]),
     (
         "Where am I",
         &["ekf", "ndt", "amcl", "both", "ndt_ekf", "kiss_ekf", "kiss"],
@@ -745,9 +829,10 @@ pub fn draw(
     );
     let console_rect = egui::Rect::from_min_max(picture_rect.left_bottom(), left.max);
     // A page has more rows than the keys: the corner grows into the map's room.
-    let (cubes_share, map_share) = match state.tab {
-        Tab::Page(_) => (PAGE_CUBES_SHARE, PAGE_MAP_SHARE),
-        Tab::Keys | Tab::Algorithms => (CUBES_SHARE, MAP_SHARE),
+    let (cubes_share, map_share) = if state.tab.is_tall() {
+        (PAGE_CUBES_SHARE, PAGE_MAP_SHARE)
+    } else {
+        (CUBES_SHARE, MAP_SHARE)
     };
     let cubes_rect = egui::Rect::from_min_size(
         right.min,
@@ -851,6 +936,7 @@ fn read_keys(ctx: &egui::Context, state: &mut UiState) {
             (egui::Key::Q, &mut layers.grid),
             (egui::Key::W, &mut layers.localizers),
             (egui::Key::A, &mut layers.particles),
+            (egui::Key::X, &mut layers.radar),
         ] {
             if input.key_pressed(key) {
                 *layer = !*layer;
@@ -1271,7 +1357,12 @@ fn map_panel(ui: &mut egui::Ui, state: &mut UiState, feed: &mut dyn feed::Feed) 
     let (mut follow_clicked, mut whole_clicked) = (false, false);
     // Wrapped: a narrow window (the navigation view) gets a second row, not a cut one.
     ui.horizontal_wrapped(|ui| {
-        title(ui, "THE MAP: click to pick a goal");
+        // Only a run that may send says so: --watch beside the real car never does.
+        let heading = match feed.may_command() {
+            Ok(()) => "THE MAP: click to pick a goal",
+            Err(_) => "THE MAP",
+        };
+        title(ui, heading);
         let mode = state.map.view.mode;
         follow_clicked = ui
             .selectable_label(mode == MapMode::FollowCar, "Follow car (F)")
@@ -1289,6 +1380,7 @@ fn map_panel(ui: &mut egui::Ui, state: &mut UiState, feed: &mut dyn feed::Feed) 
         ui.toggle_value(&mut layers.things, "Things");
         ui.toggle_value(&mut layers.trail, "Trail");
         ui.toggle_value(&mut layers.safety, "Safety");
+        ui.toggle_value(&mut layers.radar, "Radar");
         ui.toggle_value(&mut layers.grid, "Grid");
     });
 
@@ -1522,6 +1614,9 @@ fn map_panel(ui: &mut egui::Ui, state: &mut UiState, feed: &mut dyn feed::Feed) 
     if layers.safety {
         paint_safety(&painter, world, to);
     }
+    if layers.radar {
+        paint_radar(&painter, world, |p| to(feed::from_base(car, p)));
+    }
     if layers.ahead {
         if let Some(squiggle) = world.ahead_now(Instant::now()) {
             let place = |p: (f64, f64)| to(feed::from_base(car, p));
@@ -1682,6 +1777,31 @@ fn paint_safety(painter: &egui::Painter, world: &WorldNews, to: impl Fn(Point) -
             tint,
         );
         painter.add(egui::Shape::line(line, egui::Stroke::new(2.0, tint)));
+    }
+}
+
+/// The radar on the map: a small dot each point; each cluster's points in its colour,
+/// with a box round them. `to` places a base_link point.
+fn paint_radar(painter: &egui::Painter, world: &WorldNews, to: impl Fn((f64, f64)) -> egui::Pos2) {
+    let (points, clusters) = world.radar_now(Instant::now());
+    let dot = egui::Color32::from_rgb(255, 150, 60);
+    for &p in points {
+        painter.circle_filled(to(p), 2.0, dot);
+    }
+    for cluster in clusters {
+        let tint = colour(radar::cluster_rgb(cluster.id));
+        for &p in &cluster.points {
+            painter.circle_filled(to(p), 3.0, tint);
+        }
+        let ((x0, y0), (x1, y1)) = (cluster.min, cluster.max);
+        let outline = vec![
+            to((x0, y0)),
+            to((x1, y0)),
+            to((x1, y1)),
+            to((x0, y1)),
+            to((x0, y0)),
+        ];
+        painter.add(egui::Shape::line(outline, egui::Stroke::new(1.5, tint)));
     }
 }
 
@@ -1847,17 +1967,444 @@ fn corner_panel(ui: &mut egui::Ui, state: &mut UiState, feed: &mut dyn feed::Fee
             ui.selectable_value(&mut state.tab, Tab::Page(page), page.title());
         }
         ui.separator();
+        ui.selectable_value(&mut state.tab, Tab::Plots, "PLOTS");
+        ui.selectable_value(&mut state.tab, Tab::Events, "EVENTS");
+        ui.selectable_value(&mut state.tab, Tab::Diagnostics, "DIAGNOSTICS");
+        ui.selectable_value(&mut state.tab, Tab::Car, "CAR");
+        ui.separator();
         ui.selectable_value(&mut state.tab, Tab::Keys, "KEYS");
         ui.selectable_value(&mut state.tab, Tab::Algorithms, "ALGORITHMS");
     });
     ui.separator();
+    if state.tab == Tab::Plots {
+        // The plots fill the corner: no scrolling.
+        plots_tab(ui, &state.world.plots);
+        return;
+    }
     egui::ScrollArea::vertical()
         .auto_shrink(false)
         .show(ui, |ui| match state.tab {
             Tab::Page(page) => page_tab(ui, page, &state.world),
+            Tab::Plots => {}
+            Tab::Events => events_tab(ui, &state.world.events),
+            Tab::Diagnostics => diagnostics_tab(ui, &state.world.diagnostics),
+            Tab::Car => car_tab(ui, &state.world),
             Tab::Keys => keys_tab(ui, state),
             Tab::Algorithms => algorithms_tab(ui, state, feed),
         });
+}
+
+/// Each line's colour on the plots: the local EKF in its localizer's blue.
+fn signal_colour(signal: plots::Signal) -> egui::Color32 {
+    use plots::Signal;
+    match signal {
+        Signal::WheelSpeed => egui::Color32::from_rgb(255, 194, 26),
+        Signal::EkfSpeed => localizer_rgb(Localizer::Local),
+        Signal::CommandSpeed | Signal::SteeringCommand => egui::Color32::from_gray(235),
+        Signal::SteeringMeasured => egui::Color32::from_rgb(255, 120, 80),
+    }
+}
+
+/// The PLOTS tab: speed over steering, the last 20 s, now at the right.
+fn plots_tab(ui: &mut egui::Ui, plots: &Plots) {
+    let now = Instant::now();
+    let window = plots::WINDOW.as_secs_f64();
+    let height = (ui.available_height() / 2.0 - 28.0).max(60.0);
+    for plot in [Plot::Speed, Plot::Steering] {
+        ui.horizontal_wrapped(|ui| {
+            ui.label(egui::RichText::new(plot.title()).strong());
+            for signal in plot.signals() {
+                let newest = plots
+                    .series(signal)
+                    .newest()
+                    .map_or("-".to_owned(), |v| format!("{v:.2}"));
+                ui.label(
+                    egui::RichText::new(format!("■ {} {newest}", signal.label()))
+                        .color(signal_colour(signal)),
+                );
+            }
+        });
+        egui_plot::Plot::new(plot.title())
+            .height(height)
+            .include_x(-window)
+            .include_x(0.0)
+            .include_y(0.0)
+            .allow_drag(false)
+            .allow_zoom(false)
+            .allow_scroll(false)
+            .allow_boxed_zoom(false)
+            .x_axis_label("seconds before now")
+            .show(ui, |plot_ui| {
+                for signal in plot.signals() {
+                    let points = plots.series(signal).points(now);
+                    plot_ui.line(
+                        egui_plot::Line::new(signal.label(), points)
+                            .color(signal_colour(signal))
+                            .width(2.0),
+                    );
+                }
+            });
+    }
+}
+
+/// A line's colour by its level.
+fn level_colour(level: Level) -> egui::Color32 {
+    match level {
+        Level::Info => egui::Color32::from_rgb(45, 210, 110),
+        Level::Warn => egui::Color32::from_rgb(255, 194, 26),
+        Level::Error => egui::Color32::from_rgb(255, 95, 95),
+    }
+}
+
+/// The EVENTS tab: each change, newest first: its time, its channel, what it says now.
+fn events_tab(ui: &mut egui::Ui, events: &Events) {
+    if events.is_empty() {
+        ui.weak("no state heard yet: the watchdog lock, both muxes, the e-stop, behaviour");
+        return;
+    }
+    let now = Instant::now();
+    for event in events.newest_first() {
+        let at = events.since_start(event).as_secs_f32();
+        let ago = now.saturating_duration_since(event.at).as_secs_f32();
+        ui.horizontal_top(|ui| {
+            ui.label(
+                egui::RichText::new(format!("{at:>7.1} s, {ago:>3.0} s ago"))
+                    .monospace()
+                    .weak(),
+            );
+            ui.add_sized(
+                [PAGE_NAME_WIDTH, 20.0],
+                egui::Label::new(egui::RichText::new(event.channel.label()).strong()),
+            );
+            let words = egui::RichText::new(&event.words).color(level_colour(event.level));
+            ui.add(egui::Label::new(words).wrap());
+        });
+    }
+}
+
+/// A frame's short name on the drawings: `lidar_link` is `lidar`.
+fn short_name(name: &str) -> &str {
+    name.strip_suffix("_link").unwrap_or(name)
+}
+
+/// The CAR tab: the car from above and from the side, each sensor frame on it as a
+/// numbered dot, then a row each: where `/tf_static` puts it, and whether `vehicle.yaml`
+/// agrees.
+fn car_tab(ui: &mut egui::Ui, world: &WorldNews) {
+    let mounts: Vec<_> = world
+        .car_frames
+        .mounts()
+        .into_iter()
+        .filter(car_frames::Mount::is_sensor)
+        .collect();
+    if mounts.is_empty() {
+        ui.weak("no sensor frames on /tf_static yet (robot_state_publisher sends them)");
+    }
+    // Side by side: from above on the left, from the side on the right.
+    let view = CarView::fit(world, &mounts, ui.available_width());
+    let (top, side) = ui
+        .horizontal_top(|ui| {
+            let (top, _) = ui.allocate_exact_size(view.top_size, egui::Sense::hover());
+            ui.add_space(CAR_GAP);
+            let (side, _) = ui.allocate_exact_size(view.side_size, egui::Sense::hover());
+            (top, side)
+        })
+        .inner;
+    view.paint(ui.painter(), world, &mounts, top, side);
+
+    ui.label(egui::RichText::new("from base_link: x forward, y left, z up (m); yaw + left").weak());
+    egui::Grid::new("car frames")
+        .striped(true)
+        .num_columns(8)
+        .show(ui, |ui| {
+            for head in [
+                "frame",
+                "x",
+                "y",
+                "z",
+                "roll°",
+                "pitch°",
+                "yaw°",
+                "vehicle.yaml",
+            ] {
+                ui.label(egui::RichText::new(head).strong());
+            }
+            ui.end_row();
+            for (i, mount) in mounts.iter().enumerate() {
+                let name = format!("{} {}", i + 1, short_name(&mount.name));
+                ui.label(egui::RichText::new(name).strong().color(mount_colour(i)));
+                for v in mount.xyz {
+                    ui.label(egui::RichText::new(format!("{v:.2}")).monospace());
+                }
+                for v in mount.rpy {
+                    ui.label(egui::RichText::new(format!("{:.1}", v.to_degrees())).monospace());
+                }
+                let (words, tint) = match car_frames::agreement(mount, &world.file_mounts) {
+                    Agreement::Agrees => ("agrees".to_owned(), level_colour(Level::Info)),
+                    Agreement::Differs(gap) => {
+                        (format!("DIFFERS by {gap:.2}"), level_colour(Level::Error))
+                    }
+                    Agreement::NotInFile => ("not in it".to_owned(), level_colour(Level::Warn)),
+                };
+                ui.label(egui::RichText::new(words).color(tint));
+                ui.end_row();
+            }
+        });
+    let missing: Vec<_> = world
+        .file_mounts
+        .iter()
+        .filter(|m| !mounts.iter().any(|n| n.name == m.name))
+        .map(|m| short_name(&m.name))
+        .collect();
+    if !missing.is_empty() && !mounts.is_empty() {
+        ui.colored_label(
+            level_colour(Level::Warn),
+            format!("in vehicle.yaml, not on /tf_static: {}", missing.join(", ")),
+        );
+    }
+}
+
+/// A sensor's colour on the CAR tab, by its row.
+fn mount_colour(i: usize) -> egui::Color32 {
+    const COLOURS: [[u8; 3]; 8] = [
+        [255, 120, 80],
+        [255, 210, 60],
+        [120, 230, 120],
+        [90, 200, 255],
+        [210, 140, 255],
+        [255, 130, 200],
+        [80, 230, 210],
+        [235, 235, 235],
+    ];
+    colour(COLOURS[i % COLOURS.len()])
+}
+
+/// The CAR tab's two drawings, to one scale: x to the right in both; y up from above,
+/// z up from the side.
+struct CarView {
+    /// Points a metre.
+    k: f32,
+    x0: f64,
+    y1: f64,
+    z1: f64,
+    top_size: egui::Vec2,
+    side_size: egui::Vec2,
+}
+
+/// Room round the car in the drawings, metres.
+const CAR_MARGIN: f64 = 0.5;
+/// Room under the ground line, metres, so it shows.
+const CAR_BELOW: f64 = 0.15;
+/// The two drawings' gap, and their most height, points.
+const CAR_GAP: f32 = 16.0;
+const CAR_HEIGHT: f64 = 240.0;
+
+impl CarView {
+    /// Sized to the body, base_link and every sensor, side by side in `width` points.
+    fn fit(world: &WorldNews, mounts: &[car_frames::Mount], width: f32) -> Self {
+        let outline = car_outline(world);
+        let span = |pick: fn(&car_frames::Mount) -> f64, of: fn(&Point) -> f64| {
+            outline
+                .iter()
+                .map(of)
+                .chain(mounts.iter().map(pick))
+                .chain([0.0])
+                .fold((f64::INFINITY, f64::NEG_INFINITY), |(a, b), v| {
+                    (a.min(v), b.max(v))
+                })
+        };
+        let (x0, x1) = span(|m| m.xyz[0], |p| p.x);
+        let (y0, y1) = span(|m| m.xyz[1], |p| p.y);
+        let z1 = mounts.iter().map(|m| m.xyz[2]).fold(1.0, f64::max);
+        let (x0, x1, y0, y1, z1) = (
+            x0 - CAR_MARGIN,
+            x1 + CAR_MARGIN,
+            y0 - CAR_MARGIN,
+            y1 + CAR_MARGIN,
+            z1 + CAR_MARGIN,
+        );
+        // Half the corner each, but never so tall the table goes out of sight.
+        let half = f64::from((width - CAR_GAP) / 2.0).max(50.0);
+        let k = (half / (x1 - x0))
+            .min(CAR_HEIGHT / (y1 - y0))
+            .min(CAR_HEIGHT / (z1 + CAR_BELOW)) as f32;
+        let across = ((x1 - x0) as f32) * k;
+        Self {
+            k,
+            x0,
+            y1,
+            z1,
+            top_size: egui::vec2(across, ((y1 - y0) as f32) * k),
+            side_size: egui::vec2(across, ((z1 + CAR_BELOW) as f32) * k),
+        }
+    }
+
+    fn paint(
+        &self,
+        painter: &egui::Painter,
+        world: &WorldNews,
+        mounts: &[car_frames::Mount],
+        top: egui::Rect,
+        side: egui::Rect,
+    ) {
+        let k = self.k;
+        let above = |x: f64, y: f64| {
+            egui::pos2(
+                top.left() + (x - self.x0) as f32 * k,
+                top.top() + (self.y1 - y) as f32 * k,
+            )
+        };
+        let beside = |x: f64, z: f64| {
+            egui::pos2(
+                side.left() + (x - self.x0) as f32 * k,
+                side.top() + (self.z1 - z) as f32 * k,
+            )
+        };
+        let body = egui::Stroke::new(1.5, egui::Color32::from_gray(200));
+        let faint = egui::Stroke::new(1.0, egui::Color32::from_gray(90));
+        let font = egui::FontId::proportional(13.0);
+        let grey = egui::Color32::GRAY;
+        painter.text(
+            top.left_top(),
+            egui::Align2::LEFT_TOP,
+            "FROM ABOVE",
+            font.clone(),
+            grey,
+        );
+        painter.text(
+            side.left_top(),
+            egui::Align2::LEFT_TOP,
+            "FROM THE SIDE",
+            font.clone(),
+            grey,
+        );
+        let outline = car_outline(world);
+        if outline.len() >= 2 {
+            let line: Vec<_> = outline.iter().map(|p| above(p.x, p.y)).collect();
+            painter.add(egui::Shape::line(line, body));
+            let (back, front) = outline
+                .iter()
+                .fold((f64::INFINITY, f64::NEG_INFINITY), |(b, f), p| {
+                    (b.min(p.x), f.max(p.x))
+                });
+            // The body's length on the ground: vehicle.yaml has no height for it.
+            painter.line_segment([beside(back, 0.0), beside(front, 0.0)], body);
+        }
+        let ground = beside(0.0, 0.0).y;
+        painter.line_segment(
+            [
+                egui::pos2(side.left(), ground),
+                egui::pos2(side.right(), ground),
+            ],
+            faint,
+        );
+        // base_link: on the ground under the rear axle.
+        let blue = egui::Color32::from_rgb(90, 200, 255);
+        let cross = egui::Stroke::new(1.5, blue);
+        for centre in [above(0.0, 0.0), beside(0.0, 0.0)] {
+            painter.line_segment(
+                [centre - egui::vec2(7.0, 0.0), centre + egui::vec2(7.0, 0.0)],
+                cross,
+            );
+            painter.line_segment(
+                [centre - egui::vec2(0.0, 7.0), centre + egui::vec2(0.0, 7.0)],
+                cross,
+            );
+        }
+        painter.text(
+            above(0.0, 0.0) + egui::vec2(4.0, 8.0),
+            egui::Align2::LEFT_TOP,
+            "base_link",
+            font.clone(),
+            blue,
+        );
+        for (i, mount) in mounts.iter().enumerate() {
+            let tint = mount_colour(i);
+            let [x, y, z] = mount.xyz;
+            let number = (i + 1).to_string();
+            // Numbers fan out round their dot, so sensors on one spot all read.
+            let turn = i as f32 * 1.3;
+            let nudge = egui::vec2(turn.cos(), turn.sin()) * 11.0;
+            let at = above(x, y);
+            painter.circle_filled(at, 4.0, tint);
+            let yaw = mount.rpy[2];
+            let tip = at + egui::vec2(yaw.cos() as f32, -(yaw.sin() as f32)) * 14.0;
+            painter.line_segment([at, tip], egui::Stroke::new(2.0, tint));
+            painter.text(
+                at + nudge,
+                egui::Align2::CENTER_CENTER,
+                &number,
+                font.clone(),
+                tint,
+            );
+            let high = beside(x, z);
+            painter.line_segment([beside(x, 0.0), high], faint);
+            painter.circle_filled(high, 4.0, tint);
+            painter.text(
+                high + nudge,
+                egui::Align2::CENTER_CENTER,
+                &number,
+                font.clone(),
+                tint,
+            );
+        }
+    }
+}
+
+/// The car's body from above, at base_link (`vehicle.yaml`); none without one.
+fn car_outline(world: &WorldNews) -> Vec<Point> {
+    world
+        .body
+        .map(|b| b.outline(Pose::new(0.0, 0.0, 0.0)).to_vec())
+        .unwrap_or_default()
+}
+
+/// A diagnostics pill: green OK, amber WARN, red ERROR, grey STALE.
+fn diag_colours(level: DiagLevel) -> (egui::Color32, egui::Color32) {
+    match level {
+        DiagLevel::Ok => light_colours(RowLight::Ok),
+        DiagLevel::Warn => light_colours(RowLight::Warn),
+        DiagLevel::Error => (egui::Color32::from_rgb(200, 40, 40), egui::Color32::WHITE),
+        DiagLevel::Stale => light_colours(RowLight::Never),
+    }
+}
+
+/// The DIAGNOSTICS tab: a row each status: its pill, its name, its message; its values
+/// under it (the watchdog's rate and longest gap first).
+fn diagnostics_tab(ui: &mut egui::Ui, diagnostics: &Diagnostics) {
+    if diagnostics.is_empty() {
+        ui.weak("nothing on /diagnostics yet");
+        return;
+    }
+    let now = Instant::now();
+    let [ok, warn, error, stale] = diagnostics.counts(now);
+    ui.label(format!(
+        "{ok} OK · {warn} WARN · {error} ERROR · {stale} STALE"
+    ));
+    for row in diagnostics.rows(now) {
+        let (fill, ink) = diag_colours(row.level);
+        ui.horizontal_top(|ui| {
+            ui.label(
+                egui::RichText::new(format!("{:^5}", row.level.word()))
+                    .monospace()
+                    .strong()
+                    .color(ink)
+                    .background_color(fill),
+            );
+            ui.label(egui::RichText::new(&row.status.name).strong());
+            let mut words = row.status.message.clone();
+            if row.level == DiagLevel::Stale {
+                words.push_str(&format!("  ({:.0} s ago)", row.age.as_secs_f32()));
+            }
+            ui.add(egui::Label::new(words).wrap());
+        });
+        let values = row.status.value_words();
+        if !values.is_empty() {
+            ui.indent(&row.status.name, |ui| {
+                ui.add(egui::Label::new(egui::RichText::new(values).small().weak()).wrap());
+            });
+        }
+    }
 }
 
 /// One of the world view's pages: a row each, its name, a light, and what it said.
@@ -1992,6 +2539,11 @@ fn keys_tab(ui: &mut egui::Ui, state: &UiState) {
         ),
         ("A", "AMCL's particles (3D)", on(layers.particles)),
         (
+            "X",
+            "the radar's points and clusters on the map",
+            on(layers.radar),
+        ),
+        (
             "F",
             "map: follow the car, or the whole map",
             state.map.view.mode.label(),
@@ -2125,8 +2677,8 @@ fn algorithms_tab(ui: &mut egui::Ui, state: &mut UiState, feed: &mut dyn feed::F
         }
     }
     ui.label(
-        "Live, in the simulator: aav_track's followers (pure_pursuit, stanley, lqr, mpc), when the \
-         sim runs one (tracker:=pure_pursuit). The rest are chosen at launch: planner:=, \
+        "Live, in the simulator: aav_track's mpc, when the sim runs aav_track \
+         (tracker:=mpc; pure pursuit, Stanley and LQR went on 26 Nov). The rest are chosen at launch: planner:=, \
          planner_search:=, tracker:=, ndt:=, ndt_ekf:=, voxels:=, speed_loop:= (docs/trials.md).",
     );
 }

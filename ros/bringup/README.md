@@ -9,7 +9,7 @@ only the backend and the data source change.
 
 | Package | What it is |
 |---|---|
-| [aav_bringup](./aav_bringup/README.md) | the launch profiles (below), `stack.launch.py target:=`, Foxglove, per-computer parts for the car |
+| [aav_bringup](./aav_bringup/README.md) | the launch profiles (below), `stack.launch.py target:=`, per-computer parts for the car |
 | [aav_description](./aav_description/README.md) | **`config/vehicle.yaml`, the only place car measurements live**; the URDF; `vehicle.py`, which works out navigation, ego and spine parameters from it |
 | [aav_run_info](./aav_run_info/README.md) | `run_info`: which algorithms the run uses (planner, path follower, obstacles, localizers), on `/system/algorithms`, for the cockpit |
 
@@ -32,7 +32,6 @@ only the backend and the data source change.
 ## Side Effects
 
 - Starts every node of a profile. `car` opens real devices (serial, CAN, USB, UDP).
-- foxglove_bridge on port 8765 (localhost for stand-ins; watch-only on the car).
 
 ## Verification
 

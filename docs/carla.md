@@ -19,7 +19,7 @@ no Mac version. Running it needs the team's NVIDIA Linux computer, or a cloud GP
  +---------------------------+                  +----------------------------------+
                                                      | ROS 2 (only if you share it)
                                                      v
-                                                 a Mac: Foxglove / Lichtblick, RViz
+                                                 a Mac: the screens (`pixi run screens --car`)
 ```
 
 The adapter talks to CARLA over TCP, not over ROS. So ROS can stay on one computer
@@ -114,7 +114,7 @@ pixi run carla-car host:=127.0.0.1 osm:=maps/carla/carleton.osm   # Carleton (0.
 | `sync`, `fixed_delta` | true, 0.05 s | CARLA waits for our step, 20 steps a second |
 | `realtime` | true | don't let simulated time outrun the clock |
 | `cameras`, `radar`, `lidar` | true | which sensors to put on the car |
-| `nav`, `rviz`, `foxglove`, `teleop` | true, false, false, false | as in `pixi run sim` |
+| `nav`, `teleop` | true, false | as in `pixi run sim` |
 
 ### The network rule
 
@@ -127,11 +127,10 @@ To watch from a Mac, share ROS on purpose, on a network with no real car on the 
 `ROS_DOMAIN_ID`:
 
 ```bash
-AAV_DISCOVERY=SUBNET pixi run carla-car host:=127.0.0.1 foxglove:=true
+AAV_DISCOVERY=SUBNET pixi run carla-car host:=127.0.0.1
 ```
 
-The bridge listens on 127.0.0.1 only: from the Mac, `ssh -L 8765:127.0.0.1:8765
-<the CARLA computer>`, then `ws://localhost:8765` ([Watch from a laptop](foxglove.md)).
+Then `pixi run screens --car` on the Mac, on the same network and `ROS_DOMAIN_ID`.
 
 ## What the adapter publishes
 
@@ -211,7 +210,7 @@ Docker. Rough prices (Oct 2026, not checked with each provider):
 | AWS g5.2xlarge | A10G, 24 GB | $1.20 an hour |
 | Lambda | A6000 / A10 | $0.70-1.30 an hour |
 
-Run the adapter on the same cloud machine, and watch over Foxglove. Whether Unreal's
+Run the adapter on the same cloud machine, and watch with the screens. Whether Unreal's
 Vulkan renderer works on each instance type is not documented: try before relying on it.
 
 ## Other ways we didn't pick

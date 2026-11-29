@@ -28,7 +28,7 @@ goal ─► navigator ─► planner ─► path follower ─► smoother ─►
 
 | Part | Job | Ours (package) |
 |---|---|---|
-| **Goal** | where to go: a pose in the `map` frame | RViz's 2D Goal Pose, an action call, or GPS waypoints from `street_router` or the language tools |
+| **Goal** | where to go: a pose in the `map` frame | a click on the developer window's map, an action call, or GPS waypoints from `street_router` or the language tools |
 | **Navigator** | the boss: plan, follow, replan, recover | `aav_navigator` ([page](own-navigator.md)) |
 | **Planner** | finds a path from here to the goal | `aav_planner`: the State Lattice; Hybrid-A* with `planner_search:=hybrid` ([page](own-planner.md)) |
 | **Path follower** | steers along that path, 20 Hz | `aav_mppi_lag`: MPPI that knows the actuators' lag ([page](mppi-lag.md)); trials with `tracker:=` ([Trials](trials.md)) |
@@ -64,7 +64,7 @@ it searches.
 
 Our follower is **MPPI**: it tries 2000 futures through a model of the car, and picks a
 blend of the best ([MPPI with lag](mppi-lag.md)). **Pure pursuit** is the easiest way in,
-and `tracker:=pure_pursuit` runs it ([Trials](trials.md)).
+and `aav_drive_to_point` steers by it (the trial `tracker:=pure_pursuit` went on 26 Nov; [Trials](trials.md)).
 
 **Pure pursuit** is how you steer a bike: look at a point on the path a little ahead (the
 **carrot**), and turn so you'd arc through it.
@@ -195,8 +195,8 @@ street route (lat/lon points) ─► follow_gps_waypoints ─► each to map x, 
 
 | You want to | Run |
 |---|---|
-| Start Ravensim with our stack and RViz | `pixi run sim` |
-| Send a goal by clicking | in RViz: **2D Goal Pose**, then click and drag on the map |
+| Start Ravensim with our stack, then watch it | `pixi run sim`, then `pixi run ravensim` |
+| Send a goal by clicking | in the developer window (`pixi run ravensim`): click on its map |
 | Send a goal by command, 8 m ahead | `pixi run tools/ros.sh ros2 action send_goal /navigate_to_pose nav2_msgs/action/NavigateToPose "{pose: {header: {frame_id: map}, pose: {position: {x: 8.0, y: 0.0}, orientation: {w: 1.0}}}}"` |
 | Send one GPS waypoint (about 8 m east, 11 m north) | `pixi run tools/ros.sh ros2 action send_goal /follow_gps_waypoints nav2_msgs/action/FollowGPSWaypoints "{gps_poses: [{position: {latitude: 45.3861, longitude: -75.6959}, orientation: {w: 1.0}}]}"` |
 | See the plan | `pixi run tools/ros.sh ros2 topic echo --once /plan` |

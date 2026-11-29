@@ -106,7 +106,7 @@ more off its line, N7 below, and once it passed beside the box.)
 
 | To see | Run |
 |---|---|
-| The radar and the stop zone | `pixi run bench obstacle:=true rviz:=true`, then a 2D Goal Pose past the box (15 m east) |
+| The radar and the stop zone | `pixi run bench obstacle:=true` and `pixi run dev-window --live`, then a goal past the box (15 m east) on its map |
 | The whole check | `pixi run bench-check --obstacle` (about 4 minutes) |
 | A camera detection | `pixi run bench camera_obstacles:=true`, then publish a pretend person (below) |
 
@@ -221,7 +221,7 @@ Python and PyYAML, not ROS.
 
    It says `wrote example_lot.pgm/.yaml: 320 x 240 px, 80 x 60 m`.
 3. Start the simulator with the test lot: `pixi run sim world:=test_lot`.
-4. In RViz, send a **2D Goal Pose** at about (30, 0): 30 m straight ahead, past the box.
+4. In the developer window (`pixi run dev-window --live`), click a goal at about (30, 0): 30 m straight ahead, past the box.
 
 **You should see** the planned path bend around your box. In the test on 10 October it
 passed at y = 4.4 m, beside a box that ends at y = 3 m.
@@ -269,7 +269,7 @@ The map frame is pinned to the ground by the **datum** in
 - x points east and y points north.
 
 So a point 20 m east and 5 m north of the datum is (20, 5) on the map, in goals and
-in RViz. The datum in the file now is a placeholder near Carleton.
+in the developer window. The datum in the file now is a placeholder near Carleton.
 
 To draw the real test site:
 1. Pick the datum: a corner of the lot, or the start spot. Survey it with the GPS

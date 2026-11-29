@@ -108,7 +108,7 @@ Ben, 19 Nov: "Make sure we have control over everything with a basic boot self t
 | The clocks | the IMU's, the GPS's and the wheels' stamps within 0.5 s of the Orin's | their headers |
 
 All passing for 2 s: **READY**. Any failing: **NOT READY - ** and each one, why.
-`/safety/self_test/status` (DiagnosticStatus; `ros2 topic echo`, Foxglove). Not on the
+`/safety/self_test/status` (DiagnosticStatus; `ros2 topic echo`, the developer window). Not on the
 HUD yet.
 
 | Who | How it refuses |

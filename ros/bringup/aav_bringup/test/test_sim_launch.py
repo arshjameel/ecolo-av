@@ -164,8 +164,8 @@ def test_stack_best_is_every_levels_champion():
 
 
 def test_a_switch_given_by_hand_wins_over_the_stack():
-    # One piece a challenger, the rest ours: tracker:=lqr is told apart from "not given".
-    assert stack_of(tracker='lqr', reversing='false') == dict(OURS, tracker='lqr')
+    # One piece a challenger, the rest ours: tracker:=mpc is told apart from "not given".
+    assert stack_of(tracker='mpc', reversing='false') == dict(OURS, tracker='mpc')
     assert stack_of(behaviour='false') == dict(OURS, behaviour='false', road_ahead='false')
     # And one piece ours' on the champions' stack.
     assert stack_of(stack='best', behaviour='true') == dict(BEST, behaviour='true',
@@ -248,11 +248,29 @@ def test_the_stacks_switches_are_declared_empty_so_a_hand_set_one_is_seen():
 
 
 def test_setup_car_is_the_virtual_car_and_a_switch_by_hand_still_wins():
-    """Start what `pixi run sim` does (setup:=car, wrap-up step 5): the road, the ESP32."""
-    car = included(started(SIM, setup='car'))
+    """
+    Start what `pixi run virtualcar` does (setup:=car): the ESP32, the stop-sign watcher.
+
+    Its world is the campus (test_setups.py), which pixi run campus makes outside git: here
+    the road world by hand, as CI has no campus.
+    """
+    actions = started(SIM, setup='car', world='road')
+    car = included(actions)
     assert car['ravensim.launch.py']['world'] == 'road'
     assert car['ravensim.launch.py']['esp32'] == 'true'
     assert car['geofence.launch.py']['backend'] == 'sim_esp32'
+    # perception:=true: the watcher always; the Rust detector only where its model is.
+    assert 'stop_sign_watcher' in names(actions)
+    model = os.path.join(os.environ.get('PIXI_PROJECT_ROOT', os.getcwd()), 'models',
+                         'rf-detr-nano.onnx')
+    if os.path.isfile(model):
+        assert car['detector.launch.py']['detector_impl'] == 'rust'
+    else:
+        assert 'detector.launch.py' not in car
+    # The behaviour planner reads the world's lane map's stops (map_stops:=world).
+    assert car['navigation.launch.py']['map_stops'].endswith('road.lanes.yaml')
+    assert included(started(SIM, setup='car', world='road', map_stops='false'))[
+        'navigation.launch.py']['map_stops'] == ''
     lot = included(started(SIM, setup='car', world='test_lot'))
     assert lot['ravensim.launch.py']['world'] == 'test_lot'
     assert lot['ravensim.launch.py']['esp32'] == 'true'
@@ -294,16 +312,16 @@ def test_the_launch_files_defaults_start_what_they_always_have():
     assert sensors == 'odom,imu,gps,local,global,steering,speed'.split(',')
     assert {'node_ego', 'node_planner', 'node_mppi_lag'} <= set(inputs)
     assert nav['map'].endswith(os.path.join('maps', 'empty.yaml'))
-    # No RViz unless asked: the nav screen is ours (pixi run nav-view, docs/hud.md).
+    # No RViz (removed 28 Nov): the nav screen is ours (pixi run nav-view, docs/hud.md).
     assert names(actions) == {'goal_leash', 'imu_filter_madgwick', 'run_info'}
 
 
-def test_rviz_opens_only_when_asked_with_the_worlds_layout():
-    assert 'rviz2' not in names(started(SIM, world='road'))
-    asked = started(SIM, rviz='true')
-    assert arguments(node(asked, 'rviz2'))[1].endswith('drive.rviz')
-    road = started(SIM, world='road', rviz='true')
-    assert arguments(node(road, 'rviz2'))[1].endswith('road.rviz')
+def test_no_rviz_and_no_foxglove_bridge():
+    # Both removed 28 Nov (Ben): our own screens show the stack.
+    asked = started(SIM, world='road', rviz='true', foxglove='true')
+    for actions in (started(SIM, world='road'), asked):
+        assert not {'rviz2', 'foxglove_bridge'} & names(actions)
+        assert 'foxglove.launch.py' not in included(actions)
 
 
 def test_run_info_says_which_algorithms_the_run_uses():
@@ -314,10 +332,10 @@ def test_run_info_says_which_algorithms_the_run_uses():
     info = parameters(node(started(SIM, stack='best'), 'run_info'))
     assert (info['planner'], info['controller'], info['tracker']) == ('own', 'mppi', 'mppi_lag')
     assert not any(info[k] for k in ('voxels', 'ndt', 'kiss_icp', 'amcl', 'lidar'))
-    info = parameters(node(started(SIM, world='road', voxels='true', tracker='lqr',
+    info = parameters(node(started(SIM, world='road', voxels='true', tracker='mpc',
                                    reversing='false', kiss_ekf='true'), 'run_info'))
     assert (info['profile'], info['tracker'], info['voxels'], info['lidar']) == (
-        'sim world:=road', 'lqr', True, True)
+        'sim world:=road', 'mpc', True, True)
     # kiss_ekf:=true runs KISS-ICP too, and says so.
     assert info['kiss_icp'] and info['kiss_ekf']
 
@@ -464,10 +482,17 @@ def test_the_road_worlds_full_graph(hud_package):
     assert {'stop_sign_watcher', 'camera_obstacles'} <= names(actions)
 
 
-def test_detector_impl_picks_the_rust_detector_or_says_what_to_pick():
+def test_detector_impl_picks_the_rust_detector_or_says_what_to_pick(monkeypatch, tmp_path):
     # detector_impl:=rust: aav_detector_rs's detector in the Python one's place (TODO 243).
+    # Its model isn't in git (CI has none): pretend it is here, then that it isn't.
+    (tmp_path / 'models').mkdir()
+    (tmp_path / 'models' / 'rf-detr-nano.onnx').write_bytes(b'')
+    monkeypatch.setenv('PIXI_PROJECT_ROOT', str(tmp_path))
     sent = included(started(SIM, world='road', perception='true', detector_impl='Rust'))
     assert sent['detector.launch.py']['detector_impl'] == 'rust'
+    monkeypatch.setenv('PIXI_PROJECT_ROOT', str(tmp_path / 'nowhere'))
+    sent = included(started(SIM, world='road', perception='true', detector_impl='rust'))
+    assert 'detector.launch.py' not in sent    # no model: a warning, and no detector
     with pytest.raises(ValueError, match='detector_impl:=cpp: pick one of python, rust'):
         started(SIM, world='road', perception='true', detector_impl='cpp')
 
@@ -479,11 +504,9 @@ def test_the_cameras_parts_need_a_world_with_a_camera(part):
     started(SIM, world='test_lot', **part)  # the lot renders the cameras: no error
 
 
-def test_the_screens_and_lichtblick(hud_package):
+def test_the_screens(hud_package):
     sent = included(started(SIM, hud='true', map='true'))
     assert sent['hud.launch.py'] == {} and sent['map.launch.py'] == {}
-    fox = included(started(SIM, foxglove='true'))['foxglove.launch.py']
-    assert fox['foxglove_address'] == '127.0.0.1'  # this computer only: test_foxglove_launch
 
 
 def test_the_lane_followers_are_gone():
@@ -526,6 +549,30 @@ def cameras_command(actions):
                 perform_substitutions(LaunchContext(), a.name) == 'sim_cameras':
             return [perform_substitutions(LaunchContext(), c) for c in a.cmd]
     return None
+
+
+def test_esp32_impl_picks_the_stand_in_on_the_same_port_and_name():
+    """esp32_impl:=cpp (the default) or rust (web screens step 4): one sim_esp32 either way."""
+    assert included(started(SIM, esp32='true'))['ravensim.launch.py']['esp32_impl'] == 'cpp'
+    assert included(started(SIM, esp32='true', esp32_impl='rust'))[
+        'ravensim.launch.py']['esp32_impl'] == 'rust'
+    port = 47000 + int(os.environ.get('ROS_DOMAIN_ID', '0'))
+    cpp = node(started(RAVENSIM, esp32='true'), 'sim_esp32')
+    rust = node(started(RAVENSIM, esp32='true', esp32_impl='rust'), 'sim_esp32')
+    assert (cpp._Node__package, cpp._Node__node_executable) == ('aav_sim_models', 'sim_esp32')
+    assert (rust._Node__package, rust._Node__node_executable) == ('aav_spine_sim',
+                                                                  'virtual_esp32')
+    for esp32 in (cpp, rust):
+        assert parameters(esp32)['port'] == port
+        assert parameters(esp32)['status_port'] == 8766
+        assert parameters(esp32)['use_sim_time'] is True
+    # The bridge sends version 1 frames: the Rust one reads the same.
+    assert parameters(rust)['frame_version'] == 1
+    other = node(started(RAVENSIM, esp32='true', esp32_impl='rust', esp32_status_port='8796'),
+                 'sim_esp32')
+    assert parameters(other)['status_port'] == 8796
+    with pytest.raises(ValueError, match='esp32_impl'):
+        started(RAVENSIM, esp32='true', esp32_impl='python')
 
 
 def test_ravensim_runs_the_sensors_only_where_the_world_renders_them():
@@ -879,7 +926,7 @@ def test_the_watchdog_watches_only_our_nodes_that_run():
                          things=False)
     assert 'node_planner' in ours and 'node_mppi_lag' in ours
     assert 'node_things' not in ours
-    trial = SIM.our_nodes(nav=True, costmap='own', planner='diffusion', tracker='lqr',
+    trial = SIM.our_nodes(nav=True, costmap='own', planner='diffusion', tracker='mpc',
                           navigator='own', smoother='own', behaviour=False, cubes=False,
                           things=False)
     assert 'node_planner' not in trial and 'node_mppi_lag' not in trial

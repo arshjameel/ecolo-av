@@ -164,7 +164,7 @@ The car runs one ROS graph across several computers. Each one starts `pixi run c
 
 | Machine | Runs | Today |
 |---|---|---|
-| `orin` (Jetson AGX Orin) | the car's model, mux, ego, scripted and point drivers, the roof lidar, the two camera streams (RF-DETR inside), the stop-sign watcher, localization, our navigation, the CAN bus (wheels), Foxglove | JetPack 6 (Ubuntu 22.04; JetPack 7.2 or newer next, the hardware lead's call) and the 2025-26 Humble software. Ours goes on beside it from the car kit; not yet run on the real Orin ([Rolling out](rollout.md)) |
+| `orin` (Jetson AGX Orin) | the car's model, mux, ego, scripted and point drivers, the roof lidar, the two camera streams (RF-DETR inside), the stop-sign watcher, localization, our navigation, the CAN bus (wheels), the web page | JetPack 6 (Ubuntu 22.04; JetPack 7.2 or newer next, the hardware lead's call) and the 2025-26 Humble software. Ours goes on beside it from the car kit; not yet run on the real Orin ([Rolling out](rollout.md)) |
 | `motor_pi` | the legacy bridge to today's ESP32 (UART); the 2025-26 UDP encoder is off since 23 Oct. `motor_pi_alone`: the same Pi without the Orin, for the stands | Ubuntu 22.04; the 2025-26 Humble bridge was running it on 6 Nov (the audit) |
 | `localization` | the IMU and GPS drivers, on the Pi they are plugged into | 13 Nov: the car drove with only the localization update installed ([Ben's messages](history/messages-2026-11-13.md)) |
 | `laptop` | the safety driver's joystick, and its own detector (`-e ml`) | any laptop with Pixi |
@@ -176,7 +176,7 @@ The development computers:
 | Computer | Use |
 |---|---|
 | oirp-spss | Ben's AlmaLinux workstation: builds and tests headless (no screen) |
-| Ben's Mac | development, rqt_graph, the simulators, RViz; reading the car's computers at the car (the audits) |
+| Ben's Mac | development, rqt_graph, the simulators, the screens; reading the car's computers at the car (the audits) |
 | team laptops | the same, with Pixi: [Your first day](first-day.md) |
 
 ## How a change goes from an idea to the car
@@ -254,7 +254,7 @@ was](history/gazebo-as-it-was.md).
 ### CI and the docs-only run
 
 A pull request or merge-queue entry whose every changed file is a Markdown file (anywhere),
-or in `docs/html/` or `docs/img/`, is docs only. The job `changes` decides, with main's copy
+or in `docs/img/` (or `docs/html/`, out of git since 26 Nov), is docs only. The job `changes` decides, with main's copy
 of `tools/ci_docs_only.py`; then:
 
 | Job | A docs-only change | Anything else |
@@ -269,6 +269,18 @@ change ahead in the queue gives the entries behind it the full run too. A push t
 the nights and Run workflow always get the full run, and so does any run where `changes`
 fails or can't list the files: a fault only makes a run longer. A change to
 `tools/ci_docs_only.py` is code: the full run.
+
+### The docs' pages and PDFs
+
+`docs/html/` is not in git (Ben, 26 Nov: anything generated goes; the last committed copy
+is the tag `save/docs-html-2026-11-26`). `pixi run docs` builds it on your computer.
+
+| Where | What |
+|---|---|
+| your computer | `pixi run docs` (`--no-pdf`: pages only), then open `docs/html/index.html` |
+| GitHub | workflow `docs` (`.github/workflows/docs.yml`): every push to `main` that touches `docs/`, and Run workflow by hand. Its artifact `docs` holds `html/` and `img/`; kept 90 days |
+
+It is not a pull request check, so it never slows one down.
 
 ### CI's caches
 
