@@ -106,7 +106,8 @@ impl LadderTab {
             if session.selected().map(|r| &r.id) != Some(&id) {
                 self.view = 0;
             }
-            session.select(&id);
+            // A click: it stays on that rung (the selection stops following the run).
+            session.pick_rung(&id);
         }
     }
 
@@ -194,13 +195,20 @@ mod tests {
     use super::*;
     use ladder_core::{RunButton, WhyNot};
 
+    /// Pick rung 1, whose pretend run has an answer.
+    fn on_stands(tab: &mut LadderTab) {
+        let row = tab.rows().iter().position(|r| r.id == "stands");
+        tab.select_row(row.expect("rung 1 is listed"));
+    }
+
     #[test]
-    fn pretend_data_opens_on_rung_1_and_runs_nothing() {
+    fn pretend_data_opens_on_the_rung_running_and_runs_nothing() {
         let mut tab = LadderTab::open(true);
         assert!(tab.missing().is_none());
         assert_eq!(tab.rows().len(), 10);
         let row = tab.selected_row().expect("a rung is chosen");
-        assert_eq!(tab.rows()[row].id, "stands");
+        assert_eq!(tab.rows()[row].id, "straight", "pretend rung 3 runs");
+        on_stands(&mut tab);
         tab.tick(Instant::now(), true);
         let session = tab.session().expect("pretend");
         assert_eq!(
@@ -225,6 +233,7 @@ mod tests {
     #[test]
     fn a_hidden_tab_asks_nothing() {
         let mut tab = LadderTab::open(true);
+        on_stands(&mut tab);
         tab.tick(Instant::now(), false);
         assert!(tab.answer().is_none(), "not read while hidden");
         tab.tick(Instant::now(), true);

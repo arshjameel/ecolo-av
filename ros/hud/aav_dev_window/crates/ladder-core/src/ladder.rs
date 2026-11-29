@@ -54,7 +54,7 @@ impl State {
 }
 
 /// One rung in one place: its newest result, its command, and what keeps it shut.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize)]
 pub struct Side {
     pub state: State,
     /// `YYYY-MM-DD HH:MM`, or empty when it has not run.
@@ -69,6 +69,16 @@ pub struct Side {
     /// Why a pass was recorded on a shut rung, or empty.
     #[serde(rename = "override")]
     pub override_reason: String,
+    /// The computer was busy at some point during the run (`tools/load_watch.py`): the
+    /// load over its cores, or another simulator. A fail then may be the computer's.
+    #[serde(default)]
+    pub under_load: bool,
+    /// The run's highest 1-minute load, or `None`: not watched (before 29 Nov).
+    #[serde(default)]
+    pub load_peak: Option<f64>,
+    /// The watch's words on a busy run: `FAIL (under load: peak 25.0): ...`; or empty.
+    #[serde(default)]
+    pub load_note: String,
     /// The command that runs it there, or empty: it is done by hand.
     pub command: String,
     /// What keeps it shut, a line each; empty when it is open.
@@ -90,7 +100,7 @@ impl Side {
 }
 
 /// One rung of the ladder: something the car can do, and the question that proves it.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize)]
 pub struct Rung {
     /// Its short name on the tool's command line: `stands`.
     pub id: String,
@@ -123,7 +133,7 @@ pub struct Rung {
 }
 
 /// A check to run before you start: it moves no car, and it never shuts a rung.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize)]
 pub struct Check {
     pub id: String,
     /// What it is, in words: `the code's own tests`.
