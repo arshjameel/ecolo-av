@@ -8,9 +8,10 @@
 //!
 //! ```text
 //!  feed(bytes) ─► LegacyLink ─┐                 ┌─► Outputs: throttle, brake, reverse, steering
-//!  press(button) ─► Controls ─┼─► SpineBoard ───┤   (what the stand-in devices were told)
+//!  press, go, cal_press ─► Controls ┼─► SpineBoard ┤   (what the stand-in devices were told)
 //!  start_test ─► Run ─────────┘    (spine-core) ├─► the uplink's bytes, the status lines
-//!                                               └─► Recorder ─► judge, step responses
+//!                                               ├─► Recorder ─► judge, step responses
+//!                                               └─► Live (the graphs), Measure (the odometer)
 //! ```
 //!
 //! **Nothing here decides what is safe.** A button becomes the spine's own request
@@ -28,11 +29,14 @@ pub mod parts;
 pub mod report;
 pub mod ws;
 
-use bench_core::controls::{Button, Controls, Refused, Where};
+use bench_core::calibration::{CalPress, CalSettings};
+use bench_core::controls::{Car, Controls, Press, Where};
 use bench_core::hardware::{judge, BenchTest, Progress, Run, Verdict};
+use bench_core::live::{Live, Point};
+use bench_core::measure::Measure;
 use bench_core::step::{respond, steps, Response};
 use bench_core::trace::{Recorder, Sample};
-use legacy_link::{CalRequest, CalState};
+use legacy_link::CalState;
 use spine_board::{
     Calibration, DeviceCheck, Devices, LegacyLink, LinkHealth, SpineBoard, StandInBus,
 };
@@ -56,6 +60,8 @@ pub const THROTTLE_START_REVERSE_CODE: u16 = 525;
 pub const IDLE_BRAKE: f32 = 1.0;
 /// The recording's length: the longest test (6 s) at 100 Hz, and room to spare.
 pub const TRACE_SAMPLES: usize = 640;
+/// The graphs' ring: 30 s at 20 a second.
+pub const LIVE_POINTS: usize = 600;
 
 type Spine = SpineBoard<LaptopBoard, BusHandle, NoReceiver, LegacyLink<ByteQueue, ByteSink>>;
 
@@ -173,8 +179,12 @@ pub struct VirtualEsp32 {
     test: Option<TestRun>,
     outcome: Option<Outcome>,
     recorder: Recorder<TRACE_SAMPLES>,
+    live: Live<LIVE_POINTS>,
+    measure: Measure,
     ticks: u32,
     last: Option<(Outputs, Drive, CalState)>,
+    /// The spine's safety region said e-stop on the latest tick (not just a latched stop).
+    estop: bool,
     measured: Measured,
 }
 
@@ -235,12 +245,24 @@ impl VirtualEsp32 {
             config,
             health: LinkHealth::new(config.cmd_timeout_ms),
             reporter,
-            controls: Controls::default(),
+            controls: Controls::new(CalSettings {
+                jog_min: cal.steering.min.min(cal.steering.max),
+                jog_max: cal.steering.max.max(cal.steering.min),
+                left_sign: if cal.steering.counts_per_rad >= 0.0 {
+                    1
+                } else {
+                    -1
+                },
+                ..CalSettings::default()
+            }),
             test: None,
             outcome: None,
             recorder: Recorder::default(),
+            live: Live::default(),
+            measure: Measure::default(),
             ticks: 0,
             last: None,
+            estop: false,
             measured: Measured::default(),
         }
     }
@@ -250,22 +272,86 @@ impl VirtualEsp32 {
         self.rx.push(bytes);
     }
 
-    /// The page's heartbeat: `button` held at `now_ms` (every 50 ms while held). A press
-    /// while a test runs stops the test instead.
-    pub fn press(&mut self, button: Button, now_ms: u32) {
-        if let Some(t) = &mut self.test {
-            if let Some(run) = &mut t.run {
-                run.stop();
-            }
+    /// A press on the Drive tab at `now_ms`. A press while a test runs stops the test
+    /// instead (E-STOP latches as well).
+    pub fn press(&mut self, press: Press, now_ms: u32) {
+        if self.stop_running_test() && press != Press::Estop {
             return;
         }
         self.controls
-            .press(button, now_ms, self.config.max_steering_angle);
+            .press(press, now_ms, self.config.max_steering_angle);
     }
 
-    /// The page let go (closed, or left the Controls tab): out of the test mode.
-    pub fn leave(&mut self) {
-        self.controls.leave();
+    /// GO's heartbeat (every 50 ms while held). Ignored while a test runs.
+    pub fn go(&mut self, now_ms: u32) {
+        if self.test.is_none() {
+            self.controls.go(now_ms);
+        }
+    }
+
+    /// GO let go.
+    pub fn let_go(&mut self, now_ms: u32) {
+        self.controls.let_go(now_ms);
+    }
+
+    /// The page is there (its heartbeat, every 250 ms on the Drive and Calibration tabs).
+    pub fn alive(&mut self, now_ms: u32) {
+        self.controls.alive(now_ms);
+    }
+
+    /// A press on the Calibration tab. Stops a running test instead.
+    pub fn cal_press(&mut self, press: CalPress, now_ms: u32) {
+        if self.stop_running_test() {
+            return;
+        }
+        let car = self.car();
+        self.controls.cal_press(press, now_ms, &car);
+    }
+
+    /// The page let go (closed, or left a tab): the calibration ends, out of the test mode.
+    pub fn leave(&mut self, now_ms: u32) {
+        self.controls.leave(now_ms);
+    }
+
+    /// The Measure tab's RESET.
+    pub fn measure_reset(&mut self) {
+        self.measure.reset();
+    }
+
+    /// The Measure tab's tape, in metres (None: cleared).
+    pub fn set_tape(&mut self, metres: Option<f32>) {
+        self.measure.tape = metres.filter(|m| m.is_finite() && *m > 0.0);
+    }
+
+    fn stop_running_test(&mut self) -> bool {
+        let Some(t) = &mut self.test else {
+            return false;
+        };
+        if let Some(run) = &mut t.run {
+            run.stop();
+        }
+        true
+    }
+
+    /// The car as the page's rules see it: the latest tick and the measurements.
+    fn car(&self) -> Car {
+        let out = self.last.map(|(o, _, c)| (o, c));
+        Car {
+            speed: self.measured.speed,
+            steering_target: out.map_or(0.0, |(o, _)| o.steering_target),
+            in_test: out.is_some_and(|(o, _)| o.mode == spine_core::protocol::Mode::Test),
+            estop: self.estop,
+            place: self.place(),
+            position: self.position(),
+            cal_state: out.map_or(CalState::Off, |(_, c)| c),
+        }
+    }
+
+    /// Where the wheels are, in the steering actuator's counts (None: not measured).
+    #[must_use]
+    pub fn position(&self) -> Option<u16> {
+        let s = self.measured.steering;
+        s.is_finite().then(|| self.cal.steering.target(s))
     }
 
     /// Start a test at `now_ms`. Hold it with [`VirtualEsp32::test_heartbeat`].
@@ -280,7 +366,7 @@ impl VirtualEsp32 {
         if !test.may_start(self.place()) {
             return Err(TestRefused::NotOnStands);
         }
-        self.controls.leave();
+        self.controls.leave(now_ms);
         self.outcome = None;
         self.test = Some(TestRun {
             test,
@@ -313,40 +399,37 @@ impl VirtualEsp32 {
     pub fn tick(&mut self, now_ms: u32, measured: Measured) -> TickOut {
         self.measured = measured;
         self.spine.board().measure(now_ms, measured.speed);
-        let place = self.place();
+        self.measure.odometer.update(measured.speed, now_ms);
+        let car = self.car();
+        // The page's e-stop and its tabs: Controls checks the spine took each entry, and
+        // starts again (Exit, Enter) when it left, so no move goes into nothing.
+        let page = self.controls.tick(now_ms, &car);
+        self.spine.page_estop(page.estop);
         let (test, cal) = match self.test.as_mut() {
-            Some(t) => (t.next(now_ms, &mut self.recorder), CalRequest::Off),
-            None => {
-                let cmd = self.controls.tick(now_ms, place);
-                (cmd.test, cmd.cal)
-            }
+            Some(t) => (t.next(now_ms, &mut self.recorder), None),
+            None => (page.test, page.cal),
         };
         if let Some(request) = test {
             self.spine.request_test(request);
         }
-        // The page's heartbeat to the steering calibration: LIMP while held; otherwise Off
-        // while the page sends anything, so a limp ended brings the steering back.
-        if test.is_some() || cal != CalRequest::Off {
-            self.spine.link().request_calibration(cal, now_ms);
+        if let Some(request) = cal {
+            self.spine.link().request_calibration(request, now_ms);
         }
         let outputs = self.spine.tick();
-        // Controls counts itself in the test mode once it has sent Exit and Enter; the spine
-        // may have refused (the computer driving, a stop) or left since (a stale request,
-        // a stop). A move the spine isn't in the test mode for: start the entry again
-        // (Exit, then Enter at the next press), so the page never sends moves into nothing.
-        let a_move = matches!(
-            test,
-            Some(
-                TestRequest::Hold
-                    | TestRequest::Steering(_)
-                    | TestRequest::Brake(_)
-                    | TestRequest::Throttle(_)
-            )
-        );
-        if self.test.is_none() && a_move && outputs.mode != spine_core::protocol::Mode::Test {
-            self.controls.leave();
-        }
+        self.estop = self.spine.state().safety == spine_core::Safety::Estop;
         self.record(now_ms, &outputs, test);
+        self.live.push(Point {
+            at_ms: now_ms,
+            speed_asked: if self.controls.driving(now_ms) {
+                self.controls.asked_speed()
+            } else {
+                0.0
+            },
+            speed: measured.speed,
+            steer_asked: self.controls.asked_steer(),
+            steer: measured.steering,
+            throttle: outputs.throttle,
+        });
 
         let report = self.spine.last_report().copied();
         let cal_state = report.map_or(CalState::Off, |r| {
@@ -461,16 +544,34 @@ impl VirtualEsp32 {
         }
     }
 
-    /// The button held now, if its heartbeat is fresh.
+    /// The Drive and Calibration tabs' state.
     #[must_use]
-    pub fn held(&self, now_ms: u32) -> Option<Button> {
-        self.controls.held(now_ms)
+    pub fn controls(&self) -> &Controls {
+        &self.controls
     }
 
-    /// Why the page's own rule refused the last tick's button.
+    /// An e-stop is on (the spine's safety region, not just a latched stop).
     #[must_use]
-    pub fn refused(&self) -> Option<Refused> {
-        self.controls.refused()
+    pub fn estop(&self) -> bool {
+        self.estop
+    }
+
+    /// The Graphs tab's ring.
+    #[must_use]
+    pub fn live(&self) -> &Live<LIVE_POINTS> {
+        &self.live
+    }
+
+    /// The Measure tab's odometer and tape.
+    #[must_use]
+    pub fn measure(&self) -> &Measure {
+        &self.measure
+    }
+
+    /// The wheel counter's metres a count (the Measure tab's check).
+    #[must_use]
+    pub fn metres_per_count(&self) -> f32 {
+        self.cal.wheel.metres_per_count
     }
 
     /// The running test and how far it has got.

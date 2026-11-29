@@ -1,11 +1,14 @@
-//! The virtual ESP32 on a laptop: frames in, the page's buttons and tests, a pretend car.
+//! The virtual ESP32 on a laptop: frames in, the page's tabs and tests, a pretend car.
 
 use super::*;
+use bench_core::calibration::{CalPress, Mode as CalMode};
+use bench_core::controls::{Refused, Zeroed, SPEED_STEP, STEER_STEP};
 use legacy_link::{Flags, Frame, FrameV2};
 use spine_core::protocol::Mode;
 use spine_core::{TEST_MAX_SPEED, TEST_MAX_THROTTLE};
 
-/// The virtual ESP32 and a pretend car: the steering follows its target with a lag.
+/// The virtual ESP32 and a pretend car: the steering follows its target with a lag; on
+/// stands the free wheels spin up with the throttle and stop with the brake.
 struct Car {
     esp: VirtualEsp32,
     now: u32,
@@ -51,6 +54,11 @@ impl Car {
                 self.steering += (out.drive.steering - self.steering) * (0.01 / lag).min(1.0);
             }
         }
+        if self.on_stands {
+            // Free wheels: 6 m/s² a unit of throttle, a little drag, the brake stops them.
+            self.speed += (6.0 * out.drive.throttle - 0.2 * self.speed) * 0.01;
+            self.speed *= 1.0 - 0.1 * out.drive.brake;
+        }
         self.last = Some(out.clone());
         out
     }
@@ -78,12 +86,31 @@ impl Car {
             .expect("n > 0")
     }
 
-    /// A button held (its heartbeat every 50 ms) for `ms`.
-    fn hold(&mut self, button: Button, ms: u32) -> TickOut {
+    /// Presses on the Drive tab.
+    fn press(&mut self, press: Press, times: usize) {
+        for _ in 0..times {
+            self.esp.press(press, self.now);
+        }
+    }
+
+    /// GO held (its heartbeat every 50 ms) for `ms`.
+    fn go(&mut self, ms: u32) -> TickOut {
         let mut out = None;
         for i in 0..ms / 10 {
             if i % 5 == 0 {
-                self.esp.press(button, self.now + 10);
+                self.esp.go(self.now + 10);
+            }
+            out = Some(self.tick());
+        }
+        out.expect("ms >= 10")
+    }
+
+    /// The page there, nothing held, for `ms`.
+    fn idle(&mut self, ms: u32) -> TickOut {
+        let mut out = None;
+        for i in 0..ms / 10 {
+            if i % 25 == 0 {
+                self.esp.alive(self.now + 10);
             }
             out = Some(self.tick());
         }
@@ -146,94 +173,141 @@ fn the_uplink_goes_out_every_20_ms() {
 }
 
 #[test]
-fn creep_on_stands_stays_under_the_test_limit() {
+fn speed_steps_on_stands_spin_the_wheels_under_the_test_limits() {
     let mut car = Car::new(FrameVersion::V1);
     car.on_stands = true;
     car.ticks(10);
+    car.press(Press::SpeedUp, 4);
     let mut top: f32 = 0.0;
-    for i in 0..100 {
-        if i % 5 == 0 {
-            car.esp.press(Button::Creep, car.now + 10);
-        }
-        let out = car.tick();
-        top = top.max(out.drive.throttle);
+    for _ in 0..300 {
+        let out = car.go(50);
         assert!(out.outputs.throttle <= TEST_MAX_THROTTLE);
-        assert!(
-            out.drive.throttle <= TEST_MAX_THROTTLE + 0.002,
-            "{:?}",
-            out.drive
-        );
+        top = top.max(car.speed);
     }
+    let asked = 4.0 * SPEED_STEP;
     assert_eq!(car.last.as_ref().map(|o| o.outputs.mode), Some(Mode::Test));
-    assert!(top > 0.0, "creep moved nothing");
+    assert!((car.speed - asked).abs() < 0.03, "{} m/s", car.speed);
+    assert!(top < TEST_MAX_SPEED, "overshot to {top}");
+    // One step down: the wheels follow.
+    car.press(Press::SpeedDown, 1);
+    for _ in 0..200 {
+        car.go(50);
+    }
+    assert!(
+        (car.speed - asked + SPEED_STEP).abs() < 0.03,
+        "{} m/s",
+        car.speed
+    );
 }
 
 #[test]
-fn creep_on_the_ground_gives_no_throttle() {
+fn a_speed_on_the_ground_gives_no_throttle() {
     let mut car = Car::new(FrameVersion::V1);
     car.ticks(10);
-    let out = car.hold(Button::Creep, 1000);
+    car.press(Press::SpeedUp, 2);
+    let out = car.go(1000);
     assert_eq!(out.drive.throttle, 0.0);
-    assert_eq!(car.esp.refused(), Some(Refused::NotOnStands));
+    assert_eq!(car.esp.controls().refused(), Some(Refused::NotOnStands));
 }
 
 #[test]
-fn creep_too_fast_leaves_the_test_mode() {
+fn too_fast_leaves_the_test_mode_and_go_must_be_pressed_again() {
     let mut car = Car::new(FrameVersion::V1);
     car.on_stands = true;
     car.ticks(10);
-    car.hold(Button::Creep, 300);
+    car.press(Press::SpeedUp, 2);
+    car.go(300);
     car.speed = TEST_MAX_SPEED + 0.5; // the free wheels run away
-    let out = car.hold(Button::Creep, 1500);
+    let out = car.go(500);
     assert_ne!(out.outputs.mode, Mode::Test);
     assert_eq!(out.drive.throttle, 0.0);
+    assert_eq!(car.esp.controls().zeroed(), Some(Zeroed::LeftTestMode));
+    assert_eq!(car.esp.controls().asked_speed(), 0.0);
 }
 
 #[test]
-fn a_button_let_go_holds_within_100_ms() {
+fn go_let_go_holds_within_100_ms() {
     let mut car = Car::new(FrameVersion::V1);
     car.on_stands = true;
     car.ticks(10);
-    let out = car.hold(Button::Creep, 500);
+    car.press(Press::SpeedUp, 2);
+    let out = car.go(1500);
     assert!(out.drive.throttle > 0.0);
-    // The last heartbeat was at most 40 ms ago; 110 ms more without one: held.
+    // The last heartbeat was at most 40 ms ago; 110 ms more without one: held, braked.
     let out = car.ticks(11);
     assert_eq!(out.drive.throttle, 0.0);
     assert!(out.drive.brake > 0.0);
-    assert_eq!(car.esp.held(car.now), None);
+    assert!(!car.esp.controls().go_held(car.now));
+    // GO let go at once: braked on the next tick.
+    let out = car.go(500);
+    assert!(out.drive.throttle > 0.0);
+    car.esp.let_go(car.now);
+    assert_eq!(car.tick().drive.throttle, 0.0);
 }
 
 #[test]
-fn left_and_right_turn_the_wheels_through_the_test_mode() {
+fn steering_steps_turn_the_wheels_by_the_step() {
     let mut car = Car::new(FrameVersion::V1);
     car.ticks(10);
-    for _ in 0..4 {
-        car.hold(Button::Left, 60);
-        car.hold(Button::Stop, 20);
-    }
-    let out = car.hold(Button::Left, 1500);
+    car.press(Press::Left, 5);
+    let out = car.go(1500);
     assert_eq!(out.outputs.mode, Mode::Test);
+    let five = 5.0 * STEER_STEP;
     assert!(
-        (out.outputs.steering_target - 0.25).abs() < 1e-3,
+        (out.outputs.steering_target - five).abs() < 1e-3,
         "{:?}",
         out.outputs
     );
-    assert!(
-        car.steering > 0.2,
-        "the wheels turned left: {}",
-        car.steering
-    );
-    let out = car.hold(Button::Right, 1500);
-    assert!((out.outputs.steering_target - 0.2).abs() < 1e-3);
+    assert!((car.steering - five).abs() < 0.01, "{}", car.steering);
+    car.press(Press::Right, 1);
+    let out = car.go(1000);
+    assert!((out.outputs.steering_target - 4.0 * STEER_STEP).abs() < 1e-3);
+    car.press(Press::Centre, 1);
+    let out = car.go(1500);
+    assert!(out.outputs.steering_target.abs() < 1e-3);
+}
+
+#[test]
+fn estop_latches_until_released() {
+    let mut car = Car::new(FrameVersion::V1);
+    car.on_stands = true;
+    car.ticks(10);
+    car.press(Press::SpeedUp, 2);
+    car.go(1000);
+    car.press(Press::Estop, 1);
+    let out = car.go(500);
+    assert!(out.outputs.estop_active);
+    assert_eq!((out.drive.throttle, out.drive.brake), (0.0, 1.0));
+    car.esp.let_go(car.now);
+    let out = car.idle(2000);
+    assert!(out.outputs.estop_active, "latched");
+    car.press(Press::Release, 1);
+    let out = car.idle(200);
+    assert!(!out.outputs.estop_active);
+}
+
+#[test]
+fn a_closed_page_leaves_the_test_mode() {
+    let mut car = Car::new(FrameVersion::V1);
+    car.ticks(10);
+    car.press(Press::Left, 1);
+    let out = car.go(500);
+    assert_eq!(out.outputs.mode, Mode::Test);
+    // No more writes: Hold, then after a second out of the test mode.
+    let out = car.ticks(50);
+    assert_eq!(out.outputs.mode, Mode::Test);
+    let out = car.ticks(70);
+    assert_ne!(out.outputs.mode, Mode::Test);
 }
 
 #[test]
 fn limp_turns_the_steering_motor_off_while_stopped() {
     let mut car = Car::new(FrameVersion::V1);
     car.v1s(5, 0.0, 0.0, -1.0);
+    car.esp.cal_press(CalPress::Limp, car.now);
     for i in 0..20 {
-        if i % 2 == 0 {
-            car.esp.press(Button::Limp, car.now + 10);
+        if i % 10 == 0 {
+            car.esp.alive(car.now + 10);
         }
         car.v1(0.0, 0.0, -1.0);
     }
@@ -243,7 +317,6 @@ fn limp_turns_the_steering_motor_off_while_stopped() {
     assert_eq!(drive.throttle, 0.0);
     // A person turns the wheels: the outputs follow them, not a target.
     car.steering = 0.3;
-    car.esp.press(Button::Limp, car.now + 10);
     let out = car.v1(0.0, 0.0, -1.0);
     assert!((out.drive.steering - 0.3).abs() < 1e-6);
 }
@@ -252,9 +325,10 @@ fn limp_turns_the_steering_motor_off_while_stopped() {
 fn limp_is_refused_while_the_frames_ask_for_speed() {
     let mut car = Car::new(FrameVersion::V1);
     car.v1s(5, 0.0, 0.0, -1.0);
+    car.esp.cal_press(CalPress::Limp, car.now);
     for i in 0..40 {
-        if i % 2 == 0 {
-            car.esp.press(Button::Limp, car.now + 10);
+        if i % 10 == 0 {
+            car.esp.alive(car.now + 10);
         }
         car.v1(0.0, 0.3, 0.0);
     }
@@ -262,6 +336,69 @@ fn limp_is_refused_while_the_frames_ask_for_speed() {
     assert_eq!(state, CalState::Refused(legacy_link::Refusal::Moving));
     assert!(!drive.limp);
     assert_eq!(out.mode, Mode::Computer);
+}
+
+#[test]
+fn hold_and_steps_jog_the_wheels_and_end_brings_them_back() {
+    let mut car = Car::new(FrameVersion::V1);
+    car.idle(100);
+    car.esp.cal_press(CalPress::Hold, car.now);
+    car.idle(200);
+    assert_eq!(car.esp.last().map(|l| l.2), Some(CalState::Jog));
+    let start = car.esp.position().expect("a position");
+    for _ in 0..4 {
+        car.esp.cal_press(CalPress::StepLeft, car.now);
+    }
+    car.idle(2000);
+    let at = car.esp.position().expect("a position");
+    assert!(at.abs_diff(start + 100) <= 3, "{start} -> {at}");
+    assert!(car.steering > 0.0, "left: {}", car.steering);
+    car.esp.cal_press(CalPress::End, car.now);
+    car.idle(3000);
+    assert_eq!(*car.esp.controls().cal().mode(), CalMode::Off);
+    assert!(car.steering.abs() < 0.01, "back: {}", car.steering);
+}
+
+#[test]
+fn marks_and_the_lock_to_lock_check_in_the_virtual_car() {
+    let mut car = Car::new(FrameVersion::V1);
+    car.idle(100);
+    // Mark the ends and the centre where today's calibration puts them (by limp, by hand).
+    let c = &car.esp.cal.steering;
+    let (left, centre, right) = (c.target(0.45), c.centre, c.target(-0.45));
+    car.lag = None; // the wheels stay where a person turned them
+    for (press, angle) in [
+        (CalPress::Mark(bench_core::calibration::Mark::Left), 0.45),
+        (CalPress::Mark(bench_core::calibration::Mark::Right), -0.45),
+        (CalPress::Mark(bench_core::calibration::Mark::Centre), 0.0),
+    ] {
+        car.steering = angle;
+        car.idle(30);
+        car.esp.cal_press(press, car.now);
+    }
+    let marks = car.esp.controls().cal().marks().expect("marked");
+    assert_eq!(
+        (
+            marks.left.abs_diff(left) <= 1,
+            marks.centre.abs_diff(centre) <= 1,
+            marks.right.abs_diff(right) <= 1
+        ),
+        (true, true, true),
+        "{marks:?}"
+    );
+    car.lag = Some(0.1);
+    car.esp.cal_press(CalPress::Check, car.now);
+    for _ in 0..400 {
+        car.idle(250);
+        if !matches!(car.esp.controls().cal().mode(), CalMode::Sweep(_)) {
+            break;
+        }
+    }
+    let checked = car.esp.controls().cal().checked();
+    assert!(
+        matches!(checked, Some(bench_core::calibration::Outcome::Passed(_))),
+        "{checked:?}"
+    );
 }
 
 /// Run a test to its end, RUN held all the way.
@@ -355,10 +492,11 @@ fn it_writes_the_status_lines() {
 fn the_test_mode_waits_for_the_computer_to_stop_driving_then_enters() {
     let mut car = Car::new(FrameVersion::V1);
     car.v1s(5, 0.0, 0.0, -1.0);
+    car.press(Press::Left, 1);
     // The bridge's frames keep the computer driving: the spine refuses the test mode.
     for i in 0..30 {
         if i % 2 == 0 {
-            car.esp.press(Button::Left, car.now + 10);
+            car.esp.go(car.now + 10);
         }
         car.v1(0.0, 0.0, -1.0);
     }
@@ -366,8 +504,9 @@ fn the_test_mode_waits_for_the_computer_to_stop_driving_then_enters() {
         car.last.as_ref().map(|o| o.outputs.mode),
         Some(Mode::Computer)
     );
-    // The Pi link goes quiet (the bench's "no Pi link"): the page's next presses get in.
-    let out = car.hold(Button::Left, 1000);
+    assert_eq!(car.esp.controls().refused(), Some(Refused::SpineRefused));
+    // The Pi link goes quiet (the bench's "no Pi link"): GO gets in.
+    let out = car.go(1000);
     assert_eq!(out.outputs.mode, Mode::Test);
     assert!(out.outputs.steering_target > 0.0);
 }
@@ -375,10 +514,12 @@ fn the_test_mode_waits_for_the_computer_to_stop_driving_then_enters() {
 #[test]
 fn after_limp_with_no_pi_link_a_steering_test_still_moves_the_wheels() {
     let mut car = Car::new(FrameVersion::V1);
-    car.ticks(10);
-    car.hold(Button::Limp, 300);
+    car.idle(100);
+    car.esp.cal_press(CalPress::Limp, car.now);
+    car.idle(300);
     assert_eq!(car.esp.last().map(|l| l.2), Some(CalState::Limp));
     car.steering = 0.1; // a person turned them
+    car.esp.leave(car.now);
     car.ticks(20); // let go: held where they are, with no frames
     let outcome = run_test(&mut car, BenchTest::SteeringSteps);
     assert_eq!(outcome.verdict, Verdict::Pass, "{outcome:?}");

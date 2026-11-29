@@ -89,7 +89,7 @@ The virtual car's ESP32, running the Rust firmware's own logic (`crates/virtual-
 a drop-in for `aav_sim_models`' `sim_esp32` (the 2025-26 C++ in Python), chosen by
 `sim.launch.py esp32_impl:=rust`. The same node name (`sim_esp32`), TCP port, output topic and `/ws` status lines,
 so `legacy_uart_bridge` and the Orin's page can't tell which runs; and its page gets
-**Controls, Measure and Tests** (`bench-core`). Design: `docs/designs/2026-11-27_web-screens.md`, step 4.
+the hardware panel's features: **Drive, Calibration, Graphs, Measure and Tests** (`bench-core`; the table: [virtual-esp32](./crates/virtual-esp32/README.md)). Design: `docs/designs/2026-11-27_web-screens.md`, step 4.
 
 ```
 legacy_uart_bridge ─TCP 127.0.0.1:port─> virtual_esp32 (SpineBoard, 100 Hz) ─/vehicle/sim/esp32_outputs─> sim_adapter
@@ -101,9 +101,9 @@ legacy_uart_bridge ─TCP 127.0.0.1:port─> virtual_esp32 (SpineBoard, 100 Hz) 
 | Listens | TCP `127.0.0.1:port` | bytes | the bridge's frames in; the uplink back with `uplink:=true` |
 | Subscribes | `/vehicle/wheels` | `aav_interfaces/WheelSpeeds` | the rear wheels' mean: what the spine's wheel counter counts |
 | Subscribes | `/vehicle/steering`, `/vehicle/brake` | `aav_interfaces/ActuatorState` | `measured`: for the page and the recordings |
-| Subscribes | `/vehicle/sim/jacks` | `std_msgs/Bool`, latched | on stands: CREEP and the throttle test allowed |
+| Subscribes | `/vehicle/sim/jacks` | `std_msgs/Bool`, latched | on stands: a speed from the page and the throttle test allowed |
 | Publishes | `/vehicle/sim/esp32_outputs` | `aav_interfaces/SpineOutputs`, 50 Hz | what the stand-in devices were told |
-| Serves | `http://127.0.0.1:status_port/` | HTTP, WebSocket | the board's page and `/status.json`, `/health`, `/config`, `/scan`, `/ws`; the bench: `/bench`, `/bench.json`, `/trace.json`, and the writes (`POST /press?button=`, `/leave`, `/test/start?name=`, `/test/heartbeat`, `/test/stop`) |
+| Serves | `http://127.0.0.1:status_port/` | HTTP, WebSocket | the board's page and `/status.json`, `/health`, `/config`, `/scan`, `/ws`; the bench: `/bench`, `/bench.json`, `/live.json`, `/trace.json`, and the writes (`POST /press?button=`, `/go`, `/go/stop`, `/alive`, `/cal?press=`, `/leave`, `/measure/reset`, `/measure/tape?m=`, `/test/start?name=`, `/test/heartbeat`, `/test/stop`) |
 
 Parameters: `port` (47000), `status_port` (8766; 0 off), `frame_version` (1; 2 for 2-4),
 `wheel_speed` (true), `uplink` (false), `wheels_topic`, `steering_topic`, `brake_topic`,

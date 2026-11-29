@@ -61,6 +61,8 @@ pub struct SpineBoard<B, I2C, U, L = CanLink> {
     last_channels: Option<Channels>,
     /// A page's test request for the next tick ([`SpineBoard::request_test`]).
     page_test: Option<TestRequest>,
+    /// A page's e-stop ([`SpineBoard::page_estop`]): ORed into the e-stop input.
+    page_estop: bool,
 }
 
 impl<B: Board, I2C: I2c, U: Read + ReadReady> SpineBoard<B, I2C, U, CanLink> {
@@ -109,6 +111,7 @@ impl<B: Board, I2C: I2c, U: Read + ReadReady, L: CommandLink> SpineBoard<B, I2C,
             last_report: None,
             last_channels: None,
             page_test: None,
+            page_estop: false,
         }
     }
 
@@ -129,6 +132,14 @@ impl<B: Board, I2C: I2c, U: Read + ReadReady, L: CommandLink> SpineBoard<B, I2C,
         self.page_test = Some(request);
     }
 
+    /// A page's e-stop (`bench-core`'s E-STOP, latched there): while on, the spine sees
+    /// its e-stop input open, as if the red button's spare contact had opened, so every
+    /// rule of an e-stop holds (and the computer re-arms after). It only ever adds a stop:
+    /// off, the input is the board's own. Never called, nothing changes.
+    pub fn page_estop(&mut self, on: bool) {
+        self.page_estop = on;
+    }
+
     /// One pass of the loop. Returns what the spine decided.
     pub fn tick(&mut self) -> Outputs {
         let now = self.board.now_ms();
@@ -143,7 +154,7 @@ impl<B: Board, I2C: I2c, U: Read + ReadReady, L: CommandLink> SpineBoard<B, I2C,
         inputs.rc = self.last_channels.and_then(|c| self.rc_map.rc_input(&c));
         let open = self.board.estop_open();
         self.estop.update(open, now);
-        inputs.hw_estop = self.estop.level();
+        inputs.hw_estop = self.estop.level() || self.page_estop;
         let wheel = self.board.wheel();
         inputs.measured_speed = self.wheel.update(wheel, now);
         let readings = self.actuators.read();
@@ -547,6 +558,20 @@ mod loop_tests {
             "{:?}",
             rig.dac_codes()
         );
+    }
+
+    #[test]
+    fn a_pages_estop_stops_the_car_until_released() {
+        let mut rig = Rig::new();
+        in_test_mode(&mut rig);
+        rig.sb.page_estop(true);
+        rig.sb.request_test(TestRequest::Brake(0.0));
+        let out = rig.tick();
+        assert!(out.estop_active);
+        assert_ne!(out.mode, Mode::Test);
+        assert_eq!((out.throttle, out.brake), (0.0, 1.0));
+        rig.sb.page_estop(false);
+        assert!(!rig.ticks(3).estop_active);
     }
 
     #[test]
