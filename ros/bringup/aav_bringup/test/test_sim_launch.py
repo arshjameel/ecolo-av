@@ -642,6 +642,12 @@ def test_the_cameras_graphics_pass_through():
     assert included(started(SIM, world='road'))['ravensim.launch.py']['graphics'] == 'auto'
 
 
+def test_the_season_passes_through():
+    sent = included(started(SIM, world='road', season='christmas'))['ravensim.launch.py']
+    assert sent['season'] == 'christmas'
+    assert included(started(SIM, world='road'))['ravensim.launch.py']['season'] == 'auto'
+
+
 def test_the_old_simulator_names_are_refused():
     with pytest.raises(ValueError, match='old name'):
         started(SIM, simulator='own')

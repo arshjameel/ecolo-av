@@ -204,15 +204,38 @@ def graphics(value: str) -> str:
     """
     Return how much Ravensim's cameras draw (graphics:=): auto, simple or pretty.
 
-    pretty: grain on the ground, a sky with haze, longer shadows (TODO 244); simple: plain
-    colours and a flat sky, as Gazebo drew. auto: pretty on a GPU, simple drawn in software
-    (tools/software_gl.sh, CI), where every extra costs real time. The sensors' numbers
-    don't change: only the pictures' looks.
+    pretty: grain on the ground, a sky with haze, longer shadows (TODO 244), grass blades
+    (TODO 280) and the season; simple: plain colours and a flat sky, as Gazebo drew. auto
+    (the default): pretty on a GPU, simple drawn in software (tools/software_gl.sh, CI),
+    where every extra costs real time. The sensors' numbers don't change: only the
+    pictures' looks. Tests and checks pin simple (TEST_LOOKS).
     """
     value = value.lower()
     if value not in GRAPHICS:
         raise ValueError(f'graphics:={value}: auto, simple or pretty')
     return value
+
+
+SEASONS = ('auto', 'christmas', 'none')
+
+
+def season(value: str) -> str:
+    """
+    Return the season Ravensim's pretty pictures draw (season:=): auto, christmas or none.
+
+    christmas (Ben, 29 Nov): snow on the grass and roofs, snow on the trees' tops, string
+    lights on the trees. auto (the default): Christmas from 25 Nov to 6 Jan by the date,
+    none otherwise. Simple pictures never have one.
+    """
+    value = value.lower()
+    if value not in SEASONS:
+        raise ValueError(f'season:={value}: auto, christmas or none')
+    return value
+
+
+# What every test and check gives the simulator, so its pictures stay the same whatever
+# the date or the computer (29 Nov): plain, no season.
+TEST_LOOKS = ('graphics:=simple', 'season:=none')
 
 
 # Ravensim's cameras: their own Cargo workspace, not a colcon package (Bevy).
@@ -266,7 +289,7 @@ def sim_cameras_env(environ, system: str) -> dict:
 
 
 def sim_cameras_command(root: str, world: str, models, chase: bool = True,
-                        relay: str = '', looks: str = 'auto') -> list:
+                        relay: str = '', looks: str = 'auto', time_of_year: str = 'auto') -> list:
     """
     Return the command that runs Ravensim's cameras beside it.
 
@@ -274,7 +297,7 @@ def sim_cameras_command(root: str, world: str, models, chase: bool = True,
     car, on the car's camera topics. cargo builds them first if they changed (Bevy: minutes
     the first time). chase=False leaves out the chase camera. relay: the front left
     picture's topic instead of its own (its camera_info stays), for sim_camera_relay's faults.
-    looks: graphics:= (auto, simple or pretty).
+    looks: graphics:= (auto, simple or pretty); time_of_year: season:= (auto, christmas, none).
     """
     cmd = ['cargo', 'run', '--release', '-q', '--features', sim_cameras_features(os.environ),
            '--manifest-path', os.path.join(root, SIM_CAMERAS), '--',
@@ -283,7 +306,7 @@ def sim_cameras_command(root: str, world: str, models, chase: bool = True,
         cmd += ['--cameras', 'front_left,front_right,rear']
     if relay:
         cmd += ['--image-topic', 'front_left=' + relay]
-    return cmd + ['--graphics', graphics(looks)]
+    return cmd + ['--season', season(time_of_year), '--graphics', graphics(looks)]
 
 
 def has_sensors(path: str) -> bool:

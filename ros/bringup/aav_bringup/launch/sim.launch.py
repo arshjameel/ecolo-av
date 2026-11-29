@@ -29,6 +29,7 @@ The whole stack in a simulator: same nodes and configs as the car, simulated har
       [legacy_impl:=rust]
       [bridge:=rust|python]
       [ghost:=false] [simulator:=ravensim] [camera_lockstep:=auto] [graphics:=auto]
+      [season:=auto]
   pixi run sim                                     the virtual car: setup:=car (below)
   pixi run sim world:=road                         the road: the car's camera and radar
   pixi run sim world:=campus                       Carleton, every level ours
@@ -351,8 +352,11 @@ bench's argument names:
                       (aav_sim_cameras), no window.
   camera_lockstep:=auto  Ravensim's clock waits for each camera's picture: auto when
                       tools/software_gl.sh draws them (no GPU), true or false
-  graphics:=auto      how much the cameras draw: pretty (grain, a sky, haze), simple (plain
-                      colours, as Gazebo drew); auto: pretty on a GPU, simple in software
+  graphics:=auto      how much the cameras draw: pretty (grain, a sky, haze, grass blades,
+                      the season), simple (plain colours, as Gazebo drew); auto: pretty on
+                      a GPU, simple in software. Every test and check pins simple
+  season:=auto        the pretty pictures' season: christmas (snow, lights on the trees),
+                      none; auto: Christmas from 25 Nov to 6 Jan. Tests pin none
 
 The empty and test_lot worlds render nothing, so they run headless anywhere, and the
 camera's parts need world:=road. Every node runs on simulated time.
@@ -705,7 +709,8 @@ def launch_setup(context):
                 esp32=arg('esp32'), esp32_loop=arg('esp32_loop'),
                 esp32_impl=arg('esp32_impl'), esp32_status_port=arg('esp32_status_port'),
                 legacy_impl=vehicle.check_legacy_impl(arg('legacy_impl')),
-                camera_lockstep=arg('camera_lockstep'), graphics=arg('graphics')),
+                camera_lockstep=arg('camera_lockstep'), graphics=arg('graphics'),
+                season=arg('season')),
         include(context, 'aav_command_mux', 'mux.launch.py', use_sim_time='true',
                 sensor_lock=flag['watchdog'], geofence_lock=flag['geofence']),
         # behaviour:=true: the road ahead's writer runs, so ego holds navigation to it. Its writer
@@ -1513,5 +1518,8 @@ def generate_launch_description():
         DeclareLaunchArgument('graphics', default_value='auto',
                               description='how much the cameras draw: pretty, simple, or '
                                           'auto (pretty on a GPU, simple in software)'),
+        DeclareLaunchArgument('season', default_value='auto',
+                              description="the pretty pictures' season: christmas, none, "
+                                          'or auto (Christmas from 25 Nov to 6 Jan)'),
         OpaqueFunction(function=launch_setup),
     ])

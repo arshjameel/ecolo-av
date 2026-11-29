@@ -876,6 +876,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "bevy_grass"
+version = "0.20.6"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "54ff7d7dec21b801fc3a147e4005448b6c011d7142045d9e57af8e4ed1929b07"
+dependencies = [
+ "bevy",
+ "bytemuck",
+ "ron",
+ "serde",
+]
+
+[[package]]
 name = "bevy_image"
 version = "0.20.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3795,6 +3807,7 @@ name = "sim-cameras"
 version = "0.1.0"
 dependencies = [
  "bevy",
+ "bevy_grass",
  "camera-core",
  "image",
  "rclrs",

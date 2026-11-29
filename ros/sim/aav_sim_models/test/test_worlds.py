@@ -137,6 +137,18 @@ def test_our_cameras_run_from_the_repository_on_the_world_file():
     assert tail[-2:] == ['--graphics', 'auto']
     looks = worlds.sim_cameras_command(root, 'w', [], looks='Simple')
     assert looks[-2:] == ['--graphics', 'simple']
+    assert tail[-4:-2] == ['--season', 'auto']
+    snowy = worlds.sim_cameras_command(root, 'w', [], time_of_year='christmas')
+    assert snowy[-4:-2] == ['--season', 'christmas']
+
+
+def test_season_words():
+    assert [worlds.season(w) for w in ('auto', 'Christmas', 'none')] == [
+        'auto', 'christmas', 'none']
+    with pytest.raises(ValueError, match='auto, christmas or none'):
+        worlds.season('easter')
+    # Tests and checks pin plain pictures and no season.
+    assert worlds.TEST_LOOKS == ('graphics:=simple', 'season:=none')
 
 
 def test_graphics_words():

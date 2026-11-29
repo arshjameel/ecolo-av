@@ -172,6 +172,8 @@ not yet). The papers the guide names; the ones we built on are in the tables abo
 | **Gazebo** (Open Robotics) | Apache-2.0 | ran (until 16 Nov), idea | the first simulator, deleted 16 Nov ([as it was](history/gazebo-as-it-was.md)); its source stays in `vendor/gazebo/` to read; its world files (SDF) and sensor models are what ours copies the numbers from |
 | CARLA | MIT | runs | `pixi run carla-car` |
 | **Bevy** | MIT / Apache-2.0 | runs | our simulator's cameras, the developer window |
+| **bevy_grass** (GEMI, [github.com/GEMI/bevy-grass](https://github.com/GEMI/bevy-grass), 0.20.6, from crates.io) | MIT | runs | the grass blades in Ravensim's pretty pictures (TODO 280), and Christmas's frosted grass (its `FROSTED_MEADOW` preset): a dependency of `aav_sim_cameras`, not copied. Its snow-covered field gave Ben the Christmas idea (29 Nov) |
+| Howard Hinnant's `days_from_civil` / `civil_from_days` | public domain | idea | the UTC date for `season:=auto` (`camera-core` `season.rs`) |
 | **Mesa** (llvmpipe, lavapipe), from conda-forge | MIT | runs | drawing with no GPU (`tools/software_gl.sh`): Gazebo's cameras through OpenGL (until 16 Nov), Ravensim's through Vulkan (lavapipe, 15 Nov) |
 | Khronos Vulkan loader (`libvulkan-loader`, conda-forge) | Apache-2.0 | runs | finds lavapipe for our cameras with no GPU (`tools/software_gl.sh`) |
 | **raylib** | zlib | runs | the HUD, the map window, the debug screen |

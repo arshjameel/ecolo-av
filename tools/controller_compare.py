@@ -1100,7 +1100,9 @@ def session(tour, follower, args, out_dir, body, used, run=1):
         kind, controller, extra = STACKS[follower[1]]
     tag = f'{label}-{run}' if args.runs > 1 else label
     log_path = os.path.join(out_dir, f'sim-{tour}-{tag}.log')
+    # Plain pictures, no season: the same pictures whatever the date (29 Nov).
     command = ['ros2', 'launch', 'aav_bringup', 'sim.launch.py',
+               'graphics:=simple', 'season:=none',
                f'world:={plan.get("world", "test_lot")}',
                # Every run on the champions' stack (best), then the piece under test on
                # top: each column differs from the next only in what it names. Until 17 Nov

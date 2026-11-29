@@ -74,7 +74,9 @@ def main(argv=None) -> int:
           f'(log {args.log})', flush=True)
     log = open(args.log, 'w')
     launch = subprocess.Popen(
+        # Plain pictures, no season: the same pictures whatever the date (29 Nov).
         ['ros2', 'launch', 'aav_bringup', 'sim.launch.py', 'world:=road',
+         'graphics:=simple', 'season:=none',
          'nav:=false', 'lidar:=false', 'radar:=false', 'watchdog:=false'],
         cwd=ROOT, stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
     rclpy.init()
