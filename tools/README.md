@@ -56,6 +56,7 @@ so add `--local`: `pixi run tools/ros.sh --local python3 tools/<script>.py`.
 | `codemap.py` | `docs/codemap.md`, the code map: one line per package; `--check` | - (test.sh checks) |
 | `graph_picture.py` | the running graph as `docs/img/graph.svg` and `.png` | - (ros.sh) |
 | `control_figures.py` | the figures of `docs/control-explained.md` (feedforward, PI, LQR, the MPC's horizon and tube, MPPI, the Kalman filter) into `docs/img/control/`, on vehicle-model.md's guesses (matplotlib, scipy, no ROS) | - |
+| `page_shot.swift` | a picture of one web page (the Orin's, the ESP32's), drawn by WebKit off screen, never the desktop: `swift tools/page_shot.swift URL OUT.png [W H [WAIT_S [JS]]]` (macOS) | - |
 | `teach_figures.py` | the teaching guide's diagrams (AMCL, NDT, ICP, A*, MPPI...) into `docs/img/teach/` (matplotlib, no ROS) | - |
 
 ### The car and car day

@@ -38,8 +38,8 @@ forward only, out of the test mode above 0.5 m/s).
 | ◀ ▶ (`steer_step` 0.05 rad, keys ← →) | ◀ ▶ (0.05 rad, ← →), within the spine's 0.5 rad | ✅ built |
 | CENTRE (C): straighten at a creep, then speed 0 | CENTRE (C): steering 0, speed 0 (the test mode steers at a standstill: no creep needed) | ✅ built |
 | STOP (S): speed 0 | STOP (S): speed 0 | ✅ built |
-| GO held (Space or the button); 0.5 s of zeros after release | GO held (pointer or Space): a heartbeat every 50 ms; none for 100 ms and the spine holds (brake on); GO released: held at once | ✅ built |
-| — (the window's heartbeat) | the page's heartbeat every 250 ms: none for 1 s (a closed tab, a lost WiFi) and the spine leaves its test mode | ✅ built |
+| GO held (Space or the button); 0.5 s of zeros after release | GO held (pointer or Space): `go` every 50 ms on the drive socket (`/drive`, 29 Nov, D3); none for 100 ms and the spine holds (brake on); GO released (`up`): held at once | ✅ built |
+| — (the window's heartbeat) | the page's heartbeat (`alive`) every 250 ms on the same socket: none for 1 s, or the socket closed (a closed tab, a lost WiFi), and the spine leaves its test mode; the asked speed is forgotten | ✅ built |
 | E-STOP (E): `/safety/estop` | E-STOP (E): latched in `bench-core`, ORed into the spine's e-stop input (`SpineBoard::page_estop`); RELEASE once GO is let go | ✅ built |
 | zeroed by an e-stop, a takeover, a source change, the gate off, an unseen speed; GO pressed again | zeroed by an e-stop or the spine leaving its test mode (too fast, a stop); GO pressed again | 🟡 the takeover and `/system/source` are twist_mux's and the Pi's: on the ESP32 the spine refuses its test mode while the Pi link streams (told on the page) |
 | the gate: SIM, BENCH, REAL on stands, caps | the spine's test-mode caps, and a speed only on stands | ✅ built |
@@ -68,13 +68,34 @@ brakes the wheels for its slew (0.05 rad at 0.6 rad/s: about 80 ms).
 | `Settings { frame_version, wheel_speed }` | `FrameVersion::V1` (today's car) or `V2` (2, 3, 4); the spine measures the speed (`true`, default) or not, as today's board |
 | `feed(bytes)` | the bridge's bytes, any split |
 | `press(Press, now)`, `go(now)`, `let_go(now)`, `alive(now)` | the Drive tab (`bench-core`'s `Press`), GO's heartbeat, the page's |
+| `beat(Beat, now)`, `page_closed(now)` | the drive socket's messages (`go`, `up`, `alive`), and the socket closing: out of the test mode, the asked speed forgotten |
 | `cal_press(CalPress, now)`, `leave(now)` | the Calibration tab; the page let go |
 | `measure_reset()`, `set_tape(metres)` | the Measure tab |
 | `start_test(test, now)`, `test_heartbeat(now)`, `stop_test()` | a hardware test (`BenchTest`), held like a button; `Err(TestRefused)` off stands or busy |
 | `tick(now, Measured) -> TickOut` | one 10 ms tick: `outputs` (the spine's), `drive` (the devices'), `uplink` bytes, `lines` (JSON status lines) |
 | `Measured { speed, steering, brake, on_stands }` | what the simulator measured |
 | `controls`, `live`, `measure`, `position`, `estop`, `running`, `outcome`, `last`, `trace`, `step_responses(Actuator)`, `max_steering`, `metres_per_count` | for the page |
-| `page::Page::route` | the routes (`page.rs`'s table): `/bench`, `/bench.json`, `/live.json`, `/trace.json`; `POST /press`, `/go`, `/go/stop`, `/alive`, `/cal`, `/leave`, `/measure/*`, `/test/*` |
+| `page::Page::route` | the routes (`page.rs`'s table): `/bench`, `/bench.json`, `/live.json`, `/trace.json`; the drive socket `GET /drive` (`Reply::Drive`); `POST /press`, `/go`, `/go/stop`, `/alive`, `/cal`, `/leave`, `/measure/*`, `/test/*` (the GO and heartbeat posts kept for curl and the tests) |
+| `page::bench_page`, `with_look` | the page as served: the AAV pages' shared look put in (`AAV_CSS`, `RAVEN`, `AAV_JS`) |
+| `ws::read_frame`, `pong_frame`, `CLOSE_FRAME` | the browser's masked frames read back (125 bytes at most, never split), the answers |
+
+## The look (29 Nov)
+
+The page wears the AAV pages' one look, shared with the Orin's page
+(`firmware/spine/boards/esp32-umod/web/`, design `docs/designs/2026-11-29_test-layers-and-website.md`,
+section 6): Carleton red #E91C24 on the header, the active tab and GO; black, white,
+greys; the computer's own sans; each status colour with its word; SUN for sunlight.
+The header: our own raven and AAV, the car (SIM or CAR), the e-stop, the board's link.
+
+| Part | Bytes (29 Nov) |
+|---|---|
+| `aav.css` | 4,312 |
+| `raven.svg` | 478 |
+| `aav.js` | 551 |
+| the three together (a test keeps them under 6 KB, for the board's flash) | 5,341 |
+| `bench.html` before them | 21,259 |
+
+![The bench page, Drive](../../../../../docs/img/web-esp32-bench.png)
 
 ## Invariants
 
