@@ -103,8 +103,8 @@ the pictures keep the lens, size, rate and noise.
 | `graphics:=` | Draws | Default |
 |---|---|---|
 | `auto` | pretty on a GPU, simple drawn in software (`tools/software_gl.sh`, CI) | yes |
-| `pretty` | all of the above | - |
-| `simple` | plain colours, a flat sky: as Gazebo drew | - |
+| `pretty` | all of the above, grass blades (29 Nov) and the season | - |
+| `simple` | plain colours, a flat sky: as Gazebo drew. **What every test and check pins** | - |
 
 `pixi run sim-cameras --graphics simple|pretty` draws either one without ROS.
 
@@ -122,6 +122,83 @@ Checked (17 Nov, Ben's Mac, pretty unless it says):
 
 The stop sign 25 m off and the lane lines sit inside the 50 m with no haze, so the
 detectors see the same red and white. The lane finder did a little better on real grain.
+
+## Grass blades (29 Nov)
+
+Ben, 26 Nov (TODO 280): "Grass that looks like grass". 29 Nov: "add the grass stuff to
+the grass areas on the campus (green areas)".
+
+![The campus near the EDC lot: no blades (left), blades (right)](img/ravensim-grass.png)
+
+| Part | How |
+|---|---|
+| The blades | GEMI's [bevy_grass](https://github.com/GEMI/bevy-grass) (MIT, Bevy 0.20): built near each camera on the GPU every picture, nothing stored |
+| Near and far | full detail near; fewer, simpler blades further; none past 80 m, where the grass keeps its grain |
+| Where they grow | `camera-core` `lawn.rs`: the topmost upward face in each 0.5 m cell. Blades only where a grass shape is on top: the campus's `grass` and `green` (OpenStreetMap's parks, lawns, pitches...). Never on roads, paths, kerbs, lots, water or under roofs. Trees' crowns don't count: grass grows under them |
+| The look | bevy_grass's lawn, 8 to 18 cm, 60 a square metre, in the ground picture's greens |
+| The wind | a gentle breeze, on the pictures' **sim time**: the same pose at the same stamp is the same picture (to within a few pixels, 5 levels in 255: the GPU's blade order) |
+| Bevy's axes | bevy_grass grows blades up Bevy's +y. The scene hangs under one root turned from ROS's z-up; plain pictures are unchanged |
+
+| `--grass` (sim_cameras) | Blades |
+|---|---|
+| `full` | every camera, the default with pretty |
+| `light` | the car's cameras a third as many, out to 40 m; the chase camera full |
+| `off` | none |
+
+## Christmas: `season:=christmas` (29 Nov)
+
+Ben's idea, 29 Nov: "Maybe we could make the campus christmassy since its christmas. Maybe
+puts trees in that have lights on them and put snow on the grass ... We shoudl be able to
+turn christmas on and off."
+
+![The virtual car at Christmas: the chase camera (left) and the front camera near a tree (right)](img/ravensim-christmas.png)
+
+| Part | How |
+|---|---|
+| Snow on the ground | the grass and the roofs turn snow-white, their bumps kept |
+| Frosted grass | bevy_grass's frosted meadow: shorter, fewer blades poking through |
+| Snow on the trees | each crown's upward faces, copied 4 cm out, in snow |
+| Lights | a string wound three times round every crown: bulbs 0.6 m apart in red, green, gold, blue and white |
+| Twinkle | three groups out of step, a 2.4 s twinkle, on sim time: the same picture every run |
+
+| `season:=` | Draws | Default |
+|---|---|---|
+| `auto` | Christmas from 25 Nov to 6 Jan (by the UTC date), none otherwise | yes |
+| `christmas` | Christmas, whatever the date | - |
+| `none` | the campus as it is. **What every test and check pins** | - |
+
+Only with pretty pictures. The lidar and radar never see snow or lights.
+
+```sh
+pixi run virtualcar season:=christmas    # or season:=none; graphics:=simple for neither
+pixi run ravensim                        # watches it: the chase camera shows the season
+```
+
+## What the defaults are, and what tests pin (29 Nov)
+
+Ben, 29 Nov: "pretty and christmas shoudl be on by default now i htink."
+
+| Who | `graphics:=` | `season:=` |
+|---|---|---|
+| What people watch: `virtualcar`, `sim`, `dry-run`, `ravensim`'s view, `sim-cameras` | `auto`: pretty on a GPU | `auto`: Christmas now |
+| A computer with no GPU (`tools/software_gl.sh`, GitHub's runners) | `auto` is simple there | none: simple has none |
+| Every test and check that starts Ravensim: `sim-check`, `car-test --sim`, the ladder's own runs, `measure controllers`, `measure timing`, `measure stream`, `ndt-map`, `record-drive --sim`, `heading_check`, `sim_frames` | `simple` | `none` |
+
+So no test result changes with the date or the snow. The pinned pair is
+`aav_sim_models` `worlds.TEST_LOOKS`.
+
+Checked (29 Nov, Ben's Mac, M4 Max, the campus at the EDC lot):
+
+| Check | Result |
+|---|---|
+| 4 cameras, one round: simple | 19.2 ms |
+| pretty, no blades, no season | 27.9 ms |
+| pretty with blades | 31.4 ms |
+| pretty with blades and Christmas | 35.5 ms: 28 rounds a second, the cameras need 10 |
+| `pixi run virtualcar graphics:=pretty season:=christmas` | front camera and chase camera both 10.0 Hz (`ros2 topic hz`) |
+| `--grass light` | 31.6 ms against 32.1 ms full: not needed on this Mac |
+| Software (`tools/software_gl.sh --force`, lavapipe on the Mac), the campus | simple 1.35 s a round; pretty with blades and Christmas 3.2 s a round. It works, very slowly: the clock waits (lockstep) |
+| The same picture twice | grass off: identical; blades: 73 to 105 pixels of 230,400 differ, by at most 5 in 255 |
 
 ## The car
 
