@@ -17,7 +17,7 @@ def test_the_simulator_comes_first_with_what_every_rung_needs():
                                        'the ladder window', 'the hardware panel']
     sim = parts[0].cmd
     assert sim[:2] == ('tools/ros.sh', '--local')
-    for switch in ('world:=road', 'nav:=true', 'faults:=true', 'sim_speed:=3', 'esp32:=true',
+    for switch in ('world:=proving_ground', 'nav:=true', 'faults:=true', 'sim_speed:=3', 'esp32:=true',
                    'esp32_loop:=pi',
                    'start_x:=-180', 'geofence_radius:=370'):
         assert switch in sim

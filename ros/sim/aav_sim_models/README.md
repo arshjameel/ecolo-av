@@ -25,6 +25,7 @@ simulator: /vehicle/sim/odom, /joint_states ─> sim_adapter ─> /vehicle/odom,
 | `empty.sdf` | flat ground; renders nothing, runs headless anywhere |
 | `test_lot.sdf` | the walls, building and parked cars of `aav_navigation`'s example lot map; renders the sensors too |
 | `road.sdf` | a road with a stop sign; renders the cameras, the radar stand-in and the roof lidar. Its lane map: `road.lanes.yaml` (`sim.launch.py lane_map:=world`) |
+| `proving_ground.sdf` | the test ladder's world (29 Nov): one road, a station per rung (the stands pad, the straight with a post every 5 m, the crosswalk, the lot, rung 5's spot), trees, parked cars, buildings; the dry run's world. **Made** by `tools/proving_ground.py` with its meshes and pictures in `worlds/proving_ground/`: change the tool, not the file ([Proving it](../../../docs/proving-it.md#the-proving-ground-29-nov)) |
 | `campus` | Carleton, from OpenStreetMap; made by `pixi run campus` into `maps/campus/`, not kept in git (`docs/campus.md`) |
 
 A world renders sensors only if it carries the marker `<plugin filename="ravensim"
@@ -53,7 +54,7 @@ Tests at `http://127.0.0.1:8766/bench` (web screens step 4). `cpp` stays the def
 
 ### Launch: `launch/ravensim.launch.py`
 
-Arguments: `world` (empty, test_lot, road, or a path), `obstacle`, `start_x`, `start_y` (m),
+Arguments: `world` (empty, test_lot, road, proving_ground, or a path), `obstacle`, `start_x`, `start_y` (m),
 `start_yaw` (rad), `lidar`, `cameras`, `camera_lockstep` (auto, true, false; auto = on
 under `tools/software_gl.sh`), `graphics` (auto, simple, pretty; auto = pretty on a GPU), `chase_camera`, `radar`, `actuator_model`, `speed_loop`,
 `payload` (kg aboard), `adaptive_brake`, `lag_scale`, `on_stands` (the car starts on stands),

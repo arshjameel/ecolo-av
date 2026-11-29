@@ -193,6 +193,8 @@ Outside the capstone's scope (Ben's MASc research, off by default): `aav_mpc_dat
 | **Mesa** (llvmpipe, lavapipe), from conda-forge | MIT | runs | drawing with no GPU (`tools/software_gl.sh`): Gazebo's cameras through OpenGL (until 16 Nov), Ravensim's through Vulkan (lavapipe, 15 Nov) |
 | Khronos Vulkan loader (`libvulkan-loader`, conda-forge) | Apache-2.0 | runs | finds lavapipe for our cameras with no GPU (`tools/software_gl.sh`) |
 | **raylib** | zlib | runs | the HUD, the map window, the debug screen |
+| **Pillow** and its default font (Aileron, by Sora Sagano: CC0), from conda-forge | MIT-CMU (HPND); CC0 | runs | the proving ground's sign and number boards (`tools/proving_ground.py`) |
+| Test tracks and proving grounds (Mcity, the stations of a driving test) | - | idea | the proving ground: one road with a station per test, marked distances beside it (`tools/proving_ground.py`) |
 | egui | MIT / Apache-2.0 | runs | the developer window's panels |
 | egui_plot | MIT / Apache-2.0 | runs | the developer window's PLOTS tab: speed and steering, the last 20 s |
 | Foxglove's and RViz's panels (plot, state transitions, diagnostics, the radar cloud, the robot model's frames) | MPL-2.0 (Foxglove), BSD-3-Clause (RViz) | idea | the developer window's PLOTS, EVENTS, DIAGNOSTICS and CAR tabs and its Radar layer (28 Nov): what those panels showed, drawn our own way; none of their code |

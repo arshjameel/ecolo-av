@@ -21,6 +21,7 @@ setup(
         ('share/' + package_name, ['package.xml']),
         ('share/' + package_name + '/launch', glob('launch/*.launch.py')),
         ('share/' + package_name + '/worlds', glob('worlds/*.sdf') + glob('worlds/*.lanes.yaml')),
+        *tree('worlds/proving_ground'),
         *tree('models'),
     ],
     install_requires=['setuptools'],

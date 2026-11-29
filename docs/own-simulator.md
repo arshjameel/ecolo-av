@@ -71,6 +71,7 @@ It replaced `gz sim` **and** its bridges. Every node above them is the one Gazeb
 | World | Read | Triangles |
 |---|---|---|
 | `empty`, `road`, `test_lot` | `aav_sim_models/worlds/*.sdf`, with `model://stop_sign` | 2 to 118 |
+| `proving_ground` (29 Nov) | `worlds/proving_ground.sdf` and its meshes, made by `tools/proving_ground.py`: the test ladder's world ([Proving it](proving-it.md#the-proving-ground-29-nov)) | about 7,000 |
 | `campus` | `maps/campus/campus.sdf` and its OBJ meshes (`pixi run campus`) | 595,845, read in 1.2 s |
 
 The rays see what Gazebo's lidar sees: the **visuals**. One roof-lidar scan takes 1.7 ms in the

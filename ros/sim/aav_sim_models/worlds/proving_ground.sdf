@@ -1,0 +1,2163 @@
+<?xml version="1.0"?>
+<!--
+  The proving ground: the test ladder's world (Ben, 29 Nov). MADE by tools/proving_ground.py:
+  change that and run it again, never this file (tools/test.sh checks they agree).
+
+  One road east along y = 0; a station per rung on it: the stands pad (x = -180, rung 1),
+  the straight with a post every 5 m (rungs 2, 3), the crosswalk (x = 40, rung 7), the lot
+  (x = 56 to 98, north, rung 4), rung 5's painted spot (x = 120). Trees, buildings, parked
+  cars and cones beside it, so a moving car is seen to move.
+
+  The ravensim::sensors plugin draws the car's cameras and casts the lidar and radar here.
+  spherical_coordinates puts the world origin on navsat.yaml's datum: world = map.
+-->
+<sdf version="1.9">
+  <world name="aav">
+    <physics name="1ms" type="ignored">
+      <max_step_size>0.001</max_step_size>
+      <real_time_factor>1.0</real_time_factor>
+    </physics>
+    <plugin filename="ravensim" name="ravensim::sensors"/>
+
+    <spherical_coordinates>
+      <surface_model>EARTH_WGS84</surface_model>
+      <world_frame_orientation>ENU</world_frame_orientation>
+      <latitude_deg>45.386</latitude_deg>
+      <longitude_deg>-75.696</longitude_deg>
+      <elevation>70.0</elevation>
+      <heading_deg>0</heading_deg>
+    </spherical_coordinates>
+
+    <scene>
+      <ambient>0.55 0.55 0.58 1</ambient>
+      <background>0.55 0.72 0.88 1</background>
+      <shadows>true</shadows>
+    </scene>
+
+    <light type="directional" name="sun">
+      <cast_shadows>true</cast_shadows>
+      <pose>0 0 100 0 0 0</pose>
+      <diffuse>0.95 0.93 0.88 1</diffuse>
+      <specular>0.2 0.2 0.2 1</specular>
+      <direction>-0.5 0.3 -0.8</direction>
+    </light>
+
+    <model name="ground_plane">
+      <static>true</static>
+      <pose>10 0 0 0 0 0</pose>
+      <link name="link">
+        <collision name="collision">
+          <geometry><plane><normal>0 0 1</normal><size>470 300</size></plane></geometry>
+        </collision>
+        <visual name="grass">
+          <geometry><plane><normal>0 0 1</normal><size>470 300</size></plane></geometry>
+          <material><ambient>0.31 0.51 0.27 1</ambient><diffuse>0.31 0.51 0.27 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
+
+    <model name="road">
+      <static>true</static>
+      <pose>10 0 0.002 0 0 0</pose>
+      <link name="link">
+        <visual name="tarmac"><geometry><box><size>450 6 0.004</size></box></geometry><material><ambient>0.33 0.33 0.35 1</ambient><diffuse>0.33 0.33 0.35 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="left_line">
+      <static>true</static>
+      <pose>10 2.75 0.006 0 0 0</pose>
+      <link name="link">
+        <visual name="line"><geometry><box><size>450 0.15 0.004</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="left_kerb">
+      <static>true</static>
+      <pose>10 3.15 0.03 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><geometry><box><size>450 0.3 0.06</size></box></geometry><material><ambient>0.62 0.61 0.58 1</ambient><diffuse>0.62 0.61 0.58 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="left_sidewalk">
+      <static>true</static>
+      <pose>10 4.3 0.004 0 0 0</pose>
+      <link name="link">
+        <visual name="pavement"><geometry><box><size>450 2 0.008</size></box></geometry><material><ambient>0.7 0.69 0.66 1</ambient><diffuse>0.7 0.69 0.66 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="right_line">
+      <static>true</static>
+      <pose>10 -2.75 0.006 0 0 0</pose>
+      <link name="link">
+        <visual name="line"><geometry><box><size>450 0.15 0.004</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="right_kerb">
+      <static>true</static>
+      <pose>10 -3.15 0.03 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><geometry><box><size>450 0.3 0.06</size></box></geometry><material><ambient>0.62 0.61 0.58 1</ambient><diffuse>0.62 0.61 0.58 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="right_sidewalk">
+      <static>true</static>
+      <pose>10 -4.3 0.004 0 0 0</pose>
+      <link name="link">
+        <visual name="pavement"><geometry><box><size>450 2 0.008</size></box></geometry><material><ambient>0.7 0.69 0.66 1</ambient><diffuse>0.7 0.69 0.66 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="stands_pad">
+      <static>true</static>
+      <pose>-179.2 0 0.007 0 0 0</pose>
+      <link name="link">
+        <visual name="concrete"><geometry><box><size>6 2.6 0.006</size></box></geometry><material><ambient>0.78 0.77 0.74 1</ambient><diffuse>0.78 0.77 0.74 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="stand_0">
+      <static>true</static>
+      <pose>-180 -0.55 0.12 0 0 0</pose>
+      <link name="link">
+        <visual name="stand"><geometry><box><size>0.25 0.25 0.24</size></box></geometry><material><ambient>0.95 0.8 0.1 1</ambient><diffuse>0.95 0.8 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="stand_1">
+      <static>true</static>
+      <pose>-180 0.55 0.12 0 0 0</pose>
+      <link name="link">
+        <visual name="stand"><geometry><box><size>0.25 0.25 0.24</size></box></geometry><material><ambient>0.95 0.8 0.1 1</ambient><diffuse>0.95 0.8 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="stand_2">
+      <static>true</static>
+      <pose>-178.4 -0.55 0.12 0 0 0</pose>
+      <link name="link">
+        <visual name="stand"><geometry><box><size>0.25 0.25 0.24</size></box></geometry><material><ambient>0.95 0.8 0.1 1</ambient><diffuse>0.95 0.8 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="stand_3">
+      <static>true</static>
+      <pose>-178.4 0.55 0.12 0 0 0</pose>
+      <link name="link">
+        <visual name="stand"><geometry><box><size>0.25 0.25 0.24</size></box></geometry><material><ambient>0.95 0.8 0.1 1</ambient><diffuse>0.95 0.8 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="pad_cone_0">
+      <static>true</static>
+      <pose>-183 -4 0.35 0 0 0</pose>
+      <link name="link">
+        <visual name="cone"><geometry><box><size>0.3 0.3 0.7</size></box></geometry><material><ambient>0.95 0.45 0.05 1</ambient><diffuse>0.95 0.45 0.05 1</diffuse></material></visual><collision name="cone_collision"><geometry><box><size>0.3 0.3 0.7</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="pad_cone_0_band">
+      <static>true</static>
+      <pose>-183 -4 0.45 0 0 0</pose>
+      <link name="link">
+        <visual name="band"><geometry><box><size>0.32 0.32 0.1</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="pad_cone_1">
+      <static>true</static>
+      <pose>-183 4 0.35 0 0 0</pose>
+      <link name="link">
+        <visual name="cone"><geometry><box><size>0.3 0.3 0.7</size></box></geometry><material><ambient>0.95 0.45 0.05 1</ambient><diffuse>0.95 0.45 0.05 1</diffuse></material></visual><collision name="cone_collision"><geometry><box><size>0.3 0.3 0.7</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="pad_cone_1_band">
+      <static>true</static>
+      <pose>-183 4 0.45 0 0 0</pose>
+      <link name="link">
+        <visual name="band"><geometry><box><size>0.32 0.32 0.1</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="pad_cone_2">
+      <static>true</static>
+      <pose>-175.4 -4 0.35 0 0 0</pose>
+      <link name="link">
+        <visual name="cone"><geometry><box><size>0.3 0.3 0.7</size></box></geometry><material><ambient>0.95 0.45 0.05 1</ambient><diffuse>0.95 0.45 0.05 1</diffuse></material></visual><collision name="cone_collision"><geometry><box><size>0.3 0.3 0.7</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="pad_cone_2_band">
+      <static>true</static>
+      <pose>-175.4 -4 0.45 0 0 0</pose>
+      <link name="link">
+        <visual name="band"><geometry><box><size>0.32 0.32 0.1</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="pad_cone_3">
+      <static>true</static>
+      <pose>-175.4 4 0.35 0 0 0</pose>
+      <link name="link">
+        <visual name="cone"><geometry><box><size>0.3 0.3 0.7</size></box></geometry><material><ambient>0.95 0.45 0.05 1</ambient><diffuse>0.95 0.45 0.05 1</diffuse></material></visual><collision name="cone_collision"><geometry><box><size>0.3 0.3 0.7</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="pad_cone_3_band">
+      <static>true</static>
+      <pose>-175.4 4 0.45 0 0 0</pose>
+      <link name="link">
+        <visual name="band"><geometry><box><size>0.32 0.32 0.1</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="garage">
+      <static>true</static>
+      <pose>-186 16 2 0 0 0</pose>
+      <link name="link">
+        <visual name="brick"><geometry><box><size>12 8 4</size></box></geometry><material><ambient>0.62 0.34 0.24 1</ambient><diffuse>0.62 0.34 0.24 1</diffuse></material></visual><collision name="brick_collision"><geometry><box><size>12 8 4</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="garage_roof">
+      <static>true</static>
+      <pose>-186 16 4.1 0 0 0</pose>
+      <link name="link">
+        <visual name="roof"><geometry><box><size>12.4 8.4 0.2</size></box></geometry><material><ambient>0.3 0.3 0.32 1</ambient><diffuse>0.3 0.3 0.32 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="pad_car">
+      <static>true</static>
+      <pose>-172 -10 0.55 0 0 0</pose>
+      <link name="link">
+        <visual name="body"><geometry><box><size>4.4 1.8 0.8</size></box></geometry><material><ambient>0.15 0.25 0.6 1</ambient><diffuse>0.15 0.25 0.6 1</diffuse></material></visual><collision name="body_collision"><geometry><box><size>4.4 1.8 0.8</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="pad_car_cabin">
+      <static>true</static>
+      <pose>-172.3 -10 1.2 0 0 0</pose>
+      <link name="link">
+        <visual name="cabin"><geometry><box><size>2.2 1.6 0.55</size></box></geometry><material><ambient>0.15 0.18 0.22 1</ambient><diffuse>0.15 0.18 0.22 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="board_stands">
+      <static>true</static>
+      <link name="link">
+        <visual name="sign"><geometry><mesh><uri>proving_ground/meshes/board_board_stands.obj</uri></mesh></geometry>
+          <material><diffuse>1 1 1 1</diffuse><ambient>1 1 1 1</ambient><pbr><metal>
+            <albedo_map>proving_ground/textures/board_stands.png</albedo_map><metalness>0.0</metalness><roughness>0.9</roughness>
+          </metal></pbr></material>
+        </visual>
+      </link>
+    </model>
+    <model name="board_stands_back">
+      <static>true</static>
+      <pose>-173.96 7 2.1 0 0 3.14159</pose>
+      <link name="link">
+        <visual name="back"><geometry><box><size>0.05 3 1.4</size></box></geometry><material><ambient>0.2 0.2 0.22 1</ambient><diffuse>0.2 0.2 0.22 1</diffuse></material></visual><collision name="back_collision"><geometry><box><size>0.05 3 1.4</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="board_stands_pole">
+      <static>true</static>
+      <pose>-173.96 7 0.7 0 0 0</pose>
+      <link name="link">
+        <visual name="pole"><geometry><box><size>0.1 0.1 1.4</size></box></geometry><material><ambient>0.5 0.5 0.52 1</ambient><diffuse>0.5 0.5 0.52 1</diffuse></material></visual><collision name="pole_collision"><geometry><box><size>0.1 0.1 1.4</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="board_straight">
+      <static>true</static>
+      <link name="link">
+        <visual name="sign"><geometry><mesh><uri>proving_ground/meshes/board_board_straight.obj</uri></mesh></geometry>
+          <material><diffuse>1 1 1 1</diffuse><ambient>1 1 1 1</ambient><pbr><metal>
+            <albedo_map>proving_ground/textures/board_straight.png</albedo_map><metalness>0.0</metalness><roughness>0.9</roughness>
+          </metal></pbr></material>
+        </visual>
+      </link>
+    </model>
+    <model name="board_straight_back">
+      <static>true</static>
+      <pose>-167.96 -7.5 2.1 0 0 3.14159</pose>
+      <link name="link">
+        <visual name="back"><geometry><box><size>0.05 3 1.4</size></box></geometry><material><ambient>0.2 0.2 0.22 1</ambient><diffuse>0.2 0.2 0.22 1</diffuse></material></visual><collision name="back_collision"><geometry><box><size>0.05 3 1.4</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="board_straight_pole">
+      <static>true</static>
+      <pose>-167.96 -7.5 0.7 0 0 0</pose>
+      <link name="link">
+        <visual name="pole"><geometry><box><size>0.1 0.1 1.4</size></box></geometry><material><ambient>0.5 0.5 0.52 1</ambient><diffuse>0.5 0.5 0.52 1</diffuse></material></visual><collision name="pole_collision"><geometry><box><size>0.1 0.1 1.4</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="post_n_1">
+      <static>true</static>
+      <pose>-175 6 0.5 0 0 0</pose>
+      <link name="link">
+        <visual name="post"><geometry><box><size>0.12 0.12 1</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual><collision name="post_collision"><geometry><box><size>0.12 0.12 1</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="post_s_1">
+      <static>true</static>
+      <pose>-175 -6 0.5 0 0 0</pose>
+      <link name="link">
+        <visual name="post"><geometry><box><size>0.12 0.12 1</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual><collision name="post_collision"><geometry><box><size>0.12 0.12 1</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="post_n_2">
+      <static>true</static>
+      <pose>-170 6 0.5 0 0 0</pose>
+      <link name="link">
+        <visual name="post"><geometry><box><size>0.12 0.12 1</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual><collision name="post_collision"><geometry><box><size>0.12 0.12 1</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="post_n_2_top">
+      <static>true</static>
+      <pose>-170 6 1.1 0 0 0</pose>
+      <link name="link">
+        <visual name="top"><geometry><box><size>0.14 0.14 0.2</size></box></geometry><material><ambient>0.8 0.12 0.1 1</ambient><diffuse>0.8 0.12 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="post_s_2">
+      <static>true</static>
+      <pose>-170 -6 0.5 0 0 0</pose>
+      <link name="link">
+        <visual name="post"><geometry><box><size>0.12 0.12 1</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual><collision name="post_collision"><geometry><box><size>0.12 0.12 1</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="post_s_2_top">
+      <static>true</static>
+      <pose>-170 -6 1.1 0 0 0</pose>
+      <link name="link">
+        <visual name="top"><geometry><box><size>0.14 0.14 0.2</size></box></geometry><material><ambient>0.8 0.12 0.1 1</ambient><diffuse>0.8 0.12 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="metres_10">
+      <static>true</static>
+      <link name="link">
+        <visual name="sign"><geometry><mesh><uri>proving_ground/meshes/board_metres_10.obj</uri></mesh></geometry>
+          <material><diffuse>1 1 1 1</diffuse><ambient>1 1 1 1</ambient><pbr><metal>
+            <albedo_map>proving_ground/textures/metres_10.png</albedo_map><metalness>0.0</metalness><roughness>0.9</roughness>
+          </metal></pbr></material>
+        </visual>
+      </link>
+    </model>
+    <model name="metres_10_back">
+      <static>true</static>
+      <pose>-169.96 6.6 1.65 0 0 3.14159</pose>
+      <link name="link">
+        <visual name="back"><geometry><box><size>0.05 1 0.5</size></box></geometry><material><ambient>0.2 0.2 0.22 1</ambient><diffuse>0.2 0.2 0.22 1</diffuse></material></visual><collision name="back_collision"><geometry><box><size>0.05 1 0.5</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="metres_10_pole">
+      <static>true</static>
+      <pose>-169.96 6.6 0.7 0 0 0</pose>
+      <link name="link">
+        <visual name="pole"><geometry><box><size>0.1 0.1 1.4</size></box></geometry><material><ambient>0.5 0.5 0.52 1</ambient><diffuse>0.5 0.5 0.52 1</diffuse></material></visual><collision name="pole_collision"><geometry><box><size>0.1 0.1 1.4</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="post_n_3">
+      <static>true</static>
+      <pose>-165 6 0.5 0 0 0</pose>
+      <link name="link">
+        <visual name="post"><geometry><box><size>0.12 0.12 1</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual><collision name="post_collision"><geometry><box><size>0.12 0.12 1</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="post_s_3">
+      <static>true</static>
+      <pose>-165 -6 0.5 0 0 0</pose>
+      <link name="link">
+        <visual name="post"><geometry><box><size>0.12 0.12 1</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual><collision name="post_collision"><geometry><box><size>0.12 0.12 1</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="post_n_4">
+      <static>true</static>
+      <pose>-160 6 0.5 0 0 0</pose>
+      <link name="link">
+        <visual name="post"><geometry><box><size>0.12 0.12 1</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual><collision name="post_collision"><geometry><box><size>0.12 0.12 1</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="post_n_4_top">
+      <static>true</static>
+      <pose>-160 6 1.1 0 0 0</pose>
+      <link name="link">
+        <visual name="top"><geometry><box><size>0.14 0.14 0.2</size></box></geometry><material><ambient>0.8 0.12 0.1 1</ambient><diffuse>0.8 0.12 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="post_s_4">
+      <static>true</static>
+      <pose>-160 -6 0.5 0 0 0</pose>
+      <link name="link">
+        <visual name="post"><geometry><box><size>0.12 0.12 1</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual><collision name="post_collision"><geometry><box><size>0.12 0.12 1</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="post_s_4_top">
+      <static>true</static>
+      <pose>-160 -6 1.1 0 0 0</pose>
+      <link name="link">
+        <visual name="top"><geometry><box><size>0.14 0.14 0.2</size></box></geometry><material><ambient>0.8 0.12 0.1 1</ambient><diffuse>0.8 0.12 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="metres_20">
+      <static>true</static>
+      <link name="link">
+        <visual name="sign"><geometry><mesh><uri>proving_ground/meshes/board_metres_20.obj</uri></mesh></geometry>
+          <material><diffuse>1 1 1 1</diffuse><ambient>1 1 1 1</ambient><pbr><metal>
+            <albedo_map>proving_ground/textures/metres_20.png</albedo_map><metalness>0.0</metalness><roughness>0.9</roughness>
+          </metal></pbr></material>
+        </visual>
+      </link>
+    </model>
+    <model name="metres_20_back">
+      <static>true</static>
+      <pose>-159.96 6.6 1.65 0 0 3.14159</pose>
+      <link name="link">
+        <visual name="back"><geometry><box><size>0.05 1 0.5</size></box></geometry><material><ambient>0.2 0.2 0.22 1</ambient><diffuse>0.2 0.2 0.22 1</diffuse></material></visual><collision name="back_collision"><geometry><box><size>0.05 1 0.5</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="metres_20_pole">
+      <static>true</static>
+      <pose>-159.96 6.6 0.7 0 0 0</pose>
+      <link name="link">
+        <visual name="pole"><geometry><box><size>0.1 0.1 1.4</size></box></geometry><material><ambient>0.5 0.5 0.52 1</ambient><diffuse>0.5 0.5 0.52 1</diffuse></material></visual><collision name="pole_collision"><geometry><box><size>0.1 0.1 1.4</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="post_n_5">
+      <static>true</static>
+      <pose>-155 6 0.5 0 0 0</pose>
+      <link name="link">
+        <visual name="post"><geometry><box><size>0.12 0.12 1</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual><collision name="post_collision"><geometry><box><size>0.12 0.12 1</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="post_s_5">
+      <static>true</static>
+      <pose>-155 -6 0.5 0 0 0</pose>
+      <link name="link">
+        <visual name="post"><geometry><box><size>0.12 0.12 1</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual><collision name="post_collision"><geometry><box><size>0.12 0.12 1</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="post_n_6">
+      <static>true</static>
+      <pose>-150 6 0.5 0 0 0</pose>
+      <link name="link">
+        <visual name="post"><geometry><box><size>0.12 0.12 1</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual><collision name="post_collision"><geometry><box><size>0.12 0.12 1</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="post_n_6_top">
+      <static>true</static>
+      <pose>-150 6 1.1 0 0 0</pose>
+      <link name="link">
+        <visual name="top"><geometry><box><size>0.14 0.14 0.2</size></box></geometry><material><ambient>0.8 0.12 0.1 1</ambient><diffuse>0.8 0.12 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="post_s_6">
+      <static>true</static>
+      <pose>-150 -6 0.5 0 0 0</pose>
+      <link name="link">
+        <visual name="post"><geometry><box><size>0.12 0.12 1</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual><collision name="post_collision"><geometry><box><size>0.12 0.12 1</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="post_s_6_top">
+      <static>true</static>
+      <pose>-150 -6 1.1 0 0 0</pose>
+      <link name="link">
+        <visual name="top"><geometry><box><size>0.14 0.14 0.2</size></box></geometry><material><ambient>0.8 0.12 0.1 1</ambient><diffuse>0.8 0.12 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="metres_30">
+      <static>true</static>
+      <link name="link">
+        <visual name="sign"><geometry><mesh><uri>proving_ground/meshes/board_metres_30.obj</uri></mesh></geometry>
+          <material><diffuse>1 1 1 1</diffuse><ambient>1 1 1 1</ambient><pbr><metal>
+            <albedo_map>proving_ground/textures/metres_30.png</albedo_map><metalness>0.0</metalness><roughness>0.9</roughness>
+          </metal></pbr></material>
+        </visual>
+      </link>
+    </model>
+    <model name="metres_30_back">
+      <static>true</static>
+      <pose>-149.96 6.6 1.65 0 0 3.14159</pose>
+      <link name="link">
+        <visual name="back"><geometry><box><size>0.05 1 0.5</size></box></geometry><material><ambient>0.2 0.2 0.22 1</ambient><diffuse>0.2 0.2 0.22 1</diffuse></material></visual><collision name="back_collision"><geometry><box><size>0.05 1 0.5</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="metres_30_pole">
+      <static>true</static>
+      <pose>-149.96 6.6 0.7 0 0 0</pose>
+      <link name="link">
+        <visual name="pole"><geometry><box><size>0.1 0.1 1.4</size></box></geometry><material><ambient>0.5 0.5 0.52 1</ambient><diffuse>0.5 0.5 0.52 1</diffuse></material></visual><collision name="pole_collision"><geometry><box><size>0.1 0.1 1.4</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="post_n_7">
+      <static>true</static>
+      <pose>-145 6 0.5 0 0 0</pose>
+      <link name="link">
+        <visual name="post"><geometry><box><size>0.12 0.12 1</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual><collision name="post_collision"><geometry><box><size>0.12 0.12 1</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="post_s_7">
+      <static>true</static>
+      <pose>-145 -6 0.5 0 0 0</pose>
+      <link name="link">
+        <visual name="post"><geometry><box><size>0.12 0.12 1</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual><collision name="post_collision"><geometry><box><size>0.12 0.12 1</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="post_n_8">
+      <static>true</static>
+      <pose>-140 6 0.5 0 0 0</pose>
+      <link name="link">
+        <visual name="post"><geometry><box><size>0.12 0.12 1</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual><collision name="post_collision"><geometry><box><size>0.12 0.12 1</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="post_n_8_top">
+      <static>true</static>
+      <pose>-140 6 1.1 0 0 0</pose>
+      <link name="link">
+        <visual name="top"><geometry><box><size>0.14 0.14 0.2</size></box></geometry><material><ambient>0.8 0.12 0.1 1</ambient><diffuse>0.8 0.12 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="post_s_8">
+      <static>true</static>
+      <pose>-140 -6 0.5 0 0 0</pose>
+      <link name="link">
+        <visual name="post"><geometry><box><size>0.12 0.12 1</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual><collision name="post_collision"><geometry><box><size>0.12 0.12 1</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="post_s_8_top">
+      <static>true</static>
+      <pose>-140 -6 1.1 0 0 0</pose>
+      <link name="link">
+        <visual name="top"><geometry><box><size>0.14 0.14 0.2</size></box></geometry><material><ambient>0.8 0.12 0.1 1</ambient><diffuse>0.8 0.12 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="metres_40">
+      <static>true</static>
+      <link name="link">
+        <visual name="sign"><geometry><mesh><uri>proving_ground/meshes/board_metres_40.obj</uri></mesh></geometry>
+          <material><diffuse>1 1 1 1</diffuse><ambient>1 1 1 1</ambient><pbr><metal>
+            <albedo_map>proving_ground/textures/metres_40.png</albedo_map><metalness>0.0</metalness><roughness>0.9</roughness>
+          </metal></pbr></material>
+        </visual>
+      </link>
+    </model>
+    <model name="metres_40_back">
+      <static>true</static>
+      <pose>-139.96 6.6 1.65 0 0 3.14159</pose>
+      <link name="link">
+        <visual name="back"><geometry><box><size>0.05 1 0.5</size></box></geometry><material><ambient>0.2 0.2 0.22 1</ambient><diffuse>0.2 0.2 0.22 1</diffuse></material></visual><collision name="back_collision"><geometry><box><size>0.05 1 0.5</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="metres_40_pole">
+      <static>true</static>
+      <pose>-139.96 6.6 0.7 0 0 0</pose>
+      <link name="link">
+        <visual name="pole"><geometry><box><size>0.1 0.1 1.4</size></box></geometry><material><ambient>0.5 0.5 0.52 1</ambient><diffuse>0.5 0.5 0.52 1</diffuse></material></visual><collision name="pole_collision"><geometry><box><size>0.1 0.1 1.4</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="post_n_9">
+      <static>true</static>
+      <pose>-135 6 0.5 0 0 0</pose>
+      <link name="link">
+        <visual name="post"><geometry><box><size>0.12 0.12 1</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual><collision name="post_collision"><geometry><box><size>0.12 0.12 1</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="post_s_9">
+      <static>true</static>
+      <pose>-135 -6 0.5 0 0 0</pose>
+      <link name="link">
+        <visual name="post"><geometry><box><size>0.12 0.12 1</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual><collision name="post_collision"><geometry><box><size>0.12 0.12 1</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="post_n_10">
+      <static>true</static>
+      <pose>-130 6 0.5 0 0 0</pose>
+      <link name="link">
+        <visual name="post"><geometry><box><size>0.12 0.12 1</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual><collision name="post_collision"><geometry><box><size>0.12 0.12 1</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="post_n_10_top">
+      <static>true</static>
+      <pose>-130 6 1.1 0 0 0</pose>
+      <link name="link">
+        <visual name="top"><geometry><box><size>0.14 0.14 0.2</size></box></geometry><material><ambient>0.8 0.12 0.1 1</ambient><diffuse>0.8 0.12 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="post_s_10">
+      <static>true</static>
+      <pose>-130 -6 0.5 0 0 0</pose>
+      <link name="link">
+        <visual name="post"><geometry><box><size>0.12 0.12 1</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual><collision name="post_collision"><geometry><box><size>0.12 0.12 1</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="post_s_10_top">
+      <static>true</static>
+      <pose>-130 -6 1.1 0 0 0</pose>
+      <link name="link">
+        <visual name="top"><geometry><box><size>0.14 0.14 0.2</size></box></geometry><material><ambient>0.8 0.12 0.1 1</ambient><diffuse>0.8 0.12 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="metres_50">
+      <static>true</static>
+      <link name="link">
+        <visual name="sign"><geometry><mesh><uri>proving_ground/meshes/board_metres_50.obj</uri></mesh></geometry>
+          <material><diffuse>1 1 1 1</diffuse><ambient>1 1 1 1</ambient><pbr><metal>
+            <albedo_map>proving_ground/textures/metres_50.png</albedo_map><metalness>0.0</metalness><roughness>0.9</roughness>
+          </metal></pbr></material>
+        </visual>
+      </link>
+    </model>
+    <model name="metres_50_back">
+      <static>true</static>
+      <pose>-129.96 6.6 1.65 0 0 3.14159</pose>
+      <link name="link">
+        <visual name="back"><geometry><box><size>0.05 1 0.5</size></box></geometry><material><ambient>0.2 0.2 0.22 1</ambient><diffuse>0.2 0.2 0.22 1</diffuse></material></visual><collision name="back_collision"><geometry><box><size>0.05 1 0.5</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="metres_50_pole">
+      <static>true</static>
+      <pose>-129.96 6.6 0.7 0 0 0</pose>
+      <link name="link">
+        <visual name="pole"><geometry><box><size>0.1 0.1 1.4</size></box></geometry><material><ambient>0.5 0.5 0.52 1</ambient><diffuse>0.5 0.5 0.52 1</diffuse></material></visual><collision name="pole_collision"><geometry><box><size>0.1 0.1 1.4</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="post_n_11">
+      <static>true</static>
+      <pose>-125 6 0.5 0 0 0</pose>
+      <link name="link">
+        <visual name="post"><geometry><box><size>0.12 0.12 1</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual><collision name="post_collision"><geometry><box><size>0.12 0.12 1</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="post_s_11">
+      <static>true</static>
+      <pose>-125 -6 0.5 0 0 0</pose>
+      <link name="link">
+        <visual name="post"><geometry><box><size>0.12 0.12 1</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual><collision name="post_collision"><geometry><box><size>0.12 0.12 1</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="post_n_12">
+      <static>true</static>
+      <pose>-120 6 0.5 0 0 0</pose>
+      <link name="link">
+        <visual name="post"><geometry><box><size>0.12 0.12 1</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual><collision name="post_collision"><geometry><box><size>0.12 0.12 1</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="post_n_12_top">
+      <static>true</static>
+      <pose>-120 6 1.1 0 0 0</pose>
+      <link name="link">
+        <visual name="top"><geometry><box><size>0.14 0.14 0.2</size></box></geometry><material><ambient>0.8 0.12 0.1 1</ambient><diffuse>0.8 0.12 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="post_s_12">
+      <static>true</static>
+      <pose>-120 -6 0.5 0 0 0</pose>
+      <link name="link">
+        <visual name="post"><geometry><box><size>0.12 0.12 1</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual><collision name="post_collision"><geometry><box><size>0.12 0.12 1</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="post_s_12_top">
+      <static>true</static>
+      <pose>-120 -6 1.1 0 0 0</pose>
+      <link name="link">
+        <visual name="top"><geometry><box><size>0.14 0.14 0.2</size></box></geometry><material><ambient>0.8 0.12 0.1 1</ambient><diffuse>0.8 0.12 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="metres_60">
+      <static>true</static>
+      <link name="link">
+        <visual name="sign"><geometry><mesh><uri>proving_ground/meshes/board_metres_60.obj</uri></mesh></geometry>
+          <material><diffuse>1 1 1 1</diffuse><ambient>1 1 1 1</ambient><pbr><metal>
+            <albedo_map>proving_ground/textures/metres_60.png</albedo_map><metalness>0.0</metalness><roughness>0.9</roughness>
+          </metal></pbr></material>
+        </visual>
+      </link>
+    </model>
+    <model name="metres_60_back">
+      <static>true</static>
+      <pose>-119.96 6.6 1.65 0 0 3.14159</pose>
+      <link name="link">
+        <visual name="back"><geometry><box><size>0.05 1 0.5</size></box></geometry><material><ambient>0.2 0.2 0.22 1</ambient><diffuse>0.2 0.2 0.22 1</diffuse></material></visual><collision name="back_collision"><geometry><box><size>0.05 1 0.5</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="metres_60_pole">
+      <static>true</static>
+      <pose>-119.96 6.6 0.7 0 0 0</pose>
+      <link name="link">
+        <visual name="pole"><geometry><box><size>0.1 0.1 1.4</size></box></geometry><material><ambient>0.5 0.5 0.52 1</ambient><diffuse>0.5 0.5 0.52 1</diffuse></material></visual><collision name="pole_collision"><geometry><box><size>0.1 0.1 1.4</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="post_n_13">
+      <static>true</static>
+      <pose>-115 6 0.5 0 0 0</pose>
+      <link name="link">
+        <visual name="post"><geometry><box><size>0.12 0.12 1</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual><collision name="post_collision"><geometry><box><size>0.12 0.12 1</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="post_s_13">
+      <static>true</static>
+      <pose>-115 -6 0.5 0 0 0</pose>
+      <link name="link">
+        <visual name="post"><geometry><box><size>0.12 0.12 1</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual><collision name="post_collision"><geometry><box><size>0.12 0.12 1</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="post_n_14">
+      <static>true</static>
+      <pose>-110 6 0.5 0 0 0</pose>
+      <link name="link">
+        <visual name="post"><geometry><box><size>0.12 0.12 1</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual><collision name="post_collision"><geometry><box><size>0.12 0.12 1</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="post_n_14_top">
+      <static>true</static>
+      <pose>-110 6 1.1 0 0 0</pose>
+      <link name="link">
+        <visual name="top"><geometry><box><size>0.14 0.14 0.2</size></box></geometry><material><ambient>0.8 0.12 0.1 1</ambient><diffuse>0.8 0.12 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="post_s_14">
+      <static>true</static>
+      <pose>-110 -6 0.5 0 0 0</pose>
+      <link name="link">
+        <visual name="post"><geometry><box><size>0.12 0.12 1</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual><collision name="post_collision"><geometry><box><size>0.12 0.12 1</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="post_s_14_top">
+      <static>true</static>
+      <pose>-110 -6 1.1 0 0 0</pose>
+      <link name="link">
+        <visual name="top"><geometry><box><size>0.14 0.14 0.2</size></box></geometry><material><ambient>0.8 0.12 0.1 1</ambient><diffuse>0.8 0.12 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="metres_70">
+      <static>true</static>
+      <link name="link">
+        <visual name="sign"><geometry><mesh><uri>proving_ground/meshes/board_metres_70.obj</uri></mesh></geometry>
+          <material><diffuse>1 1 1 1</diffuse><ambient>1 1 1 1</ambient><pbr><metal>
+            <albedo_map>proving_ground/textures/metres_70.png</albedo_map><metalness>0.0</metalness><roughness>0.9</roughness>
+          </metal></pbr></material>
+        </visual>
+      </link>
+    </model>
+    <model name="metres_70_back">
+      <static>true</static>
+      <pose>-109.96 6.6 1.65 0 0 3.14159</pose>
+      <link name="link">
+        <visual name="back"><geometry><box><size>0.05 1 0.5</size></box></geometry><material><ambient>0.2 0.2 0.22 1</ambient><diffuse>0.2 0.2 0.22 1</diffuse></material></visual><collision name="back_collision"><geometry><box><size>0.05 1 0.5</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="metres_70_pole">
+      <static>true</static>
+      <pose>-109.96 6.6 0.7 0 0 0</pose>
+      <link name="link">
+        <visual name="pole"><geometry><box><size>0.1 0.1 1.4</size></box></geometry><material><ambient>0.5 0.5 0.52 1</ambient><diffuse>0.5 0.5 0.52 1</diffuse></material></visual><collision name="pole_collision"><geometry><box><size>0.1 0.1 1.4</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="post_n_15">
+      <static>true</static>
+      <pose>-105 6 0.5 0 0 0</pose>
+      <link name="link">
+        <visual name="post"><geometry><box><size>0.12 0.12 1</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual><collision name="post_collision"><geometry><box><size>0.12 0.12 1</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="post_s_15">
+      <static>true</static>
+      <pose>-105 -6 0.5 0 0 0</pose>
+      <link name="link">
+        <visual name="post"><geometry><box><size>0.12 0.12 1</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual><collision name="post_collision"><geometry><box><size>0.12 0.12 1</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="post_n_16">
+      <static>true</static>
+      <pose>-100 6 0.5 0 0 0</pose>
+      <link name="link">
+        <visual name="post"><geometry><box><size>0.12 0.12 1</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual><collision name="post_collision"><geometry><box><size>0.12 0.12 1</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="post_n_16_top">
+      <static>true</static>
+      <pose>-100 6 1.1 0 0 0</pose>
+      <link name="link">
+        <visual name="top"><geometry><box><size>0.14 0.14 0.2</size></box></geometry><material><ambient>0.8 0.12 0.1 1</ambient><diffuse>0.8 0.12 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="post_s_16">
+      <static>true</static>
+      <pose>-100 -6 0.5 0 0 0</pose>
+      <link name="link">
+        <visual name="post"><geometry><box><size>0.12 0.12 1</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual><collision name="post_collision"><geometry><box><size>0.12 0.12 1</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="post_s_16_top">
+      <static>true</static>
+      <pose>-100 -6 1.1 0 0 0</pose>
+      <link name="link">
+        <visual name="top"><geometry><box><size>0.14 0.14 0.2</size></box></geometry><material><ambient>0.8 0.12 0.1 1</ambient><diffuse>0.8 0.12 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="metres_80">
+      <static>true</static>
+      <link name="link">
+        <visual name="sign"><geometry><mesh><uri>proving_ground/meshes/board_metres_80.obj</uri></mesh></geometry>
+          <material><diffuse>1 1 1 1</diffuse><ambient>1 1 1 1</ambient><pbr><metal>
+            <albedo_map>proving_ground/textures/metres_80.png</albedo_map><metalness>0.0</metalness><roughness>0.9</roughness>
+          </metal></pbr></material>
+        </visual>
+      </link>
+    </model>
+    <model name="metres_80_back">
+      <static>true</static>
+      <pose>-99.96 6.6 1.65 0 0 3.14159</pose>
+      <link name="link">
+        <visual name="back"><geometry><box><size>0.05 1 0.5</size></box></geometry><material><ambient>0.2 0.2 0.22 1</ambient><diffuse>0.2 0.2 0.22 1</diffuse></material></visual><collision name="back_collision"><geometry><box><size>0.05 1 0.5</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="metres_80_pole">
+      <static>true</static>
+      <pose>-99.96 6.6 0.7 0 0 0</pose>
+      <link name="link">
+        <visual name="pole"><geometry><box><size>0.1 0.1 1.4</size></box></geometry><material><ambient>0.5 0.5 0.52 1</ambient><diffuse>0.5 0.5 0.52 1</diffuse></material></visual><collision name="pole_collision"><geometry><box><size>0.1 0.1 1.4</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="post_n_17">
+      <static>true</static>
+      <pose>-95 6 0.5 0 0 0</pose>
+      <link name="link">
+        <visual name="post"><geometry><box><size>0.12 0.12 1</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual><collision name="post_collision"><geometry><box><size>0.12 0.12 1</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="post_s_17">
+      <static>true</static>
+      <pose>-95 -6 0.5 0 0 0</pose>
+      <link name="link">
+        <visual name="post"><geometry><box><size>0.12 0.12 1</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual><collision name="post_collision"><geometry><box><size>0.12 0.12 1</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="post_n_18">
+      <static>true</static>
+      <pose>-90 6 0.5 0 0 0</pose>
+      <link name="link">
+        <visual name="post"><geometry><box><size>0.12 0.12 1</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual><collision name="post_collision"><geometry><box><size>0.12 0.12 1</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="post_n_18_top">
+      <static>true</static>
+      <pose>-90 6 1.1 0 0 0</pose>
+      <link name="link">
+        <visual name="top"><geometry><box><size>0.14 0.14 0.2</size></box></geometry><material><ambient>0.8 0.12 0.1 1</ambient><diffuse>0.8 0.12 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="post_s_18">
+      <static>true</static>
+      <pose>-90 -6 0.5 0 0 0</pose>
+      <link name="link">
+        <visual name="post"><geometry><box><size>0.12 0.12 1</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual><collision name="post_collision"><geometry><box><size>0.12 0.12 1</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="post_s_18_top">
+      <static>true</static>
+      <pose>-90 -6 1.1 0 0 0</pose>
+      <link name="link">
+        <visual name="top"><geometry><box><size>0.14 0.14 0.2</size></box></geometry><material><ambient>0.8 0.12 0.1 1</ambient><diffuse>0.8 0.12 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="metres_90">
+      <static>true</static>
+      <link name="link">
+        <visual name="sign"><geometry><mesh><uri>proving_ground/meshes/board_metres_90.obj</uri></mesh></geometry>
+          <material><diffuse>1 1 1 1</diffuse><ambient>1 1 1 1</ambient><pbr><metal>
+            <albedo_map>proving_ground/textures/metres_90.png</albedo_map><metalness>0.0</metalness><roughness>0.9</roughness>
+          </metal></pbr></material>
+        </visual>
+      </link>
+    </model>
+    <model name="metres_90_back">
+      <static>true</static>
+      <pose>-89.96 6.6 1.65 0 0 3.14159</pose>
+      <link name="link">
+        <visual name="back"><geometry><box><size>0.05 1 0.5</size></box></geometry><material><ambient>0.2 0.2 0.22 1</ambient><diffuse>0.2 0.2 0.22 1</diffuse></material></visual><collision name="back_collision"><geometry><box><size>0.05 1 0.5</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="metres_90_pole">
+      <static>true</static>
+      <pose>-89.96 6.6 0.7 0 0 0</pose>
+      <link name="link">
+        <visual name="pole"><geometry><box><size>0.1 0.1 1.4</size></box></geometry><material><ambient>0.5 0.5 0.52 1</ambient><diffuse>0.5 0.5 0.52 1</diffuse></material></visual><collision name="pole_collision"><geometry><box><size>0.1 0.1 1.4</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="post_n_19">
+      <static>true</static>
+      <pose>-85 6 0.5 0 0 0</pose>
+      <link name="link">
+        <visual name="post"><geometry><box><size>0.12 0.12 1</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual><collision name="post_collision"><geometry><box><size>0.12 0.12 1</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="post_s_19">
+      <static>true</static>
+      <pose>-85 -6 0.5 0 0 0</pose>
+      <link name="link">
+        <visual name="post"><geometry><box><size>0.12 0.12 1</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual><collision name="post_collision"><geometry><box><size>0.12 0.12 1</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="post_n_20">
+      <static>true</static>
+      <pose>-80 6 0.5 0 0 0</pose>
+      <link name="link">
+        <visual name="post"><geometry><box><size>0.12 0.12 1</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual><collision name="post_collision"><geometry><box><size>0.12 0.12 1</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="post_n_20_top">
+      <static>true</static>
+      <pose>-80 6 1.1 0 0 0</pose>
+      <link name="link">
+        <visual name="top"><geometry><box><size>0.14 0.14 0.2</size></box></geometry><material><ambient>0.8 0.12 0.1 1</ambient><diffuse>0.8 0.12 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="post_s_20">
+      <static>true</static>
+      <pose>-80 -6 0.5 0 0 0</pose>
+      <link name="link">
+        <visual name="post"><geometry><box><size>0.12 0.12 1</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual><collision name="post_collision"><geometry><box><size>0.12 0.12 1</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="post_s_20_top">
+      <static>true</static>
+      <pose>-80 -6 1.1 0 0 0</pose>
+      <link name="link">
+        <visual name="top"><geometry><box><size>0.14 0.14 0.2</size></box></geometry><material><ambient>0.8 0.12 0.1 1</ambient><diffuse>0.8 0.12 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="metres_100">
+      <static>true</static>
+      <link name="link">
+        <visual name="sign"><geometry><mesh><uri>proving_ground/meshes/board_metres_100.obj</uri></mesh></geometry>
+          <material><diffuse>1 1 1 1</diffuse><ambient>1 1 1 1</ambient><pbr><metal>
+            <albedo_map>proving_ground/textures/metres_100.png</albedo_map><metalness>0.0</metalness><roughness>0.9</roughness>
+          </metal></pbr></material>
+        </visual>
+      </link>
+    </model>
+    <model name="metres_100_back">
+      <static>true</static>
+      <pose>-79.96 6.6 1.65 0 0 3.14159</pose>
+      <link name="link">
+        <visual name="back"><geometry><box><size>0.05 1 0.5</size></box></geometry><material><ambient>0.2 0.2 0.22 1</ambient><diffuse>0.2 0.2 0.22 1</diffuse></material></visual><collision name="back_collision"><geometry><box><size>0.05 1 0.5</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="metres_100_pole">
+      <static>true</static>
+      <pose>-79.96 6.6 0.7 0 0 0</pose>
+      <link name="link">
+        <visual name="pole"><geometry><box><size>0.1 0.1 1.4</size></box></geometry><material><ambient>0.5 0.5 0.52 1</ambient><diffuse>0.5 0.5 0.52 1</diffuse></material></visual><collision name="pole_collision"><geometry><box><size>0.1 0.1 1.4</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="post_n_21">
+      <static>true</static>
+      <pose>-75 6 0.5 0 0 0</pose>
+      <link name="link">
+        <visual name="post"><geometry><box><size>0.12 0.12 1</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual><collision name="post_collision"><geometry><box><size>0.12 0.12 1</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="post_s_21">
+      <static>true</static>
+      <pose>-75 -6 0.5 0 0 0</pose>
+      <link name="link">
+        <visual name="post"><geometry><box><size>0.12 0.12 1</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual><collision name="post_collision"><geometry><box><size>0.12 0.12 1</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="post_n_22">
+      <static>true</static>
+      <pose>-70 6 0.5 0 0 0</pose>
+      <link name="link">
+        <visual name="post"><geometry><box><size>0.12 0.12 1</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual><collision name="post_collision"><geometry><box><size>0.12 0.12 1</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="post_n_22_top">
+      <static>true</static>
+      <pose>-70 6 1.1 0 0 0</pose>
+      <link name="link">
+        <visual name="top"><geometry><box><size>0.14 0.14 0.2</size></box></geometry><material><ambient>0.8 0.12 0.1 1</ambient><diffuse>0.8 0.12 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="post_s_22">
+      <static>true</static>
+      <pose>-70 -6 0.5 0 0 0</pose>
+      <link name="link">
+        <visual name="post"><geometry><box><size>0.12 0.12 1</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual><collision name="post_collision"><geometry><box><size>0.12 0.12 1</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="post_s_22_top">
+      <static>true</static>
+      <pose>-70 -6 1.1 0 0 0</pose>
+      <link name="link">
+        <visual name="top"><geometry><box><size>0.14 0.14 0.2</size></box></geometry><material><ambient>0.8 0.12 0.1 1</ambient><diffuse>0.8 0.12 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="metres_110">
+      <static>true</static>
+      <link name="link">
+        <visual name="sign"><geometry><mesh><uri>proving_ground/meshes/board_metres_110.obj</uri></mesh></geometry>
+          <material><diffuse>1 1 1 1</diffuse><ambient>1 1 1 1</ambient><pbr><metal>
+            <albedo_map>proving_ground/textures/metres_110.png</albedo_map><metalness>0.0</metalness><roughness>0.9</roughness>
+          </metal></pbr></material>
+        </visual>
+      </link>
+    </model>
+    <model name="metres_110_back">
+      <static>true</static>
+      <pose>-69.96 6.6 1.65 0 0 3.14159</pose>
+      <link name="link">
+        <visual name="back"><geometry><box><size>0.05 1 0.5</size></box></geometry><material><ambient>0.2 0.2 0.22 1</ambient><diffuse>0.2 0.2 0.22 1</diffuse></material></visual><collision name="back_collision"><geometry><box><size>0.05 1 0.5</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="metres_110_pole">
+      <static>true</static>
+      <pose>-69.96 6.6 0.7 0 0 0</pose>
+      <link name="link">
+        <visual name="pole"><geometry><box><size>0.1 0.1 1.4</size></box></geometry><material><ambient>0.5 0.5 0.52 1</ambient><diffuse>0.5 0.5 0.52 1</diffuse></material></visual><collision name="pole_collision"><geometry><box><size>0.1 0.1 1.4</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="post_n_23">
+      <static>true</static>
+      <pose>-65 6 0.5 0 0 0</pose>
+      <link name="link">
+        <visual name="post"><geometry><box><size>0.12 0.12 1</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual><collision name="post_collision"><geometry><box><size>0.12 0.12 1</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="post_s_23">
+      <static>true</static>
+      <pose>-65 -6 0.5 0 0 0</pose>
+      <link name="link">
+        <visual name="post"><geometry><box><size>0.12 0.12 1</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual><collision name="post_collision"><geometry><box><size>0.12 0.12 1</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="post_n_24">
+      <static>true</static>
+      <pose>-60 6 0.5 0 0 0</pose>
+      <link name="link">
+        <visual name="post"><geometry><box><size>0.12 0.12 1</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual><collision name="post_collision"><geometry><box><size>0.12 0.12 1</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="post_n_24_top">
+      <static>true</static>
+      <pose>-60 6 1.1 0 0 0</pose>
+      <link name="link">
+        <visual name="top"><geometry><box><size>0.14 0.14 0.2</size></box></geometry><material><ambient>0.8 0.12 0.1 1</ambient><diffuse>0.8 0.12 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="post_s_24">
+      <static>true</static>
+      <pose>-60 -6 0.5 0 0 0</pose>
+      <link name="link">
+        <visual name="post"><geometry><box><size>0.12 0.12 1</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual><collision name="post_collision"><geometry><box><size>0.12 0.12 1</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="post_s_24_top">
+      <static>true</static>
+      <pose>-60 -6 1.1 0 0 0</pose>
+      <link name="link">
+        <visual name="top"><geometry><box><size>0.14 0.14 0.2</size></box></geometry><material><ambient>0.8 0.12 0.1 1</ambient><diffuse>0.8 0.12 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="metres_120">
+      <static>true</static>
+      <link name="link">
+        <visual name="sign"><geometry><mesh><uri>proving_ground/meshes/board_metres_120.obj</uri></mesh></geometry>
+          <material><diffuse>1 1 1 1</diffuse><ambient>1 1 1 1</ambient><pbr><metal>
+            <albedo_map>proving_ground/textures/metres_120.png</albedo_map><metalness>0.0</metalness><roughness>0.9</roughness>
+          </metal></pbr></material>
+        </visual>
+      </link>
+    </model>
+    <model name="metres_120_back">
+      <static>true</static>
+      <pose>-59.96 6.6 1.65 0 0 3.14159</pose>
+      <link name="link">
+        <visual name="back"><geometry><box><size>0.05 1 0.5</size></box></geometry><material><ambient>0.2 0.2 0.22 1</ambient><diffuse>0.2 0.2 0.22 1</diffuse></material></visual><collision name="back_collision"><geometry><box><size>0.05 1 0.5</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="metres_120_pole">
+      <static>true</static>
+      <pose>-59.96 6.6 0.7 0 0 0</pose>
+      <link name="link">
+        <visual name="pole"><geometry><box><size>0.1 0.1 1.4</size></box></geometry><material><ambient>0.5 0.5 0.52 1</ambient><diffuse>0.5 0.5 0.52 1</diffuse></material></visual><collision name="pole_collision"><geometry><box><size>0.1 0.1 1.4</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="post_n_25">
+      <static>true</static>
+      <pose>-55 6 0.5 0 0 0</pose>
+      <link name="link">
+        <visual name="post"><geometry><box><size>0.12 0.12 1</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual><collision name="post_collision"><geometry><box><size>0.12 0.12 1</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="post_s_25">
+      <static>true</static>
+      <pose>-55 -6 0.5 0 0 0</pose>
+      <link name="link">
+        <visual name="post"><geometry><box><size>0.12 0.12 1</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual><collision name="post_collision"><geometry><box><size>0.12 0.12 1</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="post_n_26">
+      <static>true</static>
+      <pose>-50 6 0.5 0 0 0</pose>
+      <link name="link">
+        <visual name="post"><geometry><box><size>0.12 0.12 1</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual><collision name="post_collision"><geometry><box><size>0.12 0.12 1</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="post_n_26_top">
+      <static>true</static>
+      <pose>-50 6 1.1 0 0 0</pose>
+      <link name="link">
+        <visual name="top"><geometry><box><size>0.14 0.14 0.2</size></box></geometry><material><ambient>0.8 0.12 0.1 1</ambient><diffuse>0.8 0.12 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="post_s_26">
+      <static>true</static>
+      <pose>-50 -6 0.5 0 0 0</pose>
+      <link name="link">
+        <visual name="post"><geometry><box><size>0.12 0.12 1</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual><collision name="post_collision"><geometry><box><size>0.12 0.12 1</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="post_s_26_top">
+      <static>true</static>
+      <pose>-50 -6 1.1 0 0 0</pose>
+      <link name="link">
+        <visual name="top"><geometry><box><size>0.14 0.14 0.2</size></box></geometry><material><ambient>0.8 0.12 0.1 1</ambient><diffuse>0.8 0.12 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="metres_130">
+      <static>true</static>
+      <link name="link">
+        <visual name="sign"><geometry><mesh><uri>proving_ground/meshes/board_metres_130.obj</uri></mesh></geometry>
+          <material><diffuse>1 1 1 1</diffuse><ambient>1 1 1 1</ambient><pbr><metal>
+            <albedo_map>proving_ground/textures/metres_130.png</albedo_map><metalness>0.0</metalness><roughness>0.9</roughness>
+          </metal></pbr></material>
+        </visual>
+      </link>
+    </model>
+    <model name="metres_130_back">
+      <static>true</static>
+      <pose>-49.96 6.6 1.65 0 0 3.14159</pose>
+      <link name="link">
+        <visual name="back"><geometry><box><size>0.05 1 0.5</size></box></geometry><material><ambient>0.2 0.2 0.22 1</ambient><diffuse>0.2 0.2 0.22 1</diffuse></material></visual><collision name="back_collision"><geometry><box><size>0.05 1 0.5</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="metres_130_pole">
+      <static>true</static>
+      <pose>-49.96 6.6 0.7 0 0 0</pose>
+      <link name="link">
+        <visual name="pole"><geometry><box><size>0.1 0.1 1.4</size></box></geometry><material><ambient>0.5 0.5 0.52 1</ambient><diffuse>0.5 0.5 0.52 1</diffuse></material></visual><collision name="pole_collision"><geometry><box><size>0.1 0.1 1.4</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="post_n_27">
+      <static>true</static>
+      <pose>-45 6 0.5 0 0 0</pose>
+      <link name="link">
+        <visual name="post"><geometry><box><size>0.12 0.12 1</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual><collision name="post_collision"><geometry><box><size>0.12 0.12 1</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="post_s_27">
+      <static>true</static>
+      <pose>-45 -6 0.5 0 0 0</pose>
+      <link name="link">
+        <visual name="post"><geometry><box><size>0.12 0.12 1</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual><collision name="post_collision"><geometry><box><size>0.12 0.12 1</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="post_n_28">
+      <static>true</static>
+      <pose>-40 6 0.5 0 0 0</pose>
+      <link name="link">
+        <visual name="post"><geometry><box><size>0.12 0.12 1</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual><collision name="post_collision"><geometry><box><size>0.12 0.12 1</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="post_n_28_top">
+      <static>true</static>
+      <pose>-40 6 1.1 0 0 0</pose>
+      <link name="link">
+        <visual name="top"><geometry><box><size>0.14 0.14 0.2</size></box></geometry><material><ambient>0.8 0.12 0.1 1</ambient><diffuse>0.8 0.12 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="post_s_28">
+      <static>true</static>
+      <pose>-40 -6 0.5 0 0 0</pose>
+      <link name="link">
+        <visual name="post"><geometry><box><size>0.12 0.12 1</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual><collision name="post_collision"><geometry><box><size>0.12 0.12 1</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="post_s_28_top">
+      <static>true</static>
+      <pose>-40 -6 1.1 0 0 0</pose>
+      <link name="link">
+        <visual name="top"><geometry><box><size>0.14 0.14 0.2</size></box></geometry><material><ambient>0.8 0.12 0.1 1</ambient><diffuse>0.8 0.12 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="metres_140">
+      <static>true</static>
+      <link name="link">
+        <visual name="sign"><geometry><mesh><uri>proving_ground/meshes/board_metres_140.obj</uri></mesh></geometry>
+          <material><diffuse>1 1 1 1</diffuse><ambient>1 1 1 1</ambient><pbr><metal>
+            <albedo_map>proving_ground/textures/metres_140.png</albedo_map><metalness>0.0</metalness><roughness>0.9</roughness>
+          </metal></pbr></material>
+        </visual>
+      </link>
+    </model>
+    <model name="metres_140_back">
+      <static>true</static>
+      <pose>-39.96 6.6 1.65 0 0 3.14159</pose>
+      <link name="link">
+        <visual name="back"><geometry><box><size>0.05 1 0.5</size></box></geometry><material><ambient>0.2 0.2 0.22 1</ambient><diffuse>0.2 0.2 0.22 1</diffuse></material></visual><collision name="back_collision"><geometry><box><size>0.05 1 0.5</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="metres_140_pole">
+      <static>true</static>
+      <pose>-39.96 6.6 0.7 0 0 0</pose>
+      <link name="link">
+        <visual name="pole"><geometry><box><size>0.1 0.1 1.4</size></box></geometry><material><ambient>0.5 0.5 0.52 1</ambient><diffuse>0.5 0.5 0.52 1</diffuse></material></visual><collision name="pole_collision"><geometry><box><size>0.1 0.1 1.4</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="post_n_29">
+      <static>true</static>
+      <pose>-35 6 0.5 0 0 0</pose>
+      <link name="link">
+        <visual name="post"><geometry><box><size>0.12 0.12 1</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual><collision name="post_collision"><geometry><box><size>0.12 0.12 1</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="post_s_29">
+      <static>true</static>
+      <pose>-35 -6 0.5 0 0 0</pose>
+      <link name="link">
+        <visual name="post"><geometry><box><size>0.12 0.12 1</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual><collision name="post_collision"><geometry><box><size>0.12 0.12 1</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="post_n_30">
+      <static>true</static>
+      <pose>-30 6 0.5 0 0 0</pose>
+      <link name="link">
+        <visual name="post"><geometry><box><size>0.12 0.12 1</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual><collision name="post_collision"><geometry><box><size>0.12 0.12 1</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="post_n_30_top">
+      <static>true</static>
+      <pose>-30 6 1.1 0 0 0</pose>
+      <link name="link">
+        <visual name="top"><geometry><box><size>0.14 0.14 0.2</size></box></geometry><material><ambient>0.8 0.12 0.1 1</ambient><diffuse>0.8 0.12 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="post_s_30">
+      <static>true</static>
+      <pose>-30 -6 0.5 0 0 0</pose>
+      <link name="link">
+        <visual name="post"><geometry><box><size>0.12 0.12 1</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual><collision name="post_collision"><geometry><box><size>0.12 0.12 1</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="post_s_30_top">
+      <static>true</static>
+      <pose>-30 -6 1.1 0 0 0</pose>
+      <link name="link">
+        <visual name="top"><geometry><box><size>0.14 0.14 0.2</size></box></geometry><material><ambient>0.8 0.12 0.1 1</ambient><diffuse>0.8 0.12 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="metres_150">
+      <static>true</static>
+      <link name="link">
+        <visual name="sign"><geometry><mesh><uri>proving_ground/meshes/board_metres_150.obj</uri></mesh></geometry>
+          <material><diffuse>1 1 1 1</diffuse><ambient>1 1 1 1</ambient><pbr><metal>
+            <albedo_map>proving_ground/textures/metres_150.png</albedo_map><metalness>0.0</metalness><roughness>0.9</roughness>
+          </metal></pbr></material>
+        </visual>
+      </link>
+    </model>
+    <model name="metres_150_back">
+      <static>true</static>
+      <pose>-29.96 6.6 1.65 0 0 3.14159</pose>
+      <link name="link">
+        <visual name="back"><geometry><box><size>0.05 1 0.5</size></box></geometry><material><ambient>0.2 0.2 0.22 1</ambient><diffuse>0.2 0.2 0.22 1</diffuse></material></visual><collision name="back_collision"><geometry><box><size>0.05 1 0.5</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="metres_150_pole">
+      <static>true</static>
+      <pose>-29.96 6.6 0.7 0 0 0</pose>
+      <link name="link">
+        <visual name="pole"><geometry><box><size>0.1 0.1 1.4</size></box></geometry><material><ambient>0.5 0.5 0.52 1</ambient><diffuse>0.5 0.5 0.52 1</diffuse></material></visual><collision name="pole_collision"><geometry><box><size>0.1 0.1 1.4</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="post_n_31">
+      <static>true</static>
+      <pose>-25 6 0.5 0 0 0</pose>
+      <link name="link">
+        <visual name="post"><geometry><box><size>0.12 0.12 1</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual><collision name="post_collision"><geometry><box><size>0.12 0.12 1</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="post_s_31">
+      <static>true</static>
+      <pose>-25 -6 0.5 0 0 0</pose>
+      <link name="link">
+        <visual name="post"><geometry><box><size>0.12 0.12 1</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual><collision name="post_collision"><geometry><box><size>0.12 0.12 1</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="post_n_32">
+      <static>true</static>
+      <pose>-20 6 0.5 0 0 0</pose>
+      <link name="link">
+        <visual name="post"><geometry><box><size>0.12 0.12 1</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual><collision name="post_collision"><geometry><box><size>0.12 0.12 1</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="post_n_32_top">
+      <static>true</static>
+      <pose>-20 6 1.1 0 0 0</pose>
+      <link name="link">
+        <visual name="top"><geometry><box><size>0.14 0.14 0.2</size></box></geometry><material><ambient>0.8 0.12 0.1 1</ambient><diffuse>0.8 0.12 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="post_s_32">
+      <static>true</static>
+      <pose>-20 -6 0.5 0 0 0</pose>
+      <link name="link">
+        <visual name="post"><geometry><box><size>0.12 0.12 1</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual><collision name="post_collision"><geometry><box><size>0.12 0.12 1</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="post_s_32_top">
+      <static>true</static>
+      <pose>-20 -6 1.1 0 0 0</pose>
+      <link name="link">
+        <visual name="top"><geometry><box><size>0.14 0.14 0.2</size></box></geometry><material><ambient>0.8 0.12 0.1 1</ambient><diffuse>0.8 0.12 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="metres_160">
+      <static>true</static>
+      <link name="link">
+        <visual name="sign"><geometry><mesh><uri>proving_ground/meshes/board_metres_160.obj</uri></mesh></geometry>
+          <material><diffuse>1 1 1 1</diffuse><ambient>1 1 1 1</ambient><pbr><metal>
+            <albedo_map>proving_ground/textures/metres_160.png</albedo_map><metalness>0.0</metalness><roughness>0.9</roughness>
+          </metal></pbr></material>
+        </visual>
+      </link>
+    </model>
+    <model name="metres_160_back">
+      <static>true</static>
+      <pose>-19.96 6.6 1.65 0 0 3.14159</pose>
+      <link name="link">
+        <visual name="back"><geometry><box><size>0.05 1 0.5</size></box></geometry><material><ambient>0.2 0.2 0.22 1</ambient><diffuse>0.2 0.2 0.22 1</diffuse></material></visual><collision name="back_collision"><geometry><box><size>0.05 1 0.5</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="metres_160_pole">
+      <static>true</static>
+      <pose>-19.96 6.6 0.7 0 0 0</pose>
+      <link name="link">
+        <visual name="pole"><geometry><box><size>0.1 0.1 1.4</size></box></geometry><material><ambient>0.5 0.5 0.52 1</ambient><diffuse>0.5 0.5 0.52 1</diffuse></material></visual><collision name="pole_collision"><geometry><box><size>0.1 0.1 1.4</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="post_n_33">
+      <static>true</static>
+      <pose>-15 6 0.5 0 0 0</pose>
+      <link name="link">
+        <visual name="post"><geometry><box><size>0.12 0.12 1</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual><collision name="post_collision"><geometry><box><size>0.12 0.12 1</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="post_s_33">
+      <static>true</static>
+      <pose>-15 -6 0.5 0 0 0</pose>
+      <link name="link">
+        <visual name="post"><geometry><box><size>0.12 0.12 1</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual><collision name="post_collision"><geometry><box><size>0.12 0.12 1</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="post_n_34">
+      <static>true</static>
+      <pose>-10 6 0.5 0 0 0</pose>
+      <link name="link">
+        <visual name="post"><geometry><box><size>0.12 0.12 1</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual><collision name="post_collision"><geometry><box><size>0.12 0.12 1</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="post_n_34_top">
+      <static>true</static>
+      <pose>-10 6 1.1 0 0 0</pose>
+      <link name="link">
+        <visual name="top"><geometry><box><size>0.14 0.14 0.2</size></box></geometry><material><ambient>0.8 0.12 0.1 1</ambient><diffuse>0.8 0.12 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="post_s_34">
+      <static>true</static>
+      <pose>-10 -6 0.5 0 0 0</pose>
+      <link name="link">
+        <visual name="post"><geometry><box><size>0.12 0.12 1</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual><collision name="post_collision"><geometry><box><size>0.12 0.12 1</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="post_s_34_top">
+      <static>true</static>
+      <pose>-10 -6 1.1 0 0 0</pose>
+      <link name="link">
+        <visual name="top"><geometry><box><size>0.14 0.14 0.2</size></box></geometry><material><ambient>0.8 0.12 0.1 1</ambient><diffuse>0.8 0.12 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="metres_170">
+      <static>true</static>
+      <link name="link">
+        <visual name="sign"><geometry><mesh><uri>proving_ground/meshes/board_metres_170.obj</uri></mesh></geometry>
+          <material><diffuse>1 1 1 1</diffuse><ambient>1 1 1 1</ambient><pbr><metal>
+            <albedo_map>proving_ground/textures/metres_170.png</albedo_map><metalness>0.0</metalness><roughness>0.9</roughness>
+          </metal></pbr></material>
+        </visual>
+      </link>
+    </model>
+    <model name="metres_170_back">
+      <static>true</static>
+      <pose>-9.96 6.6 1.65 0 0 3.14159</pose>
+      <link name="link">
+        <visual name="back"><geometry><box><size>0.05 1 0.5</size></box></geometry><material><ambient>0.2 0.2 0.22 1</ambient><diffuse>0.2 0.2 0.22 1</diffuse></material></visual><collision name="back_collision"><geometry><box><size>0.05 1 0.5</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="metres_170_pole">
+      <static>true</static>
+      <pose>-9.96 6.6 0.7 0 0 0</pose>
+      <link name="link">
+        <visual name="pole"><geometry><box><size>0.1 0.1 1.4</size></box></geometry><material><ambient>0.5 0.5 0.52 1</ambient><diffuse>0.5 0.5 0.52 1</diffuse></material></visual><collision name="pole_collision"><geometry><box><size>0.1 0.1 1.4</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="post_n_35">
+      <static>true</static>
+      <pose>-5 6 0.5 0 0 0</pose>
+      <link name="link">
+        <visual name="post"><geometry><box><size>0.12 0.12 1</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual><collision name="post_collision"><geometry><box><size>0.12 0.12 1</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="post_s_35">
+      <static>true</static>
+      <pose>-5 -6 0.5 0 0 0</pose>
+      <link name="link">
+        <visual name="post"><geometry><box><size>0.12 0.12 1</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual><collision name="post_collision"><geometry><box><size>0.12 0.12 1</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="post_n_36">
+      <static>true</static>
+      <pose>0 6 0.5 0 0 0</pose>
+      <link name="link">
+        <visual name="post"><geometry><box><size>0.12 0.12 1</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual><collision name="post_collision"><geometry><box><size>0.12 0.12 1</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="post_n_36_top">
+      <static>true</static>
+      <pose>0 6 1.1 0 0 0</pose>
+      <link name="link">
+        <visual name="top"><geometry><box><size>0.14 0.14 0.2</size></box></geometry><material><ambient>0.8 0.12 0.1 1</ambient><diffuse>0.8 0.12 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="post_s_36">
+      <static>true</static>
+      <pose>0 -6 0.5 0 0 0</pose>
+      <link name="link">
+        <visual name="post"><geometry><box><size>0.12 0.12 1</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual><collision name="post_collision"><geometry><box><size>0.12 0.12 1</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="post_s_36_top">
+      <static>true</static>
+      <pose>0 -6 1.1 0 0 0</pose>
+      <link name="link">
+        <visual name="top"><geometry><box><size>0.14 0.14 0.2</size></box></geometry><material><ambient>0.8 0.12 0.1 1</ambient><diffuse>0.8 0.12 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="metres_180">
+      <static>true</static>
+      <link name="link">
+        <visual name="sign"><geometry><mesh><uri>proving_ground/meshes/board_metres_180.obj</uri></mesh></geometry>
+          <material><diffuse>1 1 1 1</diffuse><ambient>1 1 1 1</ambient><pbr><metal>
+            <albedo_map>proving_ground/textures/metres_180.png</albedo_map><metalness>0.0</metalness><roughness>0.9</roughness>
+          </metal></pbr></material>
+        </visual>
+      </link>
+    </model>
+    <model name="metres_180_back">
+      <static>true</static>
+      <pose>0.04 6.6 1.65 0 0 3.14159</pose>
+      <link name="link">
+        <visual name="back"><geometry><box><size>0.05 1 0.5</size></box></geometry><material><ambient>0.2 0.2 0.22 1</ambient><diffuse>0.2 0.2 0.22 1</diffuse></material></visual><collision name="back_collision"><geometry><box><size>0.05 1 0.5</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="metres_180_pole">
+      <static>true</static>
+      <pose>0.04 6.6 0.7 0 0 0</pose>
+      <link name="link">
+        <visual name="pole"><geometry><box><size>0.1 0.1 1.4</size></box></geometry><material><ambient>0.5 0.5 0.52 1</ambient><diffuse>0.5 0.5 0.52 1</diffuse></material></visual><collision name="pole_collision"><geometry><box><size>0.1 0.1 1.4</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="zebra_0">
+      <static>true</static>
+      <pose>40 -2.5 0.007 0 0 0</pose>
+      <link name="link">
+        <visual name="stripe"><geometry><box><size>4 0.5 0.004</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="zebra_1">
+      <static>true</static>
+      <pose>40 -1.5 0.007 0 0 0</pose>
+      <link name="link">
+        <visual name="stripe"><geometry><box><size>4 0.5 0.004</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="zebra_2">
+      <static>true</static>
+      <pose>40 -0.5 0.007 0 0 0</pose>
+      <link name="link">
+        <visual name="stripe"><geometry><box><size>4 0.5 0.004</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="zebra_3">
+      <static>true</static>
+      <pose>40 0.5 0.007 0 0 0</pose>
+      <link name="link">
+        <visual name="stripe"><geometry><box><size>4 0.5 0.004</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="zebra_4">
+      <static>true</static>
+      <pose>40 1.5 0.007 0 0 0</pose>
+      <link name="link">
+        <visual name="stripe"><geometry><box><size>4 0.5 0.004</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="zebra_5">
+      <static>true</static>
+      <pose>40 2.5 0.007 0 0 0</pose>
+      <link name="link">
+        <visual name="stripe"><geometry><box><size>4 0.5 0.004</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="stop_line_west">
+      <static>true</static>
+      <pose>37 0 0.007 0 0 0</pose>
+      <link name="link">
+        <visual name="line"><geometry><box><size>0.3 5.4 0.004</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="stop_line_east">
+      <static>true</static>
+      <pose>43 0 0.007 0 0 0</pose>
+      <link name="link">
+        <visual name="line"><geometry><box><size>0.3 5.4 0.004</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="board_crosswalk">
+      <static>true</static>
+      <link name="link">
+        <visual name="sign"><geometry><mesh><uri>proving_ground/meshes/board_board_crosswalk.obj</uri></mesh></geometry>
+          <material><diffuse>1 1 1 1</diffuse><ambient>1 1 1 1</ambient><pbr><metal>
+            <albedo_map>proving_ground/textures/board_crosswalk.png</albedo_map><metalness>0.0</metalness><roughness>0.9</roughness>
+          </metal></pbr></material>
+        </visual>
+      </link>
+    </model>
+    <model name="board_crosswalk_back">
+      <static>true</static>
+      <pose>28.04 7 2.1 0 0 3.14159</pose>
+      <link name="link">
+        <visual name="back"><geometry><box><size>0.05 3 1.4</size></box></geometry><material><ambient>0.2 0.2 0.22 1</ambient><diffuse>0.2 0.2 0.22 1</diffuse></material></visual><collision name="back_collision"><geometry><box><size>0.05 3 1.4</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="board_crosswalk_pole">
+      <static>true</static>
+      <pose>28.04 7 0.7 0 0 0</pose>
+      <link name="link">
+        <visual name="pole"><geometry><box><size>0.1 0.1 1.4</size></box></geometry><material><ambient>0.5 0.5 0.52 1</ambient><diffuse>0.5 0.5 0.52 1</diffuse></material></visual><collision name="pole_collision"><geometry><box><size>0.1 0.1 1.4</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="beacon_0">
+      <static>true</static>
+      <pose>34 6.5 1.2 0 0 0</pose>
+      <link name="link">
+        <visual name="pole"><geometry><box><size>0.12 0.12 2.4</size></box></geometry><material><ambient>0.15 0.15 0.15 1</ambient><diffuse>0.15 0.15 0.15 1</diffuse></material></visual><collision name="pole_collision"><geometry><box><size>0.12 0.12 2.4</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="beacon_0_lamp">
+      <static>true</static>
+      <pose>34 6.5 2.55 0 0 0</pose>
+      <link name="link">
+        <visual name="lamp"><geometry><box><size>0.35 0.35 0.35</size></box></geometry><material><ambient>0.95 0.45 0.05 1</ambient><diffuse>0.95 0.45 0.05 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="beacon_1">
+      <static>true</static>
+      <pose>46 -6.5 1.2 0 0 0</pose>
+      <link name="link">
+        <visual name="pole"><geometry><box><size>0.12 0.12 2.4</size></box></geometry><material><ambient>0.15 0.15 0.15 1</ambient><diffuse>0.15 0.15 0.15 1</diffuse></material></visual><collision name="pole_collision"><geometry><box><size>0.12 0.12 2.4</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="beacon_1_lamp">
+      <static>true</static>
+      <pose>46 -6.5 2.55 0 0 0</pose>
+      <link name="link">
+        <visual name="lamp"><geometry><box><size>0.35 0.35 0.35</size></box></geometry><material><ambient>0.95 0.45 0.05 1</ambient><diffuse>0.95 0.45 0.05 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="lot">
+      <static>true</static>
+      <pose>77 24 0.003 0 0 0</pose>
+      <link name="link">
+        <visual name="lot"><geometry><box><size>42 32 0.006</size></box></geometry><material><ambient>0.38 0.38 0.4 1</ambient><diffuse>0.38 0.38 0.4 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="lot_way_in">
+      <static>true</static>
+      <pose>62 5.5 0.003 0 0 0</pose>
+      <link name="link">
+        <visual name="lot"><geometry><box><size>8 5 0.006</size></box></geometry><material><ambient>0.38 0.38 0.4 1</ambient><diffuse>0.38 0.38 0.4 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="bay_line_n_0">
+      <static>true</static>
+      <pose>58.5 37.3 0.007 0 0 0</pose>
+      <link name="link">
+        <visual name="line"><geometry><box><size>0.12 5 0.004</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="lot_car_n_0">
+      <static>true</static>
+      <pose>60 37.3 0.55 0 0 1.5708</pose>
+      <link name="link">
+        <visual name="body"><geometry><box><size>4.4 1.8 0.8</size></box></geometry><material><ambient>0.7 0.1 0.1 1</ambient><diffuse>0.7 0.1 0.1 1</diffuse></material></visual><collision name="body_collision"><geometry><box><size>4.4 1.8 0.8</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="lot_car_n_0_cabin">
+      <static>true</static>
+      <pose>60 37 1.2 0 0 1.5708</pose>
+      <link name="link">
+        <visual name="cabin"><geometry><box><size>2.2 1.6 0.55</size></box></geometry><material><ambient>0.15 0.18 0.22 1</ambient><diffuse>0.15 0.18 0.22 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="bay_line_n_1">
+      <static>true</static>
+      <pose>61.5 37.3 0.007 0 0 0</pose>
+      <link name="link">
+        <visual name="line"><geometry><box><size>0.12 5 0.004</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="bay_line_n_2">
+      <static>true</static>
+      <pose>64.5 37.3 0.007 0 0 0</pose>
+      <link name="link">
+        <visual name="line"><geometry><box><size>0.12 5 0.004</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="lot_car_n_2">
+      <static>true</static>
+      <pose>66 37.3 0.55 0 0 1.5708</pose>
+      <link name="link">
+        <visual name="body"><geometry><box><size>4.4 1.8 0.8</size></box></geometry><material><ambient>0.7 0.1 0.1 1</ambient><diffuse>0.7 0.1 0.1 1</diffuse></material></visual><collision name="body_collision"><geometry><box><size>4.4 1.8 0.8</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="lot_car_n_2_cabin">
+      <static>true</static>
+      <pose>66 37 1.2 0 0 1.5708</pose>
+      <link name="link">
+        <visual name="cabin"><geometry><box><size>2.2 1.6 0.55</size></box></geometry><material><ambient>0.15 0.18 0.22 1</ambient><diffuse>0.15 0.18 0.22 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="bay_line_n_3">
+      <static>true</static>
+      <pose>67.5 37.3 0.007 0 0 0</pose>
+      <link name="link">
+        <visual name="line"><geometry><box><size>0.12 5 0.004</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="lot_car_n_3">
+      <static>true</static>
+      <pose>69 37.3 0.55 0 0 1.5708</pose>
+      <link name="link">
+        <visual name="body"><geometry><box><size>4.4 1.8 0.8</size></box></geometry><material><ambient>0.15 0.15 0.17 1</ambient><diffuse>0.15 0.15 0.17 1</diffuse></material></visual><collision name="body_collision"><geometry><box><size>4.4 1.8 0.8</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="lot_car_n_3_cabin">
+      <static>true</static>
+      <pose>69 37 1.2 0 0 1.5708</pose>
+      <link name="link">
+        <visual name="cabin"><geometry><box><size>2.2 1.6 0.55</size></box></geometry><material><ambient>0.15 0.18 0.22 1</ambient><diffuse>0.15 0.18 0.22 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="bay_line_n_4">
+      <static>true</static>
+      <pose>70.5 37.3 0.007 0 0 0</pose>
+      <link name="link">
+        <visual name="line"><geometry><box><size>0.12 5 0.004</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="lot_car_n_4">
+      <static>true</static>
+      <pose>72 37.3 0.55 0 0 1.5708</pose>
+      <link name="link">
+        <visual name="body"><geometry><box><size>4.4 1.8 0.8</size></box></geometry><material><ambient>0.85 0.85 0.85 1</ambient><diffuse>0.85 0.85 0.85 1</diffuse></material></visual><collision name="body_collision"><geometry><box><size>4.4 1.8 0.8</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="lot_car_n_4_cabin">
+      <static>true</static>
+      <pose>72 37 1.2 0 0 1.5708</pose>
+      <link name="link">
+        <visual name="cabin"><geometry><box><size>2.2 1.6 0.55</size></box></geometry><material><ambient>0.15 0.18 0.22 1</ambient><diffuse>0.15 0.18 0.22 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="bay_line_n_5">
+      <static>true</static>
+      <pose>73.5 37.3 0.007 0 0 0</pose>
+      <link name="link">
+        <visual name="line"><geometry><box><size>0.12 5 0.004</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="bay_line_n_6">
+      <static>true</static>
+      <pose>76.5 37.3 0.007 0 0 0</pose>
+      <link name="link">
+        <visual name="line"><geometry><box><size>0.12 5 0.004</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="bay_line_n_7">
+      <static>true</static>
+      <pose>79.5 37.3 0.007 0 0 0</pose>
+      <link name="link">
+        <visual name="line"><geometry><box><size>0.12 5 0.004</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="lot_car_n_7">
+      <static>true</static>
+      <pose>81 37.3 0.55 0 0 1.5708</pose>
+      <link name="link">
+        <visual name="body"><geometry><box><size>4.4 1.8 0.8</size></box></geometry><material><ambient>0.2 0.45 0.25 1</ambient><diffuse>0.2 0.45 0.25 1</diffuse></material></visual><collision name="body_collision"><geometry><box><size>4.4 1.8 0.8</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="lot_car_n_7_cabin">
+      <static>true</static>
+      <pose>81 37 1.2 0 0 1.5708</pose>
+      <link name="link">
+        <visual name="cabin"><geometry><box><size>2.2 1.6 0.55</size></box></geometry><material><ambient>0.15 0.18 0.22 1</ambient><diffuse>0.15 0.18 0.22 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="bay_line_n_8">
+      <static>true</static>
+      <pose>82.5 37.3 0.007 0 0 0</pose>
+      <link name="link">
+        <visual name="line"><geometry><box><size>0.12 5 0.004</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="lot_car_n_8">
+      <static>true</static>
+      <pose>84 37.3 0.55 0 0 1.5708</pose>
+      <link name="link">
+        <visual name="body"><geometry><box><size>4.4 1.8 0.8</size></box></geometry><material><ambient>0.15 0.25 0.6 1</ambient><diffuse>0.15 0.25 0.6 1</diffuse></material></visual><collision name="body_collision"><geometry><box><size>4.4 1.8 0.8</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="lot_car_n_8_cabin">
+      <static>true</static>
+      <pose>84 37 1.2 0 0 1.5708</pose>
+      <link name="link">
+        <visual name="cabin"><geometry><box><size>2.2 1.6 0.55</size></box></geometry><material><ambient>0.15 0.18 0.22 1</ambient><diffuse>0.15 0.18 0.22 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="bay_line_n_9">
+      <static>true</static>
+      <pose>85.5 37.3 0.007 0 0 0</pose>
+      <link name="link">
+        <visual name="line"><geometry><box><size>0.12 5 0.004</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="bay_line_n_10">
+      <static>true</static>
+      <pose>88.5 37.3 0.007 0 0 0</pose>
+      <link name="link">
+        <visual name="line"><geometry><box><size>0.12 5 0.004</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="lot_car_n_10">
+      <static>true</static>
+      <pose>90 37.3 0.55 0 0 1.5708</pose>
+      <link name="link">
+        <visual name="body"><geometry><box><size>4.4 1.8 0.8</size></box></geometry><material><ambient>0.7 0.1 0.1 1</ambient><diffuse>0.7 0.1 0.1 1</diffuse></material></visual><collision name="body_collision"><geometry><box><size>4.4 1.8 0.8</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="lot_car_n_10_cabin">
+      <static>true</static>
+      <pose>90 37 1.2 0 0 1.5708</pose>
+      <link name="link">
+        <visual name="cabin"><geometry><box><size>2.2 1.6 0.55</size></box></geometry><material><ambient>0.15 0.18 0.22 1</ambient><diffuse>0.15 0.18 0.22 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="bay_line_n_11">
+      <static>true</static>
+      <pose>91.5 37.3 0.007 0 0 0</pose>
+      <link name="link">
+        <visual name="line"><geometry><box><size>0.12 5 0.004</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="bay_line_e_0">
+      <static>true</static>
+      <pose>95.3 14.5 0.007 0 0 0</pose>
+      <link name="link">
+        <visual name="line"><geometry><box><size>5 0.12 0.004</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="bay_line_e_1">
+      <static>true</static>
+      <pose>95.3 17.5 0.007 0 0 0</pose>
+      <link name="link">
+        <visual name="line"><geometry><box><size>5 0.12 0.004</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="bay_line_e_2">
+      <static>true</static>
+      <pose>95.3 20.5 0.007 0 0 0</pose>
+      <link name="link">
+        <visual name="line"><geometry><box><size>5 0.12 0.004</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="lot_car_e_2">
+      <static>true</static>
+      <pose>95.3 22 0.55 0 0 0</pose>
+      <link name="link">
+        <visual name="body"><geometry><box><size>4.4 1.8 0.8</size></box></geometry><material><ambient>0.85 0.85 0.85 1</ambient><diffuse>0.85 0.85 0.85 1</diffuse></material></visual><collision name="body_collision"><geometry><box><size>4.4 1.8 0.8</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="lot_car_e_2_cabin">
+      <static>true</static>
+      <pose>95 22 1.2 0 0 0</pose>
+      <link name="link">
+        <visual name="cabin"><geometry><box><size>2.2 1.6 0.55</size></box></geometry><material><ambient>0.15 0.18 0.22 1</ambient><diffuse>0.15 0.18 0.22 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="bay_line_e_3">
+      <static>true</static>
+      <pose>95.3 23.5 0.007 0 0 0</pose>
+      <link name="link">
+        <visual name="line"><geometry><box><size>5 0.12 0.004</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="lot_car_e_3">
+      <static>true</static>
+      <pose>95.3 25 0.55 0 0 0</pose>
+      <link name="link">
+        <visual name="body"><geometry><box><size>4.4 1.8 0.8</size></box></geometry><material><ambient>0.75 0.65 0.2 1</ambient><diffuse>0.75 0.65 0.2 1</diffuse></material></visual><collision name="body_collision"><geometry><box><size>4.4 1.8 0.8</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="lot_car_e_3_cabin">
+      <static>true</static>
+      <pose>95 25 1.2 0 0 0</pose>
+      <link name="link">
+        <visual name="cabin"><geometry><box><size>2.2 1.6 0.55</size></box></geometry><material><ambient>0.15 0.18 0.22 1</ambient><diffuse>0.15 0.18 0.22 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="bay_line_e_4">
+      <static>true</static>
+      <pose>95.3 26.5 0.007 0 0 0</pose>
+      <link name="link">
+        <visual name="line"><geometry><box><size>5 0.12 0.004</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="bay_line_e_5">
+      <static>true</static>
+      <pose>95.3 29.5 0.007 0 0 0</pose>
+      <link name="link">
+        <visual name="line"><geometry><box><size>5 0.12 0.004</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="goal_mark">
+      <static>true</static>
+      <pose>81 29 0.008 0 0 0</pose>
+      <link name="link">
+        <visual name="paint"><geometry><box><size>1.2 1.2 0.004</size></box></geometry><material><ambient>0.95 0.8 0.1 1</ambient><diffuse>0.95 0.8 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="board_lot">
+      <static>true</static>
+      <link name="link">
+        <visual name="sign"><geometry><mesh><uri>proving_ground/meshes/board_board_lot.obj</uri></mesh></geometry>
+          <material><diffuse>1 1 1 1</diffuse><ambient>1 1 1 1</ambient><pbr><metal>
+            <albedo_map>proving_ground/textures/board_lot.png</albedo_map><metalness>0.0</metalness><roughness>0.9</roughness>
+          </metal></pbr></material>
+        </visual>
+      </link>
+    </model>
+    <model name="board_lot_back">
+      <static>true</static>
+      <pose>52.04 7 2.1 0 0 3.14159</pose>
+      <link name="link">
+        <visual name="back"><geometry><box><size>0.05 3 1.4</size></box></geometry><material><ambient>0.2 0.2 0.22 1</ambient><diffuse>0.2 0.2 0.22 1</diffuse></material></visual><collision name="back_collision"><geometry><box><size>0.05 3 1.4</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="board_lot_pole">
+      <static>true</static>
+      <pose>52.04 7 0.7 0 0 0</pose>
+      <link name="link">
+        <visual name="pole"><geometry><box><size>0.1 0.1 1.4</size></box></geometry><material><ambient>0.5 0.5 0.52 1</ambient><diffuse>0.5 0.5 0.52 1</diffuse></material></visual><collision name="pole_collision"><geometry><box><size>0.1 0.1 1.4</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="lot_shop">
+      <static>true</static>
+      <pose>77 52 3 0 0 0</pose>
+      <link name="link">
+        <visual name="brick"><geometry><box><size>30 10 6</size></box></geometry><material><ambient>0.55 0.52 0.48 1</ambient><diffuse>0.55 0.52 0.48 1</diffuse></material></visual><collision name="brick_collision"><geometry><box><size>30 10 6</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="lot_shop_roof">
+      <static>true</static>
+      <pose>77 52 6.1 0 0 0</pose>
+      <link name="link">
+        <visual name="roof"><geometry><box><size>30.4 10.4 0.2</size></box></geometry><material><ambient>0.3 0.3 0.32 1</ambient><diffuse>0.3 0.3 0.32 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="hatch_0">
+      <static>true</static>
+      <pose>118 0 0.008 0 0 0</pose>
+      <link name="link">
+        <visual name="paint"><geometry><box><size>0.25 2 0.004</size></box></geometry><material><ambient>0.95 0.8 0.1 1</ambient><diffuse>0.95 0.8 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="hatch_1">
+      <static>true</static>
+      <pose>119 0 0.008 0 0 0</pose>
+      <link name="link">
+        <visual name="paint"><geometry><box><size>0.25 2 0.004</size></box></geometry><material><ambient>0.95 0.8 0.1 1</ambient><diffuse>0.95 0.8 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="hatch_2">
+      <static>true</static>
+      <pose>120 0 0.008 0 0 0</pose>
+      <link name="link">
+        <visual name="paint"><geometry><box><size>0.25 2 0.004</size></box></geometry><material><ambient>0.95 0.8 0.1 1</ambient><diffuse>0.95 0.8 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="hatch_3">
+      <static>true</static>
+      <pose>121 0 0.008 0 0 0</pose>
+      <link name="link">
+        <visual name="paint"><geometry><box><size>0.25 2 0.004</size></box></geometry><material><ambient>0.95 0.8 0.1 1</ambient><diffuse>0.95 0.8 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="hatch_4">
+      <static>true</static>
+      <pose>122 0 0.008 0 0 0</pose>
+      <link name="link">
+        <visual name="paint"><geometry><box><size>0.25 2 0.004</size></box></geometry><material><ambient>0.95 0.8 0.1 1</ambient><diffuse>0.95 0.8 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="box_cone_0">
+      <static>true</static>
+      <pose>117 -4 0.35 0 0 0</pose>
+      <link name="link">
+        <visual name="cone"><geometry><box><size>0.3 0.3 0.7</size></box></geometry><material><ambient>0.95 0.45 0.05 1</ambient><diffuse>0.95 0.45 0.05 1</diffuse></material></visual><collision name="cone_collision"><geometry><box><size>0.3 0.3 0.7</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="box_cone_0_band">
+      <static>true</static>
+      <pose>117 -4 0.45 0 0 0</pose>
+      <link name="link">
+        <visual name="band"><geometry><box><size>0.32 0.32 0.1</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="box_cone_1">
+      <static>true</static>
+      <pose>117 4 0.35 0 0 0</pose>
+      <link name="link">
+        <visual name="cone"><geometry><box><size>0.3 0.3 0.7</size></box></geometry><material><ambient>0.95 0.45 0.05 1</ambient><diffuse>0.95 0.45 0.05 1</diffuse></material></visual><collision name="cone_collision"><geometry><box><size>0.3 0.3 0.7</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="box_cone_1_band">
+      <static>true</static>
+      <pose>117 4 0.45 0 0 0</pose>
+      <link name="link">
+        <visual name="band"><geometry><box><size>0.32 0.32 0.1</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="box_cone_2">
+      <static>true</static>
+      <pose>123 -4 0.35 0 0 0</pose>
+      <link name="link">
+        <visual name="cone"><geometry><box><size>0.3 0.3 0.7</size></box></geometry><material><ambient>0.95 0.45 0.05 1</ambient><diffuse>0.95 0.45 0.05 1</diffuse></material></visual><collision name="cone_collision"><geometry><box><size>0.3 0.3 0.7</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="box_cone_2_band">
+      <static>true</static>
+      <pose>123 -4 0.45 0 0 0</pose>
+      <link name="link">
+        <visual name="band"><geometry><box><size>0.32 0.32 0.1</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="box_cone_3">
+      <static>true</static>
+      <pose>123 4 0.35 0 0 0</pose>
+      <link name="link">
+        <visual name="cone"><geometry><box><size>0.3 0.3 0.7</size></box></geometry><material><ambient>0.95 0.45 0.05 1</ambient><diffuse>0.95 0.45 0.05 1</diffuse></material></visual><collision name="cone_collision"><geometry><box><size>0.3 0.3 0.7</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="box_cone_3_band">
+      <static>true</static>
+      <pose>123 4 0.45 0 0 0</pose>
+      <link name="link">
+        <visual name="band"><geometry><box><size>0.32 0.32 0.1</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="board_box">
+      <static>true</static>
+      <link name="link">
+        <visual name="sign"><geometry><mesh><uri>proving_ground/meshes/board_board_box.obj</uri></mesh></geometry>
+          <material><diffuse>1 1 1 1</diffuse><ambient>1 1 1 1</ambient><pbr><metal>
+            <albedo_map>proving_ground/textures/board_box.png</albedo_map><metalness>0.0</metalness><roughness>0.9</roughness>
+          </metal></pbr></material>
+        </visual>
+      </link>
+    </model>
+    <model name="board_box_back">
+      <static>true</static>
+      <pose>110.04 7 2.1 0 0 3.14159</pose>
+      <link name="link">
+        <visual name="back"><geometry><box><size>0.05 3 1.4</size></box></geometry><material><ambient>0.2 0.2 0.22 1</ambient><diffuse>0.2 0.2 0.22 1</diffuse></material></visual><collision name="back_collision"><geometry><box><size>0.05 3 1.4</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="board_box_pole">
+      <static>true</static>
+      <pose>110.04 7 0.7 0 0 0</pose>
+      <link name="link">
+        <visual name="pole"><geometry><box><size>0.1 0.1 1.4</size></box></geometry><material><ambient>0.5 0.5 0.52 1</ambient><diffuse>0.5 0.5 0.52 1</diffuse></material></visual><collision name="pole_collision"><geometry><box><size>0.1 0.1 1.4</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="building_0">
+      <static>true</static>
+      <pose>-140 55 4.5 0 0 0</pose>
+      <link name="link">
+        <visual name="brick"><geometry><box><size>30 14 9</size></box></geometry><material><ambient>0.62 0.34 0.24 1</ambient><diffuse>0.62 0.34 0.24 1</diffuse></material></visual><collision name="brick_collision"><geometry><box><size>30 14 9</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="building_0_roof">
+      <static>true</static>
+      <pose>-140 55 9.1 0 0 0</pose>
+      <link name="link">
+        <visual name="roof"><geometry><box><size>30.4 14.4 0.2</size></box></geometry><material><ambient>0.3 0.3 0.32 1</ambient><diffuse>0.3 0.3 0.32 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="building_1">
+      <static>true</static>
+      <pose>-60 -60 6 0 0 0</pose>
+      <link name="link">
+        <visual name="brick"><geometry><box><size>24 18 12</size></box></geometry><material><ambient>0.7 0.66 0.58 1</ambient><diffuse>0.7 0.66 0.58 1</diffuse></material></visual><collision name="brick_collision"><geometry><box><size>24 18 12</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="building_1_roof">
+      <static>true</static>
+      <pose>-60 -60 12.1 0 0 0</pose>
+      <link name="link">
+        <visual name="roof"><geometry><box><size>24.4 18.4 0.2</size></box></geometry><material><ambient>0.3 0.3 0.32 1</ambient><diffuse>0.3 0.3 0.32 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="building_2">
+      <static>true</static>
+      <pose>10 70 9 0 0 0</pose>
+      <link name="link">
+        <visual name="brick"><geometry><box><size>40 16 18</size></box></geometry><material><ambient>0.45 0.48 0.52 1</ambient><diffuse>0.45 0.48 0.52 1</diffuse></material></visual><collision name="brick_collision"><geometry><box><size>40 16 18</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="building_2_roof">
+      <static>true</static>
+      <pose>10 70 18.1 0 0 0</pose>
+      <link name="link">
+        <visual name="roof"><geometry><box><size>40.4 16.4 0.2</size></box></geometry><material><ambient>0.3 0.3 0.32 1</ambient><diffuse>0.3 0.3 0.32 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="building_3">
+      <static>true</static>
+      <pose>150 -55 4 0 0 0</pose>
+      <link name="link">
+        <visual name="brick"><geometry><box><size>28 20 8</size></box></geometry><material><ambient>0.62 0.34 0.24 1</ambient><diffuse>0.62 0.34 0.24 1</diffuse></material></visual><collision name="brick_collision"><geometry><box><size>28 20 8</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="building_3_roof">
+      <static>true</static>
+      <pose>150 -55 8.1 0 0 0</pose>
+      <link name="link">
+        <visual name="roof"><geometry><box><size>28.4 20.4 0.2</size></box></geometry><material><ambient>0.3 0.3 0.32 1</ambient><diffuse>0.3 0.3 0.32 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="building_4">
+      <static>true</static>
+      <pose>170 60 12 0 0 0</pose>
+      <link name="link">
+        <visual name="brick"><geometry><box><size>20 20 24</size></box></geometry><material><ambient>0.7 0.66 0.58 1</ambient><diffuse>0.7 0.66 0.58 1</diffuse></material></visual><collision name="brick_collision"><geometry><box><size>20 20 24</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="building_4_roof">
+      <static>true</static>
+      <pose>170 60 24.1 0 0 0</pose>
+      <link name="link">
+        <visual name="roof"><geometry><box><size>20.4 20.4 0.2</size></box></geometry><material><ambient>0.3 0.3 0.32 1</ambient><diffuse>0.3 0.3 0.32 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="building_5">
+      <static>true</static>
+      <pose>228 0 7 0 0 0</pose>
+      <link name="link">
+        <visual name="brick"><geometry><box><size>10 60 14</size></box></geometry><material><ambient>0.45 0.48 0.52 1</ambient><diffuse>0.45 0.48 0.52 1</diffuse></material></visual><collision name="brick_collision"><geometry><box><size>10 60 14</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="building_5_roof">
+      <static>true</static>
+      <pose>228 0 14.1 0 0 0</pose>
+      <link name="link">
+        <visual name="roof"><geometry><box><size>10.4 60.4 0.2</size></box></geometry><material><ambient>0.3 0.3 0.32 1</ambient><diffuse>0.3 0.3 0.32 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="verge_car_0">
+      <static>true</static>
+      <pose>-120 -9.5 0.55 0 0 0</pose>
+      <link name="link">
+        <visual name="body"><geometry><box><size>4.4 1.8 0.8</size></box></geometry><material><ambient>0.7 0.1 0.1 1</ambient><diffuse>0.7 0.1 0.1 1</diffuse></material></visual><collision name="body_collision"><geometry><box><size>4.4 1.8 0.8</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="verge_car_0_cabin">
+      <static>true</static>
+      <pose>-120.3 -9.5 1.2 0 0 0</pose>
+      <link name="link">
+        <visual name="cabin"><geometry><box><size>2.2 1.6 0.55</size></box></geometry><material><ambient>0.15 0.18 0.22 1</ambient><diffuse>0.15 0.18 0.22 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="verge_car_1">
+      <static>true</static>
+      <pose>-95 -9.5 0.55 0 0 0</pose>
+      <link name="link">
+        <visual name="body"><geometry><box><size>4.4 1.8 0.8</size></box></geometry><material><ambient>0.15 0.25 0.6 1</ambient><diffuse>0.15 0.25 0.6 1</diffuse></material></visual><collision name="body_collision"><geometry><box><size>4.4 1.8 0.8</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="verge_car_1_cabin">
+      <static>true</static>
+      <pose>-95.3 -9.5 1.2 0 0 0</pose>
+      <link name="link">
+        <visual name="cabin"><geometry><box><size>2.2 1.6 0.55</size></box></geometry><material><ambient>0.15 0.18 0.22 1</ambient><diffuse>0.15 0.18 0.22 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="verge_car_2">
+      <static>true</static>
+      <pose>-30 -9.5 0.55 0 0 0</pose>
+      <link name="link">
+        <visual name="body"><geometry><box><size>4.4 1.8 0.8</size></box></geometry><material><ambient>0.85 0.85 0.85 1</ambient><diffuse>0.85 0.85 0.85 1</diffuse></material></visual><collision name="body_collision"><geometry><box><size>4.4 1.8 0.8</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="verge_car_2_cabin">
+      <static>true</static>
+      <pose>-30.3 -9.5 1.2 0 0 0</pose>
+      <link name="link">
+        <visual name="cabin"><geometry><box><size>2.2 1.6 0.55</size></box></geometry><material><ambient>0.15 0.18 0.22 1</ambient><diffuse>0.15 0.18 0.22 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="verge_car_3">
+      <static>true</static>
+      <pose>140 -9.5 0.55 0 0 0</pose>
+      <link name="link">
+        <visual name="body"><geometry><box><size>4.4 1.8 0.8</size></box></geometry><material><ambient>0.15 0.15 0.17 1</ambient><diffuse>0.15 0.15 0.17 1</diffuse></material></visual><collision name="body_collision"><geometry><box><size>4.4 1.8 0.8</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="verge_car_3_cabin">
+      <static>true</static>
+      <pose>139.7 -9.5 1.2 0 0 0</pose>
+      <link name="link">
+        <visual name="cabin"><geometry><box><size>2.2 1.6 0.55</size></box></geometry><material><ambient>0.15 0.18 0.22 1</ambient><diffuse>0.15 0.18 0.22 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="verge_car_4">
+      <static>true</static>
+      <pose>190 -9.5 0.55 0 0 0</pose>
+      <link name="link">
+        <visual name="body"><geometry><box><size>4.4 1.8 0.8</size></box></geometry><material><ambient>0.2 0.45 0.25 1</ambient><diffuse>0.2 0.45 0.25 1</diffuse></material></visual><collision name="body_collision"><geometry><box><size>4.4 1.8 0.8</size></box></geometry></collision>
+      </link>
+    </model>
+    <model name="verge_car_4_cabin">
+      <static>true</static>
+      <pose>189.7 -9.5 1.2 0 0 0</pose>
+      <link name="link">
+        <visual name="cabin"><geometry><box><size>2.2 1.6 0.55</size></box></geometry><material><ambient>0.15 0.18 0.22 1</ambient><diffuse>0.15 0.18 0.22 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="trees">
+      <static>true</static>
+      <link name="link">
+        <visual name="bark"><geometry><mesh><uri>proving_ground/meshes/bark.obj</uri></mesh></geometry>
+          <material><ambient>0.33 0.24 0.17 1</ambient><diffuse>0.33 0.24 0.17 1</diffuse></material>
+        </visual>
+        <visual name="leaves"><geometry><mesh><uri>proving_ground/meshes/leaves.obj</uri></mesh></geometry>
+          <material><ambient>0.25 0.48 0.2 1</ambient><diffuse>0.25 0.48 0.2 1</diffuse></material>
+        </visual>
+      </link>
+    </model>
+  </world>
+</sdf>
