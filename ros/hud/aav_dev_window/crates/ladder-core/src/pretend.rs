@@ -53,9 +53,10 @@ mod tests {
         let ladder = ladder();
         assert_eq!(ladder.rungs.len(), 10);
         assert_eq!(ladder.checks.len(), 3);
+        // Rung 1 passed: it opens on rung 2, the next to run.
         assert_eq!(
             ladder.first_not_passed().map(|r| r.id.as_str()),
-            Some("stands")
+            Some("speed")
         );
     }
 
@@ -91,7 +92,7 @@ mod tests {
             RunButton::Ready(_)
         ));
         assert!(matches!(
-            run_button(&ladder.rungs[1], None),
+            run_button(&ladder.rungs[4], None),
             RunButton::Off(WhyNot::NotBuilt { .. })
         ));
     }

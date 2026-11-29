@@ -306,7 +306,7 @@ mod tests {
             "not run, shut"
         );
         assert_eq!(
-            Cell::of(&rung(&ladder, "speed").sim).words(),
+            Cell::of(&rung(&ladder, "painted").sim).words(),
             "not built yet"
         );
         assert_eq!(Cell::of(&ladder.checks[0].side).words(), "PASS 22 Nov");
@@ -465,7 +465,7 @@ mod tests {
             CarSide::Command("pixi run car-test --stands")
         );
         assert_eq!(
-            CarSide::of(rung(&ladder, "speed")),
+            CarSide::of(rung(&ladder, "painted")),
             CarSide::ByHand {
                 how: "docs/wrap-up.md"
             }

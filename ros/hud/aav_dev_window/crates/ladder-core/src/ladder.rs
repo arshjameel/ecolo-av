@@ -261,7 +261,7 @@ mod tests {
             }
             assert!(!rung.today.is_empty(), "{} says what exists today", rung.id);
         }
-        assert_eq!(ladder.rungs.iter().filter(|r| r.built).count(), 1);
+        assert_eq!(ladder.rungs.iter().filter(|r| r.built).count(), 4);
         assert_eq!(State::NotBuilt.word(), "not built yet");
         Ok(())
     }
@@ -305,8 +305,16 @@ mod tests {
             ladder.first_not_passed().map(|r| r.id.as_str()),
             Some("stands")
         );
-        // Every built rung passed: it still opens on a rung, never on one not built.
+        // Rung 1 passed: it opens on the next built rung, never on one not built.
         ladder.rungs[0].sim.state = State::Pass;
+        assert_eq!(
+            ladder.first_not_passed().map(|r| r.id.as_str()),
+            Some("speed")
+        );
+        // Every built rung passed: it still opens on a rung.
+        for rung in ladder.rungs.iter_mut().filter(|r| r.built) {
+            rung.sim.state = State::Pass;
+        }
         assert_eq!(
             ladder.first_not_passed().map(|r| r.id.as_str()),
             Some("stands")
@@ -328,7 +336,15 @@ mod tests {
             assert!(test.command.contains(" --sim "), "{}", test.command);
             assert!(test.command.ends_with(&test.name), "{}", test.command);
         }
-        assert!(ladder.rungs[1].tests.is_empty());
+        assert!(ladder
+            .rung("navigate")
+            .ok_or_else(missing)?
+            .tests
+            .is_empty());
+        assert!(
+            ladder.rungs[4].tests.is_empty(),
+            "a rung not built has no tests"
+        );
         Ok(())
     }
 
