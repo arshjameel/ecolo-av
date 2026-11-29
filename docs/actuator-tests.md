@@ -67,9 +67,14 @@ the hold began, along the heading it began on.
 | Not in `straight` (4.7) | it still drives open loop: it measures the drift and `steer_offset` |
 | What it changes | nothing in the judgement: the hold's pass mark is the speed's wander, as before |
 
-On the pretend car with its wheels 2 deg off straight, the holds stay within 0.26 m of
-the line; open loop they end tens of metres off. On the real car it also keeps the car in
-the lot.
+| Run | Furthest off the start line in ~95 m of holds | Steering asked, worst |
+|---|---|---|
+| Ravensim, 29 Nov 13:59, open loop (before) | 2.94 m | 0 |
+| Ravensim, 29 Nov 17:39 and 17:41, the keeper (`pixi run ladder run 3`, the proving ground) | **0.02 m**, both runs | 0.008 rad |
+| The pretend car, wheels 2 deg off straight (`test_lane_keep.py`) | 0.26 m (open loop: tens of metres) | 0.08 rad |
+
+Measured on the local odometry, as the keeper sees it. On the real car it also keeps the
+car in the lot.
 
 ## In Ravensim
 

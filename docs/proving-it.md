@@ -311,6 +311,18 @@ its keep on the car, where `vehicle.yaml`'s guesses meet the real one.
 | Holding a speed | asked (dashed) and measured, against time; a row a hold: mean, spread, the most it wandered |
 | Driving straight | the side offset against the metres along the start heading (the local EKF) |
 
+**29 Nov, evening: the holds keep their lane.** `pixi run ladder run 3` on the proving
+ground (Ravensim headless, the dry run's switches, ROS domain 223), twice:
+
+| Run | The holds wandered (1, 2 m/s) | Off the start line in ~95 m | The straight's drift in 10 m | Rung 3 |
+|---|---|---|---|---|
+| 17:39 | 0.010, 0.013 m/s | 0.02 m | **+0.222 m** (mark 0.2) | FAIL |
+| 17:41 | 0.010, 0.012 m/s | 0.02 m | -0.073 m | **PASS** |
+
+The first run's straight drifted with the steering at 0 all along (the straight is
+unchanged): the local odometry's heading moved 2.5 deg in 10 m with the wheels straight.
+Worth watching: the straight's 0.2 m mark is near what the local pose wanders.
+
 **29 Nov: PASS** (TODO 308). The hold failed on 28 Nov because the simulator's car ran
 the wrong speed loop. Now it runs the car's own.
 
