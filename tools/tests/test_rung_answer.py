@@ -88,8 +88,8 @@ def whole(monkeypatch):
 
 
 def test_only_a_rung_with_a_builder_has_an_answer(tmp_path):
-    speed = ladder.find(ladder.load_rungs(), 'speed')
-    assert ra.answer(speed, str(tmp_path)) is None
+    painted = ladder.find(ladder.load_rungs(), 'painted')
+    assert ra.answer(painted, str(tmp_path)) is None
     none = ra.answer(RUNG, '')
     assert not none['found'] and 'No run yet' in none['why'] and none['graphs'] == []
     assert ra.save(RUNG, str(tmp_path)) is None

@@ -134,7 +134,7 @@ def old_results(results):
     if not found:
         return ''
     return ('Older results kept in the file and not shown, from rungs that are gone: '
-            + ', '.join(found) + '. The new rungs 2 to 4 will be judged by their own graphs.')
+            + ', '.join(found) + '. Rungs 2 to 4 are judged by their own graphs, not by those.')
 
 
 def latest(results, rung, place):
@@ -331,6 +331,26 @@ def save_report(rung, folder, entry):
     return rung_answer.save(rung, folder, entry) or ''
 
 
+def verdict_of(rung, folder, entry):
+    """Return the answer's verdict on a run ('PASS', 'FAIL', ...), '' with no answer."""
+    import rung_answer
+    if not folder:
+        return ''
+    found = rung_answer.answer(rung, folder, entry)
+    return found['verdict']['state'] if found and found['found'] else ''
+
+
+def result_of(code, judged):
+    """
+    Return what the ladder records for a run: 'pass' or 'fail'.
+
+    The run's command must end well (exit 0), and its answer, where the rung has one,
+    say PASS: rungs 2 to 4 run their tests to the end and are judged on their pass mark
+    from the logs (tools/rung_ground.py), so a clean exit alone is not a pass.
+    """
+    return 'pass' if code == 0 and judged in ('', 'PASS') else 'fail'
+
+
 def run_rung_in_sim(rung, run=None):
     """
     Run a built rung's simulator command, record it, save its page: (code, entry, page).
@@ -346,7 +366,8 @@ def run_rung_in_sim(rung, run=None):
     entry = {'rung': rung['id'], 'commit': commit(), 'report': folder,
              'when': datetime.datetime.now().strftime('%Y-%m-%d %H:%M')}
     page = save_report(rung, folder, entry)
-    entry = record(rung['id'], 'sim', 'pass' if code == 0 else 'fail', report=folder,
+    judged = verdict_of(rung, folder, entry)
+    entry = record(rung['id'], 'sim', result_of(code, judged), report=folder,
                    report_file=page, when=entry['when'])
     print(f"Recorded: rung {rung['number']} ({rung['id']}) {entry['result']} (sim) at "
           f"{entry['commit']}")

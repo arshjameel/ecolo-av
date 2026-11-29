@@ -155,7 +155,8 @@ def single_tests(kind):
     """
     Return a rung's single tests, from the runner's own lists: (name, number, title).
 
-    kind: rungs.yaml's `tests:` (stands, hallway or lot).
+    kind: rungs.yaml's `tests:` (stands, hallway, lot; or a rung on the ground, speed or
+    straight: car_test.GROUND_RUNGS).
     """
     from aav_actuator_tests import car_test as ct
     from aav_actuator_tests import procedures as pr
@@ -166,7 +167,11 @@ def single_tests(kind):
                 for k in ct.HALL_KINDS]
     if kind == 'lot':
         return [(s.name, s.number, s.title) for s in ct.LOT_STEPS]
-    raise ValueError(f'no single tests for {kind!r}: stands, hallway or lot')
+    if kind in ct.GROUND_RUNGS:     # a rung on the ground: some of the lot's tests
+        return [(s.name, s.number, s.title) for s in ct.LOT_STEPS
+                if s.name in ct.GROUND_RUNGS[kind]]
+    raise ValueError(f'no single tests for {kind!r}: stands, hallway, lot, '
+                     + ', '.join(ct.GROUND_RUNGS))
 
 
 def text(report):

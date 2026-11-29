@@ -777,7 +777,7 @@ mod tests {
     fn pretend_data_is_there_at_once_and_opens_on_the_work() {
         let session = Session::new(Source::Pretend);
         assert_eq!(session.ladder().map(|l| l.rungs.len()), Some(10));
-        assert_eq!(session.selected().map(|r| r.id.as_str()), Some("stands"));
+        assert_eq!(session.selected().map(|r| r.id.as_str()), Some("speed"));
         assert!(session.problem().is_none());
     }
 
@@ -940,6 +940,7 @@ mod tests {
     #[test]
     fn choosing_another_rung_clears_the_last_records_words() {
         let mut session = Session::new(Source::Pretend);
+        session.select("stands");
         session.press_record();
         session.select("stands");
         assert!(session.recorded().is_some(), "the same rung: kept");

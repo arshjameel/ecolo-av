@@ -532,7 +532,7 @@ impl Ui {
         // Asked: dashed, in the words' colour; measured: solid, in the local EKF's blue
         // (as the GRAPHS page's second line), so the two read apart in every theme.
         let asked: Vec<Vector2> = lines
-            .points(lines.asked)
+            .asked_points()
             .filter(|(s, v)| s.is_finite() && v.is_finite())
             .map(|(s, v)| Vector2::new(x_of(s), y_of(v)))
             .collect();
