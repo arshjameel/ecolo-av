@@ -49,7 +49,7 @@ forward only, out of the test mode above 0.5 m/s).
 | ON STANDS, STILL (a person's word for an unknown speed) | left out: the ESP32 counts its wheels; with no wheel speed the tab refuses ("the speed isn't known") | ⬜ left out |
 | the limits from the marks; the file to copy | the limits, the warnings and the lines to copy, on the tab | ✅ built |
 | the lock-to-lock check (stops on resistance) | the same check, ported (`bench-core::calibration::Sweep`) | ✅ built |
-| GRAPHS: the hops (ego, the mux, the Pi's frames, the ESP32's `rx`, the uplink, the IMU), FREEZE (P) | speed and steering, asked against measured, 30 s at 20 a second, FREEZE (P), a crosshair. The hops need ROS: the Orin page's **Hops** tab | 🟡 the ESP32's own half |
+| GRAPHS: the hops (ego, the mux, the Pi's frames, the ESP32's `rx`, the uplink, the IMU), FREEZE (P) | speed, steering and (29 Nov, Ben: "braking in the esp32 graph") the brake, asked against measured, 30 s at 20 a second, FREEZE (P), a crosshair. The hops need ROS: the Orin page's **Hops** tab | 🟡 the ESP32's own half |
 | MEASURE: the odometer, the tape typed in, the `wheel_diameter` check, RESET (R), SAVE (W) | the same, against the wheel counter's `metres_per_count`; SAVE downloads the lines | ✅ built |
 | the ladder page | the Tests tab: the hardware tests; the software rungs are the Orin page's (W4) | ➖ elsewhere |
 | Tab: the next page | Tab (Shift-Tab back) | ✅ built |
@@ -75,7 +75,7 @@ brakes the wheels for its slew (0.05 rad at 0.6 rad/s: about 80 ms).
 | `tick(now, Measured) -> TickOut` | one 10 ms tick: `outputs` (the spine's), `drive` (the devices'), `uplink` bytes, `lines` (JSON status lines) |
 | `Measured { speed, steering, brake, on_stands }` | what the simulator measured |
 | `controls`, `live`, `measure`, `position`, `estop`, `running`, `outcome`, `last`, `trace`, `step_responses(Actuator)`, `max_steering`, `metres_per_count` | for the page |
-| `page::Page::route` | the routes (`page.rs`'s table): `/bench`, `/bench.json`, `/live.json`, `/trace.json`; the drive socket `GET /drive` (`Reply::Drive`); `POST /press`, `/go`, `/go/stop`, `/alive`, `/cal`, `/leave`, `/measure/*`, `/test/*` (the GO and heartbeat posts kept for curl and the tests) |
+| `page::Page::route` | the routes (`page.rs`'s table): `/bench`, `/bench.json`, `/live.json` (each point's speed, steering and brake, asked and measured, and the throttle), `/trace.json`; the drive socket `GET /drive` (`Reply::Drive`); `POST /press`, `/go`, `/go/stop`, `/alive`, `/cal`, `/leave`, `/measure/*`, `/test/*` (the GO and heartbeat posts kept for curl and the tests) |
 | `page::bench_page`, `with_look` | the page as served: the AAV pages' shared look put in (`AAV_CSS`, `RAVEN`, `AAV_JS`) |
 | `ws::read_frame`, `pong_frame`, `CLOSE_FRAME` | the browser's masked frames read back (125 bytes at most, never split), the answers |
 

@@ -446,6 +446,8 @@ impl VirtualEsp32 {
             steer_asked: self.controls.asked_steer(),
             steer: measured.steering,
             throttle: outputs.throttle,
+            brake_asked: outputs.brake,
+            brake: measured.brake,
         });
 
         let report = self.spine.last_report().copied();
