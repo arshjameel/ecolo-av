@@ -77,6 +77,7 @@ The direction output is pin P00 of the PCA9555, not an ESP32 pin.
 | `src/update.rs` | the update over WiFi (`wifi-update`); its checks are the `app-update` crate |
 | `partitions-ota.csv` | the flash layout with two OTA slots, for `wifi-update` |
 | `page.html` | the status page `wifi-status` serves: graphs of steering, brake and throttle |
+| `web/` (29 Nov) | the AAV pages' one look: `aav.css`, `raven.svg` (our own raven), `aav.js` (the header's words, SUN); 5.3 KB together. The bench page (the virtual ESP32's today, `wifi-control` later) and the Orin's page put them in; `page.html` does not yet |
 | `src/wifi_secrets.rs.example` | copy it to `src/wifi_secrets.rs` (git ignores it) for `wifi-status`; `UPDATE_PASSWORD` for `wifi-update` |
 | `build.rs` | the build's commit and features for the `hb` line; the WiFi credentials' copy |
 | `rust-toolchain.toml` | the `esp` toolchain |

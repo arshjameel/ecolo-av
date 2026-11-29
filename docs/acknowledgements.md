@@ -184,6 +184,8 @@ not yet). The papers the guide names; the ones we built on are in the tables abo
 | Catppuccin | MIT | data | the screens' Mocha and Latte themes |
 | *Initial D* (S. Shigeno) | - | idea | the red-and-black look of the screens; no art copied |
 | Tesla's driving display | - | idea | the "squiggly line" on the HUD and the developer window (Ben, 7 Nov) |
+| Carleton University's brand guide ([logo guide, 2023](https://carleton.ca/brand/wp-content/uploads/sites/155/22-307-Carleton-Logo-Guide-2023.pdf)) | - (the university's) | idea | the web pages' look (29 Nov): Carleton red #E91C24, black and white (`firmware/spine/boards/esp32-umod/web/aav.css`). Only the colours: no logo, no font; the raven beside "AAV" is our own drawing (D2), and University Communications is to be asked about the official marks |
+| RFC 6455 (the WebSocket protocol) | IETF standard | idea | the ESP32 page's drive socket: the browser's masked frames read back (`virtual-esp32` `ws.rs`), written from the RFC, its section 5.7 example a test |
 
 ## The safety filter
 

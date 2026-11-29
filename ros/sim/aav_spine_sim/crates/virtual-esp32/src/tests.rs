@@ -555,3 +555,67 @@ fn a_brake_travel_test_passes_on_a_brake_that_follows() {
     let outcome = car.esp.outcome().expect("a verdict");
     assert_eq!(outcome.verdict, Verdict::Pass, "{outcome:?}");
 }
+
+/// GO over the drive socket (D3), as the page sends it: `go` every 50 ms, `alive` every 250.
+fn go_by_socket(car: &mut Car, ms: u32) -> TickOut {
+    let mut out = None;
+    for i in 0..ms / 10 {
+        if i % 5 == 0 {
+            car.esp.beat(Beat::Go, car.now + 10);
+        }
+        if i % 25 == 0 {
+            car.esp.beat(Beat::Alive, car.now + 10);
+        }
+        out = Some(car.tick());
+    }
+    out.expect("ms >= 10")
+}
+
+#[test]
+fn go_over_the_socket_spins_the_wheels_on_stands() {
+    let mut car = Car::new(FrameVersion::V1);
+    car.on_stands = true;
+    car.ticks(10);
+    car.press(Press::SpeedUp, 4);
+    let out = go_by_socket(&mut car, 3000);
+    assert_eq!(out.outputs.mode, Mode::Test);
+    assert!(out.drive.throttle > 0.0);
+    assert!(car.speed > 0.05, "{} m/s", car.speed);
+    // `up`: braked on the next tick.
+    car.esp.beat(Beat::LetGo, car.now);
+    let out = car.tick();
+    assert_eq!(out.drive.throttle, 0.0);
+    assert!(out.drive.brake > 0.0);
+}
+
+#[test]
+fn the_socket_closing_brakes_within_100_ms_and_leaves_the_test_mode() {
+    let mut car = Car::new(FrameVersion::V1);
+    car.on_stands = true;
+    car.ticks(10);
+    car.press(Press::SpeedUp, 4);
+    go_by_socket(&mut car, 3000);
+    car.esp.page_closed(car.now);
+    let out = car.tick();
+    assert_eq!(out.drive.throttle, 0.0, "braked on the next tick");
+    assert!(out.drive.brake > 0.0);
+    assert_eq!(car.esp.controls().asked_speed(), 0.0, "the speed forgotten");
+    let out = car.ticks(10);
+    assert_ne!(out.outputs.mode, Mode::Test, "out of the test mode");
+}
+
+#[test]
+fn a_quiet_socket_holds_at_100_ms_and_leaves_at_a_second() {
+    let mut car = Car::new(FrameVersion::V1);
+    car.on_stands = true;
+    car.ticks(10);
+    car.press(Press::SpeedUp, 4);
+    go_by_socket(&mut car, 3000);
+    // The socket still open but quiet (a frozen laptop).
+    let out = car.ticks(11);
+    assert_eq!(out.drive.throttle, 0.0);
+    assert_eq!(out.outputs.mode, Mode::Test, "held, still in the test mode");
+    let out = car.ticks(100);
+    assert_ne!(out.outputs.mode, Mode::Test);
+    assert_eq!(car.esp.controls().asked_speed(), 0.0);
+}
