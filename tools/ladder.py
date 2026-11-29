@@ -343,8 +343,8 @@ def quiet_enough(anyway=False, look=None, say=print):
     if not why:
         return True
     if anyway:
-        say('--anyway: running all the same. A fail may then be the computer\'s, not the '
-            'car\'s: say so beside the result')
+        say("--anyway: running all the same. A fail may then be the computer's, not the "
+            "car's: say so beside the result")
         return True
     say('REFUSED: this computer is too busy to judge the car (tools/quiet_machine.py). '
         'Stop the other run, or wait; or add --anyway to run all the same')

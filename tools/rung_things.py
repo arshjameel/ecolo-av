@@ -67,7 +67,7 @@ def attach_plan(kind, world):
         return 'own', (f"the open simulator's world {said}, with no crosswalk for rung 7 "
                        f'({", ".join(ATTACH_WORLDS)}): running in our own (road world); '
                        'the open one is left as it was')
-    return 'open', (f"using the open simulator ({world}): the three cases at its crosswalk, "
+    return 'open', (f'using the open simulator ({world}): the three cases at its crosswalk, '
                     "the car put at rung 7's start before each")
 
 

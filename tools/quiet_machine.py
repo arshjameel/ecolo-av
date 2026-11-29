@@ -11,7 +11,7 @@ and refuse (unless --anyway) when:
 
 | Seen | Busy when |
 |---|---|
-| another simulator | a Ravensim (its `simulator` program, `sim.launch.py` or `sim_cameras`) on a ROS domain other than this one's |
+| another simulator | a Ravensim (`simulator`, `sim.launch.py`, `sim_cameras`) on another domain |
 | the load | the 1-minute load average over LOAD_SHARE x this computer's cores |
 
 A simulator on this command's own ROS domain is the one the rung will use: not busy.

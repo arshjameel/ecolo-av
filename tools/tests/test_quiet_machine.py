@@ -6,10 +6,14 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
 
 import quiet_machine as qm  # noqa: E402
 
-PS = """\
-  101 /x/install/aav_simulator/lib/aav_simulator/simulator --ros-args -r __node:=simulator HOME=/u ROS_DOMAIN_ID=187 PATH=/bin
-  102 /x/.pixi/envs/default/bin/python /x/bin/ros2 launch aav_bringup sim.launch.py world:=proving_ground HOME=/u PATH=/bin
-  103 cargo run --release --manifest-path /x/ros/sim/aav_sim_cameras/Cargo.toml -- --ros SHELL=/bin/zsh ROS_DOMAIN_ID=12
+PS = ''.join((
+    '  101 /x/install/aav_simulator/lib/aav_simulator/simulator --ros-args -r __node:=simulator',
+    ' HOME=/u ROS_DOMAIN_ID=187 PATH=/bin\n',
+    '  102 /x/.pixi/envs/default/bin/python /x/bin/ros2 launch aav_bringup sim.launch.py',
+    ' world:=proving_ground HOME=/u PATH=/bin\n',
+    '  103 cargo run --release --manifest-path /x/ros/sim/aav_sim_cameras/Cargo.toml -- --ros',
+    ' SHELL=/bin/zsh ROS_DOMAIN_ID=12\n',
+)) + """\
   104 /x/target/release/sim_cameras --ros --pose truth ROS_DOMAIN_ID=12 HOME=/u
   105 /usr/bin/python3 tools/ladder.py all --sim ROS_DOMAIN_ID=187
   106 /Applications/Safari.app/Contents/MacOS/Safari
@@ -20,7 +24,7 @@ def test_it_reads_each_program_and_its_ros_domain():
     found = {p.pid: p for p in qm.processes(PS)}
     assert found[101].domain == '187' and found[101].program == 'simulator'
     assert found[101].command.endswith('__node:=simulator'), 'the environment is not the command'
-    assert found[102].domain == '0', 'no ROS_DOMAIN_ID set: ROS\'s default, 0'
+    assert found[102].domain == '0', "no ROS_DOMAIN_ID set: ROS's default, 0"
     assert found[102].program == 'ros2 launch sim.launch.py'
     assert found[106].domain is None, "no environment shown: someone else's, not known"
     assert [p.pid for p in found.values() if qm.is_simulator(p.command)] == [101, 102, 103, 104]

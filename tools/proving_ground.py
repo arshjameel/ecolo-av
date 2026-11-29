@@ -20,9 +20,9 @@ beside it that show the car moving.
 | Part | Where | Solid? |
 |---|---|---|
 | the road | 6 m of tarmac on y = 0, x = -215 to 235; white edge lines 0.25 m in | no: paint |
-| kerbs, sidewalks | 0.06 m kerbs at 3.0 m, 2 m sidewalks beyond, both sides | no: under the kerb finder's 0.10 m step |
+| kerbs, sidewalks | 0.06 m kerbs at 3.0 m, 2 m sidewalks | no: under the kerb finder's 0.10 m |
 | grass | everywhere else (grass blades and Christmas's snow grow on it) | no |
-| distance posts | every 5 m from the stands pad to x = 0, 6 m each side; red tops every 10 m; a number board (metres from the pad) every 10 m, north | yes |
+| distance posts | every 5 m, pad to x = 0, 6 m out; red tops, a number every 10 m | yes |
 | station boards | a big board at each station, 7 m north, facing the car | yes |
 | trees, buildings, parked cars, cones | beside the road, round the lot, far off | yes |
 
@@ -50,7 +50,7 @@ from PIL import Image, ImageDraw, ImageFont
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'tools'))
 
-from campus_world import BALL, Mesh  # noqa: E402
+from campus_world import BALL, Mesh  # noqa: E402, I100
 
 WORLDS = ROOT / 'ros' / 'sim' / 'aav_sim_models' / 'worlds'
 SDF = WORLDS / 'proving_ground.sdf'
@@ -284,8 +284,8 @@ def crosswalk(world):
                   WHITE)
     for side, x in (('west', CROSSWALK_X - CROSSWALK_WIDTH / 2 - 1.0),
                     ('east', CROSSWALK_X + CROSSWALK_WIDTH / 2 + 1.0)):
-        world.box(f'stop_line_{side}', 'line', (x, 0.0, 0.007), (0.3, 2 * ROAD_HALF - 0.6,
-                                                                  0.004), WHITE)
+        size = (0.3, 2 * ROAD_HALF - 0.6, 0.004)
+        world.box(f'stop_line_{side}', 'line', (x, 0.0, 0.007), size, WHITE)
     world.board('board_crosswalk', (CROSSWALK_X - 12.0, 7.0), (3.0, 1.4), 'RUNG 7\nCROSSWALK')
     for i, (x, y) in enumerate(((CROSSWALK_X - 6.0, 6.5), (CROSSWALK_X + 6.0, -6.5))):
         world.box(f'beacon_{i}', 'pole', (x, y, 1.2), (0.12, 0.12, 2.4), (0.15, 0.15, 0.15),

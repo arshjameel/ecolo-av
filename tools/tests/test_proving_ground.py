@@ -57,7 +57,7 @@ def test_rung_7_uses_the_open_simulator_only_on_the_proving_ground():
 
 
 def near(solids, x, y, room):
-    """The solid things whose box comes within `room` m of (x, y)."""
+    """Return the solid things whose box comes within `room` m of (x, y)."""
     return [name for name, sx, sy, hx, hy in solids
             if max(abs(x - sx) - hx, 0.0) ** 2 + max(abs(y - sy) - hy, 0.0) ** 2 < room ** 2]
 
@@ -92,7 +92,7 @@ def test_the_straight_has_a_post_every_5_m_and_a_number_every_10(built):
 
 def test_the_grass_trees_and_roofs_are_named_for_the_cameras(built):
     sdf, files, _ = built
-    assert '<visual name="grass">' in sdf, "lawn.rs grows blades on a shape named grass"
+    assert '<visual name="grass">' in sdf, 'lawn.rs grows blades on a shape named grass'
     assert '<visual name="leaves">' in sdf and 'meshes/leaves.obj' in files, \
         "Christmas's lights find the crowns in a leaves mesh"
     assert '<visual name="roof">' in sdf, 'snow on the roofs'
