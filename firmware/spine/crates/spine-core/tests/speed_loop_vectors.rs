@@ -80,7 +80,7 @@ fn the_speed_loop_matches_the_shared_examples() {
             let d = speed_loop.update(t.target, t.measured, t.dt);
             let at = format!("{} {} tick {k}", case.name, case.profile.name());
             assert!(
-                (d.throttle - t.throttle).abs() < TOLERANCE,
+                (d.throttle.get() - t.throttle).abs() < TOLERANCE,
                 "{at}: throttle {d:?}"
             );
             assert!((d.brake - t.brake).abs() < TOLERANCE, "{at}: brake {d:?}");

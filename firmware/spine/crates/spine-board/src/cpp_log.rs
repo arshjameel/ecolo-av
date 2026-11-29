@@ -14,7 +14,7 @@
 //! No line starts with `STATUS t=`, `EVENT t=`, `LINK t=` or `DEVICES t=`: those are the
 //! lines `tools/esp32_qemu.py` and the first check read.
 
-use crate::calibration::{Addresses, Calibration};
+use crate::calibration::{Addresses, Calibration, Throttle};
 use crate::probe::{Device, DeviceCheck, Found};
 use core::fmt::{self, Display, Formatter};
 use ibus::RcMap;
@@ -128,9 +128,16 @@ pub struct CppStatus {
 }
 
 impl CppStatus {
-    /// The line for this tick's outputs.
+    /// The line for this tick's outputs. Its speed is the C++'s: the DAC's code over its
+    /// cap (`throttle`, the calibration), signed by the direction.
     #[must_use]
-    pub fn new(out: &Outputs, max_steering_angle: f32, check: &DeviceCheck) -> Self {
+    pub fn new(
+        out: &Outputs,
+        throttle: &Throttle,
+        max_steering_angle: f32,
+        check: &DeviceCheck,
+    ) -> Self {
+        let raw = throttle.fraction(throttle.code(out.throttle, out.reverse));
         let answered = |device| check.iter().any(|f| f.device == device && f.answered);
         let steering = if max_steering_angle > 0.0 {
             (out.steering_target / max_steering_angle).clamp(-1.0, 1.0)
@@ -140,11 +147,7 @@ impl CppStatus {
         // `+ 0.0` and `0.0 -` turn -0.0 into 0.0, so the line never says -0.00.
         CppStatus {
             steering: steering + 0.0,
-            speed: if out.reverse {
-                0.0 - out.throttle
-            } else {
-                out.throttle + 0.0
-            },
+            speed: if out.reverse { 0.0 - raw } else { raw + 0.0 },
             accel: 0.0 - out.brake,
             steer_ok: answered(Device::SteeringJrk) && out.faults & faults::STEERING_DRIVER == 0,
             brake_ok: answered(Device::BrakeJrk) && out.faults & faults::BRAKE_DRIVER == 0,
@@ -284,6 +287,7 @@ mod tests {
     use super::*;
     use crate::stand_in::StandInBus;
     use spine_core::protocol::Mode;
+    use spine_core::Effort;
     use std::string::{String, ToString};
     use std::vec::Vec;
 
@@ -306,7 +310,7 @@ mod tests {
     fn out(throttle: f32, brake: f32, reverse: bool, steering: f32, faults: u16) -> Outputs {
         Outputs {
             mode: Mode::Manual,
-            throttle,
+            throttle: Effort::new(throttle),
             brake,
             reverse,
             steering_target: steering,
@@ -355,20 +359,26 @@ mod tests {
     #[test]
     fn the_status_line_reads_as_the_cpps() {
         let check = all_answer();
-        let parked = CppStatus::new(&out(0.0, 1.0, false, 0.0, 0), 0.5, &check);
+        let parked = CppStatus::new(&out(0.0, 1.0, false, 0.0, 0), &CAL.throttle, 0.5, &check);
         assert_eq!(parked.to_string(), "STATUS:0.00,0.00,-1.00 | STR:OK BRK:OK");
-        let driving = CppStatus::new(&out(0.3, 0.0, true, -0.25, 0), 0.5, &check);
+        let driving = CppStatus::new(&out(1.0, 0.0, true, -0.25, 0), &CAL.throttle, 0.5, &check);
         assert_eq!(
             driving.to_string(),
-            "STATUS:-0.50,-0.30,0.00 | STR:OK BRK:OK"
+            "STATUS:-0.50,-1.00,0.00 | STR:OK BRK:OK"
         );
         let faulted = CppStatus::new(
             &out(0.0, 1.0, false, 0.0, faults::BRAKE_DRIVER),
+            &CAL.throttle,
             0.5,
             &check,
         );
         assert!(faulted.to_string().ends_with("STR:OK BRK:FAIL"));
-        let missing = CppStatus::new(&out(0.0, 1.0, false, -0.0, 0), 0.5, &none_answer());
+        let missing = CppStatus::new(
+            &out(0.0, 1.0, false, -0.0, 0),
+            &CAL.throttle,
+            0.5,
+            &none_answer(),
+        );
         assert_eq!(
             missing.to_string(),
             "STATUS:0.00,0.00,-1.00 | STR:FAIL BRK:FAIL"
