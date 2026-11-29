@@ -83,8 +83,11 @@ SIM_GROUP = os.path.join(LOG_DIR, 'sim-launch.pgid')   # car_test.attached_launc
 #   start_x:=-180           the far west end of the 400 m plane: rungs 1 to 3 start here
 #                           (tools/ladder/rungs.yaml start:), 370 m of flat ground ahead
 #   geofence_radius:=370    the fence ends 10 m before the ground does (x = 190 of 200)
+#   esp32:=true esp32_loop:=pi   wired as the car (car_test.LOT_CAR, TODO 308): the ESP32's
+#                           stand-in and the Motor Pi bridge's own speed loop, so rungs 2
+#                           and 3 attach here instead of starting a simulator of their own
 SIM_ARGS = ('world:=road', 'nav:=true', 'faults:=true', 'sim_speed:=3',
-            'start_x:=-180', 'geofence_radius:=370')
+            'esp32:=true', 'esp32_loop:=pi', 'start_x:=-180', 'geofence_radius:=370')
 SIM_UP = 180.0      # s for the simulator to announce itself
 STOP_WAIT = 20.0    # s for a group to end after SIGINT, and again after SIGTERM
 
