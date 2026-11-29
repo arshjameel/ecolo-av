@@ -38,6 +38,7 @@ reader, `behaviour-core`'s TF buffer, `voxels`' point type.
 | Module | Holds | From |
 |---|---|---|
 | `groups` | `group`, `to_frame`, `Group`, `GroupShape` | `groups.py` |
+| `ahead` | `ahead`, `Ahead`, `Seconds`, `HORIZONS`, `widest_sigma`: where each thing will be 0.5, 1, 2, 3 s on, its filter run on with no sightings, so the doubt grows (rung 7, 29 Nov) | new |
 | `tracker` | `Tracker` (`step`, `radar`, `expire`, `at`, `rename`), `Track`, `TrackerShape`, `predict`; with `per_kind` (TODO 217, a challenger, `things_tracker:=per_kind`): `accel_covariance` (a vehicle's noise long along its heading and narrow across, a person's round), `predict_with`, `fitted_speed` (a thing found again re-fits its speed from its last sightings); the shared vectors have a per-kind run | `tracker.py` |
 | `radar` | `clusters`: a cluster cloud's rows as speeds along rays, in odom | `things_node.py` `use_clusters` |
 | `background` | `Background`, `new_only`, `ChunkBackground` | `background.py` |
@@ -153,7 +154,7 @@ So ours: about 300 lines of numpy, with tests.
 | in | `/perception/radar/clusters` | `PointCloud2`, the radar's frame (with `radar:=true`) |
 | in | `/localization/odom/local` | `Odometry`: the car's speed, for the radar |
 | in | TF | `odom ← base_link` at each cloud's stamp; `odom ← radar_link`. A cloud newer than /tf waits for it (below) |
-| out | `/world/things` | `aav_interfaces/Things`, odom, 10 Hz |
+| out | `/world/things` | `aav_interfaces/Things`, odom, 10 Hz; each thing's `ahead` (`ThingAhead[]`) since 29 Nov: its place 0.5, 1, 2, 3 s on and the growing doubt (`sigma`) |
 | out | `/world/things/markers` | `MarkerArray`, odom: a box coloured by kind, a speed arrow, the name and id ("person 3 1.2 m/s") |
 
 #### Parameters (`config/things.yaml`)

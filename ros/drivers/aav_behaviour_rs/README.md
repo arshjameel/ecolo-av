@@ -53,6 +53,7 @@ names and defaults. One addition:
 | `machine` | `Behaviour::step(&World) -> Decision`; `State`, `StopReason`, `Lock`, `Reason` (enums), `Settings`, `Stop`, `nav2_cap`, `diagnostic` | `behaviour.py`, `stop_law.nav2_cap` |
 | `paths` | `active_plan` → `Whose`, `path_left`, `along_until`, `lane_ahead`, `kerb_ahead`, `moving_ahead`, `Seen`, `Crossing`; the hold for anything moving: `MovingFor`, `moving_near`, `Nearby` | `behaviour.py` |
 | `road` | `resample`, `build` → `Strip`, `StopOnLine`, `StopKind`, `capped` (the states' cap in the limits) | `road_ahead.py` (the writer) |
+| `people` | the stop for people (29 Nov): `Who` (an enum: walker, cyclist), `Reach` (top speeds, reaction, braking), `Speed`, `Seconds`, `Braking` (unit types), `Person`, `meets` (where a reachable circle first meets the swept path), `safe_speed` → `SafeSpeed` (`Free`, `Slow`, `Stop`) | new: Mobileye RSS's reachable set |
 | `stop_lines` | `StopLines`: the route's stop lines and the map's (`MapStop`, heading-matched) as stops, served once stood at 2 s (TODO 220; the map's 26 Nov) | `behaviour.py`; the map's are new |
 | `lanes` | `LaneMap::lane_at`, `lane_offset`, `load`, `from_yaml`, `lane_line`, `with_edges` | `lane_map.py` |
 | `fence` | `Polygon::depth` | `aav_safety/geofence.py` |
@@ -118,6 +119,7 @@ Parameters (from `vehicle.behaviour_params`: nav2.yaml, vehicle.yaml, ego.yaml):
 | `things`, `things_timeout` | false, 1.0 s | true (`navigation.launch.py things:=true`): read `/world/things` (`aav_things_rs`); an obstacle stop only for a thing that moves (0.3 m/s or more), in the lane or walking into it before the car gets there (`Crossing`, TODO 194); a parked thing is the planner's to go round (TODO 162). The stop zone's lock still stops the car for anything. A list older than `things_timeout`: the scan's rule, where the scan runs |
 | `kerbs`, `kerbs_timeout` | false, 1.0 s | true (`navigation.launch.py kerbs:=true`, with the lidar): read `/perception/voxels/steps`; a kerb within `half_width` of the road ahead's line (straight ahead without one) is an obstacle stop, measured along the line (`kerb_ahead`, TODO 219), with the things too. Steps older than `kerbs_timeout`: none |
 | `moving_hold`, `moving_radius`, `moving_within`, `moving_speed`, `moving_settle` | true, 10 m, 3 s, 0.3 m/s, 1.5 s | with `things`: anything moving (`moving_speed` or more, for `moving_settle` s: `MovingFor`) within `moving_radius` of the car, or on the road ahead within `moving_within` s at its speed, holds the car: WAIT, reason `moving`, and the road ahead ends at the car (a `moving` stop at 0 m). It goes `release_hold` s after the last one has gone or stood still (Ben, 16 Nov; `docs/stopping.md`) |
+| `people`, `people_walker`, `people_cyclist`, `people_reaction`, `people_braking`, `person_gap` | true, 2.5 m/s, 7 m/s, 0.5 s, 0 (the softer of `vehicle.yaml`'s `max_brake` and `max_deceleration`), 0.5 m | with `things`: the stop for people (29 Nov; the launch's `people:=`). A person (named `person` or `bicycle`, or anything unnamed that moves) may be r0 + v_top · T away when the car could stand (T = reaction + v / braking); the car goes no faster than keeps that circle off its swept path ahead of the bumper (a `person` stop at the stopping law's S(v_safe)), and stops `person_gap` short of them if even the floor is too fast. With it on, the 10 m moving hold is for named vehicles only. `docs/stopping.md` |
 
 | Module | No ROS? | Holds |
 |---|---|---|
@@ -143,6 +145,7 @@ Parameters (from `vehicle.behaviour_params`: nav2.yaml, vehicle.yaml, ego.yaml):
 
 | Part | Numbers | Largest difference |
 |---|---|---|
+| (not in the vectors: the `person` reason and `people.rs` are new since the Python, 29 Nov; their own unit tests) | | |
 | the machine: 8 runs of 600 ticks (4 settings × 2 stopping laws), every state, reason, warning and state-topic text, the hold for something moving (`holding`) | 9,600 + the text | 0, the text the same |
 | `nav2_cap` | 400 | 0 |
 | `path_left`, `along_until` (the fence's depth), the fence's depth | 750 | 0 |

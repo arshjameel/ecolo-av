@@ -45,7 +45,7 @@ def test_a_rung_not_built_is_never_run_recorded_passed_or_failed(progress, capsy
     rungs = ladder.load_rungs()
     unbuilt = [r for r in rungs if not ladder.built(r)]
     assert [r['id'] for r in rungs if ladder.built(r)] == [
-        'stands', 'speed', 'straight', 'navigate']
+        'stands', 'speed', 'straight', 'navigate', 'things']
     assert all(not r['sim'] and not r['car'] and r['today'] for r in unbuilt)
     for args in (['run', '5'], ['record', 'painted', 'pass'],
                  ['record', 'painted', 'pass', '--override', 'because'],
@@ -99,7 +99,8 @@ def test_results_saved_under_the_old_rungs_names_are_read_forward(progress):
     rows = ladder.table(ladder.load_rungs(), results)
     assert rows[0]['id'] == 'stands' and rows[0]['sim']['state'] == 'pass'
     assert all(r['sim']['state'] == 'not run' for r in rows[1:4])
-    assert all(r['sim']['state'] == 'not built' for r in rows[4:])
+    assert all(r['sim']['state'] == 'not built' for r in rows[4:] if r['id'] != 'things')
+    assert next(r for r in rows if r['id'] == 'things')['sim']['state'] == 'not run'
     checks = ladder.checks_table(ladder.load_checks(), results)
     assert [c['state'] for c in checks] == ['pass', 'pass', 'fail']
     note = ladder.old_results(results)
@@ -117,7 +118,7 @@ def test_a_pass_in_the_simulator_never_marks_the_car(progress):
     assert not ladder.passed(results, 'stands', 'car')
     assert ladder.next_rung(rungs, results, 'car')['id'] == 'stands'
     assert ladder.next_rung(rungs, results, 'sim')['id'] == 'speed'
-    for rung in ('speed', 'straight', 'navigate'):
+    for rung in ('speed', 'straight', 'navigate', 'things'):
         ladder.record(rung, 'sim', 'pass')
     results = ladder.load_progress()
     assert ladder.next_rung(rungs, results, 'sim') is None

@@ -577,7 +577,7 @@ impl Tracker {
     }
 
     /// `t` moved on `dt` s: the champion's model, or its kind's (`per_kind`).
-    fn predict_track(&self, t: &Track, dt: f64) -> (Vector4<f64>, Matrix4<f64>) {
+    pub(crate) fn predict_track(&self, t: &Track, dt: f64) -> (Vector4<f64>, Matrix4<f64>) {
         if self.shape.per_kind {
             let a = accel_covariance(&t.kind, t.x[2], t.x[3], &self.shape);
             predict_with(&t.x, &t.p, dt, a)

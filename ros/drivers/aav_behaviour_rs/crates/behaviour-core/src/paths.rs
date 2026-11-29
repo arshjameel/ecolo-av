@@ -321,6 +321,12 @@ impl MovingFor {
         }
     }
 
+    /// Whether thing `id` counted as moving at the last [`MovingFor::update`].
+    #[must_use]
+    pub fn is_sure(&self, id: u32) -> bool {
+        self.sure.contains(&id)
+    }
+
     /// The things (id, coasting, seen), in order, that count as moving at `now` (s).
     pub fn update(&mut self, now: f64, things: &[(u32, bool, Seen)]) -> Vec<Seen> {
         let mut since = std::collections::HashMap::new();

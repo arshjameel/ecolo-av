@@ -16,6 +16,10 @@ The answers of rungs 2, 3 and 4 of the test ladder: verdict, graphs, numbers. No
   rung 4, navigate   tools/rung_navigate.py --sim: one goal through the whole stack.
                      Graphs: the path driven over the plan (metres from the start);
                      metres off the plan over time
+  rung 7, things     tools/rung_things.py --sim: a parked box, a walker along the
+                     sidewalk, a walker crossing (tools/people_measures.py). Graphs, one a
+                     case: the car's speed past it, under the behaviour's cap; with each
+                     the things' track against the truth and the place 1 s on
 
 The numbers are tools/rung_measures.py's; the pass marks are fixed there, before any run.
 A number a run's files do not hold is "not measured", with what is missing. The car's side
@@ -30,12 +34,13 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'tools'))
 
+import people_measures as pm  # noqa: E402
 import rung_answer as ra  # noqa: E402
 import rung_measures as rm  # noqa: E402
 
 # The steps a whole run of each rung has, by name.
 EXPECTED = {'speed': ('speed-up', 'brake'), 'straight': ('hold', 'straight'),
-            'navigate': ('navigate',)}
+            'navigate': ('navigate',), 'things': ('box', 'parallel', 'crossing')}
 MODEL_WORDS = 'the car model, from vehicle.yaml (dashed line)'
 PLAN_WORDS = 'the plan (dashed line)'
 DRIVEN_WORDS = 'driven (solid line)'
@@ -336,7 +341,76 @@ def navigate_answer(folder, steps, points):
     return done('PASS' if nav.passed else 'FAIL', words), graphs
 
 
-BUILDERS = {'speed': speed_answer, 'straight': straight_answer, 'navigate': navigate_answer}
+# --- rung 7 ------------------------------------------------------------------------------
+
+
+def case_graph(case, v, points):
+    name = case['case']
+    g = graph(name, f'The speed past {pm.TITLES[name]}',
+              {'box': 'Does it drive on past a parked box?',
+               'parallel': 'Does it pass someone on the sidewalk without stopping?',
+               'crossing': 'Does it keep clear of someone crossing?'}[name],
+              'time (s)', 'speed (m/s)', 'm/s',
+              asked_words="the behaviour's cap (dashed line; none: no cap)",
+              measured_words="the car's speed (solid line)")
+    track = case.get('track', [])
+    if len(track) < 2:
+        g['missing'] = f'{ra.NOT_MEASURED}: no truth of the car came'
+        return g
+    t0 = case.get('placed', track[0][0])
+    caps = [(t, cap) for t, _, _, cap, _ in case.get('states', []) if rm.finite(cap)]
+    lines(g, [r[0] - t0 for r in track], [c if c > 0 else 0.0 for _, c in caps],
+          [abs(r[4]) for r in track], points, asked_t=[t - t0 for t, _ in caps])
+    tr = v.tracking
+    g['columns'] = ['', 'measured', 'allowed']
+    g['rows'] = [
+        ['found on /world/things after', num(tr.found_after, 's'),
+         f'{pm.FOUND_WITHIN:g} s at most'],
+        ['off the truth, on average', num(tr.mean, 'm'), f'under {pm.FOLLOW_MEAN:g} m'],
+        ['off the truth, the worst', num(tr.worst, 'm'), 'shown, not judged'],
+        ['its place 1 s on, off the truth', num(tr.ahead_mean, 'm'), 'shown, not judged'],
+        ['  and inside 2 sigma', f'{100 * tr.ahead_inside:.0f} % of {tr.ahead_n}'
+         if rm.finite(tr.ahead_inside) else ra.NOT_MEASURED, 'shown, not judged'],
+        ['stops short of the goal', str(len(v.stops)),
+         'none' if name != 'crossing' else 'any'],
+        ['slowest within 10 m of it', num(v.slowest, 'm/s'), 'shown'],
+    ]
+    if name == 'crossing':
+        g['rows'].append(['clear ahead of the moving car', num(v.clearance, 'm'),
+                          f'{pm.CLEAR:g} m at least'])
+        g['rows'].append(['the first person stop, after they stepped out',
+                          num(v.first_person, 's'), 'shown'])
+    g['notes'] = ['Time from when the thing was placed. Off the truth: the nearest thing '
+                  'on /world/things to where the simulator had it, within '
+                  f'{pm.FOLLOW_RANGE:g} m of the car. 1 s on: its `ahead` place (the '
+                  'Kalman filter run on, its doubt growing) against where it really was a '
+                  'second later.',
+                  'States: ' + (' > '.join(v.states) or 'none heard')]
+    g['judged'] = v.words
+    return g
+
+
+def things_answer(folder, steps, points):
+    try:
+        cases = pm.read(folder)
+    except (OSError, ValueError):
+        cases = []
+    verdicts = [(c, pm.judge(c)) for c in cases]
+    graphs = [case_graph(c, v, points) for c, v in verdicts]
+    state, words = base_verdict(steps, EXPECTED['things'])
+    if state == 'FAIL' and verdicts:
+        state = None        # a case FAILs on its marks: judged below, with numbers
+    if state:
+        return done(state, words), graphs
+    if not verdicts:
+        return done('NOT FINISHED', 'the run kept no people.json.'), graphs
+    failed = [v.case for _, v in verdicts if not v.passed]
+    words = '; '.join(v.words for _, v in verdicts) + '.'
+    return done('FAIL' if failed else 'PASS', words), graphs
+
+
+BUILDERS = {'speed': speed_answer, 'straight': straight_answer, 'navigate': navigate_answer,
+            'things': things_answer}
 
 
 def build(rung_id, folder, steps, sim, points=ra.SCREEN_POINTS):
