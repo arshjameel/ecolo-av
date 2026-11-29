@@ -315,6 +315,28 @@ Not run yet: on the open virtual car (`pixi run virtualcar`, the campus route fr
 
 ## The full suite: rungs 1 to 4 in order
 
+**One wiring, the car's, 29 Nov** (Ben's MacBook, a branch's worktree, ROS domain 219, a
+scratch progress file and tests folder, no dry run open). The dry run's simulator is now
+wired as the car (`esp32:=true esp32_loop:=pi`: the ESP32's stand-in and the Motor Pi
+bridge's own speed loop), so every rung runs in it.
+
+| Rung | Result | Time | Its numbers |
+|---|---|---|---|
+| 1 On stands | PASS | 239 s | the preflight's top speed 0.39 m/s (0.30 asked, the stop at 0.46); the wheel steps 1.23, 0.95, 0.98 x |
+| 2 On the ground | PASS | 56 s | |
+| 3 A straight line | PASS | 117 s | the hold wandered 0.010 and 0.012 m/s (the mark 0.1) |
+| 4 Navigate | PASS | 30 s | 29.2 m; off the plan 0.04 m mean, 0.14 m worst; 0.81 m from the goal |
+
+Run again twice more, the same way: rungs 1-4 PASS both times (rung 1 239 and 241 s, the
+top speed 0.39 m/s each time). A third try in between left rung 1 NOT RUN: the car was not
+put at its start, as the simulator had just opened and was not heard yet ("no simulator
+heard"); rungs 2-4 passed in it.
+
+The first try that morning failed rung 1: on stands the bridge's loop drove the free wheels
+with the car's model, 0 to 0.51 m/s for 0.30 asked, and the 0.46 m/s stop ended the
+preflight. The fix is the loop's, not the limit's
+([the speed loop on stands](actuator-tests.md#the-speed-loop-on-stands), TODO 285).
+
 **In one simulator, 28 Nov night** (Ben's MacBook, from a branch's worktree, ROS domain
 147 kept on the Mac, a scratch progress file and tests folder, no dry run open). It opened
 the dry run's simulator (`world:=road nav:=true`) and its picture, ran each rung in it,
