@@ -482,10 +482,17 @@ def test_the_road_worlds_full_graph(hud_package):
     assert {'stop_sign_watcher', 'camera_obstacles'} <= names(actions)
 
 
-def test_detector_impl_picks_the_rust_detector_or_says_what_to_pick():
+def test_detector_impl_picks_the_rust_detector_or_says_what_to_pick(monkeypatch, tmp_path):
     # detector_impl:=rust: aav_detector_rs's detector in the Python one's place (TODO 243).
+    # Its model isn't in git (CI has none): pretend it is here, then that it isn't.
+    (tmp_path / 'models').mkdir()
+    (tmp_path / 'models' / 'rf-detr-nano.onnx').write_bytes(b'')
+    monkeypatch.setenv('PIXI_PROJECT_ROOT', str(tmp_path))
     sent = included(started(SIM, world='road', perception='true', detector_impl='Rust'))
     assert sent['detector.launch.py']['detector_impl'] == 'rust'
+    monkeypatch.setenv('PIXI_PROJECT_ROOT', str(tmp_path / 'nowhere'))
+    sent = included(started(SIM, world='road', perception='true', detector_impl='rust'))
+    assert 'detector.launch.py' not in sent    # no model: a warning, and no detector
     with pytest.raises(ValueError, match='detector_impl:=cpp: pick one of python, rust'):
         started(SIM, world='road', perception='true', detector_impl='cpp')
 
