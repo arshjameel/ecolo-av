@@ -7,7 +7,7 @@ cortex and the esp32."
 
 | | |
 |---|---|
-| State | **Steps 1 and 2 built** (27 Nov, on the virtual car): `aav_web`, aav_hud's `web-app` ([README](../../ros/hud/aav_hud/README.md#node-web-aav_web-the-orins-web-page-read-only)). Step 3 built (`bench-core`, logic only); steps 4-6 not started |
+| State | **Steps 1 and 2 built** (27 Nov, on the virtual car): `aav_web`, aav_hud's `web-app` ([README](../../ros/hud/aav_hud/README.md#node-web-aav_web-the-orins-web-page-read-only)). Steps 3 and 4 built (`bench-core`; the virtual ESP32's page, 28 Nov, with every hardware-panel feature the spine can carry out); steps 5-6 not started |
 | Replaces | nothing yet: the raylib hardware page and test bench **stay** beside it (Ben: "Maybe keep both for now") |
 | Not changed | the in-car HUD stays raylib on the Pi (CLAUDE.md, Screens) |
 | Open | W1-W5 at the bottom |
@@ -40,9 +40,32 @@ Today's `wifi-status` page (read only) gets three new tabs.
 | Tab | What | Writes? |
 |---|---|---|
 | **Status** | today's page: steering, brake, throttle graphs; health; I2C scan | no |
-| **Controls** | creep forward, creep back, turn left, turn right, centre, STOP, **LIMP** (steering motor off, the counts still read) | **yes** |
-| **Measure** | the board records a short trace in RAM (10 ms a sample), then serves it: steering step response, brake travel time, frame-to-pin delay, tick gaps, free-wheel spin-up (TODO 285) | starts a recording |
+| **Drive** (was Controls) | the hardware panel's drive page (28 Nov): SPEED + / − in steps, ◀ ▶ in steps, CENTRE, STOP, BRAKE ON / OFF, **GO held** to move, E-STOP (latched) and RELEASE; asked against measured, live | **yes** |
+| **Calibration** | the panel's calibration page: LIMP, HOLD, STEP, MARK left / centre / right, the limits to copy, the lock-to-lock CHECK | **yes** |
+| **Graphs** | 30 s of speed and steering, asked against measured; FREEZE | no |
+| **Measure** | the panel's MEASURE: the odometer, a tape typed in, the wheel counter's check; and the board's short trace in RAM (10 ms a sample) with each step response (TODO 285) | RESET only |
 | **Tests** | the hardware side of the ladder: each test is a fixed sequence of moves + a recording + a pass/fail rule | yes |
+
+### The hardware panel's features on the page (Ben, 28 Nov)
+
+Ben: "its cool but can be better. the hardware screen allows incremental speed up and slow
+down and steering and stuff. that seems better then the website. we need all the features
+in the web interface". Every feature is `bench-core`'s and goes through the spine's own
+test mode, so the same caps hold. The full table, feature by feature:
+[virtual-esp32's README](../../ros/sim/aav_spine_sim/crates/virtual-esp32/README.md#the-page-the-hardware-panels-features-28-nov).
+
+| Panel feature | On the ESP32's page | Why it differs |
+|---|---|---|
+| Speed in 0.1 m/s steps, up to 1.0 (SIM) or 0.3 (stands) | 0.05 m/s steps, up to 0.4; a PI in `bench-core` gives the test mode's throttle | the test mode takes a throttle, not a speed, and leaves above 0.5 m/s |
+| CENTRE creeps to straighten | CENTRE steers at a standstill | the test mode moves the steering on its own |
+| a takeover, a source change zero the buttons | the spine refuses its test mode while the Pi link streams | twist_mux and `/system/source` are the Pi's, not the ESP32's |
+| E-STOP publishes `/safety/estop` | latched on the page, ORed into the spine's e-stop input | the ESP32 has no ROS |
+| GRAPHS: the hops | the ESP32's own asked and measured | the hops are the Orin page's (they need ROS) |
+| MEASURE checks `wheel_diameter` | checks the wheel counter's `metres_per_count` | the number the firmware uses |
+| ON STANDS, STILL; the robot | left out | the ESP32 measures its speed; the robot is raylib art |
+
+The test mode moves one actuator at a time: a steering step brakes the wheels while it
+turns (about 80 ms a step).
 
 ### The rules for the writes
 
@@ -50,8 +73,10 @@ Today's `wifi-status` page (read only) gets three new tabs.
 |---|---|
 | A separate feature, `wifi-control`, **off by default**, never in the car-day build | as `wifi-update` today |
 | Hold to move: the browser sends a heartbeat every 50 ms; none for 100 ms: STOP | the same 100 ms rule as the Pi link |
+| The page's own heartbeat every 250 ms; none for 1 s: out of the test mode, the calibration ends | a closed tab, a frozen laptop or a lost WiFi lets the car go |
+| E-STOP latches on the board; RELEASE only with GO let go | a tap can't be undone by a held button |
 | Only when **stopped and on stands** (a mode the RC switch selects, or no Pi link) | a page can't start the car mid-drive |
-| Speeds capped low (creep 0.3 m/s); steering clamped 400-3500 counts at 300 counts/s | the calibration page's limits, reused |
+| Speeds capped low (0.4 m/s asked, the test mode's throttle 0.15 and its 0.5 m/s exit); steering clamped 400-3500 counts at 300 counts/s | the spine's test-mode limits, and the calibration page's, reused |
 | RC and the e-stop always win | the spine's own order, unchanged |
 | The deciding is in a `no_std` crate, `bench-core` (tested on a laptop); the board only moves pins | "keep the maths out" |
 | **On the real car: the hardware lead decides** whether to flash `wifi-control` | it is their board |
@@ -104,7 +129,7 @@ Rust), not a Python copy (W2).
 | 1 | The Orin page, read only: **Car** and **ROS** tabs, on the virtual car | on the Mac, a stopped sensor turns red within 2 s. ✅ 27 Nov: built; ROS 65 of 65 live, 0 problems (the 2 s test not run) |
 | 2 | The **Hops** tab: the ESP32's stream + `/ego/actuator_cmd` + CORTEX's frames | a turn in Ravensim shows on all three graphs, with the delay. 🟡 27 Nov: the graphs and verdicts built (panel-core's); the delay between hops not yet shown; the mux hop NO DATA in Ravensim (TODO 286a) |
 | 3 | `bench-core`: the measurements (the trace buffer, step response) and the tests' sequences; laptop tests | `cargo test`. ✅ 27 Nov: 20 tests; the buttons become spine-core's `TestRequest` (its hardware test mode) and legacy-link's `CalRequest::Limp`, so the safety rules stay the spine's |
-| 4 | The fake ESP32 runs `bench-core`; its page gets Controls, Measure, Tests | from the page: creep, turn, LIMP, a step response, in Ravensim. Found 27 Nov: today's fake (`sim_esp32`) is the 2025-26 C++ in Python, with no test mode; the fake that can run `bench-core` is the Rust spine (`spine-core` + `legacy-link`) on the bridge's frames: W2. ✅ 28 Nov: built (`esp32_impl:=rust`, `virtual_esp32`; page `/bench`). From the page in Ravensim (curl, as the page): creep on stands, turn to 0.25 rad, LIMP, and the steering step test (pass: delay 100-150 ms, rise 330-570 ms); brake travel and throttle spin-up pass too; `pixi run check virtual` 0 failed. The test mode starts only with no Pi link (the UART's frames keep the computer armed) |
+| 4 | The fake ESP32 runs `bench-core`; its page gets Controls, Measure, Tests | from the page: creep, turn, LIMP, a step response, in Ravensim. Found 27 Nov: today's fake (`sim_esp32`) is the 2025-26 C++ in Python, with no test mode; the fake that can run `bench-core` is the Rust spine (`spine-core` + `legacy-link`) on the bridge's frames: W2. ✅ 28 Nov: built (`esp32_impl:=rust`, `virtual_esp32`; page `/bench`). From the page in Ravensim (curl, as the page): creep on stands, turn to 0.25 rad, LIMP, and the steering step test (pass: delay 100-150 ms, rise 330-570 ms); brake travel and throttle spin-up pass too; `pixi run check virtual` 0 failed. The test mode starts only with no Pi link (the UART's frames keep the computer armed). ✅ 28 Nov night: every hardware-panel feature (the table in section 2), in Ravensim from the page's endpoints: speed steps held within 0.03 m/s (0.4 asked, 0.42 seen), steering 0.05 a press, GO let go braked in 10 ms, the heartbeats gone braked in 100 ms and left the test mode at 1 s, E-STOP latched, the lock-to-lock check PASSED, the tape check PASS / CHANGE |
 | 5 | The real ESP32: `wifi-control`, bench first, no car | the hardware lead says yes (W1) |
 | 6 | The Orin page's **Tests** tab (the software rungs) | W4 |
 

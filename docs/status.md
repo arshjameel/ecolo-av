@@ -152,7 +152,7 @@ Ravensim on Ben's MacBook unless the row says so; none of it on the car yet.
 | Our navigation view (23 Nov) | `pixi run nav-view`, `nav-core` | [[works]] beside `barrier-watch`; some layers only with pretend data (TODO 276) |
 | The corridor (26 Nov) | `mpc_lag_corridor:=true`, a challenger | [[works]] University Drive: 5 of 6 legs, 100 % in the lane (TODO 284) |
 | The Orin's web page (27-28 Nov) | `aav_web` (`aav_hud`), started by `virtualcar` | [[works]] on the virtual car: CAR all OK, ROS 65 of 65 live, the hops ego, mux and Pi OK; the ESP32 hop NOT TESTED (version 1 frames). [[untested]] on the Orin (TODO 289) |
-| The ESP32 page's bench (27 Nov) | `bench-core` (firmware) | [[works]] in its 20 tests; no board or stand-in runs it yet (TODO 289, step 4) |
+| The ESP32 page's bench (27 Nov; the hardware panel's features 28 Nov) | `bench-core` (firmware) | [[works]] in its 37 tests and on the virtual car's ESP32 in Ravensim (`esp32_impl:=rust`); no board runs it yet (TODO 289, step 5) |
 | The radar survives a short frame (28 Nov) | `aav_radar_ti` | [[works]] in its test; [[untested]] on the radar (TODO 290) |
 
 ## Since 16 November
