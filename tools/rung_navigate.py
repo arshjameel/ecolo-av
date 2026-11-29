@@ -7,10 +7,11 @@ Nothing is in the way. The ROS part; its numbers are tools/rung_measures.py (no 
     pixi run tools/ros.sh --local python3 tools/rung_navigate.py --sim [--attach]
 
     --sim       always: this runs in a simulator only. It never drives the car
-    --attach    use the Ravensim open on this computer (pixi run virtualcar, pixi run
-                dry-run nav:=true) if its world has a route (rung_measures.ROUTES: the
-                campus from the EDC, the test lot) and its car is near the route's start;
-                else start our own, as without it
+    --attach    use the Ravensim open on this computer (pixi run dry-run, pixi run
+                virtualcar) if its world has a route (rung_measures.ROUTES: the road,
+                the campus from the EDC, the test lot) and its car is near the route's
+                start (ladder all --sim puts it there: tools/sim_place.py); else start
+                our own, as without it
     --out DIR   where the run's folder goes (default ~/aav-tests, or $AAV_TESTS_DIR)
 
 Our own simulator: sim.launch.py world:=test_lot (the default stack, stack:=ours), on its
@@ -261,7 +262,7 @@ def main(argv=None):
             say('REFUSED: nothing moved')
             return 1
         if choice is ct.Attach.ATTACH:
-            world = simulator_world()
+            world = ct.world_name(simulator_world())
             use_open = True
     launch, rec = None, None
     code, status, detail = 1, 'NOT RUN', ''
@@ -304,6 +305,7 @@ def main(argv=None):
                       'with navigation (pixi run virtualcar, or pixi run dry-run nav:=true)')
             say(f'REFUSED: {detail}')
             return 1
+        say('=== Ready to drive: the e-stop, the sensor watchdog ===')
         rec.spin_for(5.0, lambda: rec.estop is not None)
         if rec.estop:
             detail = ("its e-stop is set (rung 1's last step leaves it set, as on the car): "
@@ -315,6 +317,7 @@ def main(argv=None):
                          '(not cleared: a person clears a latch)')
         rec.spin_for(3.0)
         drive_info['start'] = list(rec.here[1:]) if rec.here else None
+        say(f"=== Navigate: {route['what']} ===")
         reached = drive(rec, goal, say, notes)
         drive_info.update(reached=reached, poses=[list(p) for p in rec.poses],
                           plans=[[t, [list(q) for q in pts]] for t, pts in rec.plans])

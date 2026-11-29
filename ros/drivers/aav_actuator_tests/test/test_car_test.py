@@ -310,6 +310,9 @@ def test_the_attached_simulators_process_group_only_from_the_one_who_started_it(
     assert ct.attached_launch(env, str(tmp_path)) == ('/tmp/x.log', 4242)   # the env first
     (tmp_path / 'sim-launch.pgid').write_text('not a number')
     assert ct.attached_launch({}, str(tmp_path)) == ('', None)
+    # The dry run's note is kept a ROS domain: another domain's simulator is not this one.
+    assert ct.dry_run_dir({'ROS_DOMAIN_ID': '42'}) == '/tmp/aav-dry-run/domain-42'
+    assert ct.dry_run_dir({}) == '/tmp/aav-dry-run/domain-0'
 
 
 def test_the_estop_lock_is_read_from_twist_muxs_own_word():

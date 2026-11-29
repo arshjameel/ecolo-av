@@ -18,8 +18,13 @@ The test ladder: ten rungs named for what the car can do, and the progress kept 
     pixi run ladder report <rung> [--open]  write that run's report page, print where it
                                             is; --open: in the browser (--recorded as above)
     pixi run ladder all --sim               the full suite on the virtual car: every built
-                                            rung in turn, each recorded, one report
+                                            rung in turn, each recorded, one report, in
+                                            ONE simulator you can watch (the open one, or
+                                            the dry run's, opened with its picture)
                                             (--car is refused: a person runs the car's)
+    pixi run ladder all --sim --headless    the same, each rung in its own simulator with
+                                            no picture (CI, a computer with no screen)
+    pixi run ladder live [--json]           the newest all --sim session as it runs
     pixi run ladder --json                  the same table, for a screen
 
 A rung is named by its id or its number: `run stands` is `run 1`.
@@ -38,7 +43,19 @@ and `bench` are the checks; `hallway`, `lot` and `route` are not shown (old_resu
 
 `all --sim` (wrap-up step 5) runs every built rung bottom first, in one session: each as
 `run <rung>` runs it (recorded, its report page saved), under one lock, so nothing else
-runs between them. A rung not built yet is skipped and says so; one shut by a rung under
+runs between them. One simulator serves them all, on screen (Ben, 28 Nov: "It would be
+nice if we could see the tests being run in the sim"): the one open on this computer, or
+else the dry run's simulator and its picture, opened first (tools/dry_run.py
+session_parts) and stopped by their process groups at the end, Ctrl-C too. Before each
+rung the car is put at that rung's start (rungs.yaml `start:`, tools/sim_place.py: on
+stands or the ground, the global pose and the latches the move set), and after it the
+simulator's e-stop is released. `--headless`: each rung starts its own simulator (its
+command without --attach), no picture, nothing placed.
+
+While it runs it keeps <session>/status.yaml (written whole each time, atomically):
+the rung and the step it is on, the step's newest lines, each rung's answer as it lands.
+`live --json` prints it for the tests window (its pid checked: a session that died
+reads "lost"). A rung not built yet is skipped and says so; one shut by a rung under
 it that failed is skipped too. Ctrl-C stops the rung that runs (its own command gets the
 Ctrl-C and stops its simulator; it is waited for), records nothing for it, and skips the
 rest. The session's one report is `<time>-all-sim/ladder-all.yaml` and `ladder-all.html`
@@ -48,12 +65,14 @@ No ROS. The rules are functions here, tested in tools/tests/test_ladder.py; a ru
 answer and its report page are tools/rung_answer.py.
 """
 import argparse
+import collections
 import contextlib
 import datetime
 import fcntl
 import getpass
 import json
 import os
+import signal
 import subprocess
 import sys
 import tempfile
@@ -356,9 +375,11 @@ def run_rung_in_sim(rung, run=None):
     Run a built rung's simulator command, record it, save its page: (code, entry, page).
 
     The caller holds only_run(). run: how to run the shell command (its exit code back);
-    the default is subprocess.run.
+    the default is subprocess.run. The entry has the answer's verdict too, as `verdict`
+    (PASS, FAIL...; '' with no answer): it is not written to the progress file.
     """
     run = run or (lambda command: subprocess.run(command, shell=True, cwd=ROOT).returncode)
+    print(f"=== Rung {rung['number']}: {rung['title']} ===", flush=True)
     print(f"Running rung {rung['number']} in the simulator: {rung['sim']}", flush=True)
     began = time.time()
     code = run(rung['sim'])
@@ -373,7 +394,7 @@ def run_rung_in_sim(rung, run=None):
           f"{entry['commit']}")
     if page:
         print(f'Its report: {page}')
-    return code, entry, page
+    return code, dict(entry, verdict=judged), page
 
 
 class Stopped(Exception):
@@ -383,15 +404,27 @@ class Stopped(Exception):
 STOP_WAIT = 60.0    # s for a rung's command to stop its simulator after Ctrl-C
 
 
-def run_waiting(command, wait=STOP_WAIT):
+def run_waiting(command, wait=STOP_WAIT, on_line=None):
     """
     Run a shell command; on Ctrl-C wait for it to stop itself, then raise Stopped.
 
     Ctrl-C reaches the command too (the same terminal): car-test stops its own simulator.
     subprocess.run would kill it after a quarter of a second, and leave that running.
+
+    on_line: each line the command prints is printed here too, and given to it (the
+    session's live status); Python's lines then come unbuffered (PYTHONUNBUFFERED).
     """
-    proc = subprocess.Popen(command, shell=True, cwd=ROOT)
+    if on_line is None:
+        proc = subprocess.Popen(command, shell=True, cwd=ROOT)
+    else:
+        proc = subprocess.Popen(command, shell=True, cwd=ROOT, stdout=subprocess.PIPE,
+                                stderr=subprocess.STDOUT, text=True, errors='replace',
+                                env=dict(os.environ, PYTHONUNBUFFERED='1'))
     try:
+        if on_line is not None:
+            for line in proc.stdout:
+                print(line, end='', flush=True)
+                on_line(line.rstrip('\n'))
         return proc.wait()
     except KeyboardInterrupt:
         try:
@@ -405,25 +438,147 @@ def run_waiting(command, wait=STOP_WAIT):
 # Rung 1 ends by pressing the e-stop, as on the car. In the simulator only, the session
 # releases it before the next rung, as the person at the car would (pixi run clear estop).
 CLEAR_ESTOP = 'tools/clear.sh estop --sim >/dev/null 2>&1'
+# Before each rung in the one simulator: the car at that rung's start (rungs.yaml start:).
+PLACE = 'tools/ros.sh --local python3 tools/sim_place.py --sim --json --rung {rung}'
+READY_WAIT = 300    # s: the first rung after the simulator opened waits for its stack
 
 
-def all_in_sim(rungs, run=None, load=load_progress, run_one=run_rung_in_sim):
+def headless(rung):
+    """Return the rung with its simulator command's own simulator: no --attach."""
+    return dict(rung, sim=' '.join(w for w in rung['sim'].split() if w != '--attach'))
+
+
+NO_SIMULATOR = 2    # tools/sim_place.py's exit code: nothing here is a simulator
+
+
+def place_in_sim(rung, ready=0, none_ok=False):
+    """
+    Put the open simulator's car at the rung's start (tools/sim_place.py); (ok, words).
+
+    No start in that world: ok, the car is left where it is. none_ok: no simulator open
+    is ok too (`run <rung>` alone: the rung then starts its own). Ctrl-C: Stopped.
+    """
+    command = PLACE.format(rung=rung['id']) + (f' --ready {ready:g}' if ready else '')
+    try:
+        done = subprocess.run(command, shell=True, cwd=ROOT, capture_output=True,
+                              text=True)
+    except KeyboardInterrupt:
+        raise Stopped() from None
+    answer = None
+    for text in reversed(done.stdout.splitlines()):
+        try:
+            answer = json.loads(text)
+            break
+        except ValueError:
+            continue
+    if answer is None:
+        tail = (done.stderr or done.stdout).strip().splitlines()
+        return False, f"tools/sim_place.py said nothing: {tail[-1] if tail else ''}"
+    words = '; '.join(answer['said'])
+    if none_ok and answer['code'] == NO_SIMULATOR and 'no simulator heard' in words:
+        return True, f'no simulator open here to put the car in ({words})'
+    return answer['code'] == 0, words
+
+
+def place_first(rung):
+    """`run <rung>` alone: the car at its start in the open simulator; False if refused."""
+    if '--attach' not in rung['sim'].split():
+        return True
+    print(f"Putting the car at rung {rung['number']}'s start, if a simulator is open ...",
+          flush=True)
+    ok, words = place_in_sim(rung, none_ok=True)
+    print(words if ok else f'NOT PLACED: {words}. Nothing ran and nothing was recorded.',
+          file=sys.stdout if ok else sys.stderr, flush=True)
+    return ok
+
+
+class Live:
+    """
+    The session's live status for the tests window: <folder>/status.yaml, whole each time.
+
+    Written to a .new file and renamed (atomic), at most every EVERY s for its lines;
+    always when a rung starts or ends.
+    """
+
+    FILE = 'status.yaml'
+    LINES = 12        # the step's newest lines kept
+    EVERY = 0.5       # s
+
+    def __init__(self, folder, clock=time.monotonic):
+        self.path = os.path.join(folder, self.FILE)
+        self.clock = clock
+        self.written = None
+        self.lines = collections.deque(maxlen=self.LINES)
+        self.state = {'what': 'pixi run ladder all --sim', 'session': folder,
+                      'pid': os.getpid(), 'started': now_text(), 'state': 'starting',
+                      'where': '', 'rung': None, 'step': '', 'lines': [], 'rungs': [],
+                      'report_file': ''}
+        self.write()
+
+    def update(self, **values):
+        self.state.update(values)
+        self.write()
+
+    def line(self, text):
+        """One line from the rung that runs: its step (=== ... ===), its newest lines."""
+        text = text.strip()
+        if not text:
+            return
+        if text.startswith('=== ') and text.endswith(' ==='):
+            self.state['step'] = text[4:-4].strip()
+            self.lines.clear()
+        self.lines.append(text)
+        self.state['lines'] = list(self.lines)
+        if self.written is None or self.clock() - self.written >= self.EVERY:
+            self.write()
+
+    def rung(self, line, placed=''):
+        """Say a rung starts: its line (number, id, title...) and where the car was put."""
+        self.lines.clear()
+        self.update(state='running', rung={k: line[k] for k in ('number', 'id', 'title')},
+                    step='putting the car at its start' if placed is None else '',
+                    lines=[], placed=placed or '')
+
+    def write(self):
+        self.written = self.clock()
+        with open(self.path + '.new', 'w') as f:
+            yaml.safe_dump(self.state, f, sort_keys=False, allow_unicode=True)
+        os.replace(self.path + '.new', self.path)
+
+
+def interrupted(*_):
+    """SIGTERM: as Ctrl-C."""
+    raise KeyboardInterrupt
+
+
+def now_text():
+    return datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+
+
+def all_in_sim(rungs, run=None, load=load_progress, run_one=run_rung_in_sim, place=None,
+               live=None):
     """
     Run every built rung in the simulator, bottom first; return the session's lines.
 
-    After each rung that ran, the simulator's e-stop is released (CLEAR_ESTOP), so a rung
-    that ends on the e-stop doesn't refuse the next one.
+    place(rung): put the car at the rung's start first, (ok, words) back; None: nothing
+    is placed (each rung its own simulator). A rung whose car could not be placed is not
+    run. After each rung that ran, the simulator's e-stop is released (CLEAR_ESTOP), so a
+    rung that ends on the e-stop doesn't refuse the next one. live: a Live, told each
+    rung's start and answer.
 
     Each line: number, id, title, state (pass, fail, not built yet, shut, stopped, not
-    run), why, seconds, report (the run's folder), report_file (its page).
+    run), why, seconds, report (the run's folder), report_file (its page), verdict (the
+    answer's: PASS, FAIL...), placed (where the car was put, in words).
     """
     run = run or run_waiting
     lines, stopped = [], False
     for rung in rungs:
         line = {'number': str(rung['number']), 'id': rung['id'], 'title': rung['title'],
                 'state': 'not run', 'why': '', 'seconds': 0.0, 'report': '',
-                'report_file': ''}
+                'report_file': '', 'verdict': '', 'placed': ''}
         lines.append(line)
+        if live is not None:
+            live.update(rungs=lines)
         if stopped:
             line['why'] = 'stopped before it (Ctrl-C)'
         elif not built(rung):
@@ -437,25 +592,108 @@ def all_in_sim(rungs, run=None, load=load_progress, run_one=run_rung_in_sim):
                 continue
             began = time.monotonic()
             try:
+                if place is not None:
+                    if live is not None:
+                        live.rung(line, placed=None)
+                    print(f"Putting the car at rung {rung['number']}'s start ...",
+                          flush=True)
+                    ok, words = place(rung)
+                    line['placed'] = words
+                    print(('' if ok else 'NOT PLACED: ') + words, flush=True)
+                    if not ok:
+                        line['why'] = f'the car was not put at its start: {words}'
+                        line['seconds'] = round(time.monotonic() - began, 1)
+                        continue
+                if live is not None:
+                    live.rung(line, placed=line['placed'])
                 code, entry, page = run_one(rung, run)
                 line.update(state=entry['result'], report=entry.get('report', ''),
-                            report_file=page, why=f'exit {code}' if code else '')
+                            report_file=page, why=f'exit {code}' if code else '',
+                            verdict=entry.get('verdict', ''))
                 run(CLEAR_ESTOP)
             except Stopped:
                 stopped = True
                 line.update(state='stopped', why='Ctrl-C: not recorded')
             line['seconds'] = round(time.monotonic() - began, 1)
+            if live is not None:
+                live.update(rungs=lines)
     return lines
 
 
-def write_session(lines, base=None, now=None):
-    """Write the session's one report (YAML and an HTML page); return the HTML's path."""
-    import html as html_lib
+def session_folder(base=None, now=None):
+    """Make and return the session's folder: <tests>/<time>-all-sim."""
     now = now or datetime.datetime.now()
     folder = os.path.join(base or tests_dir(), now.strftime('%Y-%m-%d-%H%M%S') + '-all-sim')
     os.makedirs(folder, exist_ok=True)
+    return folder
+
+
+def pid_alive(pid):
+    try:
+        os.kill(int(pid), 0)
+    except (ProcessLookupError, ValueError, TypeError):
+        return False
+    except PermissionError:
+        return True
+    return True
+
+
+def live_status(base=None):
+    """
+    Return the newest all --sim session's status.yaml, or None when there is none.
+
+    A session still `starting` or `running` whose process has gone reads `lost`.
+    """
+    base = base or tests_dir()
+    if not os.path.isdir(base):
+        return None
+    found = sorted(d for d in os.listdir(base) if d.endswith('-all-sim')
+                   and os.path.isfile(os.path.join(base, d, Live.FILE)))
+    if not found:
+        return None
+    try:
+        with open(os.path.join(base, found[-1], Live.FILE)) as f:
+            status = yaml.safe_load(f) or {}
+    except (OSError, yaml.YAMLError):
+        return None
+    if status.get('state') in ('starting', 'running') and not pid_alive(status.get('pid')):
+        status['state'] = 'lost'
+    return status
+
+
+def open_session_sim(opened, picture=True):
+    """
+    Find or open the one simulator for `all --sim`: (where, why not); why not '' if found.
+
+    The one open on this computer (tools/jacks.py's check), or the dry run's simulator and
+    its picture, started into `opened` ((name, Popen) each: the caller stops them, with
+    dry_run.close). Refused beside anything that is not a simulator.
+    """
+    import dry_run
+    domain = os.environ.get('ROS_DOMAIN_ID', '0')
+    answer = dry_run.heard()
+    if answer and answer.get('simulator'):
+        return (f'the simulator already open on this computer (ROS domain {domain}): '
+                'every rung in it'), ''
+    why = dry_run.why_not_start(answer)
+    if why:
+        return '', why
+    print("No simulator is open on this computer: opening the dry run's, "
+          + ('with its picture, ' if picture else '') + 'for every rung ...', flush=True)
+    if not dry_run.open_parts(dry_run.session_parts(picture), os.environ, opened, []):
+        return '', f'the simulator did not come up (see {dry_run.SIM_LOG})'
+    return (f'the simulator this session opened (ROS domain {domain}'
+            + (', its picture on screen' if picture else '') + '): every rung in it'), ''
+
+
+def write_session(lines, base=None, now=None, folder=None, where=''):
+    """Write the session's one report (YAML and an HTML page); return the HTML's path."""
+    import html as html_lib
+    now = now or datetime.datetime.now()
+    folder = folder or session_folder(base, now)
     session = {'what': 'pixi run ladder all --sim: every built rung in the simulator',
                'when': now.strftime('%Y-%m-%d %H:%M'), 'commit': commit(),
+               'where': where,
                'seconds': round(sum(x['seconds'] for x in lines), 1), 'rungs': lines}
     with open(os.path.join(folder, 'ladder-all.yaml'), 'w') as f:
         yaml.safe_dump(session, f, sort_keys=False, allow_unicode=True)
@@ -475,6 +713,7 @@ def write_session(lines, base=None, now=None):
                 '<h1>The ladder in the simulator, every rung</h1>'
                 f"<p>{esc(session['when'])}, commit {esc(session['commit'])}, "
                 f"{session['seconds']:g} s.</p>"
+                + (f'<p>Where: {esc(where)}.</p>' if where else '') +
                 '<table><tr><th>Rung</th><th>What</th><th>Result</th><th>Time</th>'
                 f'<th>Why</th><th></th></tr>{rows}</table>')
     return page
@@ -534,6 +773,12 @@ def main(argv=None):
     every.add_argument('--sim', action='store_true',
                        help='in the simulator (the only place: also with no flag)')
     every.add_argument('--car', action='store_true', help='refused: a person runs the car')
+    every.add_argument('--headless', action='store_true',
+                       help='each rung in its own simulator, no picture (CI, no screen)')
+    every.add_argument('--no-picture', action='store_true',
+                       help='open the simulator without its picture (a slow computer)')
+    watch = sub.add_parser('live', help='the newest all --sim session, as it runs')
+    watch.add_argument('--json', action='store_true', dest='live_json')
     rec = sub.add_parser('record')
     rec.add_argument('rung', nargs='?')
     rec.add_argument('result', nargs='?', choices=('pass', 'fail'))
@@ -602,6 +847,8 @@ def main(argv=None):
                 if not free:
                     print(BUSY, file=sys.stderr)
                     return 2
+                if not place_first(rung):
+                    return 2
                 print(f'Running {args.only} alone in the simulator: {command}', flush=True)
                 code = subprocess.run(command, shell=True, cwd=ROOT).returncode
             print(f'A single test (exit {code}): not recorded on the ladder. A rung passes '
@@ -616,6 +863,8 @@ def main(argv=None):
             if not free:
                 print(BUSY, file=sys.stderr)
                 return 2
+            if not place_first(rung):
+                return 2
             code, _, _ = run_rung_in_sim(rung)
         return code
 
@@ -628,17 +877,70 @@ def main(argv=None):
             if not free:
                 print(BUSY, file=sys.stderr)
                 return 2
-            print('The full suite on the virtual car: every built rung, bottom first.',
-                  flush=True)
-            lines = all_in_sim(rungs)
-        page = write_session(lines)
+            # Stop in the tests window (SIGTERM to this group) is Ctrl-C here: the rung's
+            # command is waited for, and the simulator this session opened is closed.
+            signal.signal(signal.SIGTERM, interrupted)
+            folder = session_folder()
+            live = Live(folder)
+            opened = []
+            try:
+                if args.headless:
+                    where = 'each rung in its own simulator, no picture (--headless)'
+                    todo, place = [headless(r) for r in rungs], None
+                else:
+                    where, why = open_session_sim(opened, picture=not args.no_picture)
+                    if why:
+                        live.update(state='refused', where=why)
+                        print(f'REFUSED: {why}', file=sys.stderr)
+                        return 2
+                    todo = rungs
+                    first = [READY_WAIT if opened else 0]
+
+                    def place(rung):
+                        ready, first[0] = first[0], 0
+                        return place_in_sim(rung, ready)
+                live.update(where=where)
+                print(f'The full suite on the virtual car: every built rung, bottom first; '
+                      f'{where}.', flush=True)
+                print(f'Live: {live.path} (the tests window shows it)', flush=True)
+                lines = all_in_sim(todo, place=place, live=live,
+                                   run=lambda command: run_waiting(command,
+                                                                   on_line=live.line))
+            except KeyboardInterrupt:
+                live.update(state='stopped')
+                print('Ctrl-C: the session stops.', file=sys.stderr)
+                return 130
+            finally:
+                if opened:
+                    import dry_run
+                    print('Closing the simulator this session opened ...', flush=True)
+                    dry_run.close(opened)
+        page = write_session(lines, folder=folder, where=where)
+        states = {x['state'] for x in lines}
+        live.update(state='stopped' if 'stopped' in states else 'done', rung=None,
+                    step='', report_file=page)
         print('\nThe session:')
         for x in lines:
             print(f"  {x['number']:<3}{x['title']:<45}{x['state'].upper():<16}"
                   f"{x['seconds']:>7g} s  {x['why']}")
+        print(f'Where: {where}')
         print(f'Its report: {page}')
-        states = {x['state'] for x in lines}
         return 130 if 'stopped' in states else 1 if 'fail' in states else 0
+
+    if args.do == 'live':
+        status = live_status()
+        if args.live_json:
+            print(json.dumps(status))
+        elif status is None:
+            print('No ladder all --sim session yet.')
+        else:
+            rung = status.get('rung') or {}
+            print(f"{status['state'].upper()}: {status.get('where', '')}")
+            if rung:
+                print(f"  rung {rung['number']} {rung['title']}: {status.get('step', '')}")
+            for x in status.get('rungs', []):
+                print(f"  {x['number']:<3}{x['title']:<45}{x['state'].upper()}")
+        return 0
 
     if args.do in ('session', 'report'):
         rung = rung_named(args.rung)
@@ -698,7 +1000,7 @@ def main(argv=None):
     note = old_results(results)
     if args.json:
         print(json.dumps({'file': progress_file(), 'rungs': rows, 'checks': before,
-                          'note': note}, indent=1))
+                          'note': note, 'live': live_status()}, indent=1))
     else:
         show(rows, before, note)
         print(f'\nProgress: {progress_file()}    Next: pixi run ladder next')

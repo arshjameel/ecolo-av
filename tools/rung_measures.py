@@ -284,6 +284,11 @@ def navigate_check(poses, plans, goal, reached) -> Navigate:
 # where pixi run virtualcar starts) down the lane 50 m to the south-west, the drive that
 # reached its goal on 28 Nov (~/aav-tests/2026-11-28-campus-drive-edc).
 ROUTES = {
+    # The dry run's world (road.sdf): 30 m east down its lane, from the plane onto the
+    # road's start (x = -20) and on; the goal 10 m short of the stop sign's line (25 m),
+    # the sign itself 2 m right of the lane, off the path.
+    'road': {'start': (-15.0, 0.0), 'goal': (15.0, 0.0, 0.0),
+             'what': 'the road: 30 m east down its lane, 10 m short of the stop sign'},
     'test_lot': {'start': (0.0, 0.0), 'goal': (15.0, 15.0, math.pi / 2),
                  'what': 'the test lot: a left turn, 15 m on and 15 m to the left'},
     'campus': {'start': (-196.0, -91.0), 'goal': (-221.0, -118.0, -math.pi / 2),

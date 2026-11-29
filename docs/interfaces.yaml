@@ -1155,7 +1155,7 @@ services:
   /safety/geofence/clear:
     type: std_srvs/srv/Trigger
     server: geofence
-    note: A person drove the car back inside the fence after OUTSIDE, or understood a JUMP (both latch) - pixi run clear geofence. Refused, with the reason, while the car is still outside or the global pose can't be trusted. NEAR and LOST let go by themselves. Only people call it - never aav_language's drive server or the MCP tools (aav_language test_drive_tools.py checks).
+    note: A person drove the car back inside the fence after OUTSIDE, or understood a JUMP (both latch) - pixi run clear geofence. Refused, with the reason, while the car is still outside or the global pose can't be trusted. NEAR and LOST let go by themselves. Only people call it - never aav_language's drive server or the MCP tools (aav_language test_drive_tools.py checks); in the simulator only, also tools/sim_place.py, right after it moved the car itself (the JUMP is its own), once the global pose agrees with the truth.
   /drivers/nav/route/follow:
     type: std_srvs/srv/Trigger
     server: street_router
@@ -1171,7 +1171,7 @@ services:
   /vehicle/sim/set_entity_state:
     type: simulation_interfaces/srv/SetEntityState
     server: simulator
-    note: Ravensim - put the car (entity aav) at state.pose in the map frame (x, y and yaw), standing still, as Gazebo's set_pose service does; a non-zero twist is refused. The truth and wheel odometry jump with it. tools/sim_frames.py --simulator own uses it. Sim only.
+    note: Ravensim - put the car (entity aav) at state.pose in the map frame (x, y and yaw), standing still, as Gazebo's set_pose service does; a non-zero twist is refused. The truth and wheel odometry jump with it. tools/sim_frames.py --simulator own uses it, and tools/sim_place.py (the ladder puts the car at each rung's start, then sets /ekf_global/set_pose there and clears the latches its own jump set). Sim only.
   /vehicle/sim/set_jacks:
     type: std_srvs/srv/SetBool
     server: simulator

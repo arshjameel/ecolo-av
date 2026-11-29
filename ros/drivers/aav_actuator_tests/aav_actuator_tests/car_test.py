@@ -342,20 +342,29 @@ def estop_locked(statuses: Iterable[Tuple[str, Mapping[str, str]]]) -> Optional[
     return None
 
 
-# Where pixi run dry-run says which process group is its simulator's (tools/dry_run.py).
+# Where pixi run dry-run says which process group is its simulator's (tools/dry_run.py):
+# a folder a ROS domain, so two simulators on one computer (each its own domain) never
+# overwrite each other's note.
 DRY_RUN_DIR = '/tmp/aav-dry-run'
 
 
-def attached_launch(env: Mapping[str, str], state_dir: str = DRY_RUN_DIR
+def dry_run_dir(env: Mapping[str, str]) -> str:
+    """Return the dry run's folder for this ROS domain: /tmp/aav-dry-run/domain-<id>."""
+    return os.path.join(DRY_RUN_DIR, f"domain-{env.get('ROS_DOMAIN_ID') or '0'}")
+
+
+def attached_launch(env: Mapping[str, str], state_dir: Optional[str] = None
                     ) -> Tuple[str, Optional[int]]:
     """
     Return (the launch's log, its process group) of the simulator --attach found, if told.
 
     From the one who started it: AAV_SIM_LAUNCH_LOG and AAV_SIM_LAUNCH_PGID (pixi run
     dry-run gives them to the ladder window), else the dry run's own note in `state_dir`
-    (sim-launch.pgid beside sim-launch.log), for a test typed in another terminal. Not
-    told: ('', None), and no process of that simulator is ever signalled.
+    (default: dry_run_dir(env); sim-launch.pgid beside sim-launch.log), for a test typed
+    in another terminal. Not told: ('', None), and no process of that simulator is ever
+    signalled.
     """
+    state_dir = state_dir or dry_run_dir(env)
     log, group = env.get('AAV_SIM_LAUNCH_LOG', ''), env.get('AAV_SIM_LAUNCH_PGID', '')
     if not (log and group):
         log = os.path.join(state_dir, 'sim-launch.log')
