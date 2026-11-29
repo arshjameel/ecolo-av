@@ -579,6 +579,11 @@ def test_our_navigator_serves_nav2s_action_names():
     assert s['replan_period'] == pytest.approx(1.0)
     once = json.loads(given(nav_nodes(replan_hz='0')['navigator'])['settings'])
     assert once['replan_period'] == pytest.approx(1.0 / vehicle.REPLAN_ONCE_HZ)
+    assert s['replan_from'] == 'car'
+    kept = json.loads(given(nav_nodes(replan_from='path')['navigator'])['settings'])
+    assert kept['replan_from'] == 'path'
+    with pytest.raises(ValueError, match='replan_from:='):
+        nav_nodes(replan_from='goal')
     with pytest.raises(ValueError, match='navigator:='):
         nav_nodes(navigator='nav2')
     # Nav2's names: no goal sender knows the navigator changed.

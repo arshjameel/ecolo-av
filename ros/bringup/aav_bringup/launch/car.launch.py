@@ -14,6 +14,10 @@ The real car. One launch file for every machine; a machine file picks the parts.
                            Rust, our primitives), forward or reversing: the only one on the
                            car since Nav2 went (17 Nov). diffusion (the model draws, the
                            guard checks, ours behind it) only with diffusion_trial)
+      [replan_from:=car]  (path: a challenger, 29 Nov, untested on the car: the navigator's
+                           replan for the same goal starts on the old path 2 m ahead of the
+                           car, so the follower is pulled back to the line; car: from the
+                           car, Nav2's way)
       [diffusion_trial:=false]
                           (true: the diffusion planner's car trial, planner:=diffusion
                            only. ego, the follower and the geofence are held to max_speed, which
@@ -751,6 +755,7 @@ def launch_setup(context):
                                navigator=vehicle.DEFAULT_NAVIGATOR,
                                smoother=vehicle.DEFAULT_SMOOTHER,
                                costmap=vehicle.DEFAULT_COSTMAP,
+                               replan_from=vehicle.check_replan_from(arg('replan_from')),
                                reversing=reversing))
         # What this run uses, in words, for the cockpit's Algorithms table (aav_run_info).
         # The car has no trial localizers and no trial trackers: mppi_lag, the champion.
@@ -966,6 +971,10 @@ def generate_launch_description():
                               description='true: the car may back up, at 0.5 m/s at most, '
                                           'where the lidar watches behind; false: forward '
                                           'only'),
+        DeclareLaunchArgument('replan_from', default_value=vehicle.DEFAULT_REPLAN_FROM,
+                              description='where the navigator replans the same goal from: '
+                                          'car (the default) or path (keep the line, a '
+                                          'challenger, untested on the car)'),
         DeclareLaunchArgument('planner', default_value='',
                               description=', '.join(vehicle.CAR_PLANNERS) + ': the '
                                           'planner on the car; empty: own (ours, the only '

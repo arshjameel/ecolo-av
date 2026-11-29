@@ -9,7 +9,7 @@ Navigation as one more driver: goals in, /drivers/nav/cmd_vel (TwistStamped) out
       [diffusion_model:=] [diffusion_provider:=CPUExecutionProvider] [diffusion_record:=]
       [diffusion_python:=] [diffusion_smoothing:=gear] [diffusion_impl:=python]
       [plan_around:=true] [behaviour:=false] [behaviour_impl:=rust] [things:=false]
-      [replan_hz:=1.0] [tracker:=mppi_lag] [live_swap:=false]
+      [replan_hz:=1.0] [replan_from:=car] [tracker:=mppi_lag] [live_swap:=false]
       [map_correction:=newest] [speed_loop:=default]
       [amcl:=false] [amcl_impl:=rust] [amcl_x:=0.0] [amcl_y:=0.0] [amcl_yaw:=0.0]
       [amcl_map:=]
@@ -101,6 +101,10 @@ Switches:
                           /world/things; things_background*, things_names: theirs
                           (the Python node went on 20 Nov)
   replan_hz:=0            the navigator plans a to-pose goal once (a test: TODO 149)
+  replan_from:=path       a challenger (29 Nov): a replan for the same goal starts on the
+                          old path 2 m ahead of the car, not at the car, so the follower
+                          is pulled back to the line; from the car when it is over 1.5 m
+                          off, the path is blocked, or the start is refused. car: Nav2's way
 
 Obstacles, from where the sensors are:
   radar:=true             the local costmap's obstacle layer reads /sensors/radar/points
@@ -543,12 +547,14 @@ def nodes(context):
     navsat = (FindPackageShare('aav_localization').perform(context) +
               '/config/navsat.yaml')
     replan_hz = float(LaunchConfiguration('replan_hz').perform(context) or vehicle.REPLAN_HZ)
+    replan_from = vehicle.check_replan_from(LaunchConfiguration('replan_from').perform(context))
     actions.append(Node(
         package='aav_navigator', executable='navigator', name='navigator',
         output='screen', respawn=True, respawn_delay=RESPAWN_DELAY,
         parameters=[{
             'settings': json.dumps(vehicle.navigator_params(v, reversing,
-                                                            replan_hz=replan_hz)),
+                                                            replan_hz=replan_hz,
+                                                            replan_from=replan_from)),
             'planner_action': ('/compute_path_to_pose' if diffusion
                                else vehicle.OWN_PLANNER_ACTION),
             'planner_through_action': vehicle.OWN_PLANNER_THROUGH_ACTION,
@@ -892,6 +898,11 @@ def generate_launch_description():
                               description=('how often the navigator plans a to-pose goal '
                                            "again (Hz; Nav2's trees' 1.0); 0: once a goal, a "
                                            'test (the wiggle, TODO 149)')),
+        DeclareLaunchArgument('replan_from', default_value=vehicle.DEFAULT_REPLAN_FROM,
+                              description=('where a replan for the same goal starts: car '
+                                           "(Nav2's trees); path, a challenger: on the old "
+                                           'path 2 m ahead, so the follower is pulled back '
+                                           'to the line (29 Nov)')),
         DeclareLaunchArgument('behaviour', default_value='false',
                               description='true: aav_behaviour_rs, the behaviour states and a '
                                           'speed cap on Nav2 (a trial, docs/stopping.md)'),

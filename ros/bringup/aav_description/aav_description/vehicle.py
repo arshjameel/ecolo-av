@@ -329,6 +329,23 @@ def final_approach(v):
 REPLAN_HZ = 1.0
 REPLAN_ONCE_HZ = 1e-4
 
+# Where the navigator's replan for the same goal starts (replan_from:=, 29 Nov): car, from
+# the car (Nav2's trees, the default); path, from the old path 2 m ahead of the car
+# (REJOIN_AHEAD), while the car is within REJOIN_MAX_GAP of it, so a follower's error is
+# taken out, not kept (docs/league-results-2026-11-29.md, "Straight lines").
+REPLAN_FROM = ('car', 'path')
+DEFAULT_REPLAN_FROM = 'car'
+REJOIN_AHEAD = 2.0
+REJOIN_MAX_GAP = 1.5
+
+
+def check_replan_from(name):
+    """Return replan_from:= checked: car or path; empty gives DEFAULT_REPLAN_FROM."""
+    name = (name or DEFAULT_REPLAN_FROM).strip().lower()
+    if name not in REPLAN_FROM:
+        raise ValueError(f'replan_from:={name}: one of {", ".join(REPLAN_FROM)}')
+    return name
+
 
 # The follower's tuning block in nav2.yaml (controller_server's FollowPath): mppi, Nav2's
 # MPPI block, which mppi_lag and the trackers read. Nav2's controller_server, and with it
@@ -876,7 +893,8 @@ def navigator_action(action):
     return '/' + action
 
 
-def navigator_params(v, reversing, waypoints='pass_through', replan_hz=None):
+def navigator_params(v, reversing, waypoints='pass_through', replan_hz=None,
+                     replan_from=DEFAULT_REPLAN_FROM):
     """
     Return aav_navigator's settings (navigator:=own) as a dict, for its JSON parameter.
 
@@ -889,6 +907,8 @@ def navigator_params(v, reversing, waypoints='pass_through', replan_hz=None):
     (Nav2's waypoint_follower). The time limits, so a server that dies mid-goal fails it:
     plan_timeout, twice nav2.yaml's max_planning_time (5 s); follow_timeout, the
     follower's silence, Nav2's bond_timeout (4 s); recovery_timeout, a costmap clear.
+    replan_from: car (the default) or path, where a replan for the same goal starts
+    (check_replan_from; rejoin_ahead, rejoin_max_gap).
     """
     hz = REPLAN_HZ if replan_hz is None else float(replan_hz)
     if hz < 0.0:
@@ -899,7 +919,9 @@ def navigator_params(v, reversing, waypoints='pass_through', replan_hz=None):
            'path_max_age': 20.0, 'keep_path_age': 10.0, 'retries': 6, 'wait': 5.0,
            'pass_radius': 1.0, 'on_path': 2.0, 'waypoints': waypoints, 'stop_on_failure': False,
            'replan_failures': 3, 'backup': None,
-           'plan_timeout': 10.0, 'follow_timeout': 4.0, 'recovery_timeout': 5.0}
+           'plan_timeout': 10.0, 'follow_timeout': 4.0, 'recovery_timeout': 5.0,
+           'replan_from': check_replan_from(replan_from),
+           'rejoin_ahead': REJOIN_AHEAD, 'rejoin_max_gap': REJOIN_MAX_GAP}
     if reversing:
         out['backup'] = {'distance': 1.0, 'speed': 0.5 * float(v['max_reverse_speed'])}
     return out

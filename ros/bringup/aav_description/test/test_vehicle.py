@@ -1134,6 +1134,17 @@ def test_the_navigator_replans_at_replan_hz_and_once_at_zero():
         vehicle.navigator_params(v, False, replan_hz=-1)
 
 
+def test_the_navigator_replans_from_the_car_unless_asked_to_keep_the_line():
+    v = vehicle.load(CONFIG)['vehicle']
+    p = vehicle.navigator_params(v, False)
+    assert p['replan_from'] == 'car' == vehicle.DEFAULT_REPLAN_FROM
+    p = vehicle.navigator_params(v, False, replan_from='path')
+    assert (p['replan_from'], p['rejoin_ahead'], p['rejoin_max_gap']) == ('path', 2.0, 1.5)
+    assert vehicle.check_replan_from('') == 'car'
+    with pytest.raises(ValueError, match='car, path'):
+        vehicle.check_replan_from('goal')
+
+
 def test_rewrite_follows_rewrittenyamls_rules():
     # Nav2's RewrittenYaml, ours (no ROS): a leaf name everywhere, a dotted path once.
     cfg = {'a': {'footprint': 'x', 'b': {'footprint': 'y', 'n': 1}}, 'c': [{'footprint': 'z'}]}

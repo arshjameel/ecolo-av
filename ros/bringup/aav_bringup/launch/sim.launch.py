@@ -279,6 +279,9 @@ bench's argument names:
   replan_hz:=1.0      how often the navigator plans a to-pose goal again (navigation.launch.py;
                       1.0 as Nav2's own tree). replan_hz:=0: plan once per goal, the wiggle's
                       second test
+  replan_from:=path   a challenger (29 Nov): the navigator's replan for the same goal starts
+                      on the old path 2 m ahead of the car, not at the car (keep the
+                      line); car, the default: from the car (navigation.launch.py)
   map_correction:=slow  with a trial tracker (mppi_lag, aav_track), a challenger: the
                       follower's held map -> odom, moved toward the newest slowly (TODO 186);
                       newest (the default): each new path by the newest map -> odom
@@ -839,6 +842,7 @@ def launch_setup(context):
                                          if amcl else ''),
                                plan_around=str(flag['plan_around']).lower(),
                                replan_hz=arg('replan_hz'),
+                               replan_from=vehicle.check_replan_from(arg('replan_from')),
                                map_correction=arg('map_correction'),
                                behaviour=str(flag['behaviour']).lower(),
                                behaviour_impl=vehicle.check_behaviour_impl(
@@ -1523,6 +1527,10 @@ def generate_launch_description():
                               description='with a trial tracker: newest, or slow (the held '
                                           "map -> odom, TODO 186). Empty: the stack's "
                                           'choice (ours: slow; best: newest)'),
+        DeclareLaunchArgument('replan_from', default_value=vehicle.DEFAULT_REPLAN_FROM,
+                              description='where the navigator replans the same goal from: '
+                                          'car (the default) or path (keep the line, a '
+                                          'challenger, 29 Nov)'),
         DeclareLaunchArgument('replan_hz', default_value='1.0',
                               description='how often the navigator plans a to-pose goal '
                                           'again; 0: once per goal (a test)'),
