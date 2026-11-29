@@ -178,8 +178,9 @@ def esp32_in_the_loop(context, car, sim_time):
     port = 47000 + int(os.environ.get('ROS_DOMAIN_ID', '0'))
     steering = {'max_steering_angle': float(v['max_steering_angle']),
                 'steering_sign': float(legacy['steering_sign'])}
-    model = {f'speed_loop.{k}': float(car['actuators'][k])
-             for k in ('max_accel', 'max_brake', 'drag')}
+    # The speed loop's car model (speed_loop.mode: pi): vehicle.yaml's actuators:, and the
+    # free wheels' on stands (speed_loop.stands_gain = mass / free_wheel_mass).
+    model = vehicle.speed_loop_model(car)
     impl = LaunchConfiguration('esp32_impl').perform(context)
     # Its page and /ws: 8766, as the board's stand-in always was; another for a second run
     # on one computer.
@@ -449,7 +450,8 @@ def generate_launch_description():
                               description='the wheels the odometry reads. rear: the driven '
                                           "ones, the car the stands test needs; front: today's"
                                           ' car (vehicle.yaml speed_wheels), 0 on stands'),
-        DeclareLaunchArgument('free_wheel_mass', default_value='20.0',
+        DeclareLaunchArgument('free_wheel_mass',
+                              default_value=str(vehicle.load()['vehicle']['free_wheel_mass']),
                               description='kg the motor moves with the car on stands (the '
                                           'spinning parts, as if on the tyres): a GUESS'),
         DeclareLaunchArgument('lag_scale', default_value='1.0',

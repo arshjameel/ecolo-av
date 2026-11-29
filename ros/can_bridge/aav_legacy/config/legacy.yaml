@@ -52,7 +52,11 @@ legacy_uart_bridge:
     #         Never on stands without a driven-wheel speed (TODO 49b): /vehicle/odom reads
     #         the front wheels, they don't turn, and the loop raises the throttle. The geofence
     #         holds every program until vehicle.yaml has pi_loop_decel (test 4.3)
+    #         On stands, a person says so: speed_loop.on_stands (live; actuator-test
+    #         --stands sets it for its run), so the loop inverts the free wheels' model
+    #         (speed_loop.stands_gain = vehicle.yaml mass / free_wheel_mass), TODO 285
     speed_loop.mode: open
+    speed_loop.on_stands: false     # the wheels off the ground. LIVE: never true on the ground
     speed_loop.kp: 2.0              # m/s^2 per m/s. GUESS: tune on the ground, at low speed
     speed_loop.ki: 0.5              # m/s^2 per (m/s x s). GUESS
     speed_loop.response_lag: 0.3    # s the car runs behind ego (the actuators' lag). GUESS

@@ -26,7 +26,10 @@
 //! Reads       uplink frames on the same port, with uplink true
 //! Parameters  every one of the Python's (aav_legacy's config/legacy.yaml); adaptive_brake
 //!             (false; true needs speed_loop.mode pi), adaptive_brake.* (the car model) and
-//!             brake.* (the brake's limits), from vehicle.yaml through legacy.launch.py
+//!             brake.* (the brake's limits), from vehicle.yaml through legacy.launch.py;
+//!             speed_loop.on_stands (false), the only live one: a person says the wheels
+//!             are off the ground (actuator-test --stands sets it), so the pi loop inverts
+//!             the free wheels' model (speed_loop.stands_gain x the car's push)
 //!
 //! port is a device (/dev/ttyAMA0) or socket://host:port (Ravensim's sim_esp32). If it won't
 //! open, the bridge says so and tries again every second; no frames go out until it opens.
@@ -46,7 +49,7 @@ use legacy_bridge::link::frame_fields;
 use legacy_bridge::uplink::{self, UplinkReader};
 use legacy_bridge::{
     programs_locked, AdaptiveBrake, BrakeLimits, CalMode, CalWhere, CarModel, FrameVersion,
-    LinkReport, Mapping, Relay, RelaySettings, SpeedConfig, SpeedControl, Tuning,
+    LinkReport, Mapping, Relay, RelaySettings, SpeedConfig, SpeedControl, Stance, Tuning,
 };
 use legacy_link::{CalState, Uplink};
 use rclrs::*;
@@ -122,10 +125,17 @@ fn start(node: &Node) -> Result<(Arc<Mutex<Bridge>>, Keep)> {
         other => bail!("speed_loop.mode '{other}': use open (the 2025-26 mapping) or pi"),
     };
     let odom_timeout = d.number("speed_loop.odom_timeout", 0.3)?;
+    let on_stands = d.live_flag("speed_loop.on_stands", false)?;
     let speed_loop = if pi {
         let mut cfg = SpeedConfig::default();
         for (name, default) in SpeedConfig::fields() {
             cfg.set(name, d.number(&format!("speed_loop.{name}"), default)?)?;
+        }
+        if !(cfg.stands_gain > 0.0) {
+            bail!(
+                "speed_loop.stands_gain:={}: above 0 (vehicle.yaml mass / free_wheel_mass)",
+                cfg.stands_gain
+            );
         }
         Some(SpeedControl::new(cfg))
     } else {
@@ -236,6 +246,7 @@ fn start(node: &Node) -> Result<(Arc<Mutex<Bridge>>, Keep)> {
         uplink_was_fresh: false,
         cal_line: None,
         cal_said: None,
+        on_stands,
     };
     bridge.open_port();
     let bridge = Arc::new(Mutex::new(bridge));
@@ -429,6 +440,8 @@ struct Bridge {
     uplink_was_fresh: bool,
     cal_line: Option<String>,
     cal_said: Option<f64>,
+    /// `speed_loop.on_stands`, live: a person says the wheels are off the ground.
+    on_stands: MandatoryParameter<bool>,
 }
 
 impl Bridge {
@@ -467,8 +480,33 @@ impl Bridge {
         }
     }
 
+    /// Gives the pi loop the stance a person set (`speed_loop.on_stands`), on a change.
+    fn stance(&mut self) {
+        let wanted = if self.on_stands.get() {
+            Stance::OnStands
+        } else {
+            Stance::OnGround
+        };
+        if self.relay.stance().is_none_or(|now| now == wanted) {
+            return;
+        }
+        self.relay.set_stance(wanted);
+        match wanted {
+            Stance::OnStands => log_warn!(
+                &self.logger,
+                "speed_loop.on_stands true: the wheels are off the ground, the free wheels' \
+                 model. Never on the ground"
+            ),
+            Stance::OnGround => log_warn!(
+                &self.logger,
+                "speed_loop.on_stands false: the car on the ground, its own model"
+            ),
+        }
+    }
+
     /// One tick: this tick's frame, written; a sample of it reported when due.
     fn tick(&mut self) {
+        self.stance();
         let now = self.now();
         let Some(port) = self.port.as_mut() else {
             if now - self.last_open >= REOPEN_AFTER {

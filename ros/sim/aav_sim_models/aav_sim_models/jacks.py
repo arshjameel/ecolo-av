@@ -25,7 +25,7 @@ measured either, so not guessed twice.
 from dataclasses import replace
 import math
 
-FREE_WHEEL_MASS = 20.0   # kg. GUESS: see the table above
+FREE_WHEEL_MASS = 20.0   # kg. GUESS (see above); the launch files pass vehicle.yaml's
 
 
 def check_free_wheel_mass(mass):

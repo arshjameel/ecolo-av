@@ -74,6 +74,12 @@ loop and the brake: harder when the car slows less than the model, never above
 brake.safe_max; the stops (stale, e-stop) never pass through it. adaptive_brake.* and
 brake.* come from vehicle.yaml through legacy.launch.py.
 
+speed_loop.on_stands (false; the only live parameter, pi only): the wheels are off the
+ground, so the pi loop inverts the free wheels' model (speed_loop.stands_gain times the
+car's push, vehicle.yaml mass / free_wheel_mass). Nothing on the car senses it: a person
+says so, and actuator-test --stands and car-test --stands set it for their run and put it
+back after. Left true on the ground, the car gets too little throttle, never too much.
+
 The bridge only relays the counter, never makes one: when ego or the output mux go quiet
 it keeps sending its stale-stop frames (brake, no throttle), with the last counter
 unchanged. If the command goes stale (cmd_timeout) or /safety/estop is true, it sends
@@ -138,6 +144,10 @@ class LegacyUartBridge(Node):
             loop = SpeedControl(SpeedControlConfig(**{
                 k: float(self.declare_parameter(f'speed_loop.{k}', float(v)).value)
                 for k, v in vars(SpeedControlConfig()).items()}))
+        self.declare_parameter('speed_loop.on_stands', False)
+        if loop and not loop.cfg.stands_gain > 0.0:
+            raise ValueError(f'speed_loop.stands_gain {loop.cfg.stands_gain}: above 0 '
+                             '(vehicle.yaml mass / free_wheel_mass)')
         self.relay = Relay(mapping, timeout, version, loop, odom_timeout, calibration,
                            adaptive_brake=self.adaptive_brake(loop))
         self.relay.uplink_timeout = uplink_timeout
@@ -287,7 +297,20 @@ class LegacyUartBridge(Node):
             self.get_logger().error(f'serial port {self.port}: {e}; trying again every second',
                                     throttle_duration_sec=10.0)
 
+    def stance(self):
+        """Give the pi loop the stance a person set (speed_loop.on_stands), on a change."""
+        loop = self.relay.loop
+        on = bool(self.get_parameter('speed_loop.on_stands').value)
+        if loop is None or on == loop.on_stands:
+            return
+        loop.set_on_stands(on)
+        self.get_logger().warning(
+            "speed_loop.on_stands true: the wheels are off the ground, the free wheels' "
+            f'model ({loop.cfg.stands_gain:.2f} x the push). Never on the ground' if on else
+            'speed_loop.on_stands false: the car on the ground, its own model')
+
     def tick(self):
+        self.stance()
         if self.serial is None:
             if self.now() - self.last_open >= 1.0:
                 self.open_port()

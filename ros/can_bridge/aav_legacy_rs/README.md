@@ -42,7 +42,7 @@ The same as the Python's (`aav_legacy`'s README): every topic, QoS, parameter an
 |---|---|---|
 | `mapping` | `Mapping`, `to_legacy`, `from_pedals`, `stop_command`, `clamp1` | `legacy_protocol.py` |
 | `relay` | `Relay` (each tick's frame), `FrameVersion`, `CalWhere`, `CalMode`, `CalRefusal`, `programs_locked` | `uart_relay.py` |
-| `speed` | `SpeedControl`, `SpeedConfig`, `Pedals` | `speed_control.py` |
+| `speed` | `SpeedControl`, `SpeedConfig`, `Pedals`, `Stance` (on the ground, or on stands: the free wheels' model) | `speed_control.py` |
 | `uplink` | `UplinkParser`, `UplinkReader`, `status`, `rc`, `raw`, `calibration_line`, `Health` | `legacy_protocol.py`, `uplink_reader.py` |
 | `link` | `LinkReport`, `frame_fields` | `link_report.py` |
 
@@ -50,7 +50,8 @@ The same as the Python's (`aav_legacy`'s README): every topic, QoS, parameter an
 
 - **The same answers as the Python, exactly**: `tests/vectors.rs` reads `vectors.json`,
   which `gen_vectors.py` writes by running the Python modules: every frame byte for byte
-  (versions 1, 2, 3; open and pi; the calibration on stands), every pedal, every uplink
+  (versions 1, 2, 3; open and pi; the calibration on stands), every pedal (the pi loop on
+  the ground and on stands), every uplink
   field, every word of the calibration line. Change one, change both, then
   `pixi run python ros/can_bridge/aav_legacy_rs/gen_vectors.py`.
 - The bridge only relays the Orin's counter, never makes one up.

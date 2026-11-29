@@ -335,6 +335,7 @@ bench's argument names:
                       steer, the car stays put; pixi run jacks down lowers it (TODO 272).
                       speed_wheels:=front: the odometry reads the front wheels, as today's
                       car, so 0 on stands; free_wheel_mass:=20: kg the motor moves there
+                      (vehicle.yaml free_wheel_mass, a guess; the bridge's pi loop reads it too)
   lag_scale:=2        the actuator model's throttle, brake and steering lags twice
                       vehicle.yaml's, while every driver still reads vehicle.yaml: how a
                       follower copes with a car slower than it was told (1.0: as written)
@@ -1109,7 +1110,8 @@ def generate_launch_description():
         DeclareLaunchArgument('speed_wheels', default_value='rear',
                               description='the wheels the simulated odometry reads: rear '
                                           "(driven) or front (today's car: 0 on stands)"),
-        DeclareLaunchArgument('free_wheel_mass', default_value='20.0',
+        DeclareLaunchArgument('free_wheel_mass',
+                              default_value=str(vehicle.load()['vehicle']['free_wheel_mass']),
                               description='kg the motor moves on stands (a GUESS)'),
         DeclareLaunchArgument('lag_scale', default_value='1.0',
                               description="the actuator model's lags times this (a "

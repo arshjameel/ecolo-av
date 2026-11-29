@@ -55,6 +55,11 @@ vehicle:
 
   mass: 181.0               # kg: Ben's estimate, about 400 lb (15 Oct). TODO weigh.
                             # Was 272, a CARLA stand-in; the 2025-26 braking model used 60
+  free_wheel_mass: 20.0     # kg the motor moves with the car on stands: the rear wheels, the
+                            # axle and the motor through its gearing, as if on the tyres.
+                            # GUESS: TODO 285, time the free wheels 0 to a speed at one
+                            # throttle (aav_sim_models jacks.py). The bridge's pi loop on
+                            # stands (speed_loop.on_stands) and Ravensim's jacks use it
   centre_of_mass:           # empty car (docs/car_measurements.md, "Weight and balance")
     x: 0.70                 # m ahead of the rear axle. GUESS: TODO M7, wheelbase x front / total
     height: 0.55            # m above the ground. GUESS: TODO M7b, the rear lifted

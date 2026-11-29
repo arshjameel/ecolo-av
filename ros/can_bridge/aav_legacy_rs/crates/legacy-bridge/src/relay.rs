@@ -20,7 +20,7 @@ use adaptive_brake::{AdaptiveBrake, BrakeOut};
 use legacy_link::{CalRequest, Flags, Frame, FrameV2, FrameV3, COUNTS_MAX};
 
 use crate::mapping::{from_pedals, stop_command, to_legacy, Mapping, Values};
-use crate::speed::{Pedals, SpeedControl};
+use crate::speed::{Pedals, SpeedControl, Stance};
 
 /// s: the panel asks again at 10 Hz while its person holds.
 pub const CAL_REQUEST_TIMEOUT: f64 = 0.5;
@@ -318,6 +318,24 @@ impl Relay {
     #[must_use]
     pub fn command_seen(&self) -> Option<Command> {
         self.cmd
+    }
+
+    /// Where the speed loop thinks the wheels are; None without one (`open`).
+    #[must_use]
+    pub fn stance(&self) -> Option<Stance> {
+        self.speed_loop.as_ref().map(SpeedControl::stance)
+    }
+
+    /// The wheels went on stands or came down (a person says so: `speed_loop.on_stands`).
+    /// Returns whether a speed loop took it: `open` has no model to change.
+    pub fn set_stance(&mut self, stance: Stance) -> bool {
+        match self.speed_loop.as_mut() {
+            Some(l) => {
+                l.set_stance(stance);
+                true
+            }
+            None => false,
+        }
     }
 
     /// The speed loop's last output, to log.

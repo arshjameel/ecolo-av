@@ -1,11 +1,12 @@
-//! Declaring parameters as rclpy does: numbers take whole numbers too; all read only.
+//! Declaring parameters as rclpy does: numbers take whole numbers too; all read only but
+//! one, `speed_loop.on_stands` ([`Declarer::live_flag`]).
 //! (aav_watchdog_rs's `params.rs`, with whole numbers added.)
 
 use std::any::Any;
 use std::sync::Arc;
 
 use anyhow::{bail, Context as _, Result};
-use rclrs::{Node, ParameterValue};
+use rclrs::{MandatoryParameter, Node, ParameterValue};
 
 /// Declares parameters; holds the handles (rclrs undeclares a parameter when its handle
 /// drops), so keep it as long as the node.
@@ -89,5 +90,14 @@ impl<'a> Declarer<'a> {
         let value = p.get().to_string();
         self.handles.push(Box::new(p));
         Ok(value)
+    }
+
+    /// A true or false that may be set while the node runs: read it with `get()` each time.
+    pub fn live_flag(&mut self, name: &str, default: bool) -> Result<MandatoryParameter<bool>> {
+        self.node
+            .declare_parameter(name)
+            .default(default)
+            .mandatory()
+            .with_context(|| format!("parameter {name} (true or false)"))
     }
 }

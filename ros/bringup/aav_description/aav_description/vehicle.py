@@ -237,6 +237,22 @@ def ego_params(cfg):
     }
 
 
+def speed_loop_model(cfg):
+    """
+    Return the bridge's pi loop's car model from vehicle.yaml (the whole file).
+
+    The car's push and brake and its drag (actuators:), and on stands how many times faster
+    the free wheels answer: mass / free_wheel_mass (speed_loop.stands_gain; TODO 285).
+    """
+    v, act = cfg['vehicle'], cfg['actuators']
+    free = float(v['free_wheel_mass'])
+    if not free > 0.0:
+        raise ValueError(f'vehicle.yaml free_wheel_mass {free}: above 0 kg')
+    model = {f'speed_loop.{k}': float(act[k]) for k in ('max_accel', 'max_brake', 'drag')}
+    model['speed_loop.stands_gain'] = float(v['mass']) / free
+    return model
+
+
 def centre_of_mass(v, front, rear, front_lifted=None, lift=None):
     """
     Return the centre of mass from the scales: (x ahead of the rear axle, height), m.
