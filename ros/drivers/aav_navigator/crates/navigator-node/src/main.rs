@@ -52,7 +52,7 @@ use navigator::call::{follow_call, Called};
 use navigator::path::straight_back;
 use navigator::{
     Abort, BackUp as BackUpSettings, Command, FollowError, Mission, Navigator, Outcome, PlanError,
-    Pose, Settings, Token, WaypointMode,
+    Pose, ReplanFrom, Settings, Token, WaypointMode,
 };
 use rclrs::*;
 use ros_env::builtin_interfaces::msg::{Duration as DurationMsg, Time};
@@ -141,12 +141,13 @@ fn main() -> Result<()> {
     let datum = Datum::from_navsat_yaml(&navsat).map_err(|e| anyhow!("the datum: {e}"))?;
     log_info!(
         node.logger(),
-        "navigator (ours): plans {} / {}, follows {}, waypoints {:?}, back up {}; datum {:.6}, {:.6}",
+        "navigator (ours): plans {} / {}, follows {}, waypoints {:?}, back up {}, replans from the {:?}; datum {:.6}, {:.6}",
         names.plan,
         names.plan_through,
         names.follow,
         settings.waypoints,
         if settings.backup.is_some() { "on" } else { "off" },
+        settings.replan_from,
         datum.origin.lat,
         datum.origin.lon
     );
@@ -421,6 +422,13 @@ fn settings_from(spec: &Value) -> Result<Settings> {
         plan_timeout: number("plan_timeout", d.plan_timeout)?,
         follow_timeout: number("follow_timeout", d.follow_timeout)?,
         recovery_timeout: number("recovery_timeout", d.recovery_timeout)?,
+        replan_from: match spec["replan_from"].as_str() {
+            None | Some("car") => ReplanFrom::Car,
+            Some("path") => ReplanFrom::Path,
+            Some(other) => bail!("replan_from: {other}: car or path"),
+        },
+        rejoin_ahead: number("rejoin_ahead", d.rejoin_ahead)?,
+        rejoin_max_gap: number("rejoin_max_gap", d.rejoin_max_gap)?,
     })
 }
 
@@ -817,9 +825,13 @@ impl Core {
     fn carry_out(&mut self, commands: Vec<Command>) {
         for command in commands {
             match command {
-                Command::Plan { token, goals } => {
+                Command::Plan {
+                    token,
+                    goals,
+                    start,
+                } => {
                     self.step = "planning";
-                    self.plan(token, goals);
+                    self.plan(token, goals, start);
                 }
                 Command::Follow { token, path } => {
                     self.step = "following";
@@ -872,8 +884,14 @@ impl Core {
         }));
     }
 
-    fn plan(&mut self, token: Token, goals: Vec<Pose>) {
+    /// `start`: None, from the car (the planner looks it up); Some, from there
+    /// (`use_start`: `replan_from:=path`, on the old path).
+    fn plan(&mut self, token: Token, goals: Vec<Pose>, start: Option<Pose>) {
         let stamped = self.stamped(&goals);
+        let use_start = start.is_some();
+        let start = start
+            .map(|p| self.stamped(&[p]).remove(0))
+            .unwrap_or_default();
         let then = move |c: &mut Core, answer: Result<Vec<Pose>, (PlanError, String)>, now: f64| {
             if let Err((error, why)) = &answer {
                 log_warn!(
@@ -888,9 +906,9 @@ impl Core {
             let client = self.clients.plan.clone();
             let goal = ComputePathToPose_Goal {
                 goal: stamped[0].clone(),
-                start: PoseStamped::default(),
+                start: start.clone(),
                 planner_id: String::new(),
-                use_start: false,
+                use_start,
             };
             self.spawn(
                 async move {
@@ -916,9 +934,9 @@ impl Core {
             let client = self.clients.plan_through.clone();
             let goal = ComputePathThroughPoses_Goal {
                 goals: stamped,
-                start: PoseStamped::default(),
+                start: start.clone(),
                 planner_id: String::new(),
-                use_start: false,
+                use_start,
             };
             self.spawn(
                 async move {

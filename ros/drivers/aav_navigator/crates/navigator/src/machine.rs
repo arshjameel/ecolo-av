@@ -1,9 +1,9 @@
 //! The goal state machine: one goal at a time.
 
-use crate::path;
+use crate::{line, path};
 use crate::{
-    Abort, Command, Failure, FollowError, Mission, Outcome, PlanError, Pose, Settings, Token,
-    WaypointMode,
+    Abort, Command, Failure, FollowError, Mission, Outcome, PlanError, Pose, ReplanFrom, Settings,
+    Token, WaypointMode,
 };
 
 /// How the active goal is driven.
@@ -47,13 +47,16 @@ enum Stage {
 }
 
 /// A plan asked for and not answered yet.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 struct Asked {
     token: Token,
     /// When it was asked.
     at: f64,
     /// ComputePathThroughPoses (more than one pose), for its error codes.
     through: bool,
+    /// Planned from the old path (`replan_from:=path`): the old path's stretch from
+    /// beside the car to the start, put in front of the answer.
+    lead: Option<Vec<Pose>>,
 }
 
 /// The follower's goal now.
@@ -90,6 +93,8 @@ struct Active {
     last_plan: Option<f64>,
     plan_retry_used: bool,
     replans_failed: u32,
+    /// A plan from the old path failed: the next one is from the car.
+    rejoin_refused: bool,
     following: Option<Following>,
     follow_retry_used: bool,
     recoveries: u32,
@@ -122,6 +127,7 @@ impl Active {
         self.last_plan = None;
         self.plan_retry_used = false;
         self.replans_failed = 0;
+        self.rejoin_refused = false;
         self.following = None;
         self.follow_retry_used = false;
     }
@@ -231,6 +237,7 @@ impl Navigator {
             last_plan: None,
             plan_retry_used: false,
             replans_failed: 0,
+            rejoin_refused: false,
             following: None,
             follow_retry_used: false,
             recoveries: 0,
@@ -290,13 +297,13 @@ impl Navigator {
                 drop_passed(a, car, &self.settings);
             }
         }
-        if let Some(asked) = a.plan {
-            if now - asked.at >= self.settings.plan_timeout {
+        if let Some((token, at)) = a.plan.as_ref().map(|p| (p.token, p.at)) {
+            if now - at >= self.settings.plan_timeout {
                 let why = format!(
                     "no answer from the planner in {:.1} s",
                     self.settings.plan_timeout
                 );
-                return self.planned(asked.token, Err((PlanError::Timeout, why)), now);
+                return self.planned(token, Err((PlanError::Timeout, why)), now);
             }
             return Vec::new();
         }
@@ -310,14 +317,21 @@ impl Navigator {
             return Vec::new();
         }
         let goals = a.goals();
+        let rejoin = rejoin_for(a, car, &goals, &self.settings);
         let token = next(&mut self.tokens);
+        let start = rejoin.as_ref().map(|r| r.start);
         a.plan = Some(Asked {
             token,
             at: now,
             through: goals.len() > 1,
+            lead: rejoin.map(|r| r.lead),
         });
         a.last_plan = Some(now);
-        vec![Command::Plan { token, goals }]
+        vec![Command::Plan {
+            token,
+            goals,
+            start,
+        }]
     }
 
     /// The path to ask IsPathValid about while it is kept, not replanned (the final
@@ -353,10 +367,12 @@ impl Navigator {
         let Some(a) = self.active.as_mut() else {
             return Vec::new();
         };
-        let Some(asked) = a.plan.filter(|p| p.token == token) else {
+        if a.plan.as_ref().is_none_or(|p| p.token != token) {
             return Vec::new(); // late: a newer plan, goal or recovery took its place
+        }
+        let Some(asked) = a.plan.take() else {
+            return Vec::new();
         };
-        a.plan = None;
         let answer = match answer {
             Ok(p) if p.is_empty() => Err((
                 PlanError::NoValidPath,
@@ -366,8 +382,13 @@ impl Navigator {
         };
         match answer {
             Ok(poses) => {
+                let poses = match &asked.lead {
+                    Some(lead) => line::join(lead, &poses),
+                    None => poses,
+                };
                 a.plan_retry_used = false;
                 a.replans_failed = 0;
+                a.rejoin_refused = false;
                 a.path = Some(Held {
                     poses: poses.clone(),
                     made: now,
@@ -378,6 +399,13 @@ impl Navigator {
                 let heard = a.following.map_or(now, |f| f.heard);
                 a.following = Some(Following { token, heard });
                 vec![Command::Follow { token, path: poses }]
+            }
+            Err(_) if asked.lead.is_some() => {
+                // The start on the old path was refused (occupied, say): from the car at
+                // once, with the usual failure handling.
+                a.rejoin_refused = true;
+                a.last_plan = None;
+                Vec::new()
             }
             Err((error, message)) => {
                 let failure = Failure::Plan {
@@ -618,6 +646,37 @@ impl Navigator {
             },
         }]
     }
+}
+
+/// With `replan_from:=path`: where a replan for this goal starts on the old path, if it
+/// may (the car near the old path, nothing blocking it, its start not past the next goal).
+/// None: plan from the car.
+fn rejoin_for(
+    a: &Active,
+    car: Option<&Pose>,
+    goals: &[Pose],
+    settings: &Settings,
+) -> Option<line::Rejoin> {
+    if settings.replan_from != ReplanFrom::Path || a.rejoin_refused {
+        return None;
+    }
+    let (held, car) = (a.path.as_ref()?, car?);
+    if held.blocked {
+        return None;
+    }
+    let r = line::rejoin(
+        &held.poses,
+        car,
+        settings.rejoin_ahead,
+        settings.rejoin_max_gap,
+    )
+    .ok()?;
+    // A goal the start has already passed would be planned back to.
+    let next_goal = goals.first()?;
+    if path::passed_along(&held.poses, next_goal, &r.start, settings.on_path) {
+        return None;
+    }
+    Some(r)
 }
 
 fn finite(p: &Pose) -> bool {

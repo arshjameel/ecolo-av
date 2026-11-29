@@ -14,7 +14,7 @@ fn straight(to: &Pose) -> Vec<Pose> {
 fn plan_token(out: &[Command]) -> (u64, Vec<Pose>) {
     out.iter()
         .find_map(|c| match c {
-            Command::Plan { token, goals } => Some((*token, goals.clone())),
+            Command::Plan { token, goals, .. } => Some((*token, goals.clone())),
             _ => None,
         })
         .unwrap_or_else(|| panic!("no plan in {out:?}"))

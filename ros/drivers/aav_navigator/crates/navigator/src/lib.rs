@@ -26,6 +26,7 @@
 #![warn(missing_docs, clippy::missing_errors_doc, clippy::must_use_candidate)]
 
 pub mod call;
+pub mod line;
 mod machine;
 pub mod path;
 
@@ -91,6 +92,17 @@ pub enum WaypointMode {
     StopAtEach,
 }
 
+/// Where a replan for the same goal starts (`replan_from:=`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ReplanFrom {
+    /// From the car, as Nav2's trees (the default): a follower's error is kept.
+    Car,
+    /// From the old path, a little ahead of the car ([`line::rejoin`]): the follower is
+    /// pulled back to the line. The car's pose when it is far from the old path, the old
+    /// path is blocked or ends soon, or the planner refuses the start (29 Nov).
+    Path,
+}
+
 /// Backing up, one of the recoveries (only where the car may reverse).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct BackUp {
@@ -145,6 +157,13 @@ pub struct Settings {
     /// s: a costmap clear not answered by then counts as failed. A back up gets this on
     /// top of its own time allowance ([`BackUp::time_allowance`]).
     pub recovery_timeout: f64,
+    /// Where a replan for the same goal starts.
+    pub replan_from: ReplanFrom,
+    /// m: with [`ReplanFrom::Path`], the start this far past the car along the old path
+    /// (the planner's time and the follower's lookahead: about 1 s at 2 m/s).
+    pub rejoin_ahead: f64,
+    /// m: ... only while the car is within this of the old path; further: from the car.
+    pub rejoin_max_gap: f64,
 }
 
 impl BackUp {
@@ -175,6 +194,9 @@ impl Default for Settings {
             plan_timeout: 10.0,
             follow_timeout: 4.0,
             recovery_timeout: 5.0,
+            replan_from: ReplanFrom::Car,
+            rejoin_ahead: 2.0,
+            rejoin_max_gap: 1.5,
         }
     }
 }
@@ -468,13 +490,16 @@ pub enum Outcome {
 /// What the node must do.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Command {
-    /// Ask the planner for a path from the car: one goal, ComputePathToPose; more,
-    /// ComputePathThroughPoses. Answer with [`Navigator::planned`].
+    /// Ask the planner for a path from the car (or from `start`): one goal,
+    /// ComputePathToPose; more, ComputePathThroughPoses. Answer with [`Navigator::planned`].
     Plan {
         /// Hand it back with the answer.
         token: Token,
         /// The goals, in order.
         goals: Vec<Pose>,
+        /// None: from the car. Some: from this map pose (`use_start`), on the old path
+        /// ([`ReplanFrom::Path`]).
+        start: Option<Pose>,
     },
     /// Send the follower this path (FollowPath; it replaces the one before without a
     /// stop). Pass on each feedback with [`Navigator::follower_heard`]; answer with
