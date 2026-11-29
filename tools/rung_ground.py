@@ -381,7 +381,7 @@ def case_graph(case, v, points):
         g['rows'].append(['the first person stop, after they stepped out',
                           num(v.first_person, 's'), 'shown'])
     g['notes'] = ['Time from when the thing was placed. Off the truth: the nearest thing '
-                  "on /world/things to where the simulator had it, within "
+                  'on /world/things to where the simulator had it, within '
                   f'{pm.FOLLOW_RANGE:g} m of the car. 1 s on: its `ahead` place (the '
                   'Kalman filter run on, its doubt growing) against where it really was a '
                   'second later.',

@@ -95,7 +95,7 @@ class Tracking:
 
 
 def car_at(track: Sequence, t: float) -> Optional[Tuple[float, float]]:
-    """The car's (x, y) at the last truth sample at or before `t`."""
+    """Return the car's (x, y) at the last truth sample at or before `t`."""
     here = None
     for row in track:
         if row[0] > t:
@@ -105,7 +105,7 @@ def car_at(track: Sequence, t: float) -> Optional[Tuple[float, float]]:
 
 
 def nearest(things: Sequence, x: float, y: float) -> Optional[Tuple[float, List]]:
-    """(distance, thing) of the thing nearest (x, y), or None."""
+    """Return (distance, thing) for the closest thing to (x, y), or None."""
     best = None
     for thing in things:
         d = math.hypot(thing[2] - x, thing[3] - y)
@@ -148,7 +148,7 @@ def tracking(case: Dict) -> Tracking:
 
 
 def stops(case: Dict) -> List[Tuple[float, float]]:
-    """The car's stops once it got going, short of the goal: (start, seconds stood)."""
+    """Return the car's stops once it got going, short of the goal: (start, s stood)."""
     track = case.get('track', [])
     goal = case.get('goal')
     out, since, going = [], None, False
@@ -174,7 +174,7 @@ RIGHT = ('stop_line', 'sign', 'goal')
 
 
 def why_stood(case: Dict, t: float) -> str:
-    """The behaviour's reason in force as the car came to stand at `t` ('' if none heard)."""
+    """Return the reason in force as the car came to stand at `t` ('' if none heard)."""
     said = ''
     for when, _, reason, *_ in case.get('states', []):
         if when > t + 0.5:
@@ -184,7 +184,7 @@ def why_stood(case: Dict, t: float) -> str:
 
 
 def clearance(case: Dict) -> float:
-    """m from the walker to the car's front, ahead of the bumper, while the car moves."""
+    """Return m from the walker to the car's front, ahead of the bumper, while moving."""
     front, half = case['front'], case['width'] / 2.0
     size = case.get('size', 0.5) / 2.0
     gaps = []
@@ -201,7 +201,7 @@ def clearance(case: Dict) -> float:
 
 
 def reasons(case: Dict) -> List[str]:
-    """The behaviour's states in order, each once: 'STATE(reason)'."""
+    """Return the behaviour's states in order, each once: 'STATE(reason)'."""
     seen = []
     for _, state, reason, *_ in case.get('states', []):
         word = f'{state}({reason})' if reason not in ('', '-') else state
@@ -249,7 +249,7 @@ def judge(case: Dict) -> Verdict:
     first = next((t - case.get('walks', case['placed'])
                   for t, _, reason, *_ in case.get('states', [])
                   if reason == 'person' and t >= case['placed']), NAN)
-    seen_words = (f"found after {tr.found_after:.2f} s" if finite(tr.found_after)
+    seen_words = (f'found after {tr.found_after:.2f} s' if finite(tr.found_after)
                   else 'never found')
     follow_words = (f'{tr.mean:.2f} m off on average ({tr.worst:.2f} m at worst)'
                     if finite(tr.mean) else 'never followed')
@@ -276,7 +276,7 @@ def judge(case: Dict) -> Verdict:
 
 
 def read(folder: str) -> List[Dict]:
-    """The cases of one run (people.json in its folder), in CASES' order."""
+    """Return the cases of one run (people.json in its folder), in CASES' order."""
     with open(os.path.join(folder, 'people.json')) as f:
         found = json.load(f)
     return sorted(found, key=lambda c: CASES.index(c['case']) if c['case'] in CASES else 9)

@@ -11,7 +11,7 @@ import rung_ground  # noqa: E402
 
 
 def drive(speeds, x0=0.0, dt=0.1, t0=0.0):
-    """A car truth along x at these speeds: [[t, x, y, yaw, v], ...]."""
+    """Return a car truth along x at these speeds: [[t, x, y, yaw, v], ...]."""
     out, x = [], x0
     for k, v in enumerate(speeds):
         out.append([t0 + k * dt, x, 0.0, 0.0, v])

@@ -3037,7 +3037,7 @@ PEOPLE_RUNS = []     # each case's samples (tools/people_measures.py's shape), -
 
 
 def things_in_world(probe, things, odom):
-    """The things (odom) in the truth's frame, through the car's odom and true poses."""
+    """Return the things (odom) in the truth's frame, by the car's odom and true poses."""
     p = odom.pose.pose
     ox, oy, oh = p.position.x, p.position.y, yaw_of(odom)
     tx, ty = probe.xy(probe.truth)
@@ -3080,8 +3080,12 @@ def spawn_now(probe, model, name, x, y, yaw, wait=10.0):
 
 
 def walk_now(probe, name, x, y, yaw, vx, vy, wait=10.0):
-    """As walk_model, through this node's own client: the answer in milliseconds, not the
-    second `ros2 service call` takes, so the truth's walk is timed (rung 7)."""
+    """
+    Walk a model as walk_model does, through this node's own client.
+
+    The answer comes in milliseconds, not the second `ros2 service call` takes, so
+    the truth's walk is timed (rung 7).
+    """
     from simulation_interfaces.srv import SetEntityState
     client = probe.create_client(SetEntityState, '/vehicle/sim/set_entity_state')
     try:
