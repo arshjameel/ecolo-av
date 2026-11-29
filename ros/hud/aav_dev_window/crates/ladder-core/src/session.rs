@@ -16,6 +16,7 @@ use crate::{
     command::{RecordForm, ToolCommand, Which},
     jacks::{self, Ask, Jacks},
     ladder::{Ladder, Rung},
+    live::Live,
     pretend,
     process::{self, Answer, Running, Signal},
     report::{self, Report, StepRow},
@@ -329,6 +330,32 @@ impl Session {
         })
     }
 
+    /// The newest `ladder all --sim` session, as the tool last reported it.
+    #[must_use]
+    pub fn live(&self) -> Option<&Live> {
+        self.ladder.as_ref()?.live.as_ref()
+    }
+
+    /// "Run all": every built rung, in one simulator on screen.
+    #[must_use]
+    pub fn all_button(&self) -> RunButton {
+        match self.source {
+            Source::Pretend => RunButton::Off(WhyNot::Pretend),
+            Source::Tool { .. } => {
+                show::all_button(self.run.as_ref().map(|r| r.rung.as_str()), self.live())
+            }
+        }
+    }
+
+    /// "Run all" was pressed. Nothing starts unless its button is on; the tool records
+    /// each rung, and the session's status shows as it runs.
+    pub fn press_run_all(&mut self) {
+        if let RunButton::Ready(command) = self.all_button() {
+            self.start_named("all".to_owned(), &command, None);
+            self.read_now = true;
+        }
+    }
+
     /// "Run in the simulator" was pressed. Nothing starts unless the button is on.
     pub fn press_run(&mut self) {
         if let Some(RunButton::Ready(command)) = self.run_button() {
@@ -514,11 +541,13 @@ impl Session {
     }
 
     /// What the jacks button would ask, if it is on: a simulator runs on this computer,
-    /// and no jacks request is on its way.
+    /// no jacks request is on its way, and no `ladder all --sim` session is going.
     #[must_use]
     pub fn jacks_button(&self) -> Option<Ask> {
         let busy = matches!(self.jacks_asking, Some((Ask::Up | Ask::Down, _)));
-        self.jacks.button().filter(|_| !busy)
+        // A session of every rung puts the car on stands and down itself: not by hand too.
+        let suite = self.live().is_some_and(|live| live.state.is_going());
+        self.jacks.button().filter(|_| !busy && !suite)
     }
 
     /// What the simulator said to the last press: done, or its refusal word for word.
@@ -797,6 +826,14 @@ mod tests {
         session.select("speed");
         session.tick(Instant::now());
         assert!(session.report().is_none() && session.step().is_none());
+    }
+
+    #[test]
+    fn pretend_data_runs_no_suite() {
+        let mut session = Session::new(Source::Pretend);
+        assert_eq!(session.all_button(), RunButton::Off(WhyNot::Pretend));
+        session.press_run_all();
+        assert!(session.running().is_none());
     }
 
     #[test]

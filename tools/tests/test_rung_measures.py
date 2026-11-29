@@ -119,6 +119,24 @@ def test_rung_4_uses_the_open_simulator_only_on_a_route_it_knows():
     assert use and 'EDC' in why
     use, why = rm.pick_route('campus', (-100.0, -90.0))
     assert not use and 'drove it away' in why
-    assert not rm.pick_route('road', (0.0, 0.0))[0]
+    assert not rm.pick_route('empty', (0.0, 0.0))[0]
     assert not rm.pick_route('test_lot', None)[0]
     assert rm.OWN_WORLD in rm.ROUTES
+
+
+def test_rung_4_has_a_route_on_the_dry_runs_road_clear_of_the_stop_sign():
+    use, why = rm.pick_route('road', (-15.0, 0.3))
+    assert use and 'road' in why
+    assert not rm.pick_route('road', (-180.0, 0.0))[0], 'far from the start: not used'
+    road = rm.ROUTES['road']
+    (sx, sy), (gx, gy, _) = road['start'], road['goal']
+    # road.sdf: the stop sign at (25, -2); its stop line at x = 25 (road.lanes.yaml).
+    assert sy == gy == 0.0 and sx < gx < 25.0 - 5.0, 'down the lane, short of the sign'
+
+
+def test_every_rung_4_start_in_the_ladder_is_its_routes_start():
+    sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
+    import ladder
+    navigate = ladder.find(ladder.load_rungs(), 'navigate')
+    for world, start in navigate['start'].items():
+        assert (start['x'], start['y']) == rm.ROUTES[world]['start'], world

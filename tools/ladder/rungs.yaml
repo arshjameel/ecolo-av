@@ -18,6 +18,9 @@
 #              (tools/ladder_report.py), and the command for one ({test}); never recorded
 #   after      what a person does after its run, as on the car
 #   how        the page about it
+#   start      where the session puts the car before the rung runs, by the open
+#              simulator's world: x, y (m, map frame), yaw (rad), jacks up (on stands) or
+#              down (tools/sim_place.py; a world not listed: the car is left where it is)
 #   The word --attach in a sim command: it uses the Ravensim already open on this
 #   computer (pixi run dry-run), so the car in the picture is the one tested; with none
 #   open it starts its own, with no picture (car-test decides).
@@ -51,6 +54,9 @@ rungs:
     built: true
     needs: []
     sim: pixi run car-test --stands --sim --attach --no-manual
+    start:        # on stands at the dry run's own start (tools/dry_run.py start_x)
+      road: {x: -180.0, y: 0.0, yaw: 0.0, jacks: up}
+      empty: {x: -180.0, y: 0.0, yaw: 0.0, jacks: up}
     sim_one: pixi run car-test --stands --sim --attach --no-manual --only {test}
     tests: stands
     after: >-
@@ -72,12 +78,16 @@ rungs:
     built: true
     needs: [stands]
     sim: pixi run car-test --lot --sim --attach --rung speed
+    start:        # the far west end of the 400 m plane: 370 m of open ground ahead
+      road: {x: -180.0, y: 0.0, yaw: 0.0, jacks: down}
+      empty: {x: -180.0, y: 0.0, yaw: 0.0, jacks: down}
     sim_one: pixi run car-test --lot --sim --attach --rung speed --only {test}
     tests: speed
     after: >-
       The car drives on from where it stands, about 80 m forward on open ground (the
       open simulator is used only if its world is empty or road; else its own, with no
-      picture). Nobody turns it round.
+      picture). In the open simulator the session first puts it at the plane's west
+      end (start).
     car: pixi run actuator-test speed-up, then pixi run actuator-test brake (each asks for its name; 1 m/s cap)
     how: docs/proving-it.md
   - number: '3'
@@ -92,11 +102,14 @@ rungs:
     built: true
     needs: [speed]
     sim: pixi run car-test --lot --sim --attach --rung straight
+    start:        # the far west end of the 400 m plane: 370 m of open ground ahead
+      road: {x: -180.0, y: 0.0, yaw: 0.0, jacks: down}
+      empty: {x: -180.0, y: 0.0, yaw: 0.0, jacks: down}
     sim_one: pixi run car-test --lot --sim --attach --rung straight --only {test}
     tests: straight
     after: >-
-      The car drives on from where it stands, about 100 m forward on open ground (as
-      rung 2). Nobody turns it round.
+      The car drives on from where it stands, up to about 170 m forward on open ground
+      (as rung 2; put back at the west end first).
     car: pixi run actuator-test hold, then pixi run actuator-test straight (each asks for its name; 1 m/s cap)
     how: docs/proving-it.md
   - number: '4'
@@ -111,10 +124,15 @@ rungs:
     built: true
     needs: [straight]
     sim: pixi run tools/ros.sh --local python3 tools/rung_navigate.py --sim --attach
+    start:        # each route's start (tools/rung_measures.py ROUTES; a test keeps them equal)
+      road: {x: -15.0, y: 0.0, yaw: 0.0, jacks: down}
+      test_lot: {x: 0.0, y: 0.0, yaw: 0.0, jacks: down}
     after: >-
-      The open simulator is used if it has navigation, a route of rung 4's (the campus
-      from the EDC: pixi run virtualcar; the test lot) and its car near the start; else
-      our own test lot, with no picture. The car stays at the goal.
+      The open simulator is used if it has navigation, a route of rung 4's (the road,
+      the dry run's world: 30 m down its lane, stopping 10 m before the stop sign; the
+      campus from the EDC: pixi run virtualcar; the test lot) and its car near the
+      start (the session puts it there); else our own test lot, with no picture. The
+      car stays at the goal.
     car: >-
       pixi run tools/record.sh rung4, a goal sent from the map window, then
       pixi run tools/ros.sh python3 tools/score_drive.py bags/<that drive>

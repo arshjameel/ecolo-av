@@ -304,7 +304,10 @@ from behind the car. The live window [before](../../../docs/img/dev-window-rings
   this computer (`pixi run dry-run`), or starts its own. It never writes the progress file, and
   it has no control that starts a car test. For the simulated car's jacks it starts
   `tools/ros.sh --local python3 tools/jacks.py status --sim --json` (5 s after each answer),
-  and `up` or `down` on a press: the simulator only, this computer only.
+  and `up` or `down` on a press: the simulator only, this computer only. **Run all**
+  starts `python3 tools/ladder.py all --sim` (every built rung in one simulator on
+  screen: the open one, or the dry run's, which the tool opens with its picture); the
+  session's progress comes back in `--json`'s `live`, so one typed in a terminal shows too.
 - Opens a window. `--live` publishes `/goal_pose` and `/safety/estop` (only ever true), after
   every gate: developer mode, ROS kept on this computer, every sensor SIM. Behind the same
   gates it calls `/navigate_to_pose/_action/cancel_goal` (CANCEL THE GOAL: every goal, the navigator's or

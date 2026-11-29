@@ -23,18 +23,19 @@ python3 tools/ladder.py session <rung> --json ──▶ Report: steps, numbers, 
 |---|---|
 | `ladder` | the tool's JSON as types: `Ladder::parse`, `Rung` (its number, question, graphs, pass mark, chapter, `built`; its `tests`: `SingleTest`, and `after`), `Check` (before you start), `Side`; `State` (pass, fail, not run, not built) and `Place` (sim, car) are enums |
 | `show` | `Cell` (the words in a cell: `PASS 23 Nov`, `not run, shut`, `not built yet`), `run_button`, `test_button` and `check_button` (on, or off and `WhyNot`; a rung not built is always off), `check_words`, `RunsIn` (the simulator that is open, or one of its own), `CarSide` (a command to copy, or the page), `CAR_RULE` |
-| `command` | `ToolCommand`: `table()`, `session(rung)`, `record(rung, form)`, `open_report(rung)`; a run comes only from `run_button`, `test_button` or `check_button`. `RecordForm`, `Outcome` |
+| `command` | `ToolCommand`: `table()`, `session(rung)`, `record(rung, form)`, `open_report(rung)`; a run comes only from `run_button`, `test_button`, `check_button` or `all_button` (`all --sim`, never `--car`). `RecordForm`, `Outcome` |
 | `answer` | a rung's answer as the tool prints it under `answer`: `Verdict` (`VerdictState`: PASS, FAIL, NOT FINISHED, ONE TEST ONLY), `AnswerGraph` (its lines, its table of numbers already in words, `missing`: why it was not measured, `car`: the car's slot), `Faults`. Nothing is computed here |
 | `report` | a session as the tool prints it (`Report::parse`): `StepRow` (`Status`: PASS, FAIL, SKIPPED, NOT RUN; its `vehicle.yaml` lines, its `Number`s), `Graph` (commanded against measured: `time`, `values`, `Span::ticks`, the legend's words, `widest_gap`), `Fit` (mean ± sd, trusted or why not); `current_step` (which step a run is on, from its lines); `tick_label` |
 | `process` | `ask` (a short call, answered on a thread), `Running` (a run in its own process group: `new_lines`, `ended`, `stop`) |
 | `session` | `Session`: the ladder read every 2 s and after each action, one run at a time (a rung, or one test of it), the selected rung's newest session and the chosen step, the console's last 200 lines, the form; `Source` (the tool, or pretend) |
+| `live` | a `ladder all --sim` session as it runs (`live` in the tool's `--json`, from `<session>/status.yaml`): `Live` (its state, where, the rung and step, the newest lines, each rung's answer), `LiveState` (starting, running, done, stopped, refused, lost), `LiveLine`; `headline`, `answered` |
 | `jacks` | "The simulated car: on stands / on the ground": `Ask` (`tools/ros.sh --local python3 tools/jacks.py <status, up or down> --sim --json`), `Answer` (its JSON), `Jacks` (the state, and the one button it allows) |
 | `pretend` | sample data for `--pretend`: the tool's own table with rung 1 passed, and a real run of rung 1 in Ravensim (23 Nov) with its answer |
 
 ## Invariants
 
 - **Nothing here starts a car test.** The only runs are `tools/ladder.py run <rung>`,
-  `run <check>` and `run <rung> --only <test>`, which the tool runs in the simulator; `run_button` and
+  `run <check>`, `run <rung> --only <test>` and `all --sim`, which the tool runs in the simulator; `run_button` and
   `test_button` take no place. The car's command is text.
 - It never opens the progress file or a report's files, and decides no rule: a shut rung's button is off
   because the tool's JSON says `blocked_by`, and a refusal is shown in the tool's words.

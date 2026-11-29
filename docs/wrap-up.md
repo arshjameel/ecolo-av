@@ -136,7 +136,7 @@ a consinstent map between all 3." (TODO 288)
 | `pixi run ravensim` | the world view (window 4) on the running virtual car: no simulator of its own. It asks the simulator which world it runs and draws that world's maps |
 | `pixi run screens` | the HUD and the map window, each in its own process group; `--sim`, `--car` or asks `/system/source`. The virtual car's world view is `ravensim`'s (`--only world` opens one here). The real car is only watched: the world view `--watch`, the map without its hardware page, no HUD |
 | `pixi run ladder` | the tests window (window 3). Any word after it is the text tool: `ladder table`, `ladder next`, `ladder run 1` |
-| `pixi run ladder all --sim` | every built rung in turn, one report (`ladder-all.html`); not built yet: skipped, saying so; `--car` refused. Only rung 1 is built |
+| `pixi run ladder all --sim` | every built rung in turn, one report (`ladder-all.html`), in **one simulator you can watch**: the one open here, or the dry run's, opened with its picture; each rung's car put at its start first (28 Nov); `--headless`: each its own, no picture; not built yet: skipped, saying so; `--car` refused. Rungs 1 to 4 are built |
 
 **One map for all three** (26 Nov): the virtual car runs on the campus, so the world view,
 the map window (its `/map` is `campus.pgm`; its street map is the real Carleton) and the

@@ -129,7 +129,7 @@
    "built": true,
    "today": "",
    "how": "docs/proving-it.md",
-   "after": "The car drives on from where it stands, about 80 m forward on open ground (the open simulator is used only if its world is empty or road; else its own, with no picture). Nobody turns it round.",
+   "after": "The car drives on from where it stands, about 80 m forward on open ground (the open simulator is used only if its world is empty or road; else its own, with no picture). In the open simulator the session first puts it at the plane's west end (start).",
    "tests": [
     {
      "name": "speed-up",
@@ -184,7 +184,7 @@
    "built": true,
    "today": "",
    "how": "docs/proving-it.md",
-   "after": "The car drives on from where it stands, about 100 m forward on open ground (as rung 2). Nobody turns it round.",
+   "after": "The car drives on from where it stands, up to about 170 m forward on open ground (as rung 2; put back at the west end first).",
    "tests": [
     {
      "name": "straight",
@@ -239,7 +239,7 @@
    "built": true,
    "today": "",
    "how": "docs/proving-it.md",
-   "after": "The open simulator is used if it has navigation, a route of rung 4's (the campus from the EDC: pixi run virtualcar; the test lot) and its car near the start; else our own test lot, with no picture. The car stays at the goal.",
+   "after": "The open simulator is used if it has navigation, a route of rung 4's (the road, the dry run's world: 30 m down its lane, stopping 10 m before the stop sign; the campus from the EDC: pixi run virtualcar; the test lot) and its car near the start (the session puts it there); else our own test lot, with no picture. The car stays at the goal.",
    "tests": [],
    "sim": {
     "state": "not run",
@@ -522,5 +522,6 @@
    "title": "the bench stand-in: the real boards, no car"
   }
  ],
- "note": "Older results kept in the file and not shown, from rungs that are gone: hallway (1). Rungs 2 to 4 are judged by their own graphs, not by those."
+ "note": "Older results kept in the file and not shown, from rungs that are gone: hallway (1). Rungs 2 to 4 are judged by their own graphs, not by those.",
+ "live": null
 }
