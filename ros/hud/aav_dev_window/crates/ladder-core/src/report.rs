@@ -172,6 +172,7 @@ impl Graph {
     pub fn lines(&self) -> Lines<'_> {
         Lines {
             t: &self.t,
+            asked_t: &[],
             asked: &self.commanded,
             measured: &self.measured,
         }
@@ -201,21 +202,35 @@ impl Graph {
     }
 }
 
-/// Two lines over one time axis: what was asked for, and what was measured. What a graph
-/// draws, whichever report it comes from.
+/// Two lines over one axis: what was asked for, and what was measured. What a graph
+/// draws, whichever report it comes from. The axis is time, unless the graph says
+/// otherwise (an answer's `x_label`: a speed, metres along a straight, metres east).
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Lines<'a> {
-    /// Seconds from the start of the run.
+    /// Seconds from the start of the run (or the graph's own x: its `x_label`).
     pub t: &'a [f64],
+    /// The asked line's own x, when it has its own (a plan under the path driven); empty:
+    /// it shares `t`.
+    pub asked_t: &'a [f64],
     pub asked: &'a [f64],
     pub measured: &'a [f64],
 }
 
 impl<'a> Lines<'a> {
-    /// The time the lines cover.
+    /// The x the lines cover (time, for most graphs).
     #[must_use]
     pub fn time(self) -> Option<Span> {
-        Span::of(self.t.iter().copied())
+        Span::of(self.t.iter().chain(self.asked_t).copied())
+    }
+
+    /// The asked line's points as (x, value): on its own x when it has one.
+    pub fn asked_points(self) -> impl Iterator<Item = (f64, f64)> + 'a {
+        let xs = if self.asked_t.is_empty() {
+            self.t
+        } else {
+            self.asked_t
+        };
+        xs.iter().copied().zip(self.asked.iter().copied())
     }
 
     /// The values both lines cover, zero always in view, with a little room above and below.
@@ -235,15 +250,22 @@ impl<'a> Lines<'a> {
         self.t.iter().copied().zip(line.iter().copied())
     }
 
-    /// The sample at an index: (time, asked, measured).
+    /// The sample at an index: (time, asked, measured); `None` when the asked line has an
+    /// x of its own (the two lines' samples are not paired then).
     #[must_use]
     pub fn at(self, i: usize) -> Option<(f64, f64, f64)> {
+        if !self.asked_t.is_empty() {
+            return None;
+        }
         Some((*self.t.get(i)?, *self.asked.get(i)?, *self.measured.get(i)?))
     }
 
     /// The largest gap between the two lines, with when: a number to read beside the graph.
     #[must_use]
     pub fn widest_gap(self) -> Option<(f64, f64)> {
+        if !self.asked_t.is_empty() {
+            return None;
+        }
         self.t
             .iter()
             .zip(self.asked.iter().zip(self.measured))

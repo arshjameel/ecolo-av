@@ -49,6 +49,10 @@ pub struct AnswerGraph {
     pub asked_words: String,
     pub measured_words: String,
     pub t: Vec<f64>,
+    /// The asked line's own x, when it has one (rung 4's plan under the path driven);
+    /// empty: it shares `t`.
+    #[serde(default)]
+    pub asked_t: Vec<f64>,
     pub asked: Vec<f64>,
     pub measured: Vec<f64>,
     /// The numbers beside the graph: a table, already in words with their units.
@@ -72,6 +76,7 @@ impl AnswerGraph {
     pub fn lines(&self) -> Option<Lines<'_>> {
         (self.missing.is_empty() && self.t.len() >= 2).then_some(Lines {
             t: &self.t,
+            asked_t: &self.asked_t,
             asked: &self.asked,
             measured: &self.measured,
         })

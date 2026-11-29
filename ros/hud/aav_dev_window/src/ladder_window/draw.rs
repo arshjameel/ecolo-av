@@ -718,6 +718,7 @@ fn answer_graph(ui: &mut egui::Ui, graph: &AnswerGraph) {
     self::graph(
         ui,
         lines,
+        &graph.x_label,
         &graph.y_label,
         &graph.unit,
         [&graph.asked_words, &graph.measured_words],
@@ -897,6 +898,7 @@ fn step_detail(ui: &mut egui::Ui, step: &StepRow) {
         Some(graph) => self::graph(
             ui,
             graph.lines(),
+            Graph::TIME_LABEL,
             &graph.value_label(),
             &graph.unit,
             [Graph::COMMANDED, Graph::MEASURED],
@@ -956,11 +958,12 @@ fn fits_table(ui: &mut egui::Ui, fits: &[Fit]) {
 }
 
 /// One graph: what was asked for (dashed) against what was measured (solid), over the
-/// run's time. One value axis; the axes and the legend say what they are in words; hover
+/// run's time (or the graph's own x: `x_label`). One value axis; the axes and the legend say what they are in words; hover
 /// reads both lines.
 fn graph(
     ui: &mut egui::Ui,
     graph: Lines<'_>,
+    x_label: &str,
     value_label: &str,
     unit: &str,
     legend: [&str; 2],
@@ -1055,14 +1058,15 @@ fn graph(
     painter.text(
         egui::pos2(plot.center().x, rect.bottom() - 2.0),
         egui::Align2::CENTER_BOTTOM,
-        Graph::TIME_LABEL,
+        x_label,
         font,
         BRIGHT,
     );
     let line =
         |values| -> Vec<egui::Pos2> { graph.points(values).map(|(t, v)| place(t, v)).collect() };
+    let asked: Vec<egui::Pos2> = graph.asked_points().map(|(t, v)| place(t, v)).collect();
     painter.extend(egui::Shape::dashed_line(
-        &line(graph.asked),
+        &asked,
         egui::Stroke::new(2.0, COMMANDED),
         8.0,
         5.0,
@@ -1090,7 +1094,7 @@ fn graph(
             egui::Stroke::new(1.0, GREY),
         );
         response.on_hover_text_at_pointer(format!(
-            "{t:.2} s\nasked for {asked:.3} {unit}\nmeasured {got:.3} {unit}"
+            "{x_label}: {t:.2}\nasked for {asked:.3} {unit}\nmeasured {got:.3} {unit}"
         ));
     }
 }
