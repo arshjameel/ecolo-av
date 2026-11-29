@@ -93,6 +93,7 @@ Modules (all but the node have no ROS):
 | Module | Holds |
 |---|---|
 | `procedures.py` | the steps: `Step`, `Runner`, `Settings`, `Test`, `TESTS`, `plan()`, `estimate()`, `with_ego_limit()`; the hallway's `hall_*`, `HALL_TESTS`, `stop_room()` (the brake point, `Step.fenced`) |
+| `lane_keep.py` | the holds' light lane keeper (4.27): `steer(pose, line)`, proportional on the start line's sideways offset and heading, at most `LIMIT` (0.08 rad); `Step.keep_line` turns it on |
 | `safety.py` | the rules: `Kind`, `source_kind`, `decide`, `confirmed`, `Envelope.breach`, `taken_over`, checklists; caps `REAL_CAP` 1.0, `STANDS_CAP` 0.3, `SIM_DEFAULT_CAP` 3.0, `SIM_MAX_CAP` 5.0 m/s; the hallway: `hallway_limits()`, `HALLWAY_CHECKLIST` |
 | `fusion.py` | the IMU with the wheels: `still_imu` (the offset), `slope_from` (the floor), `fuse` (a Kalman filter: speed, IMU bias), `forces` (F = m a) |
 | `errorbars.py` | `Value`, `Estimate` (mean ± sd, bootstrap 90 %, resolution, floor, trust), `estimate()` |
@@ -111,7 +112,7 @@ agree on what REAL means.
 ## Invariants
 
 - `procedures.py`, `safety.py`, `analysis.py`, `reports.py`, `preflight.py`, `car_test.py`,
-  `fusion.py`, `errorbars.py`, `hallway.py` have no ROS imports.
+  `fusion.py`, `errorbars.py`, `hallway.py`, `lane_keep.py` have no ROS imports.
 - In the hallway (`hall-*`, `--hallway`): the top speed from the measured length, never above
   1.0 m/s; each driving step ends at the brake point (`stop_room`: the car stands still
   before length − margin, by the wheels); past the room the envelope stops it at once.
@@ -165,6 +166,7 @@ Quick, without ROS: `cd ros/drivers/aav_actuator_tests && python3 -m pytest -q`
 | Test | Covers |
 |---|---|
 | `test_procedures.py` | each test's steps, on a fake car |
+| `test_lane_keep.py` | the holds' lane keeper alone, and on the pretend car with its wheels 2 deg off: within 1 m of the line, the speed held as before; `straight` still open loop |
 | `test_safety.py` | who may run what, caps, envelope, takeover |
 | `test_analysis.py` | the fits and figures; the resolution maths |
 | `test_robustness.py` | the fits on pretend data with play, Hall pulses, noise, no brake level, a dead time (`synthetic.py`): the numbers back within a stated tolerance, or refused |

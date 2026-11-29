@@ -58,7 +58,7 @@ current): after adding, moving or removing a package, run
 
 | Package | Language | What | Logic | Node | Tests | Config |
 |---|---|---|---|---|---|---|
-| [aav_actuator_tests](../ros/drivers/aav_actuator_tests/README.md) | Python | The actuator tests (docs/tests.md stages 3 and 4) | `aav_actuator_tests/(9 modules)` | `aav_actuator_tests/actuator_test.py`, `aav_actuator_tests/car_test_node.py`, `aav_actuator_tests/hallway.py` | `test/` | - |
+| [aav_actuator_tests](../ros/drivers/aav_actuator_tests/README.md) | Python | The actuator tests (docs/tests.md stages 3 and 4) | `aav_actuator_tests/(10 modules)` | `aav_actuator_tests/actuator_test.py`, `aav_actuator_tests/car_test_node.py`, `aav_actuator_tests/hallway.py` | `test/` | - |
 | [aav_behaviour_rs](../ros/drivers/aav_behaviour_rs/README.md) | Rust | The behaviour planner in Rust (rclrs) | `crates/behaviour-core` | `crates/behaviour-node` | `test/` | - |
 | [aav_costmap](../ros/drivers/aav_costmap/README.md) | Rust | Our own costmap in Rust (rclrs) | `crates/costmap` | `crates/costmap-node` | - | - |
 | [aav_diffusion_planner](../ros/drivers/aav_diffusion_planner/README.md) | Python | diffusion_planner | `aav_diffusion_planner/(4 modules)` | `aav_diffusion_planner/planner_node.py`, `aav_diffusion_planner/worker.py` | `test/` | - |
