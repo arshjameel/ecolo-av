@@ -862,6 +862,57 @@ def straight(rows, ctx: Context) -> Report:
     return rep
 
 
+HOLD_SETTLE = 5.0      # s: each hold is judged after this, once the speed has settled
+HOLD_WANDER = 0.1      # m/s: the ladder's rung 3 (docs/wrap-up.md): wanders under this
+
+
+@dataclass(frozen=True)
+class Hold:
+    """One speed held (test 4.27): how far the measured speed wandered from the asked."""
+
+    asked: float       # m/s
+    seconds: float     # s judged: the hold less its first HOLD_SETTLE s
+    mean: float        # m/s, measured, over those seconds
+    sd: float          # m/s
+    wander: float      # m/s: the largest gap from the asked speed over those seconds
+    samples: int
+
+
+def holds(rows: Sequence[Mapping], settle: float = HOLD_SETTLE) -> List[Hold]:
+    """Return each 'hold <v>' phase's numbers, its first `settle` s left out."""
+    out = []
+    for name, rs in phases(rows):
+        if not name.startswith('hold '):
+            continue
+        t, v = col(rs, 't'), col(rs, 'speed')
+        asked = mean(col(rs, 'cmd_speed'))
+        pts = [(a, b) for a, b in zip(t, v) if finite(a, b) and a >= t[0] + settle]
+        if len(pts) < 2 or not finite(asked):
+            out.append(Hold(asked, 0.0, NAN, NAN, NAN, len(pts)))
+            continue
+        speeds = [b for _, b in pts]
+        m = sum(speeds) / len(speeds)
+        sd = math.sqrt(sum((x - m) ** 2 for x in speeds) / len(speeds))
+        out.append(Hold(asked, pts[-1][0] - pts[0][0], m, sd,
+                        max(abs(x - asked) for x in speeds), len(pts)))
+    return out
+
+
+def hold(rows, ctx: Context) -> Report:
+    rep = Report('4.27 hold a speed')
+    found = holds(rows)
+    if not found:
+        rep.notes.append('no speed was held (no hold phase in the log)')
+    for h in found:
+        rep.add(f'at {h.asked:g} m/s: the most it wandered', h.wander, 'm/s',
+                note=(f'passes: under {HOLD_WANDER:g} m/s' if finite(h.wander)
+                      and h.wander < HOLD_WANDER else f'FAILS: {HOLD_WANDER:g} m/s'))
+        rep.add(f'at {h.asked:g} m/s: the mean, measured', h.mean, 'm/s')
+        rep.add(f'at {h.asked:g} m/s: the spread (sd)', h.sd, 'm/s')
+    rep.notes.append(f'each hold judged after its first {HOLD_SETTLE:g} s')
+    return rep
+
+
 WHEEL_STEP_SETTLED = 1.5     # s: the end of each wheel step, where its speed is read
 WHEEL_STEP_SLACK = 0.02      # m/s: each step moves the speed at least this, its command's way
 WHEEL_STEP_MATCH = 0.25      # a step up: within this share of the command (or WHEEL_STEP_FLOOR)
@@ -962,7 +1013,7 @@ def hall_steer(rows, ctx: Context) -> Report:
 ANALYSES = {
     'steer-sweep': steer_sweep, 'steer-rate': steer_rate, 'steer-centre': steer_centre,
     'speed-up': speed_up, 'coast': coast, 'brake': brake, 'throttle-map': throttle_map,
-    'circles': circles, 'straight': straight, 'wheel-steps': wheel_steps,
+    'circles': circles, 'straight': straight, 'wheel-steps': wheel_steps, 'hold': hold,
     # The hallway's passes: each one alone, as its stage-4 twin (the session: hallway.py).
     'hall-speed-up': speed_up, 'hall-coast': coast, 'hall-brake': brake,
     'hall-steer': hall_steer,

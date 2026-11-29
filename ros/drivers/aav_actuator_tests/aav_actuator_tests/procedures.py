@@ -14,6 +14,8 @@ TwistStamped on /drivers/tests/cmd_vel and logs what the car did.
   throttle-map  4.4   speed-up to several speeds: throttle level vs acceleration
   circles       4.5   a full circle per steering angle, both ways: the real wheel angle
   straight      4.7   10 m with the steering straight: the sideways drift
+  hold          4.27  1 m/s held for 30 s, then the next speed under the cap (2 m/s):
+                      how far the speed wanders (TODO 266; the ladder's rung 3)
   preflight     3.P   on stands: speed up, hold, slow, brake, steer; every sensor checked
                       at once (preflight.py judges it)
   wheel-steps   3.14  on stands: throttle on free wheels, a few speed steps; the wheel
@@ -328,6 +330,21 @@ def straight(s: Settings) -> List[Step]:
             stop()]
 
 
+HOLD_SPEEDS = (1.0, 2.0)   # m/s: 1 m/s, then the next speed under the cap (TODO 266)
+HOLD_TIME = 30.0           # s at each speed
+HOLD_PHASE = 'hold'        # each hold's phase: 'hold 1'
+
+
+def hold(s: Settings) -> List[Step]:
+    """Hold each speed for HOLD_TIME s, one after the other, then stop."""
+    steps = [still()]
+    for v in s.speed_list(HOLD_SPEEDS):
+        steps += [speed_up_to(v, 0.5, f'speed up to {v:g}'),
+                  Step(f'{HOLD_PHASE} {v:g}', v, 0.0, until=Until.TIME, value=HOLD_TIME,
+                       timeout=HOLD_TIME + 5.0)]
+    return steps + [stop()]
+
+
 # The preflight's phases (preflight.py reads them back from the log).
 PF_STILL, PF_SETTLE = 'wait until still', 'settle'
 PF_SPEED_UP, PF_HOLD, PF_SLOW, PF_BRAKE = 'speed up', 'hold', 'slow down', 'brake'
@@ -487,6 +504,8 @@ TESTS: Dict[str, Test] = {t.name: t for t in (
          throttle_map),
     Test('circles', '4.5', 4, 'circles: the real wheel angle per command', circles),
     Test('straight', '4.7', 4, 'straight line: the sideways drift over 10 m', straight),
+    Test('hold', '4.27', 4, 'hold a speed: 1 m/s for 30 s, then 2 m/s: how far it wanders',
+         hold),
     Test('preflight', '3.P', 3, 'preflight: speed, brake, steering and every sensor at '
          'once, PASS / FAIL', preflight),
     Test('wheel-steps', '3.14', 3, 'throttle on free wheels: the wheel speed follows a few '

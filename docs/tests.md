@@ -123,6 +123,7 @@ Built; **untested on the car**.
 | 4.2 | **Coast** | at 2 m/s, let go: no throttle, no brake. `actuator-test coast` (with the spine; not the ESP32) | how fast it slows: rolling resistance and drag | 🔧 |
 | 4.3 | **Brake** | at 1, 2, 3 m/s, a fixed brake (50%, full). `actuator-test brake`: a normal stop, as no brake command exists. **Twice: the car empty, then with a person (or sandbags, weighed)** | stopping distance and deceleration in **g**, for each load: how much weaker the same brake is with a person | 🔧 |
 | 4.4 | **Throttle map** | repeat 4.1 at several throttles; `actuator-test throttle-map` | a table: throttle % → acceleration; and the deadband (the throttle where it starts to move) | 🔧 |
+| 4.27 | **Hold a speed** (TODO 266) | 1 m/s for 30 s, then 2 m/s for 30 s (only what is under the cap: 1 m/s on the car); `actuator-test hold` | how far the speed wanders from the speed asked, after the first 5 s: under 0.1 m/s is the ladder's rung 3 | 🔧 sim: FAILS, 28 Nov ([Proving it](proving-it.md#rung-3-a-straight-line-speed-up-hold-slow-down)) |
 
 ### 4b. Steering on the ground
 

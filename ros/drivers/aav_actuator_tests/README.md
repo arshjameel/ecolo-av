@@ -36,6 +36,7 @@ pixi run car-test --analyse ~/aav-tests/<session>   # a hallway session's report
 | `throttle-map` | 4.4 | throttle level vs acceleration |
 | `circles` | 4.5 | the real wheel angle, both ways |
 | `straight` | 4.7 | sideways drift over 10 m |
+| `hold` | 4.27 | 1 m/s held 30 s, then 2 m/s (under the cap): how far the speed wanders (TODO 266) |
 | `actuator-test preflight --stands` | 3.P | on stands: speed up, hold, slow, brake, steer, every sensor at once: PASS / FAIL per line |
 | `wheel-steps` | 3.14 | on stands: throttle on free wheels, 0.1, 0.2, 0.3, 0.15 m/s: does the wheel speed follow |
 | `hall-speed-up` | B1 | in a hallway (`--hallway LENGTH`): 10 s still, speed up, brake: throttle lag, dead time, `max_accel` |
@@ -64,7 +65,10 @@ Executable `actuator_test` (`ros2 run aav_actuator_tests actuator_test`, wrapped
 for the `hall-*` tests, `--hallway LENGTH` (required), `--margin` (3 m) and `--direction there|back`.
 
 Executable `car_test` (wrapped by `tools/car_test.sh`):
-`--stands` or `--hallway` (one of them), `--ground` (refused), `--sim`, `--only STEP...`,
+`--stands`, `--hallway` or `--lot --sim` (one of them; `--lot --sim --rung speed|straight`: only
+that rung of the ladder's tests, `GROUND_RUNGS`, into `<time>-<rung>-sim`; with `--attach`
+the open simulator only when its world has room ahead, `attach_world()`), `--ground`
+(refused), `--sim`, `--only STEP...`,
 `--no-manual`, `--out`; with `--hallway`: `--length`, `--margin`, `--repeats`, `--kinds`,
 `--one-way`, and with `--sim` `--sim-actuators "throttle_lag=0.3,..."`, `--wheel-noise`,
 `--wheel-slip`; `--analyse SESSION`;
@@ -92,7 +96,7 @@ Modules (all but the node have no ROS):
 | `errorbars.py` | `Value`, `Estimate` (mean ± sd, bootstrap 90 %, resolution, floor, trust), `estimate()` |
 | `hallway.py` | phase B's session: `analyse()` (fits per pass, error bars, the model replayed), `write()` (report.md, fits.csv, compare.csv, overlays/, vehicle-yaml.txt), `chosen()`, `recovery_rows()`; `main()` |
 | `analysis.py` | the maths, plain Python (no numpy): `fit_line`, `fit_throttle`, `fit_lag` (the old fit), `fit_fopdt` (dead time + lag), `fit_speed_response` (through the wheel speed), `fit_steer_lag`, `fit_steer`, `steer_play`, `LagFit`; what can be resolved: `pulse_interval`, `fresh_period`, `time_resolution`, `unresolved`; `stopping`, `time_to_speeds`, `fit_circle`, `wheel_angle`, `drift` |
-| `reports.py` | one run's rows to a `Report`: `analyse()`, `table()`, `yaml_lines()`; `PATHS` (each fit's from -> to), `signal()` (true arrival times), `shaping()` (what shaped the commands) |
+| `reports.py` | one run's rows to a `Report`: `analyse()`, `table()`, `yaml_lines()`; `holds()` (test 4.27); `PATHS` (each fit's from -> to), `signal()` (true arrival times), `shaping()` (what shaped the commands) |
 | `preflight.py` | the preflight's judging: `SENSORS` (documented rates), `sensor_line`, `motion_lines`, `stands_lines`, `ImuWatch` (live, on stands), `table` |
 | `actuator_test.py` | the ROS node and the command line |
 | `preflight_node.py` | the preflight's ROS part: a counter per sensor, its refusals, the e-stop when it won't stop (`press_estop`), its report |

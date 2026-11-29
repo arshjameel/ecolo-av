@@ -186,6 +186,10 @@ def parse(argv: Sequence[str]) -> argparse.Namespace:
                    help="the lot's simulator twin: the stage-4 tests at up to "
                         f'{LOT_SPEED:g} m/s, one session, one report. --sim only: on the '
                         'real car the lot is by hand for now')
+    p.add_argument('--rung', choices=tuple(GROUND_RUNGS),
+                   help='--lot --sim: only the tests of one rung of the ladder on the ground '
+                        '(speed: speed-up, brake; straight: hold, straight), into '
+                        '<time>-<rung>-sim (tools/ladder.py runs it)')
     p.add_argument('--ground', action='store_true',
                    help='reserved for the open lot: refused for now')
     p.add_argument('--length', type=float,
@@ -235,6 +239,8 @@ def parse(argv: Sequence[str]) -> argparse.Namespace:
     if args.attach and (args.sim_actuators or args.wheel_noise or args.wheel_slip):
         p.error('--attach uses the simulator as it runs: --sim-actuators, --wheel-noise and '
                 '--wheel-slip are for a Ravensim this command starts (drop --attach)')
+    if args.rung and not args.lot:
+        p.error('--rung is for --lot --sim: a rung of the ladder on the ground')
     if args.stands + args.hallway + args.lot != 1:
         p.error('add --stands (phase A, wheels off the ground), --hallway (phase B, in a '
                 "measured hallway) or --lot --sim (the lot's simulator twin): one of them")
@@ -245,6 +251,13 @@ def parse(argv: Sequence[str]) -> argparse.Namespace:
                     '"On the car"), capped at 1 m/s')
         if args.sim_actuators or args.wheel_noise or args.wheel_slip:
             p.error('--sim-actuators, --wheel-noise and --wheel-slip are for --hallway')
+        if args.rung:
+            mine = GROUND_RUNGS[args.rung]
+            outside = [w for w in args.only if w not in mine]
+            if outside:
+                p.error(f'--only: {", ".join(outside)} is not in rung {args.rung} '
+                        f'({", ".join(mine)})')
+            args.only = list(args.only or mine)
         unknown = [w for w in args.only if w not in LOT_NAMES]
         if unknown:
             p.error(f'--only: no lot test {", ".join(unknown)} (pick from '
@@ -467,14 +480,44 @@ LOT_STEPS: Tuple[Step, ...] = tuple(
     Step(t.name, t.number, t.title, How.TOOL, 'it runs to the end and makes its report',
          Manner.NONE, Manner.AUTO, (t.name,), why_not='the simulator only, for now')
     for t in sorted((t for t in pr.TESTS.values() if t.stage == 4 and not t.hallway),
-                    key=lambda t: float(t.number)))
+                    key=lambda t: tuple(int(n) for n in t.number.split('.'))))
 LOT_NAMES = tuple(s.name for s in LOT_STEPS)
 
 
-def lot_plan(only: Sequence[str]) -> List[Tuple[Step, Optional[str]]]:
-    """Return every lot step in order, each with why it is skipped (None: it runs)."""
+# The ladder's rungs on the ground (tools/ladder/rungs.yaml): a lot session of a few of its
+# tests, into its own folder, <time>-<rung>-sim, which the ladder reads.
+GROUND_RUNGS = {'speed': ('speed-up', 'brake'), 'straight': ('hold', 'straight')}
+# The worlds with room ahead for a rung on the ground: up to about 250 m driven forward,
+# flat, nothing in the way (the campus has buildings round its lots).
+ROOMY_WORLDS = ('empty', 'road')
+
+
+def attach_world(world: str) -> Tuple[bool, str]:
+    """
+    Decide whether a rung on the ground may use the simulator that is open, by its world.
+
+    world: the open simulator's `world` parameter ('' when it would not say). False: run
+    in our own simulator instead (its own ROS domain: the open one is left alone).
+    """
+    if world in ROOMY_WORLDS:
+        return True, f"the open simulator's world is {world}: room ahead, using it"
+    said = f'is {world}' if world else 'did not say'
+    return False, (f"the open simulator's world {said}: not one with room ahead for "
+                   f'this rung ({", ".join(ROOMY_WORLDS)}); running in our own simulator '
+                   '(the empty world, its own ROS domain, no picture). The open one is '
+                   'left as it was')
+
+
+def lot_plan(only: Sequence[str], rung: str = '') -> List[Tuple[Step, Optional[str]]]:
+    """
+    Return every lot step in order, each with why it is skipped (None: it runs).
+
+    rung: a rung on the ground (GROUND_RUNGS): only its steps are in the plan at all.
+    """
     wanted = set(only) if only else set(LOT_NAMES)
-    return [(s, None if s.name in wanted else 'not asked for (--only)') for s in LOT_STEPS]
+    among = GROUND_RUNGS[rung] if rung else LOT_NAMES
+    return [(s, None if s.name in wanted else 'not asked for (--only)') for s in LOT_STEPS
+            if s.name in among]
 
 
 def lot_args(step: Step, out: str) -> List[str]:
