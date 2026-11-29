@@ -121,7 +121,12 @@ docs/league-results-2026-11-16.md).
                                             (kept clear of); and the things' tracks against
                                             the truth. --people-out FILE writes each run's
                                             samples (tools/people_measures.py reads them);
-                                            --people-only skips the road world's run)
+                                            --people-only skips the road world's run;
+                                            --attach: in the simulator already open on
+                                            this ROS domain (AAV_SIM_DOMAIN), the car put
+                                            at rung 7's start before each case, by
+                                            tools/sim_place.py: the proving ground's
+                                            crosswalk, tools/rung_things.py --attach)
     pixi run sim-check --with name:=value  (any sim.launch.py argument on every session,
                                             repeatable: an A/B of one setting)
     pixi run -e ml sim-check --thing-names (TODO 192: the detector names the lidar's
@@ -3310,6 +3315,56 @@ def check_behaviour(probe, sign=False):
            f'lowest cap {lowest_cap(probe, since)}; states {" > ".join(seen)}')
 
 
+def place_for(rung):
+    """--attach: put the open simulator's car at a rung's start (tools/sim_place.py)."""
+    done = subprocess.run([sys.executable, os.path.join(ROOT, 'tools', 'sim_place.py'),
+                           '--sim', '--json', '--rung', rung], cwd=ROOT,
+                          capture_output=True, text=True)
+    for line in reversed(done.stdout.splitlines()):
+        try:
+            answer = json.loads(line)
+        except ValueError:
+            continue
+        return answer.get('code') == 0, '; '.join(answer.get('said', []))
+    tail = (done.stderr or done.stdout).strip().splitlines()
+    return False, f"tools/sim_place.py said nothing: {tail[-1] if tail else ''}"
+
+
+def attached(checks, label):
+    """
+    Run the checks in the simulator already open on this ROS domain (--attach).
+
+    Nothing is started or stopped: the person watching it keeps it. Its contract is not
+    checked (its switches are the dry run's, not one of check_graph's profiles).
+    """
+    print(f'Using the simulator open on ROS domain {os.environ["ROS_DOMAIN_ID"]} '
+          f'({label}; this computer only)...', flush=True)
+    rclpy.init()
+    probe = Probe()
+    try:
+        up = probe.spin_for(60.0, lambda: probe.truth is not None and probe.glob is not None)
+        nav_up = up and probe.spin_for(60.0, probe.nav.server_is_ready)
+        result(f'start-up ({label})', nav_up,
+               'the open simulator: its truth, the global EKF and the navigator answer'
+               if nav_up else 'the open simulator: no truth, global EKF or navigator in 60 s')
+        if nav_up:
+            for check in checks:
+                check(probe)
+    finally:
+        probe.destroy_node()
+        rclpy.try_shutdown()
+
+
+def check_people_here(probe, case, rung='things'):
+    """--attach: the car back at rung 7's start (the crosswalk's), then the case."""
+    ok, words = place_for(rung)
+    if not ok:
+        result(f'people: {case}', False, f'the car was not put at its start: {words}')
+        return
+    probe.spin_for(3.0)      # the truth and the EKF after the move
+    check_people(probe, case)
+
+
 def session(launch_args, checks, log_path, label='', ignore=(), radar=True, spine=False,
             world='road'):
     """
@@ -3681,7 +3736,12 @@ def main():
         # Rung 7 (29 Nov): one run a case, as the movers (the road world's fence is near
         # past 60 m). The behaviour reads the things; the stop for people is on (people).
         stem, ext = os.path.splitext(log)
-        for case in PEOPLE:
+        if '--attach' in args:
+            # The open simulator (the proving ground's crosswalk): one probe, each case
+            # from the same start.
+            attached([lambda probe, k=case: check_people_here(probe, k) for case in PEOPLE],
+                     'people')
+        for case in () if '--attach' in args else PEOPLE:
             logs.append(f'{stem}-people-{case}{ext}')
             session(['behaviour:=true', 'things:=true', 'lidar:=true'],
                     [lambda probe, k=case: check_people(probe, k)], logs[-1],

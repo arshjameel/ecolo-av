@@ -84,8 +84,10 @@ nice if we could see the tests being run in the sim").
 |---|---|
 | The simulator | the one open on this computer (`pixi run dry-run`, `pixi run virtualcar`); none: the dry run's simulator and its picture are opened first (`tools/dry_run.py`), and stopped by their process groups at the end. Refused beside anything that is not a simulator |
 | Each rung's start | `tools/ladder/rungs.yaml` `start:`, by world. `tools/sim_place.py` puts the car there, standing still: on stands for rung 1, on the ground for 2 to 4; with the global pose set there too, and the two latches the move itself set (the watchdog's GPS jump, the geofence's JUMP) cleared, as the person who moved the car would |
-| The road world's starts | rungs 1 to 3 at x = -180 m (the far west of the 400 m plane: 370 m ahead, rung 3 needs up to 169 m); rung 4 at -15 m, down the lane to +15 m, 10 m short of the stop sign (2 m right of the lane, never in the way) |
-| Rungs 2 and 3 | only in a simulator wired as the car (`esp32:=true`, TODO 308). The dry run's is not, so since 29 Nov they start their own, with no picture (TODO 309) |
+| The world | the dry run's: [the proving ground](#the-proving-ground-29-nov), a station per rung. Rungs 1 to 3 at its stands pad (x = -180 m), rung 4 in its lot, rung 7 at its crosswalk. The road world's starts are kept: rungs 1 to 3 at x = -180 m, rung 4 at -15 m |
+| Rungs 2 and 3 | only in a simulator wired as the car (`esp32:=true`, TODO 308): the dry run's is |
+| Rung 7 | in the open simulator too, if it is the proving ground: the car put back at the crosswalk's start before each of its three cases (`rung_things.py --attach`); elsewhere, its own road world, headless |
+| A quiet computer | `all --sim` and `run <rung>` refuse when another simulator runs on this computer on another ROS domain, or the load is over the computer's cores, and say what runs (`tools/quiet_machine.py`); `--anyway` runs all the same. Ben's dry run of 29 Nov failed beside another league (the load about 20): the sensors fell below their rates and rung 1 failed on that, not on the car |
 | `--headless` | each rung starts its own simulator (its command without `--attach`), no picture, nothing placed: CI, a computer with no screen |
 | Live | `<session>/status.yaml`, written whole each time: the rung, its step, the step's newest lines, each answer as it lands. `pixi run ladder live`; the tests window shows it at the top |
 | Each rung | run and recorded as `ladder run <rung>` does, its report page saved |
@@ -121,6 +123,69 @@ old lines are read like this:
 Their commands still work from a terminal (`pixi run car-test --hallway --sim`, `--lot`,
 `pixi run measure controllers --tours lot`). Rungs 2 and 3 run some of the lot's tests
 (`car-test --lot --rung`); rung 4 its own drive.
+
+## The proving ground (29 Nov)
+
+Ben, 29 Nov, watching `ladder all --sim` on the road world: "the white ground with fog and
+only one thing in the distance makes it hard to see anything. We need to decorate the
+testing environemnt with the actual things its reacting too. and we need stuff aroudn to see
+if things are moving." So the ladder has a world of its own, `world:=proving_ground`: one
+road east, a station for each rung on it, and things beside it that show the car moving.
+
+```
+ x (m)  -180            -175 ... 0          40            56..98         120
+        STANDS PAD      THE STRAIGHT        CROSSWALK     THE LOT        BOX SPOT
+        rung 1          rungs 2, 3          rung 7        rung 4         rung 5
+        (on stands)     a post every 5 m,   the walkers   a left turn,   painted only
+                        a number every 10   cross here    cars parked    (not built)
+```
+
+| Station | The car starts | What is there |
+|---|---|---|
+| the stands pad | x = -180, on stands | a concrete pad, yellow stands under the wheels, four cones, a garage and a parked car for the lidar and the cameras to see |
+| the straight | x = -180, on the ground | white posts every 5 m both sides, 6 m out, red tops and a number board (metres from the pad) every 10 m, to x = 0 (180 m: rung 3 needs up to about 170) |
+| the crosswalk | x = 18 | zebra stripes at x = 40, stop lines, two orange beacons; rung 7's crossing walker steps out onto it, 20 m ahead of the bumper |
+| the lot | (66, 14), facing east | tarmac 42 x 32 m north of the road, bay lines, parked cars on its far sides, a shop behind; rung 4 turns left to (81, 29), facing north (its yellow square) |
+| the box spot | (none yet) | rung 5's spot painted in the lane at x = 120, cones beside it; the box itself goes in when rung 5 is built |
+| all along | | a 6 m road with edge lines, 6 cm kerbs, sidewalks, grass (blades and Christmas's snow grow on it), trees (with Christmas lights), buildings far off |
+
+| Rule | Why |
+|---|---|
+| nothing solid within the lane (the car's half width + 1 m), nor within 5 m of rung 7's walkers' paths or 3 m of rung 4's way | a test meets only the things it places itself (`tools/tests/test_proving_ground.py` checks) |
+| kerbs 0.06 m high | under the kerb finder's 0.10 m step (`kerbs:=true` in ours): seen, never an obstacle |
+| the lot and the crosswalk inside the empty map (200 m square round the origin) | the navigator plans on it |
+| the geofence: 370 m round the start (x = -180) | it ends at x = 190, before the hall at the road's end (x = 223) and the grass's edge (245) |
+
+The world is **made** by `tools/proving_ground.py` (its stations in `STATIONS`), kept in git
+(`aav_sim_models/worlds/proving_ground.sdf` and `worlds/proving_ground/`: about 1 MB of
+meshes and the boards' pictures); `--check` and the test say whether the files are current.
+Every start in `tools/ladder/rungs.yaml` and rung 4's route (`rung_measures.ROUTES`) is
+checked against `STATIONS`. The trees are `tools/campus_world.py`'s.
+
+| The stands pad | The crosswalk | The lot |
+|---|---|---|
+| ![The stands pad, rung 1](img/proving-ground-stands.png) | ![The crosswalk, rung 7](img/proving-ground-crosswalk.png) | ![The lot, rung 4](img/proving-ground-lot.png) |
+
+Pictures: Ravensim's chase camera, `pixi run sim-cameras --world .../proving_ground.sdf --at X,Y,YAW` (29 Nov, Ben's MacBook).
+
+**Seen live** (29 Nov, `ladder all --sim`, the dev window beside it, its own screenshots):
+
+| On the straight (rung 3) | At the crosswalk (rung 7, between two cases) |
+|---|---|
+| ![The straight: posts and numbers going past; the title says the car is moving](img/proving-ground-straight-live.png) | ![The crosswalk ahead; the title says the car is standing still](img/proving-ground-crosswalk-live.png) |
+
+**The results** (29 Nov, Ben's MacBook, ROS domain 187 kept on the Mac, `tools/ros.sh
+--local`, scratch progress file; one proving-ground sim for every rung. Run 1: a proving ground
+opened first, with the dev window; run 2: none open, so the ladder opened the dry run's
+and closed it after):
+
+| Rung | Run 1 | Run 2 |
+|---|---|---|
+| 1 On stands | PASS, 233 s (2 steps not run: the hand-only ones) | PASS, 238 s |
+| 2 Speed up, slow down | PASS, 56 s | PASS, 57 s |
+| 3 A straight line | PASS, 116 s | PASS, 117 s |
+| 4 Navigate the lot | PASS, 27 s: 21.2 m, off the plan 0.25 m mean (0.69 worst), stopped 0.75 m from the goal | PASS, 28 s: 21.6 m, off the plan 0.16 m mean (0.49 worst), stopped 0.55 m from the goal |
+| 7 Things | PASS, 101 s: each thing found in 0.39 s, 0.10-0.12 m off; no false stop; the crossing walker 2.15 m clear | PASS, 100 s: each found in 0.39 s, 0.11-0.13 m off; no false stop; the crossing walker 1.78 m clear |
 
 ## Rung 1: On stands: accelerate, brake, turn
 
@@ -295,7 +360,7 @@ settling 5 s into a hold (its overshoot, TODO 27). Fixed 29 Nov (above).
 | | |
 |---|---|
 | What runs | `pixi run tools/ros.sh --local python3 tools/rung_navigate.py --sim --attach`: one goal to our navigator; it records where the car really was (`/vehicle/sim/truth`) and every `/plan` |
-| Where | the open simulator if it has navigation, a route of rung 4's and its car near the start: the road (the dry run's world: x = -15 to +15 m down the lane, the ladder puts the car there), the campus from the EDC (`pixi run virtualcar`, about 50 m) or the test lot. Else its own: `sim.launch.py world:=test_lot`, the default stack, a left turn 15 m on and 15 m left |
+| Where | the open simulator if it has navigation, a route of rung 4's and its car near the start: the proving ground (the dry run's world since 29 Nov: a left turn in its lot, (66, 14) to (81, 29); the ladder puts the car there), the road (x = -15 to +15 m down the lane), the campus from the EDC (`pixi run virtualcar`, about 50 m) or the test lot. Else its own: `sim.launch.py world:=test_lot`, the default stack, a left turn 15 m on and 15 m left |
 | Passes when | the navigator says it reached the goal, and the car's **mean** distance off the plan in force is **under 0.3 m** (the worst is shown, not judged) |
 | Scored by | `tools/scorecard.py`'s `off_plan`, the sum every recorded drive gets |
 | Refused | the e-stop set (rung 1 leaves it so, as on the car: `pixi run clear estop --sim`); no navigator |
@@ -322,7 +387,7 @@ reach its path, and only then?**
 
 | | |
 |---|---|
-| What runs | `pixi run tools/ros.sh --local python3 tools/rung_things.py --sim` (`--speed`, 2 m/s): `sim-check --people-only`, three runs of our own road world, headless, the default stack (`people` on), one thing each |
+| What runs | `pixi run tools/ros.sh --local python3 tools/rung_things.py --sim --attach` (`--speed`, 2 m/s): `sim-check --people-only`. In the open proving ground (the dry run, `ladder all --sim`): the three cases at its crosswalk, one after another, the car put back at the start before each (`sim-check --attach`), so they are seen. Elsewhere: three runs of our own road world, headless, the default stack (`people` on), one thing each |
 | The cases | **box**: a parked 1 m box 3.5 m right of the lane, 15 m ahead. **parallel**: a walker 4 m right (the sidewalk), 22 m ahead, walking towards the car at 1.2 m/s. **crossing**: a walker 4 m right, 20 m ahead, stepping out at 1 m/s as the car comes |
 | Passes when | in each case the thing is on `/world/things` within **1 s** of being placed and its **mean** distance from the truth is **under 0.5 m**; the car reaches its goal; for the box and the walker along, **no false stop** (standing 1 s or more short of the goal, but for the road's own stop line, a sign or the goal); for the crossing walker, **0.3 m or more** clear ahead of the bumper while the car moves. The place 1 s on (`ahead`) is shown, not judged |
 | Scored by | `tools/people_measures.py` (no ROS, tested), from the run's `people.json` |
@@ -465,11 +530,11 @@ world for all of them:
 
 | Switch | Why |
 |---|---|
-| `world:=road` | the stands test waits for a camera's picture, and its faults break the camera and the lidar: both need something to see; the picture shows a road |
+| `world:=proving_ground` | a station per rung ([the proving ground](#the-proving-ground-29-nov)); the stands test waits for a camera's picture, and its faults break the camera and the lidar: both need something to see (`world:=road` until 29 Nov) |
 | `nav:=true` | rung 4 drives with the navigator (since 28 Nov). It drives only on a goal, at twist_mux's 20, under the tests' 60: rungs 1 to 3 passed beside it |
 | `faults:=true` | the stands test's step 5 breaks sensors on purpose |
 | `sim_speed:=3` | ego's cap, for the lot's tests at 2 and 3 m/s |
-| `start_x:=-180`, `geofence_radius:=370` | the far west of the plane, rungs 1 to 3's start: 370 m of flat ground ahead; the fence ends 10 m before the ground does |
+| `start_x:=-180`, `geofence_radius:=370` | the stands pad, rungs 1 to 3's start; the fence ends at x = 190, before the road's end |
 
 Any `sim.launch.py` switch can follow the command (`pixi run dry-run world:=empty`); yours win.
 

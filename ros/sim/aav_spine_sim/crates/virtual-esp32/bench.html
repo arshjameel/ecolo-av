@@ -89,6 +89,8 @@ nav small{align-self:center;margin-left:auto}
   <canvas id="g-speed" width="900" height="200"></canvas>
   <p><b>Steering</b> (rad, + left) <span id="g-steer-now"></span></p>
   <canvas id="g-steer" width="900" height="200"></canvas>
+  <p><b>Brake</b> (0 released to 1 full) <span id="g-brake-now"></span></p>
+  <canvas id="g-brake" width="900" height="200"></canvas>
 </section>
 
 <section id="measure" class="card" hidden>
@@ -286,7 +288,7 @@ function save() {
 }
 
 // Graphs: the board's ring, read from the newest point the page has.
-const live = {t: [], speed_asked: [], speed: [], steer_asked: [], steer: []};
+const live = {t: [], speed_asked: [], speed: [], steer_asked: [], steer: [], brake_asked: [], brake: []};
 let since = null, frozen = false, hover = null;
 function freeze() { frozen = !frozen; $("freeze").classList.toggle("held", frozen); }
 $("freeze").onclick = freeze;
@@ -297,7 +299,7 @@ async function pull() {
   // The board restarted (its clock went back): start again.
   if (since !== null && p.t_ms[0] < since - 60000) for (const k in live) live[k].length = 0;
   live.t.push(...p.t_ms);
-  for (const k of ["speed_asked", "speed", "steer_asked", "steer"]) live[k].push(...p[k]);
+  for (const k of ["speed_asked", "speed", "steer_asked", "steer", "brake_asked", "brake"]) live[k].push(...p[k]);
   since = p.t_ms[p.t_ms.length - 1];
   const keep = live.t.findIndex(t => t >= since - 30000);
   if (keep > 0) for (const k in live) live[k].splice(0, keep);
@@ -340,7 +342,7 @@ function chart(canvas, asked, got, nowSpan, unit) {
   nowSpan.textContent = `${hover && hover.canvas === canvas ? ((live.t[i] - t1) / 1000).toFixed(1) + " s: " : "now: "}` +
     `asked ${fmt(asked[i], 2)}, measured ${fmt(got[i], 2)} ${unit}`;
 }
-for (const c of [$("g-speed"), $("g-steer")]) {
+for (const c of [$("g-speed"), $("g-steer"), $("g-brake")]) {
   c.addEventListener("pointermove", e => { hover = {canvas: c, x: e.offsetX}; });
   c.addEventListener("pointerleave", () => { hover = null; });
 }
@@ -348,6 +350,7 @@ function draw() {
   if (tab !== "graphs" || frozen) return;
   chart($("g-speed"), live.speed_asked, live.speed, $("g-speed-now"), "m/s");
   chart($("g-steer"), live.steer_asked, live.steer, $("g-steer-now"), "rad");
+  chart($("g-brake"), live.brake_asked, live.brake, $("g-brake-now"), "");
 }
 
 // Tests: hold RUN.

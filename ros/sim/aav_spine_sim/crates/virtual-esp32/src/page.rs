@@ -810,13 +810,16 @@ pub fn live_json(esp: &VirtualEsp32, since: Option<u32>) -> String {
         points.iter().map(|p| f(p)).collect::<Vec<_>>().join(",")
     };
     format!(
-        "{{\"t_ms\":[{}],\"speed_asked\":[{}],\"speed\":[{}],\"steer_asked\":[{}],\"steer\":[{}],\"throttle\":[{}]}}",
+        "{{\"t_ms\":[{}],\"speed_asked\":[{}],\"speed\":[{}],\"steer_asked\":[{}],\"steer\":[{}],\"throttle\":[{}],\
+         \"brake_asked\":[{}],\"brake\":[{}]}}",
         col(|p| p.at_ms.to_string()),
         col(|p| num(p.speed_asked)),
         col(|p| num(p.speed)),
         col(|p| num(p.steer_asked)),
         col(|p| num(p.steer)),
         col(|p| num(p.throttle)),
+        col(|p| num(p.brake_asked)),
+        col(|p| num(p.brake)),
     )
 }
 
@@ -1054,6 +1057,11 @@ mod tests {
         }
         let all = live_json(&esp, None);
         assert!(all.starts_with("{\"t_ms\":[0,50,"), "{all}");
+        // The brake beside the speed and the steering (29 Nov): asked and measured.
+        assert!(
+            all.contains("\"brake_asked\":[") && all.contains("\"brake\":["),
+            "{all}"
+        );
         let newer = live_json(&esp, Some(900));
         assert!(newer.starts_with("{\"t_ms\":[950]"), "{newer}");
         let json = bench_json(&esp, 990, true);

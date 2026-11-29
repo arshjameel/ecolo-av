@@ -3,7 +3,7 @@ The whole stack in a simulator: same nodes and configs as the car, simulated har
 
   ros2 launch aav_bringup sim.launch.py [setup:=|car] [stack:=ours|best|car|]
       [pose:=] [path:=] [steer:=] [lanes:=]
-      [world:=empty|test_lot|road|campus] [nav:=true]
+      [world:=empty|test_lot|road|proving_ground|campus] [nav:=true]
       [teleop:=false]
       [perception:=false] [lane:=false|true] [camera_obstacles:=false] [hud:=false]
       [map:=false] [chase_camera:=true] [cameras:=true]
@@ -382,6 +382,7 @@ from launch_ros.actions import Node, SetParameter
 from launch_ros.substitutions import FindPackageShare
 
 MAPS = {'empty': 'empty.yaml', 'test_lot': 'example_lot.yaml', 'road': 'empty.yaml',
+        'proving_ground': 'empty.yaml',
         worlds.CAMPUS: os.path.abspath(worlds.CAMPUS_MAP)}
 DEFAULT_NDT_MAP = os.path.join('maps', 'ndt', 'test_lot.pcd')
 

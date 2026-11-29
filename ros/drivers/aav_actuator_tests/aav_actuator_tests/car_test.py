@@ -497,8 +497,9 @@ LOT_NAMES = tuple(s.name for s in LOT_STEPS)
 # tests, into its own folder, <time>-<rung>-sim, which the ladder reads.
 GROUND_RUNGS = {'speed': ('speed-up', 'brake'), 'straight': ('hold', 'straight')}
 # The worlds with room ahead for a rung on the ground: up to about 250 m driven forward,
-# flat, nothing in the way (the campus has buildings round its lots).
-ROOMY_WORLDS = ('empty', 'road')
+# flat, nothing in the way (the campus has buildings round its lots). The proving ground
+# (29 Nov): its straight, posts every 5 m beside it, the lane clear for 215 m.
+ROOMY_WORLDS = ('empty', 'road', 'proving_ground')
 # The pretend lot is the car as it is wired (TODO 308; decided 29 Nov: the speed loop on the
 # Motor Pi, the ESP32 open loop): the car's own legacy_uart_bridge with its pi loop, writing
 # its frames to the ESP32 stand-in. Without it the plain simulator's car runs the spine's

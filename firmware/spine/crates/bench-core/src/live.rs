@@ -1,8 +1,8 @@
 //! The page's Graphs tab: the last half minute of what was asked and what was measured,
 //! in a ring in RAM, so the page draws asked against measured live.
 //!
-//! One [`Point`] every [`EVERY_MS`] (20 a second); `N` points of 24 bytes: 600 (30 s) is
-//! 14 KB. The page reads the points newer than the last it has ([`Live::since`]), so a
+//! One [`Point`] every [`EVERY_MS`] (20 a second); `N` points of 32 bytes: 600 (30 s) is
+//! 19 KB. The page reads the points newer than the last it has ([`Live::since`]), so a
 //! slow page misses nothing that is still in the ring.
 
 /// A point at most this often, ms.
@@ -23,6 +23,11 @@ pub struct Point {
     pub steer: f32,
     /// The throttle the spine gave, 0..1.
     pub throttle: f32,
+    /// The brake the spine asked for, 0..1 of its travel (Ben, 29 Nov: "braking in the
+    /// esp32 graph").
+    pub brake_asked: f32,
+    /// The brake actuator's measured position, 0..1 (NaN: no feedback).
+    pub brake: f32,
 }
 
 /// The ring.

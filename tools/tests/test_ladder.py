@@ -10,6 +10,13 @@ import pytest  # noqa: E402
 import yaml  # noqa: E402
 
 
+@pytest.fixture(autouse=True)
+def quiet(monkeypatch):
+    """Every test's computer is quiet unless it says otherwise (tools/quiet_machine.py)."""
+    import quiet_machine
+    monkeypatch.setattr(quiet_machine, 'look', lambda: [])
+
+
 @pytest.fixture
 def progress(tmp_path, monkeypatch):
     path = tmp_path / 'ladder.yaml'
@@ -530,3 +537,25 @@ def test_run_waiting_waits_for_the_command_after_ctrl_c(monkeypatch):
     with pytest.raises(ladder.Stopped):
         ladder.run_waiting('true', wait=5)
     assert calls == [None, 5]
+
+
+def test_a_busy_computer_refuses_a_rung_unless_anyway():
+    said = []
+    busy = ['another simulator runs on this computer (ROS domain 12): 4242 simulator']
+    assert not ladder.quiet_enough(False, look=lambda: busy, say=said.append)
+    assert said[0].startswith('BUSY: another simulator') and 'REFUSED' in said[-1]
+    said.clear()
+    assert ladder.quiet_enough(True, look=lambda: busy, say=said.append)
+    assert '--anyway' in said[-1]
+    assert ladder.quiet_enough(False, look=lambda: [], say=said.append)
+
+
+def test_all_and_run_refuse_on_a_busy_computer(progress, monkeypatch, capsys):
+    import quiet_machine
+    monkeypatch.setattr(quiet_machine, 'look', lambda: ['the load is 20.0, over 16 (16 cores)'])
+    monkeypatch.setattr(ladder, 'open_session_sim', lambda *a, **k: pytest.fail('opened'))
+    monkeypatch.setattr(ladder, 'run_waiting', lambda *a, **k: pytest.fail('it ran'))
+    assert ladder.main(['all', '--sim']) == 2
+    assert ladder.main(['run', 'stands']) == 2
+    err = capsys.readouterr().err
+    assert 'BUSY: the load is 20.0' in err and 'REFUSED' in err

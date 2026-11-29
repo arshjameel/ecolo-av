@@ -30,6 +30,7 @@ mod pretend;
 mod radar;
 #[cfg(feature = "ros")]
 mod ros;
+mod scene;
 
 use std::{f32::consts::PI, path::PathBuf, time::Instant};
 
@@ -533,6 +534,7 @@ fn take_news(
     let now = Instant::now();
     for update in source.0.drain(now) {
         if let Update::Picture(picture) = update {
+            state.world.scene.picture(now);
             state.world.picture_size = Some([picture.width, picture.height]);
             if let Some(mut image) = images.get_mut(&handle.0) {
                 if image.width() != picture.width || image.height() != picture.height {
@@ -544,6 +546,16 @@ fn take_news(
             state.world.apply(update, now);
         }
     }
+    // Where the car really is: the simulator's truth (the odometry runs on with the wheels
+    // on stands), else the map's pose.
+    let car = state
+        .world
+        .debug
+        .0
+        .pose_in_map(Localizer::Truth)
+        .unwrap_or(state.world.car_map)
+        .position;
+    state.world.scene.car(now, [car.x, car.y]);
 }
 
 /// Gives the pool of cubes the newest scan's places.

@@ -55,6 +55,7 @@ rungs:
     needs: []
     sim: pixi run car-test --stands --sim --attach --no-manual
     start:        # on stands at the dry run's own start (tools/dry_run.py start_x)
+      proving_ground: {x: -180.0, y: 0.0, yaw: 0.0, jacks: up}     # the stands pad
       road: {x: -180.0, y: 0.0, yaw: 0.0, jacks: up}
       empty: {x: -180.0, y: 0.0, yaw: 0.0, jacks: up}
     sim_one: pixi run car-test --stands --sim --attach --no-manual --only {test}
@@ -79,13 +80,15 @@ rungs:
     needs: [stands]
     sim: pixi run car-test --lot --sim --attach --rung speed
     start:        # the far west end of the 400 m plane: 370 m of open ground ahead
+      proving_ground: {x: -180.0, y: 0.0, yaw: 0.0, jacks: down}   # the straight's start
       road: {x: -180.0, y: 0.0, yaw: 0.0, jacks: down}
       empty: {x: -180.0, y: 0.0, yaw: 0.0, jacks: down}
     sim_one: pixi run car-test --lot --sim --attach --rung speed --only {test}
     tests: speed
     after: >-
       The car drives on from where it stands, about 80 m forward on open ground (the
-      open simulator is used only if its world is empty or road; else its own, with no
+      open simulator is used only if its world is the proving ground, empty or road;
+      else its own, with no
       picture). In the open simulator the session first puts it at the plane's west
       end (start).
     car: pixi run actuator-test speed-up, then pixi run actuator-test brake (each asks for its name; 1 m/s cap)
@@ -103,6 +106,7 @@ rungs:
     needs: [speed]
     sim: pixi run car-test --lot --sim --attach --rung straight
     start:        # the far west end of the 400 m plane: 370 m of open ground ahead
+      proving_ground: {x: -180.0, y: 0.0, yaw: 0.0, jacks: down}   # the straight's start
       road: {x: -180.0, y: 0.0, yaw: 0.0, jacks: down}
       empty: {x: -180.0, y: 0.0, yaw: 0.0, jacks: down}
     sim_one: pixi run car-test --lot --sim --attach --rung straight --only {test}
@@ -125,12 +129,14 @@ rungs:
     needs: [straight]
     sim: pixi run tools/ros.sh --local python3 tools/rung_navigate.py --sim --attach
     start:        # each route's start (tools/rung_measures.py ROUTES; a test keeps them equal)
+      proving_ground: {x: 66.0, y: 14.0, yaw: 0.0, jacks: down}    # in its lot
       road: {x: -15.0, y: 0.0, yaw: 0.0, jacks: down}
       test_lot: {x: 0.0, y: 0.0, yaw: 0.0, jacks: down}
     after: >-
-      The open simulator is used if it has navigation, a route of rung 4's (the road,
-      the dry run's world: 30 m down its lane, stopping 10 m before the stop sign; the
-      campus from the EDC: pixi run virtualcar; the test lot) and its car near the
+      The open simulator is used if it has navigation, a route of rung 4's (the proving
+      ground, the dry run's world: a left turn in its lot; the road: 30 m down its lane,
+      stopping 10 m before the stop sign; the campus from the EDC: pixi run virtualcar;
+      the test lot) and its car near the
       start (the session puts it there); else our own test lot, with no picture. The
       car stays at the goal.
     car: >-
@@ -183,10 +189,14 @@ rungs:
     built: true
     # Rungs 5 and 6 are not built yet: rung 7 opens on rung 4 until they are (29 Nov).
     needs: [navigate]
-    sim: pixi run tools/ros.sh --local python3 tools/rung_things.py --sim
+    sim: pixi run tools/ros.sh --local python3 tools/rung_things.py --sim --attach
+    start:        # 22 m short of the crosswalk: the crossing walker steps out onto it
+      proving_ground: {x: 18.0, y: 0.0, yaw: 0.0, jacks: down}
     after: >-
-      Three runs of our own Ravensim road world, headless, each on a ROS domain of its own;
-      nothing is left running. The open simulator is not used.
+      In the open simulator if it is the proving ground (pixi run dry-run): the car put
+      back at the crosswalk's start before each case, the box and the walkers placed there
+      and taken away after. Else three runs of our own Ravensim road world, headless, each
+      on a ROS domain of its own; nothing is left running.
     car: ''
     how: docs/proving-it.md
   - number: '8'

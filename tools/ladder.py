@@ -24,6 +24,9 @@ The test ladder: ten rungs named for what the car can do, and the progress kept 
                                             (--car is refused: a person runs the car's)
     pixi run ladder all --sim --headless    the same, each rung in its own simulator with
                                             no picture (CI, a computer with no screen)
+    ... run <rung> | all --sim  --anyway    even beside another simulator on this computer,
+                                            or a load over its cores: both refuse without it
+                                            (tools/quiet_machine.py; Ben, 29 Nov)
     pixi run ladder live [--json]           the newest all --sim session as it runs
     pixi run ladder --json                  the same table, for a screen
 
@@ -321,6 +324,31 @@ def only_run():
             yield False
             return
         yield True
+
+
+def quiet_enough(anyway=False, look=None, say=print):
+    """
+    Return whether a rung may run: this computer quiet (tools/quiet_machine.py), or --anyway.
+
+    Ben's dry run of 29 Nov failed beside another league on the same Mac: the sensors fell
+    below their rates, and rung 1 failed on that, not on the car. look: what is busy here
+    (quiet_machine.look, a list of words; [] is quiet).
+    """
+    if look is None:
+        import quiet_machine
+        look = quiet_machine.look
+    why = look()
+    for line in why:
+        say(f'BUSY: {line}')
+    if not why:
+        return True
+    if anyway:
+        say("--anyway: running all the same. A fail may then be the computer's, not the "
+            "car's: say so beside the result")
+        return True
+    say('REFUSED: this computer is too busy to judge the car (tools/quiet_machine.py). '
+        'Stop the other run, or wait; or add --anyway to run all the same')
+    return False
 
 
 BUSY = ('Another run of the ladder is going on this computer (another window, or a '
@@ -759,6 +787,8 @@ def main(argv=None):
     run.add_argument('rung')
     run.add_argument('--only', default='', metavar='TEST',
                      help="one of the rung's tests alone, in the simulator; not recorded")
+    run.add_argument('--anyway', action='store_true',
+                     help='run even beside another simulator or a high load')
     ses = sub.add_parser('session')
     ses.add_argument('rung')
     ses.add_argument('--json', action='store_true', dest='session_json')
@@ -777,6 +807,8 @@ def main(argv=None):
                        help='each rung in its own simulator, no picture (CI, no screen)')
     every.add_argument('--no-picture', action='store_true',
                        help='open the simulator without its picture (a slow computer)')
+    every.add_argument('--anyway', action='store_true',
+                       help='run even beside another simulator or a high load')
     watch = sub.add_parser('live', help='the newest all --sim session, as it runs')
     watch.add_argument('--json', action='store_true', dest='live_json')
     rec = sub.add_parser('record')
@@ -835,6 +867,8 @@ def main(argv=None):
             return code
         if not built(rung):
             return not_built(rung)
+        if not quiet_enough(args.anyway, say=lambda w: print(w, file=sys.stderr)):
+            return 2
         if args.only:
             tests = {t['name']: t for t in single_tests(rung)}
             if args.only not in tests:
@@ -872,6 +906,8 @@ def main(argv=None):
         if args.car:
             print('REFUSED: the ladder never moves the car. Its rungs on the car are run by '
                   'a person, one at a time: pixi run ladder next --car', file=sys.stderr)
+            return 2
+        if not quiet_enough(args.anyway, say=lambda w: print(w, file=sys.stderr)):
             return 2
         with only_run() as free:
             if not free:

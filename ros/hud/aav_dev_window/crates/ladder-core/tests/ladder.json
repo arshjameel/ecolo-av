@@ -129,7 +129,7 @@
    "built": true,
    "today": "",
    "how": "docs/proving-it.md",
-   "after": "The car drives on from where it stands, about 80 m forward on open ground (the open simulator is used only if its world is empty or road; else its own, with no picture). In the open simulator the session first puts it at the plane's west end (start).",
+   "after": "The car drives on from where it stands, about 80 m forward on open ground (the open simulator is used only if its world is the proving ground, empty or road; else its own, with no picture). In the open simulator the session first puts it at the plane's west end (start).",
    "tests": [
     {
      "name": "speed-up",
@@ -239,7 +239,7 @@
    "built": true,
    "today": "",
    "how": "docs/proving-it.md",
-   "after": "The open simulator is used if it has navigation, a route of rung 4's (the road, the dry run's world: 30 m down its lane, stopping 10 m before the stop sign; the campus from the EDC: pixi run virtualcar; the test lot) and its car near the start (the session puts it there); else our own test lot, with no picture. The car stays at the goal.",
+   "after": "The open simulator is used if it has navigation, a route of rung 4's (the proving ground, the dry run's world: a left turn in its lot; the road: 30 m down its lane, stopping 10 m before the stop sign; the campus from the EDC: pixi run virtualcar; the test lot) and its car near the start (the session puts it there); else our own test lot, with no picture. The car stays at the goal.",
    "tests": [],
    "sim": {
     "state": "not run",
@@ -353,7 +353,7 @@
    "built": true,
    "today": "",
    "how": "docs/proving-it.md",
-   "after": "Three runs of our own Ravensim road world, headless, each on a ROS domain of its own; nothing is left running. The open simulator is not used.",
+   "after": "In the open simulator if it is the proving ground (pixi run dry-run): the car put back at the crosswalk's start before each case, the box and the walkers placed there and taken away after. Else three runs of our own Ravensim road world, headless, each on a ROS domain of its own; nothing is left running.",
    "tests": [],
    "sim": {
     "state": "not run",
