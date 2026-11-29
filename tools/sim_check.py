@@ -3059,6 +3059,26 @@ def things_in_world(probe, things, odom):
     return out
 
 
+def spawn_now(probe, model, name, x, y, yaw, wait=10.0):
+    """As place_model, through this node's own client, so its moment is known (rung 7)."""
+    from simulation_interfaces.srv import SpawnEntity
+    client = probe.create_client(SpawnEntity, '/vehicle/sim/spawn_entity')
+    try:
+        if not client.wait_for_service(timeout_sec=wait):
+            return False
+        r = SpawnEntity.Request()
+        r.name, r.uri = name, model
+        r.initial_pose.pose.position.x, r.initial_pose.pose.position.y = x, y
+        r.initial_pose.pose.orientation.z = math.sin(yaw / 2.0)
+        r.initial_pose.pose.orientation.w = math.cos(yaw / 2.0)
+        future = client.call_async(r)
+        probe.spin_for(wait, future.done)
+        return future.done() and future.result() is not None and \
+            future.result().result.result == 1
+    finally:
+        probe.destroy_client(client)
+
+
 def walk_now(probe, name, x, y, yaw, vx, vy, wait=10.0):
     """As walk_model, through this node's own client: the answer in milliseconds, not the
     second `ros2 service call` takes, so the truth's walk is timed (rung 7)."""
@@ -3101,23 +3121,29 @@ def check_people(probe, case):
     px, py = x0 + (front + ahead) * c - side * s, y0 + (front + ahead) * s + side * c
     vx, vy = along_v * c - side_v * s, along_v * s + side_v * c
     name = f'people_{case}'
-    if not place_model(model, px, py, h, name=name):
-        result(f'people: {case}', False, f'could not place it: {SERVICE_SAID[0]}')
-        return
-    record = {'case': case, 'start': [px, py], 'velocity': [vx, vy], 'placed': probe.now(),
+    record = {'case': case, 'start': [px, py], 'velocity': [vx, vy], 'placed': None,
               'size': 1.0 if model == OBSTACLE else 0.5, 'front': front,
               'width': body['width'], 'goal': [x0 + goal * c, y0 + goal * s],
               'reached': False, 'track': [], 'things': [], 'states': []}
-    record['walks'] = record['placed']
     newest = {}
 
     def on_things(m):
         if 'odom' in newest and probe.truth is not None:
             record['things'].append([probe.now(), things_in_world(probe, m, newest['odom'])])
 
+    # Listening first, so "found" is the things' own delay, not this node's discovery.
     subs = [probe.create_subscription(Odometry, '/localization/odom/local',
                                       lambda m: newest.update(odom=m), 10),
             probe.create_subscription(Things, '/world/things', on_things, 10)]
+    probe.spin_for(30.0, lambda: len(record['things']) >= 5)
+    began = probe.now()
+    if not spawn_now(probe, model, name, px, py, h):
+        for sub in subs:
+            probe.destroy_subscription(sub)
+        result(f'people: {case}', False, 'could not place it')
+        return
+    record['placed'] = 0.5 * (began + probe.now())
+    record['walks'] = record['placed']
     since = probe.now()
     start = len(probe.track)
     try:
