@@ -3,84 +3,104 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>AAV: the car (read only)</title>
-<style>
-/* Initial D: black, white and Carleton's red, sharp (hud_core::theme's default). */
-:root{--bg:#000;--fg:#fff;--dim:#9a9a9a;--line:#444;--red:#e4002b;--ok:#3ad26b;--warn:#ffb000;
-  --ego:#ffffff;--mux:#9a9a9a;--pi:#4aa3ff;--esp:#ff5a7a}
-*{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif}
-header{display:flex;gap:18px;align-items:center;padding:10px 16px;border-bottom:2px solid var(--red);flex-wrap:wrap}
-header h1{font-size:20px;margin:0;letter-spacing:.04em}
-.pill{border:1px solid var(--line);padding:2px 10px;font-weight:600}
-.pill.red{background:var(--red);border-color:var(--red)}
-.pill.ok{border-color:var(--ok);color:var(--ok)}
-.pill.warn{border-color:var(--warn);color:var(--warn)}
-nav{display:flex;gap:0;margin-left:auto}
-nav button{background:none;color:var(--fg);border:1px solid var(--line);padding:6px 18px;font:inherit;cursor:pointer}
-nav button.on{background:var(--fg);color:var(--bg);font-weight:700}
-main{padding:14px 16px;max-width:1400px}
+<title>AAV · the car</title>
+<!-- The Orin's page (aav_web): the AAV pages' shared look (web/aav.css, the raven,
+     web/aav.js), plus the fuller layout: a side bar of tabs, cards. Plain HTML and JS,
+     nothing from the internet. It reads /api/snapshot; its one write is the Drive tab's
+     POST /api/drive (only with aav_web --drive, speed only on SIM and BENCH). -->
+<style>/*AAV_CSS*/
+:root{--ego:var(--s1);--mux:var(--s4);--pi:var(--s3);--esp:var(--s2);--dim:var(--muted)}
+.layout{display:grid;grid-template-columns:200px 1fr;min-height:calc(100vh - 56px)}
+.side{background:var(--paper);border-right:1px solid var(--line);padding:12px 0}
+.side button{display:block;width:100%;text-align:left;border:0;border-left:5px solid transparent;border-radius:0;margin:0;padding:12px 18px;background:none;font-size:17px}
+.side button.on{border-left-color:var(--red);color:var(--red);background:var(--g1)}
+.hc .side button.on{color:var(--ink)}
+.side small{display:block;padding:12px 18px;font-size:13px}
+main{max-width:1300px}
 section{display:none}section.on{display:block}
-table{border-collapse:collapse;width:100%}
-th,td{text-align:left;padding:5px 10px;border-bottom:1px solid #222;vertical-align:top}
-th{color:var(--dim);font-weight:600}
 td.num{font-variant-numeric:tabular-nums;white-space:nowrap}
 .v-OK,.v-LIVE{color:var(--ok);font-weight:700}
-.v-STALE,.v-DIFFERENT,.v-WRONG_TYPE{color:var(--warn);font-weight:700}
-.v-NEVER,.v-NO_DATA,.v-MISSING{color:var(--red);font-weight:700}
-.v-NOT_TESTED,.v-QUIET,.v-NOT_IN_CONTRACT{color:var(--dim)}
-.hops{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
-.hop{border:1px solid var(--line);padding:8px 12px;min-width:200px;flex:1}
-.hop b{display:block;font-size:15px;color:var(--dim)}
-.hop .why{font-size:14px;color:var(--dim)}
-.card{border:1px solid var(--line);margin-bottom:12px;padding:8px 10px}
-.card h2{font-size:16px;margin:0 0 4px}
-.key{font-size:14px;color:var(--dim);font-weight:400}
+.v-STALE,.v-DIFFERENT,.v-WRONG_TYPE{color:var(--wait);font-weight:700}
+.v-NEVER,.v-NO_DATA,.v-MISSING{color:var(--stop);font-weight:700}
+.v-NOT_TESTED,.v-QUIET,.v-NOT_IN_CONTRACT{color:var(--muted)}
+.hops{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-bottom:12px}
+.hop{background:var(--paper);border:1px solid var(--line);border-top:4px solid var(--red);border-radius:6px;padding:8px 12px}
+.hop b{display:block;font-size:15px;color:var(--muted)}
+.hop .why{font-size:14px;color:var(--muted)}
+.key{font-size:14px;color:var(--muted);font-weight:400}
 .key i{display:inline-block;width:18px;height:3px;vertical-align:middle;margin:0 4px 0 10px}
 .pair{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-canvas{width:100%;height:140px;display:block}
-.counts{display:flex;gap:22px;flex-wrap:wrap;font-size:15px;color:var(--dim);margin:6px 0 12px}
-.counts b{color:var(--fg)}
-.note{color:var(--dim);font-size:14px}
-#gone{display:none;background:var(--red);padding:6px 16px;font-weight:700}
-@media (max-width:800px){.pair{grid-template-columns:1fr}}
+.pair canvas{height:140px}
+.counts{display:flex;gap:22px;flex-wrap:wrap;font-size:15px;color:var(--muted);margin:6px 0 12px}
+.counts b{color:var(--ink)}
+.row{display:flex;flex-wrap:wrap;align-items:center;gap:4px}
+#gone{display:none;background:var(--stop);color:#fff;padding:6px 16px;font-weight:700}
+@media (max-width:800px){.layout{grid-template-columns:1fr}.side{display:flex;flex-wrap:wrap;padding:0}.side button{width:auto;border-left:0;border-bottom:4px solid transparent}.side button.on{border-bottom-color:var(--red)}.pair{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
 <div id="gone">NO NEWS FROM aav_web: the page shows the last it heard</div>
-<header>
-  <h1>AAV · THE CAR</h1>
-  <span class="pill" id="source">SOURCE ?</span>
-  <span class="pill" id="estop">E-STOP ?</span>
-  <span class="pill" id="esp32">ESP32 ?</span>
-  <span class="pill" id="rossum">ROS ?</span>
-  <nav>
-    <button data-tab="car" class="on">CAR</button>
-    <button data-tab="hops">HOPS</button>
-    <button data-tab="ros">ROS</button>
-  </nav>
-</header>
+<header class="bar"><a class="brand" href="/"><!--AAV_RAVEN-->AAV <small>the Orin</small></a><span class="st" id="h-car">CAR ?</span><span class="st" id="h-estop">E-STOP ?</span><span class="st" id="h-link">ESP32 ?</span><span class="st" id="h-ros">ROS ?</span><button class="st" id="h-sun" title="High contrast, for sunlight">SUN</button></header>
+<div class="layout">
+<nav class="side">
+  <button data-tab="car" class="on">Car</button>
+  <button data-tab="hops">Hops</button>
+  <button data-tab="ros">ROS</button>
+  <button data-tab="drive">Drive</button>
+  <small>Car: every sensor. Hops: ROS to the ESP32. ROS: the contract. Drive: the buttons slot.</small>
+</nav>
 <main>
 <section id="car" class="on">
+  <div class="card"><h2>Sensors and actuators</h2>
   <table><thead><tr><th>Sensor or actuator</th><th>Health</th><th>Rate</th><th>Last heard</th><th>Numbers</th></tr></thead>
   <tbody id="carrows"></tbody></table>
-  <p class="note">Read only. The same rules as hw_panel: a topic quieter than its limit is STALE.</p>
+  <p class="note">The same rules as hw_panel: a topic quieter than its limit is STALE.</p></div>
 </section>
 <section id="hops">
   <div class="hops" id="hoprow"></div>
-  <div class="counts" id="counts"></div>
-  <div class="counts" id="delays"></div>
+  <div class="card"><div class="counts" id="counts"></div><div class="counts" id="delays"></div></div>
   <div id="graphs"></div>
-  <p class="note">Left: what ROS asked, in its own units (ego white, the mux grey). Right: on the wire,
+  <p class="note">Left: what ROS asked, in its own units (ego black, the mux grey). Right: on the wire,
   the frame's -1 to 1 (what CORTEX wrote blue, what the ESP32 got red). The last 60 s.
   A value that never changed proves nothing: NOT TESTED.</p>
 </section>
 <section id="ros">
+  <div class="card"><h2>ROS against the contract</h2>
   <p id="rosline" class="note"></p>
   <table><thead><tr><th>Topic</th><th>Verdict</th><th>Publishers</th><th>Needed here</th><th>Type</th></tr></thead>
-  <tbody id="rosrows"></tbody></table>
+  <tbody id="rosrows"></tbody></table></div>
+</section>
+<section id="drive">
+  <div class="card"><h2>Drive <span class="st" id="d-gate">OFF</span></h2>
+  <p id="d-why"></p>
+  <div class="big">
+    <div><small>speed asked (m/s)</small><b id="d-speed">-</b></div>
+    <div><small>steering asked (rad, + left)</small><b id="d-steer">-</b></div>
+    <div><small>sent to the buttons slot</small><b id="d-sent" style="font-size:18px">-</b></div>
+  </div>
+  <p id="d-zero" class="warn"></p>
+  <div class="row">
+    <button data-do="speed_down">SPEED − <kbd>↓</kbd></button>
+    <button data-do="speed_up">SPEED + <kbd>↑</kbd></button>
+    <button data-do="left">◀ <kbd>←</kbd></button>
+    <button data-do="centre">CENTRE <kbd>C</kbd></button>
+    <button data-do="right">▶ <kbd>→</kbd></button>
+    <button data-do="stop" class="stop">STOP <kbd>S</kbd></button>
+  </div>
+  <div class="row">
+    <button id="go" class="go">GO (hold) <kbd>Space</kbd></button>
+    <button data-do="estop" class="estop">E-STOP <kbd>E</kbd></button>
+  </div>
+  <p class="note">The hardware panel's buttons, through ROS's buttons slot (twist_mux priority 45): people,
+  the tests and a scripted run outrank it; twist_mux's locks, ego, the output gate and the spine still stand
+  between a button and the car. Set the speed and steering, then hold GO: the car moves only while GO is held.
+  Let go, or lose the page for 0.2 s, and it stops. Speed only on SIM and BENCH. An e-stop, someone else
+  driving or a source change zeroes it: let go of GO and press it again. E-STOP only sets the e-stop;
+  clear it from a laptop.</p></div>
 </section>
 </main>
+</div>
+<script>/*AAV_JS*/</script>
 <script>
 "use strict";
 const $ = id => document.getElementById(id);
@@ -88,22 +108,23 @@ const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;
 const cls = w => "v-" + String(w).replace(/ /g, "_");
 let tab = "car", last = null, lastOk = 0;
 
-document.querySelectorAll("nav button").forEach(b => b.onclick = () => {
-  tab = b.dataset.tab;
-  document.querySelectorAll("nav button").forEach(x => x.classList.toggle("on", x === b));
+function show(next) {
+  if (tab === "drive" && next !== "drive") stopGo();
+  tab = next;
+  document.querySelectorAll(".side button").forEach(x => x.classList.toggle("on", x.dataset.tab === tab));
   document.querySelectorAll("section").forEach(s => s.classList.toggle("on", s.id === tab));
   if (last) draw(last);
-});
-
-function pill(id, text, kind) { const p = $(id); p.textContent = text; p.className = "pill " + (kind || ""); }
+}
+document.querySelectorAll(".side button").forEach(b => b.onclick = () => show(b.dataset.tab));
 
 function header(s) {
-  pill("source", s.source, s.source === "REAL" || s.source === "UNKNOWN" ? "warn" : "ok");
-  pill("estop", s.estop === true ? "E-STOP ON" : s.estop === false ? "E-STOP OFF" : "E-STOP ?", s.estop ? "red" : "");
-  pill("esp32", "ESP32 " + s.esp32, s.esp32 === "connected" ? "ok" : s.esp32 === "off" ? "" : "warn");
+  const car = {SIM: ["SIM", "ok"], BENCH: ["BENCH", "ok"], REAL: ["CAR", "wait"], REPLAY: ["REPLAY", "wait"]}[s.source] || ["CAR ?", "wait"];
+  aav.st("h-car", car[0], car[1]);
+  aav.st("h-estop", s.estop === true ? "E-STOP ON" : s.estop === false ? "E-STOP OFF" : "E-STOP ?", s.estop ? "stop" : s.estop === false ? "ok" : "wait");
+  aav.st("h-link", "ESP32 " + s.esp32.toUpperCase(), s.esp32 === "connected" ? "ok" : s.esp32 === "off" ? "" : "wait");
   const r = s.ros;
-  pill("rossum", !r.read ? "ROS: reading" : `ROS ${r.needed_live}/${r.needed} live` + (r.problems ? `, ${r.problems} problems` : ""),
-       !r.read ? "" : r.problems ? "red" : "ok");
+  aav.st("h-ros", !r.read ? "ROS: READING" : `ROS ${r.needed_live}/${r.needed}` + (r.problems ? ` · ${r.problems} PROBLEMS` : " OK"),
+         !r.read ? "wait" : r.problems ? "stop" : "ok");
 }
 
 function car(s) {
@@ -122,7 +143,7 @@ function hops(s) {
     `CORTEX wrote <b>${n(c.pi_written)}</b>, failed <b>${n(c.pi_failed)}</b>`,
     `ESP32 counted <b>${n(c.esp32_frames)}</b>, bad <b>${n(c.esp32_bad)}</b>, skipped <b>${n(c.esp32_skipped)}</b>, twice <b>${n(c.esp32_repeats)}</b>`,
     `uplink <b>${c.uplink_fresh == null ? "?" : c.uplink_fresh ? "fresh" : "stale"}</b>, ${n(c.uplink_frames)} frames, lost <b>${n(c.uplink_lost)}</b>`,
-    `status lines lost <b>${c.lines_lost}</b>` + (c.restarted ? `, <b style="color:var(--red)">the board restarted</b>` : "")
+    `status lines lost <b>${c.lines_lost}</b>` + (c.restarted ? `, <b style="color:var(--stop)">the board restarted</b>` : "")
   ].map(x => `<span>${x}</span>`).join("");
   const dl = (name, d, why) => d ? `${name} <b>${d.median_ms.toFixed(1)} ms</b> (${d.low_ms.toFixed(1)} to ${d.high_ms.toFixed(1)}, ${d.count} paired)`
                                  : `${name} <b>?</b> (${why})`;
@@ -133,9 +154,9 @@ function hops(s) {
   ].map(x => `<span>${x}</span>`).join("") + `<span class="note">delays as this computer heard each hop, to 5 ms</span>`;
   const box = $("graphs");
   if (box.children.length !== s.graphs.length) {
-    box.innerHTML = s.graphs.map(g => `<div class="card"><h2>${esc(g.channel)}
+    box.innerHTML = s.graphs.map(g => `<div class="card"><h3>${esc(g.channel)}
       <span class="key"><i style="background:var(--ego)"></i>ego<i style="background:var(--mux)"></i>mux
-      <i style="background:var(--pi)"></i>CORTEX wrote<i style="background:var(--esp)"></i>ESP32 <span class="from"></span></span></h2>
+      <i style="background:var(--pi)"></i>CORTEX wrote<i style="background:var(--esp)"></i>ESP32 <span class="from"></span></span></h3>
       <div class="pair"><canvas class="asked"></canvas><canvas class="wire"></canvas></div></div>`).join("");
   }
   s.graphs.forEach((g, i) => {
@@ -157,16 +178,16 @@ function plot(cv, lines, unit, fixed) {
   if (!isFinite(lo)) { lo = -1; hi = 1; }
   if (hi - lo < 1e-6) { lo -= 0.5; hi += 0.5; }
   const L = 46, R = 6, T = 6, B = 18, X = t => L + (t + 60) / 60 * (w - L - R), Y = v => T + (hi - v) / (hi - lo) * (h - T - B);
-  x.strokeStyle = css("--line"); x.fillStyle = css("--dim"); x.font = "12px system-ui"; x.lineWidth = 1;
+  x.strokeStyle = css("--line"); x.fillStyle = css("--muted"); x.font = "12px system-ui"; x.lineWidth = 1;
   [lo, (lo + hi) / 2, hi].forEach(v => { x.beginPath(); x.moveTo(L, Y(v)); x.lineTo(w - R, Y(v)); x.stroke(); x.fillText(v.toFixed(2), 2, Y(v) + 4); });
-  if (lo < 0 && hi > 0) { x.strokeStyle = "#777"; x.beginPath(); x.moveTo(L, Y(0)); x.lineTo(w - R, Y(0)); x.stroke(); }
+  if (lo < 0 && hi > 0) { x.strokeStyle = css("--muted"); x.beginPath(); x.moveTo(L, Y(0)); x.lineTo(w - R, Y(0)); x.stroke(); }
   x.fillText("-60 s", L, h - 3); x.fillText("now", w - R - 24, h - 3); x.fillText(unit, L + 40, h - 3);
   lines.forEach(([pts, colour]) => {
     x.strokeStyle = css(colour); x.lineWidth = 2; x.beginPath();
     pts.forEach((p, i) => { if (i === 0 || p[2]) x.moveTo(X(p[0]), Y(p[1])); else x.lineTo(X(p[0]), Y(p[1])); });
     x.stroke();
   });
-  if (lines.every(([pts]) => pts.length === 0)) { x.fillStyle = css("--dim"); x.fillText("NO DATA", w / 2 - 24, h / 2); }
+  if (lines.every(([pts]) => pts.length === 0)) { x.fillStyle = css("--muted"); x.fillText("NO DATA", w / 2 - 24, h / 2); }
 }
 
 function ros(s) {
@@ -180,9 +201,52 @@ function ros(s) {
     <td>${esc(t.kind)}${t.seen_types.length && t.seen_types.join() !== t.kind ? " (seen: " + esc(t.seen_types.join(", ")) + ")" : ""}</td></tr>`).join("");
 }
 
+// The Drive tab: the buttons slot, through aav_web (--drive). GO's heartbeat every 50 ms.
+const act = name => fetch("/api/drive?do=" + name, {method: "POST"}).catch(() => null);
+let goTimer = null;
+function startGo() {
+  if (goTimer || !(last && last.drive && last.drive.enabled)) return;
+  $("go").classList.add("held");
+  act("go");
+  goTimer = setInterval(() => act("go"), 50);
+}
+function stopGo() {
+  if (!goTimer) return;
+  clearInterval(goTimer); goTimer = null;
+  $("go").classList.remove("held");
+  act("up");
+}
+const go = $("go");
+go.addEventListener("pointerdown", e => { e.preventDefault(); go.setPointerCapture(e.pointerId); startGo(); });
+for (const ev of ["pointerup", "pointercancel", "lostpointercapture"]) go.addEventListener(ev, stopGo);
+window.addEventListener("blur", stopGo);
+document.addEventListener("visibilitychange", () => { if (document.hidden) stopGo(); });
+document.querySelectorAll("[data-do]").forEach(b => b.onclick = () => act(b.dataset.do));
+const keys = {ArrowUp: "speed_up", "+": "speed_up", "=": "speed_up", ArrowDown: "speed_down", "-": "speed_down",
+  ArrowLeft: "left", ArrowRight: "right", c: "centre", s: "stop", e: "estop"};
+document.addEventListener("keydown", e => {
+  if (tab !== "drive") return;
+  const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+  if (k === " ") { e.preventDefault(); if (!e.repeat) startGo(); return; }
+  if (keys[k] && !e.repeat) { e.preventDefault(); act(keys[k]); }
+});
+document.addEventListener("keyup", e => { if (e.key === " ") stopGo(); });
+
+function driveTab(s) {
+  const d = s.drive;
+  if (!d) return;
+  aav.st("d-gate", !d.enabled ? "OFF" : d.on ? (d.driving ? "DRIVING" : "ON") : "OFF", !d.enabled ? "" : d.on ? "ok" : "wait");
+  $("d-why").textContent = d.why;
+  $("d-speed").textContent = d.asked_speed.toFixed(2);
+  $("d-steer").textContent = d.asked_steer.toFixed(2);
+  $("d-sent").textContent = d.sending ? `${d.sending[0].toFixed(2)} m/s, ${d.sending[1].toFixed(3)} rad/s` : "nothing";
+  $("d-zero").textContent = (d.zeroed ? "Zeroed by " + d.zeroed : "") + (d.needs_release ? ": let go of GO and press it again" : "");
+  document.querySelectorAll("#drive button").forEach(b => b.disabled = !d.enabled);
+}
+
 function draw(s) {
   header(s);
-  if (tab === "car") car(s); else if (tab === "hops") hops(s); else ros(s);
+  if (tab === "car") car(s); else if (tab === "hops") hops(s); else if (tab === "ros") ros(s); else driveTab(s);
 }
 
 async function poll() {
@@ -191,7 +255,9 @@ async function poll() {
     const s = await r.json();
     if (s.rows) { last = s; lastOk = Date.now(); draw(s); }
   } catch (e) { /* shown by the banner below */ }
-  $("gone").style.display = Date.now() - lastOk > 2000 ? "block" : "none";
+  const gone = Date.now() - lastOk > 2000;
+  $("gone").style.display = gone ? "block" : "none";
+  if (gone) stopGo();
   setTimeout(poll, 250);
 }
 poll();

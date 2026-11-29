@@ -949,6 +949,8 @@ def launch_setup(context):
         actions.append(include(
             context, 'aav_hud', 'web.launch.py', use_sim_time='true',
             profile='virtual' if setup.strip().lower() == setups.CAR else 'sim',
+            # The Drive tab (D1): on in the simulator, so GO from the page drives Ravensim.
+            drive=arg('web_drive'),
             esp32=(f"ws://127.0.0.1:{arg('esp32_status_port')}/ws"
                    if arg('esp32').lower() == 'true' else '')))
     if flag['teleop']:
@@ -1145,10 +1147,16 @@ def generate_launch_description():
                               'the default) or edc (the lot outside the Engineering Design '
                               "Center; setup:=car's); start_x/start_y win"),
         DeclareLaunchArgument('web', default_value=setups.CHOSEN,
-                              description="the Orin's web page (aav_hud aav_web, read only) "
+                              description="the Orin's web page (aav_hud aav_web; its Drive "
+                                          'tab on, web_drive) '
                                           'on 127.0.0.1:8780: the car, the hops, ROS against '
                                           "the contract. Empty: the set-up's choice, else "
                                           'false'),
+        DeclareLaunchArgument('web_drive', default_value='true',
+                              description="with web: the Orin page's Drive tab sends the "
+                                          "hardware panel's buttons (twist_mux slot 45); "
+                                          'false: read only. web.launch.py alone (the car) '
+                                          'keeps it off'),
         DeclareLaunchArgument('esp32', default_value=setups.CHOSEN,
                               description="today's car in the loop: legacy_uart_bridge and "
                                           'sim_esp32, the C++ firmware standing in. Empty: '
