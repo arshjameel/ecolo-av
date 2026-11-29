@@ -1,6 +1,6 @@
 # Test layers and one good-looking website
 
-**Status:** Proposed, 29 Nov. For Ben and the team to review.
+**Status:** Proposed, 29 Nov. D1-D4 answered by Ben, 29 Nov (section 7).
 **Builds on:** [web screens](2026-11-27_web-screens.md), [proving it](../proving-it.md), [the test ladder](../wrap-up.md).
 
 ## 0. Ben's words (28-29 Nov)
@@ -112,14 +112,15 @@ Both share the header (the red bar, the raven, the car's state: SIM / BENCH / CA
 | **Tests** | the hardware tests | the ladder: each rung, the car beside the simulator |
 | **ROS** | none | every topic, every node |
 
-## 7. Decisions to make
+## 7. Decisions (Ben, 29 Nov)
 
-| # | Question | Recommended |
+| # | Question | Ben's answer |
 |---|---|---|
-| D1 | The Orin's page was decided read only (26 Nov). Ben now asks for hardware control there too. | Yes, through ROS's buttons slot (priority 45, as the hardware panel), so ego, the gate and the spine's rules still stand between a button and the car. Off on the car until the team says so |
-| D2 | The raven: ours, or ask for the university's? | ours now; ask University Communications |
-| D3 | GO over a WebSocket instead of HTTP heartbeats | yes: smoother on a busy computer (28 Nov finding) |
-| D4 | The ESP32 page's size budget | measure it on the board first (step 5) |
+| D1 | Hardware control on the Orin's page (decided read only on 26 Nov)? | **Yes, through ROS's buttons slot** (priority 45, as the hardware panel), so ego, the gate and the spine's rules still stand between a button and the car. On the car only once the team says so |
+| D2 | The raven? | **Our own now, and ask** University Communications about the official one |
+| D3 | GO over a WebSocket instead of HTTP heartbeats? | **WebSocket**: the same 100 ms stop when it goes quiet |
+| D4 | The speed loop on the ESP32 (it needs the wheel speed there)? | **Keep it on the Pi** for now: "We would need to connect the canbus to the esp32 and I think its connected to the orin." The ESP32 stays open loop |
+| D5 | The ESP32 page's size budget | measure it on the board first (step 5 of the web-screens design) |
 
 ## 8. Steps
 

@@ -367,3 +367,13 @@ From tonight's audits and the Mac work. They're small, but someone has to say ye
 | The steering on an e-stop | hold where it is (`ESTOP_STEERING = Hold` in `spine-core`), or centre it (the 2025-26 firmware) |
 | The brake after boot | `IDLE_BRAKE = 0.0` lets it go once the e-stop clears; the 2025-26 firmware kept it full on (1.0). ⚠️ Keeping it on may be safer on a slope |
 | The RC gear switch's brake position | `RC_GEAR_BRAKE = SpeedZero`: the speed loop brakes to a stop. `RcInput` now has a brake field, so the old full brake is one constant away |
+
+## Decided on 29 November
+
+| What | Why |
+|---|---|
+| **The Orin's web page may drive**, through ROS's buttons slot (priority 45), never around ego, the gate or the spine; on the car only once the team says so. Replaces 26 Nov's "read only" | Ben: the Orin should have "all the same stuff as the esp32 including hardware control, testing" ([design](designs/2026-11-29_test-layers-and-website.md)) |
+| **The website: Carleton red (#E91C24), our own raven**; ask University Communications about the official marks | Ben: "a good looking webiste like using carletons themes"; the marks are the university's |
+| **The web page's GO over a WebSocket** | late HTTP heartbeats braked the car mid-run on a busy computer (28 Nov) |
+| **The speed loop stays on the Pi**; the ESP32 stays open loop | the wheel sensors' CAN goes to the Orin, not the ESP32 |
+| **Throttle in percent** (0-100 % of the range that moves the car; 475, 525, 700 only in the board's calibration): built on branch `effort`, for Arsh to review | Ben: "the controllers should say 0 to 100 percent ro something not these weird nubmers" |
