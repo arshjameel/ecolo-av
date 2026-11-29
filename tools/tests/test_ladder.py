@@ -6,15 +6,29 @@ import sys
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
 
 import ladder  # noqa: E402
+import load_watch  # noqa: E402
 import pytest  # noqa: E402
 import yaml  # noqa: E402
+
+REAL_WATCH = load_watch.Watch
 
 
 @pytest.fixture(autouse=True)
 def quiet(monkeypatch):
     """Every test's computer is quiet unless it says otherwise (tools/quiet_machine.py)."""
+    import load_watch
     import quiet_machine
     monkeypatch.setattr(quiet_machine, 'look', lambda: [])
+    monkeypatch.setattr(load_watch, 'Watch', quiet_watch(load=1.0))
+
+
+def quiet_watch(load, others=()):
+    """Return a load watch that sees `load` and `others` at each look, and reads no ps."""
+    class Seeing(REAL_WATCH):
+        def __init__(self, on_sample=None, **_):
+            super().__init__(every=60.0, sample=lambda: (load, list(others)),
+                             on_sample=on_sample, cores=16)
+    return Seeing
 
 
 @pytest.fixture
@@ -559,3 +573,70 @@ def test_all_and_run_refuse_on_a_busy_computer(progress, monkeypatch, capsys):
     assert ladder.main(['run', 'stands']) == 2
     err = capsys.readouterr().err
     assert 'BUSY: the load is 20.0' in err and 'REFUSED' in err
+
+
+def test_a_rung_that_failed_on_a_busy_computer_says_so_and_stays_a_fail(
+        progress, tmp_path, monkeypatch, capsys):
+    """Ben, 29 Nov: the load went to 25 mid-run and rungs 2 and 7 failed on their timing."""
+    import load_watch
+    monkeypatch.setattr(load_watch, 'Watch', quiet_watch(load=25.0))
+    rungs = ladder.load_rungs()
+    folder = tmp_path / '2099-01-01-000000-stands-sim'
+    code, entry, _ = ladder.run_rung_in_sim(rungs[0], run=fake_stands_run(folder, code=1))
+    assert code == 1 and entry['result'] == 'fail', 'no pass mark is loosened'
+    kept = ladder.load_progress()[-1]
+    assert kept['under_load'] is True and kept['load_peak'] == 25.0
+    assert kept['load_note'].startswith('FAIL (under load: peak 25.0): the computer was busy: '
+                                        'run it again on a quiet computer')
+    side = ladder.table(rungs, ladder.load_progress())[0]['sim']
+    assert side['state'] == 'fail' and side['under_load'] and side['load_peak'] == 25.0
+    assert 'BUSY: FAIL (under load: peak 25.0)' in capsys.readouterr().out
+
+
+def test_a_pass_on_a_busy_computer_stays_a_pass_with_its_peak(progress, tmp_path, monkeypatch):
+    import load_watch
+    monkeypatch.setattr(load_watch, 'Watch', quiet_watch(load=20.0))
+    monkeypatch.setattr(ladder, 'verdict_of', lambda *_: 'PASS')
+    rungs = ladder.load_rungs()
+    folder = tmp_path / '2099-01-01-000000-stands-sim'
+    _, entry, _ = ladder.run_rung_in_sim(rungs[0], run=fake_stands_run(folder))
+    assert entry['result'] == 'pass' and entry['under_load'] and entry['load_peak'] == 20.0
+    assert ladder.passed(ladder.load_progress(), 'stands', 'sim')
+
+
+def test_a_quiet_run_keeps_only_its_peak(progress, tmp_path):
+    rungs = ladder.load_rungs()
+    folder = tmp_path / '2099-01-01-000000-stands-sim'
+    _, entry, _ = ladder.run_rung_in_sim(rungs[0], run=fake_stands_run(folder))
+    assert entry['load_peak'] == 1.0 and 'under_load' not in entry
+    assert not ladder.table(rungs, ladder.load_progress())[0]['sim']['under_load']
+
+
+def test_another_simulator_mid_run_is_busy_too(progress, tmp_path, monkeypatch):
+    import load_watch
+    other = 'another simulator runs on this computer (ROS domain 0): 4242 simulator'
+    monkeypatch.setattr(load_watch, 'Watch', quiet_watch(load=2.0, others=[other]))
+    rungs = ladder.load_rungs()
+    folder = tmp_path / '2099-01-01-000000-stands-sim'
+    _, entry, _ = ladder.run_rung_in_sim(rungs[0], run=fake_stands_run(folder, code=1))
+    assert entry['under_load'] and other in entry['load_note']
+
+
+def test_the_session_status_keeps_the_load_and_its_line_says_busy(
+        progress, tmp_path, monkeypatch):
+    monkeypatch.setattr(load_watch, 'Watch', quiet_watch(load=25.0))
+    rungs = ladder.load_rungs()
+    live = ladder.Live(str(tmp_path))
+    folder = tmp_path / '2099-01-01-000000-stands-sim'
+    lines = ladder.all_in_sim(
+        [dict(rungs[0])], run=fake_stands_run(folder, code=1), live=live,
+        run_one=lambda rung, run: ladder.run_rung_in_sim(rung, run, on_load=live.load))
+    assert lines[0]['state'] == 'fail' and lines[0]['under_load']
+    assert 'run it again on a quiet computer' in lines[0]['why']
+    with open(tmp_path / 'status.yaml') as f:
+        status = yaml.safe_load(f)
+    assert status['load']['peak'] == 25.0 and status['load']['busy'] is True
+    assert status['load']['limit'] == 16.0 and status['load_peak'] == 25.0
+    assert status['seconds'] >= 0.0
+    page = ladder.write_session(lines, folder=str(tmp_path))
+    assert 'FAIL (under load: peak 25.0)' in open(page).read()

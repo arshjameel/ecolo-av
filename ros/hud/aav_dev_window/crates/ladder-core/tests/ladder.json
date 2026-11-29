@@ -99,6 +99,9 @@
     "report": "",
     "report_file": "",
     "override": "",
+    "under_load": false,
+    "load_peak": null,
+    "load_note": "",
     "command": "pixi run car-test --stands --sim --attach --no-manual",
     "blocked_by": []
    },
@@ -109,6 +112,9 @@
     "report": "",
     "report_file": "",
     "override": "",
+    "under_load": false,
+    "load_peak": null,
+    "load_note": "",
     "command": "pixi run car-test --stands",
     "blocked_by": [
      "rung 1 (stands) has not passed in the simulator"
@@ -151,6 +157,9 @@
     "report": "",
     "report_file": "",
     "override": "",
+    "under_load": false,
+    "load_peak": null,
+    "load_note": "",
     "command": "pixi run car-test --lot --sim --attach --rung speed",
     "blocked_by": [
      "rung 1 (stands) has not passed (sim)"
@@ -163,6 +172,9 @@
     "report": "",
     "report_file": "",
     "override": "",
+    "under_load": false,
+    "load_peak": null,
+    "load_note": "",
     "command": "pixi run actuator-test speed-up, then pixi run actuator-test brake (each asks for its name; 1 m/s cap)",
     "blocked_by": [
      "rung 1 (stands) has not passed (car)",
@@ -206,6 +218,9 @@
     "report": "",
     "report_file": "",
     "override": "",
+    "under_load": false,
+    "load_peak": null,
+    "load_note": "",
     "command": "pixi run car-test --lot --sim --attach --rung straight",
     "blocked_by": [
      "rung 2 (speed) has not passed (sim)"
@@ -218,6 +233,9 @@
     "report": "",
     "report_file": "",
     "override": "",
+    "under_load": false,
+    "load_peak": null,
+    "load_note": "",
     "command": "pixi run actuator-test hold, then pixi run actuator-test straight (each asks for its name; 1 m/s cap)",
     "blocked_by": [
      "rung 2 (speed) has not passed (car)",
@@ -248,6 +266,9 @@
     "report": "",
     "report_file": "",
     "override": "",
+    "under_load": false,
+    "load_peak": null,
+    "load_note": "",
     "command": "pixi run tools/ros.sh --local python3 tools/rung_navigate.py --sim --attach",
     "blocked_by": [
      "rung 3 (straight) has not passed (sim)"
@@ -260,6 +281,9 @@
     "report": "",
     "report_file": "",
     "override": "",
+    "under_load": false,
+    "load_peak": null,
+    "load_note": "",
     "command": "pixi run tools/record.sh rung4, a goal sent from the map window, then pixi run tools/ros.sh python3 tools/score_drive.py bags/<that drive>",
     "blocked_by": [
      "rung 3 (straight) has not passed (car)",
@@ -289,6 +313,9 @@
     "report": "",
     "report_file": "",
     "override": "",
+    "under_load": false,
+    "load_peak": null,
+    "load_note": "",
     "command": "",
     "blocked_by": []
    },
@@ -299,6 +326,9 @@
     "report": "",
     "report_file": "",
     "override": "",
+    "under_load": false,
+    "load_peak": null,
+    "load_note": "",
     "command": "",
     "blocked_by": []
    }
@@ -325,6 +355,9 @@
     "report": "",
     "report_file": "",
     "override": "",
+    "under_load": false,
+    "load_peak": null,
+    "load_note": "",
     "command": "",
     "blocked_by": []
    },
@@ -335,6 +368,9 @@
     "report": "",
     "report_file": "",
     "override": "",
+    "under_load": false,
+    "load_peak": null,
+    "load_note": "",
     "command": "",
     "blocked_by": []
    }
@@ -362,6 +398,9 @@
     "report": "",
     "report_file": "",
     "override": "",
+    "under_load": false,
+    "load_peak": null,
+    "load_note": "",
     "command": "pixi run tools/ros.sh --local python3 tools/rung_things.py --sim",
     "blocked_by": []
    },
@@ -372,6 +411,9 @@
     "report": "",
     "report_file": "",
     "override": "",
+    "under_load": false,
+    "load_peak": null,
+    "load_note": "",
     "command": "",
     "blocked_by": []
    }
@@ -398,6 +440,9 @@
     "report": "",
     "report_file": "",
     "override": "",
+    "under_load": false,
+    "load_peak": null,
+    "load_note": "",
     "command": "",
     "blocked_by": []
    },
@@ -408,6 +453,9 @@
     "report": "",
     "report_file": "",
     "override": "",
+    "under_load": false,
+    "load_peak": null,
+    "load_note": "",
     "command": "",
     "blocked_by": []
    }
@@ -434,6 +482,9 @@
     "report": "",
     "report_file": "",
     "override": "",
+    "under_load": false,
+    "load_peak": null,
+    "load_note": "",
     "command": "",
     "blocked_by": []
    },
@@ -444,6 +495,9 @@
     "report": "",
     "report_file": "",
     "override": "",
+    "under_load": false,
+    "load_peak": null,
+    "load_note": "",
     "command": "",
     "blocked_by": []
    }
@@ -470,6 +524,9 @@
     "report": "",
     "report_file": "",
     "override": "",
+    "under_load": false,
+    "load_peak": null,
+    "load_note": "",
     "command": "",
     "blocked_by": []
    },
@@ -480,6 +537,9 @@
     "report": "",
     "report_file": "",
     "override": "",
+    "under_load": false,
+    "load_peak": null,
+    "load_note": "",
     "command": "",
     "blocked_by": []
    }
@@ -493,6 +553,9 @@
    "report": "",
    "report_file": "",
    "override": "",
+   "under_load": false,
+   "load_peak": null,
+   "load_note": "",
    "command": "pixi run bash tools/test.sh",
    "blocked_by": [],
    "id": "code",
@@ -505,6 +568,9 @@
    "report": "",
    "report_file": "",
    "override": "",
+   "under_load": false,
+   "load_peak": null,
+   "load_note": "",
    "command": "pixi run sim-check",
    "blocked_by": [],
    "id": "stack",
@@ -517,6 +583,9 @@
    "report": "",
    "report_file": "",
    "override": "",
+   "under_load": false,
+   "load_peak": null,
+   "load_note": "",
    "command": "pixi run bench-check",
    "blocked_by": [],
    "id": "bench",

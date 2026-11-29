@@ -56,7 +56,10 @@ simulator's e-stop is released. `--headless`: each rung starts its own simulator
 command without --attach), no picture, nothing placed.
 
 While it runs it keeps <session>/status.yaml (written whole each time, atomically):
-the rung and the step it is on, the step's newest lines, each rung's answer as it lands.
+the rung and the step it is on, the step's newest lines, each rung's answer as it lands,
+the seconds since it began, and the load (tools/load_watch.py: every 5 s while a rung
+runs, `run <rung>` too; a rung that failed while the computer was busy is recorded as a
+fail with `under_load` and "run it again on a quiet computer"; no pass mark changes).
 `live --json` prints it for the tests window (its pid checked: a session that died
 reads "lost"). A rung not built yet is skipped and says so; one shut by a rung under
 it that failed is skipped too. Ctrl-C stops the rung that runs (its own command gets the
@@ -79,6 +82,7 @@ import signal
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 
 import yaml
@@ -195,6 +199,9 @@ def side(entry, command, shut):
             'report': entry.get('report', '') if entry else '',
             'report_file': entry.get('report_file', '') if entry else '',
             'override': entry.get('override', '') if entry else '',
+            'under_load': bool(entry.get('under_load')) if entry else False,
+            'load_peak': entry.get('load_peak') if entry else None,
+            'load_note': entry.get('load_note', '') if entry else '',
             'command': command, 'blocked_by': shut}
 
 
@@ -247,14 +254,15 @@ def commit():
 
 
 def record(rung, place, result, path=None, report='', note='', override='', when=None,
-           report_file=''):
-    """Add one result to the progress file, and return it."""
+           report_file='', extra=None):
+    """Add one result to the progress file, and return it (extra: the load watch's)."""
     path = path or progress_file()
     entry = {'rung': rung, 'place': place, 'result': result,
              'when': when or datetime.datetime.now().strftime('%Y-%m-%d %H:%M'),
              'commit': commit(), 'who': getpass.getuser()}
     entry.update({k: v for k, v in (('report', report), ('report_file', report_file),
                                     ('note', note), ('override', override)) if v})
+    entry.update(extra or {})
     results = load_progress(path) + [entry]
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path + '.new', 'w') as f:
@@ -398,28 +406,44 @@ def result_of(code, judged):
     return 'pass' if code == 0 and judged in ('', 'PASS') else 'fail'
 
 
-def run_rung_in_sim(rung, run=None):
+def run_rung_in_sim(rung, run=None, on_load=None, watch=None):
     """
     Run a built rung's simulator command, record it, save its page: (code, entry, page).
 
     The caller holds only_run(). run: how to run the shell command (its exit code back);
     the default is subprocess.run. The entry has the answer's verdict too, as `verdict`
     (PASS, FAIL...; '' with no answer): it is not written to the progress file.
+
+    While it runs the computer is watched (tools/load_watch.py; watch: its class, for
+    tests): the load's peak goes in the record, and a run on a busy computer says so
+    (`under_load`). on_load(seen): told after each look (the session's status.yaml).
     """
+    import load_watch
     run = run or (lambda command: subprocess.run(command, shell=True, cwd=ROOT).returncode)
     print(f"=== Rung {rung['number']}: {rung['title']} ===", flush=True)
     print(f"Running rung {rung['number']} in the simulator: {rung['sim']}", flush=True)
     began = time.time()
-    code = run(rung['sim'])
+    watcher = (watch or load_watch.Watch)(on_sample=on_load)
+    with watcher:
+        code = run(rung['sim'])
+    seen = watcher.seen
     folder = newest_session(rung['id'], began, first=True)
     entry = {'rung': rung['id'], 'commit': commit(), 'report': folder,
              'when': datetime.datetime.now().strftime('%Y-%m-%d %H:%M')}
     page = save_report(rung, folder, entry)
     judged = verdict_of(rung, folder, entry)
-    entry = record(rung['id'], 'sim', result_of(code, judged), report=folder,
-                   report_file=page, when=entry['when'])
-    print(f"Recorded: rung {rung['number']} ({rung['id']}) {entry['result']} (sim) at "
+    result = result_of(code, judged)
+    entry = record(rung['id'], 'sim', result, report=folder, report_file=page,
+                   when=entry['when'], extra=load_watch.record_fields(result, seen))
+    shown = load_watch.shown(entry['result'], entry.get('under_load', False),
+                             entry.get('load_peak'))
+    print(f"Recorded: rung {rung['number']} ({rung['id']}) {shown} (sim) at "
           f"{entry['commit']}")
+    if entry.get('load_note'):
+        print(f"BUSY: {entry['load_note']}", flush=True)
+    elif 'load_peak' in entry:
+        print(f"The load stayed under {entry['load_limit']:g}: peak {entry['load_peak']:g}",
+              flush=True)
     if page:
         print(f'Its report: {page}')
     return code, dict(entry, verdict=judged), page
@@ -535,43 +559,54 @@ class Live:
     def __init__(self, folder, clock=time.monotonic):
         self.path = os.path.join(folder, self.FILE)
         self.clock = clock
+        self.began = clock()
         self.written = None
+        self.lock = threading.RLock()       # the load watch writes from its own thread
         self.lines = collections.deque(maxlen=self.LINES)
         self.state = {'what': 'pixi run ladder all --sim', 'session': folder,
                       'pid': os.getpid(), 'started': now_text(), 'state': 'starting',
                       'where': '', 'rung': None, 'step': '', 'lines': [], 'rungs': [],
-                      'report_file': ''}
+                      'report_file': '', 'seconds': 0.0, 'load': None, 'load_peak': None}
         self.write()
 
+    def load(self, seen):
+        """Take the load watch's newest look at the rung that runs (tools/load_watch.py)."""
+        peak = max(seen.peak, self.state.get('load_peak') or 0.0)
+        self.update(load=seen.as_dict(), load_peak=round(peak, 1))
+
     def update(self, **values):
-        self.state.update(values)
-        self.write()
+        with self.lock:
+            self.state.update(values)
+            self.write()
 
     def line(self, text):
         """One line from the rung that runs: its step (=== ... ===), its newest lines."""
         text = text.strip()
         if not text:
             return
-        if text.startswith('=== ') and text.endswith(' ==='):
-            self.state['step'] = text[4:-4].strip()
-            self.lines.clear()
-        self.lines.append(text)
-        self.state['lines'] = list(self.lines)
-        if self.written is None or self.clock() - self.written >= self.EVERY:
-            self.write()
+        with self.lock:
+            if text.startswith('=== ') and text.endswith(' ==='):
+                self.state['step'] = text[4:-4].strip()
+                self.lines.clear()
+            self.lines.append(text)
+            self.state['lines'] = list(self.lines)
+            if self.written is None or self.clock() - self.written >= self.EVERY:
+                self.write()
 
     def rung(self, line, placed=''):
         """Say a rung starts: its line (number, id, title...) and where the car was put."""
         self.lines.clear()
         self.update(state='running', rung={k: line[k] for k in ('number', 'id', 'title')},
                     step='putting the car at its start' if placed is None else '',
-                    lines=[], placed=placed or '')
+                    lines=[], placed=placed or '', load=None)
 
     def write(self):
-        self.written = self.clock()
-        with open(self.path + '.new', 'w') as f:
-            yaml.safe_dump(self.state, f, sort_keys=False, allow_unicode=True)
-        os.replace(self.path + '.new', self.path)
+        with self.lock:
+            self.written = self.clock()
+            self.state['seconds'] = round(self.written - self.began, 1)
+            with open(self.path + '.new', 'w') as f:
+                yaml.safe_dump(self.state, f, sort_keys=False, allow_unicode=True)
+            os.replace(self.path + '.new', self.path)
 
 
 def interrupted(*_):
@@ -596,14 +631,16 @@ def all_in_sim(rungs, run=None, load=load_progress, run_one=run_rung_in_sim, pla
 
     Each line: number, id, title, state (pass, fail, not built yet, shut, stopped, not
     run), why, seconds, report (the run's folder), report_file (its page), verdict (the
-    answer's: PASS, FAIL...), placed (where the car was put, in words).
+    answer's: PASS, FAIL...), placed (where the car was put, in words), under_load and
+    load_peak (the load watch's: the computer was busy during it; tools/load_watch.py).
     """
     run = run or run_waiting
     lines, stopped = [], False
     for rung in rungs:
         line = {'number': str(rung['number']), 'id': rung['id'], 'title': rung['title'],
                 'state': 'not run', 'why': '', 'seconds': 0.0, 'report': '',
-                'report_file': '', 'verdict': '', 'placed': ''}
+                'report_file': '', 'verdict': '', 'placed': '', 'under_load': False,
+                'load_peak': None}
         lines.append(line)
         if live is not None:
             live.update(rungs=lines)
@@ -637,7 +674,11 @@ def all_in_sim(rungs, run=None, load=load_progress, run_one=run_rung_in_sim, pla
                 code, entry, page = run_one(rung, run)
                 line.update(state=entry['result'], report=entry.get('report', ''),
                             report_file=page, why=f'exit {code}' if code else '',
-                            verdict=entry.get('verdict', ''))
+                            verdict=entry.get('verdict', ''),
+                            under_load=bool(entry.get('under_load')),
+                            load_peak=entry.get('load_peak'))
+                if entry.get('load_note'):
+                    line['why'] = '; '.join(w for w in (line['why'], entry['load_note']) if w)
                 run(CLEAR_ESTOP)
             except Stopped:
                 stopped = True
@@ -725,10 +766,12 @@ def write_session(lines, base=None, now=None, folder=None, where=''):
                'seconds': round(sum(x['seconds'] for x in lines), 1), 'rungs': lines}
     with open(os.path.join(folder, 'ladder-all.yaml'), 'w') as f:
         yaml.safe_dump(session, f, sort_keys=False, allow_unicode=True)
+    import load_watch
     esc = html_lib.escape
     rows = ''.join(
         f"<tr><td>{esc(x['number'])}</td><td>{esc(x['title'])}</td>"
-        f"<td><b>{esc(x['state'].upper())}</b></td><td>{x['seconds']:g} s</td>"
+        f"<td><b>{esc(load_watch.shown(x['state'], x.get('under_load'), x.get('load_peak')))}"
+        f"</b></td><td>{x['seconds']:g} s</td>"
         f"<td>{esc(x['why'])}</td><td>"
         + (f'<a href="file://{esc(x["report_file"])}">its report</a>'
            if x['report_file'] else '') + '</td></tr>'
@@ -764,7 +807,7 @@ def show(rows, checks, note):
         cells = []
         for place in PLACES:
             p = row[place]
-            text = MARK[p['state']] + day(p)
+            text = MARK[p['state']] + (' busy' if p.get('under_load') else '') + day(p)
             if p['state'] in ('fail', 'not run') and p['blocked_by']:
                 text += ' (shut)'
             cells.append(f'{text:<19}')
@@ -941,7 +984,9 @@ def main(argv=None):
                 print(f'Live: {live.path} (the tests window shows it)', flush=True)
                 lines = all_in_sim(todo, place=place, live=live,
                                    run=lambda command: run_waiting(command,
-                                                                   on_line=live.line))
+                                                                   on_line=live.line),
+                                   run_one=lambda rung, run: run_rung_in_sim(
+                                       rung, run, on_load=live.load))
             except KeyboardInterrupt:
                 live.update(state='stopped')
                 print('Ctrl-C: the session stops.', file=sys.stderr)
@@ -955,9 +1000,11 @@ def main(argv=None):
         states = {x['state'] for x in lines}
         live.update(state='stopped' if 'stopped' in states else 'done', rung=None,
                     step='', report_file=page)
+        import load_watch
         print('\nThe session:')
         for x in lines:
-            print(f"  {x['number']:<3}{x['title']:<45}{x['state'].upper():<16}"
+            result = load_watch.shown(x['state'], x.get('under_load'), x.get('load_peak'))
+            print(f"  {x['number']:<3}{x['title']:<45}{result:<16}"
                   f"{x['seconds']:>7g} s  {x['why']}")
         print(f'Where: {where}')
         print(f'Its report: {page}')

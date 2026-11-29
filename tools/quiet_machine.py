@@ -19,7 +19,8 @@ Each busy thing is said, with its process number, its program and its ROS domain
 person can tell whose it is (never stopped from here: stop it by its own process group).
 
 The rules are functions with no ROS (`processes`, `busy`), tested in
-tools/tests/test_quiet_machine.py; `look()` reads `ps` and the load.
+tools/tests/test_quiet_machine.py; `look()` reads `ps` and the load. The same rules
+are watched while a rung runs, every few seconds: tools/load_watch.py.
 """
 from __future__ import annotations
 
@@ -86,13 +87,18 @@ def processes(ps_text: str) -> List[Process]:
     return out
 
 
-def busy(found: Iterable[Process], domain: str, load: float, cores: int,
-         me: Sequence[int] = ()) -> List[str]:
+def limit(cores: int) -> float:
+    """Return the 1-minute load over which this computer is busy: LOAD_SHARE x its cores."""
+    return LOAD_SHARE * max(1, cores)
+
+
+def other_simulators(found: Iterable[Process], domain: str,
+                     me: Sequence[int] = ()) -> List[str]:
     """
-    Return why this computer is too busy to judge the car ([] when it is quiet).
+    Return a line for each other ROS domain a simulator runs on ([] when there is none).
 
     domain: this command's ROS_DOMAIN_ID ('0' when unset); me: process numbers to leave
-    out (this command and its parents).
+    out (this command, its parents, and during a rung the programs it started itself).
     """
     why = []
     others = {}
@@ -107,9 +113,21 @@ def busy(found: Iterable[Process], domain: str, load: float, cores: int,
         listed = ', '.join(f'{p.pid} {p.program}' for p in ps[:3])
         more = f' and {len(ps) - 3} more' if len(ps) > 3 else ''
         why.append(f'another simulator runs on this computer ({where}): {listed}{more}')
-    limit = LOAD_SHARE * max(1, cores)
-    if load > limit:
-        why.append(f'the load is {load:.1f}, over {limit:.0f} ({cores} cores): the '
+    return why
+
+
+def busy(found: Iterable[Process], domain: str, load: float, cores: int,
+         me: Sequence[int] = ()) -> List[str]:
+    """
+    Return why this computer is too busy to judge the car ([] when it is quiet).
+
+    domain: this command's ROS_DOMAIN_ID ('0' when unset); me: process numbers to leave
+    out (this command and its parents).
+    """
+    why = other_simulators(found, domain, me)
+    most = limit(cores)
+    if load > most:
+        why.append(f'the load is {load:.1f}, over {most:.0f} ({cores} cores): the '
                    "simulator's sensors would fall below their rates")
     return why
 
@@ -122,9 +140,13 @@ def ps_text() -> str:
         return ''
 
 
-def look(domain: Optional[str] = None) -> List[str]:
-    """Return why this computer is busy now ([]: quiet), from ps and the load."""
-    domain = domain if domain is not None else (os.environ.get('ROS_DOMAIN_ID') or '0')
+def this_domain() -> str:
+    """Return this command's ROS domain: ROS_DOMAIN_ID, or ROS's default, 0."""
+    return os.environ.get('ROS_DOMAIN_ID') or '0'
+
+
+def me_and_parents() -> List[int]:
+    """Return this command's process number and those of the shells and pixi above it."""
     me, pid = [], os.getpid()
     for _ in range(6):        # this command and the shells and pixi above it
         me.append(pid)
@@ -135,7 +157,14 @@ def look(domain: Optional[str] = None) -> List[str]:
             break
         if pid <= 1:
             break
-    return busy(processes(ps_text()), domain, os.getloadavg()[0], os.cpu_count() or 1, me)
+    return me
+
+
+def look(domain: Optional[str] = None) -> List[str]:
+    """Return why this computer is busy now ([]: quiet), from ps and the load."""
+    domain = domain if domain is not None else this_domain()
+    return busy(processes(ps_text()), domain, os.getloadavg()[0], os.cpu_count() or 1,
+                me_and_parents())
 
 
 def main():
