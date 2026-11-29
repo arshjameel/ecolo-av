@@ -26,7 +26,7 @@ def drive(steps, cfg=ActuatorConfig(), limits=None, dt=DT, max_time=900.0):
     speed = 0.0
     rows = []
     while t < max_time:
-        cmd = runner.tick(pr.Obs(t, speed, distance, heading))
+        cmd = runner.tick(pr.Obs(t, speed, distance, heading, (x, y, heading)))
         if cmd is None:
             return rows, runner
         w = cmd.speed * math.tan(cmd.steering) / limits.wheelbase

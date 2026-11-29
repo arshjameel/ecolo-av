@@ -38,12 +38,38 @@ slot: below every person (joystick, RC, keyboard), above navigation and every ot
 | `throttle-map` | 4.4 | lot | speed-ups to ¼, ½, ¾ and all of the cap | throttle % → acceleration; `throttle_deadband` |
 | `circles` | 4.5, 4.6 | lot | one full circle per angle, both ways, at 1 m/s | real wheel angle per command; tightest circle |
 | `straight` | 4.7 | lot | 10 m at 0.5 m/s, steering straight | sideways drift; `steer_offset` |
+| `hold` | 4.27 | lot | 1 m/s for 30 s, then 2 m/s (under the cap); a light lane keeper steers ([below](#the-hold-keeps-its-lane)) | how far the speed wanders; no `vehicle.yaml` lines |
 | `actuator-test preflight --stands` | 3.P | stands | speed up, hold, slow, brake; steer left, right, centre; every sensor counted | PASS / FAIL per line, no `vehicle.yaml` lines ([below](#the-preflight-on-stands)) |
 | `wheel-steps` | 3.14 | stands | 0.1, 0.2, 0.3, 0.15 m/s, 4 s each: throttle on free wheels | does the wheel speed follow; no `vehicle.yaml` lines |
 
 The steering tests creep at 0.2 m/s: ego only turns the wheels while the car moves. On
 stands the wheels spin slowly. In the simulator the car crawls in arcs, unless it is
 [on jacks](#the-simulated-car-on-stands-pixi-run-jacks): then its wheels spin and it stays put.
+
+### The hold keeps its lane
+
+`hold` (4.27) drives about 100 m. With the steering held at 0, a 2 deg wander took the
+car off the proving ground's 6 m road (29 Nov). The hold judges the **speed**, so its
+speed-ups and holds now steer gently back to the **start line**: the line through where
+the hold began, along the heading it began on.
+
+```
+  start ●───────────────────────── the start line ─────────────▶
+          ╲___  the car drifts left: steer a little right  ___/
+```
+
+| | |
+|---|---|
+| The law | steering = −(0.14 × metres to the side + 0.75 × heading error), proportional |
+| The limit | ±0.08 rad (4.6 deg): a light touch, never a swerve |
+| The pose | the local odometry (`/localization/odom/local`); none heard: steering 0, as before |
+| Where | `lane_keep.py` (no ROS, tested in `test_lane_keep.py`); `Step.keep_line` |
+| Not in `straight` (4.7) | it still drives open loop: it measures the drift and `steer_offset` |
+| What it changes | nothing in the judgement: the hold's pass mark is the speed's wander, as before |
+
+On the pretend car with its wheels 2 deg off straight, the holds stay within 0.26 m of
+the line; open loop they end tens of metres off. On the real car it also keeps the car in
+the lot.
 
 ## In Ravensim
 

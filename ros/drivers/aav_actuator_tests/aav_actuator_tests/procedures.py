@@ -36,6 +36,7 @@ import enum
 import math
 from typing import Callable, Dict, List, Optional, Tuple
 
+from aav_actuator_tests import lane_keep
 from aav_actuator_tests.analysis import STOPPED
 
 
@@ -68,6 +69,9 @@ class Step:
     fenced: bool = False             # the hallway: ends where the car must start to stop
     # m/s below the measured speed (COAST), instead of the runner's own
     coast_offset: Optional[float] = None
+    # Steer back toward the start line (lane_keep.py), added to `steering`: the holds
+    # (4.27). The line: where the first such step began, along its heading.
+    keep_line: bool = False
 
 
 @dataclass(frozen=True)
@@ -78,6 +82,8 @@ class Obs:
     speed: float      # m/s, measured
     distance: float   # m driven since the test started
     heading: float    # rad turned since the test started (+ left), unwrapped
+    # x, y (m), yaw (rad): the local odometry's pose (localization/odom/local), or None
+    pose: Optional[Tuple[float, float, float]] = None
 
 
 @dataclass(frozen=True)
@@ -116,6 +122,8 @@ class Runner:
         self.start: Optional[Obs] = None
         self.held_since: Optional[float] = None
         self.done: List[Done] = []
+        # keep_line steps' start line (x, y, heading), from the first one's pose
+        self.line: Optional[Tuple[float, float, float]] = None
 
     @property
     def step(self) -> Optional[Step]:
@@ -164,7 +172,12 @@ class Runner:
         s = self.steps[self.index]
         offset = self.coast_offset if s.coast_offset is None else s.coast_offset
         speed = max(0.0, self.smoothed(obs) - offset) if s.speed is COAST else s.speed
-        return Command(speed, s.steering, s.phase)
+        steering = s.steering
+        if s.keep_line:
+            if self.line is None and obs.pose is not None:
+                self.line = obs.pose
+            steering = s.steering + lane_keep.steer(obs.pose, self.line)
+        return Command(speed, steering, s.phase)
 
     def smoothed(self, obs: Obs) -> float:
         """
@@ -336,12 +349,18 @@ HOLD_PHASE = 'hold'        # each hold's phase: 'hold 1'
 
 
 def hold(s: Settings) -> List[Step]:
-    """Hold each speed for HOLD_TIME s, one after the other, then stop."""
+    """
+    Hold each speed for HOLD_TIME s, one after the other, then stop.
+
+    The speed-ups and holds keep to the start line (keep_line, lane_keep.py: 29 Nov, a
+    2 deg wander took the car off the proving ground's road in ~100 m). The speed is what
+    is judged; `straight` (4.7) still measures the drift with the steering at 0.
+    """
     steps = [still()]
     for v in s.speed_list(HOLD_SPEEDS):
-        steps += [speed_up_to(v, 0.5, f'speed up to {v:g}'),
+        steps += [replace(speed_up_to(v, 0.5, f'speed up to {v:g}'), keep_line=True),
                   Step(f'{HOLD_PHASE} {v:g}', v, 0.0, until=Until.TIME, value=HOLD_TIME,
-                       timeout=HOLD_TIME + 5.0)]
+                       timeout=HOLD_TIME + 5.0, keep_line=True)]
     return steps + [stop()]
 
 

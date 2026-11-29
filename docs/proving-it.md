@@ -303,6 +303,7 @@ its keep on the car, where `vehicle.yaml`'s guesses meet the real one.
 | What runs | `pixi run car-test --lot --sim --attach --rung straight`: `straight` (10 m at 0.5 m/s) and the new **`hold`** (test 4.27, TODO 266: 1 m/s for 30 s, then 2 m/s for 30 s; on the car only 1 m/s, its cap) |
 | Where | as rung 2: about 100 m forward, wired as the car |
 | Passes when | each hold **wanders under 0.1 m/s** from the speed asked, after its first 5 s; the straight **drifts under 0.2 m** to the side in 10 m |
+| The steering | `straight`: held at 0 (it measures the drift). The holds: a light lane keeper back to their start line, at most 0.08 rad (since 29 Nov, [why](actuator-tests.md#the-hold-keeps-its-lane)) |
 | On the car | `pixi run actuator-test hold`, then `pixi run actuator-test straight` |
 
 | Graph | Shows |

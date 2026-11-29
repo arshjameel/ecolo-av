@@ -29,7 +29,8 @@ Subscribes  vehicle/odom             nav_msgs/Odometry: the measured speed
             vehicle/brake            aav_interfaces/ActuatorState
             vehicle/wheels           aav_interfaces/WheelSpeeds
             sensors/imu/data_raw     sensor_msgs/Imu: forward acceleration, yaw rate
-            localization/odom/local  nav_msgs/Odometry: the pose (circles, straight)
+            localization/odom/local  nav_msgs/Odometry: the pose (circles, straight; the
+                                     holds keep to their start line by it)
             sensors/gps/fix          sensor_msgs/NavSatFix
             safety/estop             std_msgs/Bool: true stops the test
             safety/geofence/state    std_msgs/String: NEAR, OUTSIDE, LOST or JUMP stops a
@@ -500,7 +501,10 @@ class Run:
         if why:
             raise Aborted(why)
 
-        obs = pr.Obs(elapsed, speed, last['distance'], last['heading'])
+        # The local odometry's pose: the holds keep to their start line (lane_keep.py).
+        pose = (v['x'], v['y'], v['yaw'])
+        obs = pr.Obs(elapsed, speed, last['distance'], last['heading'],
+                     pose if all(math.isfinite(p) for p in pose) else None)
         cmd = self.runner.tick(obs)
         self.after_steps()
         if cmd is None:
