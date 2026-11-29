@@ -80,6 +80,10 @@ def test_shaping_on_the_legacy_car():
     assert s['ego']['max_acceleration'] == 1.0 and s['ego']['max_deceleration'] == 'unknown'
     ctx = reports.with_shaping(reports.Context(), s)
     assert (ctx.backend, ctx.full_throttle_speed, ctx.command_lead) == ('legacy', 3.0, 0.0)
+    # The bridge's own closed loop (speed_loop.mode pi) is not called open loop (TODO 308).
+    pi = reports.shaping(['legacy_uart_bridge'],
+                         {'legacy_uart_bridge': {'speed_loop.mode': 'pi'}}, {})
+    assert pi['speed_loop'].startswith('pi:')
 
 
 def test_shaping_in_ravensim_and_on_the_spine():
