@@ -1096,6 +1096,9 @@ def straight_line(tour, leg_index):
 # research, off by default; mpc_barriers:= needs ghost:=true, and with no ghost placed the
 # barriers have nothing to keep off: what it costs on a plain road).
 TRACKER_VARIANTS = {'safe_mpc': ('mpc_lag_rs', ['ghost:=true', 'mpc_barriers:=true'])}
+# <tracker>+keep: the same follower with the navigator keeping the line
+# (replan_from:=path, 29 Nov): a replan starts on the old path, not at the car.
+TRACKER_VARIANTS.update({f'{t}+keep': (t, ['replan_from:=path']) for t in vehicle.TRACKERS})
 RESEARCH_TRACKERS = ('safe_mpc', 'mpc_data')
 COLOURS['safe_mpc'] = '#c92a2a'
 
