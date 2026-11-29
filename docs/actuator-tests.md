@@ -76,7 +76,8 @@ pixi run jacks down --sim           # lower it
 | steering, throttle, brake feedback | as commanded, through the same lags | ✅ |
 | `/vehicle/odom` | "moving": it reads the rear wheels (`speed_wheels:=rear`) | ⚠️ the car the stands test needs (TODO 49b). Today's car reads the **front** wheels: `speed_wheels:=front` gives its 0 |
 | truth, IMU, GPS, lidar, cameras | still, where the car stood | ✅ (no shake from the motor) |
-| the weight on the wheels | gone: the motor moves 20 kg, not 181 kg, so the wheels answer 9 times faster | ⚠️ 20 kg is a **guess** (`free_wheel_mass:=`); `drag` is the ground's |
+| the weight on the wheels | gone: the motor moves 20 kg, not 181 kg, so the wheels answer 9 times faster | ⚠️ 20 kg is a **guess** (`vehicle.yaml` `free_wheel_mass`, `free_wheel_mass:=`); `drag` is the ground's |
+| the Motor Pi bridge's `pi` loop (`esp32:=true esp32_loop:=pi`) | told by the test: `--stands` sets its `speed_loop.on_stands` true for the run, so it inverts the free wheels' model; put back after | ✅ the same on the car: a person says `--stands`, nothing senses it ([why](#the-speed-loop-on-stands)) |
 | the stack | the wheels and the GPS disagree, so the sensor watchdog latches **odom DISAGREE**; the local EKF follows the wheels away | ✅ the same on the car: `pixi run clear watchdog` after |
 | the cameras' pictures | identical frame after frame, so the watchdog says **camera FROZEN** while the wheels turn | ❌ a real camera has noise (TODO 274) |
 
@@ -94,6 +95,31 @@ been on stands with this software yet.**
 The car is not raised: its height stays the ground's. The code: `aav_simulator`'s
 `sim-core/src/jacks.rs` (the rule, which wheels spin), `aav_sim_models/jacks.py` (free
 wheels), `tools/jacks.py`.
+
+### The speed loop on stands
+
+The Motor Pi bridge's `pi` loop turns a wanted acceleration into throttle through a model
+of the car (181 kg). On stands the motor moves only the free wheels (about 20 kg: a
+guess), so the same throttle spins them up 9 times faster (TODO 285, 29 Nov).
+
+```text
+ car's model on free wheels:  asks 0.2 throttle ─▶ 0.3 m/s² meant ─▶ 2.7 m/s² got ─▶ 0.51 m/s, STOP (limit 0.46)
+ free wheels' model:          asks 0.02 throttle ─▶ 0.3 m/s² meant ─▶ 0.3 m/s² got ─▶ 0.39 m/s at most
+```
+
+| What | How |
+|---|---|
+| Who says the car is on stands | a person: `--stands`. `actuator-test --stands` and `car-test --stands` set the bridge's `speed_loop.on_stands` true for their run, and put it back after |
+| What changes | the loop's model: `max_accel` and `max_brake` times `stands_gain` (`vehicle.yaml` `mass / free_wheel_mass`) |
+| What stays | the gains, the limits, the pass marks, the 0.46 m/s stop |
+| Asks below the firmware's 0.03 | sent as a creep (0.031), as the open loop does: on free wheels the loop's asks are that small, and lost to 0 they left the wheels coasting under the speed |
+| Left on by mistake, on the ground | too little throttle, never too much |
+
+| `pixi run ladder all --sim`, wired as the car (`esp32:=true esp32_loop:=pi`) | Preflight's top speed (0.30 asked) | Rung 1 |
+|---|---|---|
+| before (29 Nov, 05:47) | 0.51 m/s: stopped at the 0.46 limit | FAIL |
+| the free wheels' model only | 0.30 m/s, but under 0.285 for 10 s: "speed up did not finish" | FAIL |
+| the model and the creep | 0.39 m/s; held 0.32 | PASS |
 
 ## On the car
 

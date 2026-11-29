@@ -368,6 +368,18 @@ def test_nav2_yaml_is_forward_only_until_the_launch_file_says():
     assert grid['motion_model_for_search'] == 'DUBIN'
 
 
+def test_the_bridges_pi_loop_gets_the_car_and_the_free_wheels():
+    car = vehicle.load(CONFIG)
+    v, model = car['vehicle'], vehicle.speed_loop_model(car)
+    assert model['speed_loop.max_accel'] == car['actuators']['max_accel']
+    assert model['speed_loop.stands_gain'] == v['mass'] / v['free_wheel_mass']
+    assert model['speed_loop.stands_gain'] > 1.0   # free wheels answer faster than the car
+    bad = copy.deepcopy(car)
+    bad['vehicle']['free_wheel_mass'] = 0.0
+    with pytest.raises(ValueError):
+        vehicle.speed_loop_model(bad)
+
+
 def test_ego_gets_the_reverse_speed_and_the_body():
     car = vehicle.load(CONFIG)
     v, params = car['vehicle'], vehicle.ego_params(car)

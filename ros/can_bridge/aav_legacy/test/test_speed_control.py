@@ -222,3 +222,39 @@ def test_reset_forgets_the_feed_forward_and_the_integral():
 def test_a_time_step_of_zero_is_refused():
     with pytest.raises(ValueError):
         SpeedControl().update(1.0, 1.0, 0.0)
+
+
+def free_wheels():
+    """Return the car on stands: the motor and brake move 20 kg of wheels, not 181 kg."""
+    return Car(max_accel=1.5 * C.stands_gain, max_brake=3.0 * C.stands_gain)
+
+
+def peak(on_stands, delay=2):
+    """Return the free wheels' top speed, asked 0.3 m/s; the wheel speed `delay` ticks late."""
+    car, loop = free_wheels(), SpeedControl()
+    loop.set_on_stands(on_stands)
+    seen, top = [0.0] * (delay + 1), 0.0
+    for target in ramp(top=0.3, accel=1.0, hold=4.0):
+        p = loop.update(target, seen[0], DT)
+        car.step(p.throttle, p.brake)
+        seen = seen[1:] + [car.speed]
+        top = max(top, car.speed)
+    return top
+
+
+def test_on_stands_the_free_wheels_model_keeps_them_near_the_speed():
+    # The car's model on free wheels: 9 x the push asked, so they shoot past (TODO 285).
+    assert peak(False) > 0.3 * 1.3
+    assert peak(True) < 0.3 * 1.15
+
+
+def test_the_stance_survives_a_reset_and_a_change_forgets_the_past():
+    loop = SpeedControl()
+    loop.set_on_stands(True)
+    loop.reset()
+    assert loop.on_stands
+    for _ in range(50):
+        loop.update(0.3, 0.25, DT)
+    assert loop.integral > 0.0
+    loop.set_on_stands(False)
+    assert (loop.on_stands, loop.integral, loop.last_target) == (False, 0.0, None)

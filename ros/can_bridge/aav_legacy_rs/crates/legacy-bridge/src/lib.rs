@@ -27,7 +27,7 @@ pub use relay::{
     programs_locked, CalMode, CalRefusal, CalWhere, FrameVersion, Relay, RelaySettings,
     SettingError,
 };
-pub use speed::{Pedals, SpeedConfig, SpeedControl};
+pub use speed::{Pedals, SpeedConfig, SpeedControl, Stance};
 pub use uplink::{UplinkParser, UplinkReader};
 
 /// Python's `max(a, b)`: `a`, unless `b` is greater (so NaN answers as Python's does).

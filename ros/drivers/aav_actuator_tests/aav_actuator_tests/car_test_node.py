@@ -274,6 +274,7 @@ class CarTest:
         self.inputs = watchdog_inputs()
         self.still_since = None
         self.on_stands = False     # --sim: our Ravensim's car, once it has said so
+        self.stands_before = None  # the bridge's speed_loop.on_stands before this run
 
     # --- before -----------------------------------------------------------------------
 
@@ -310,6 +311,13 @@ class CarTest:
         if not d.allowed:
             return d.reason
         self.cap, self.real = d.cap, d.real
+        before, why = node.tell_stands(True)
+        if why is None:
+            self.stands_before = before
+            self.say('Stands: the speed loop told the wheels are off the ground '
+                     '(speed_loop.on_stands true, until the end)')
+        else:
+            self.say(f'Stands: the speed loop not told ({why})')
         self.say(f'Driving: {d.reason} ({kind.value}); every step on stands, capped at '
                  f'{d.cap:g} m/s; the faults roll at {min(ct.ROLL, d.cap):g} m/s')
         if d.real:
@@ -417,6 +425,14 @@ class CarTest:
         The car has been stopped (stop_car). Ravensim refuses while the wheels spin or a
         speed is commanded: that would be the car leaping off the stands, so it is noted.
         """
+        if self.stands_before is not None:
+            before, self.stands_before = self.stands_before, None
+            _, why = self.node.tell_stands(before)
+            if why is None:
+                self.say(f'Stands: speed_loop.on_stands back to {str(before).lower()}')
+            else:
+                self.notes.append(f'speed_loop.on_stands is STILL TRUE ({why}): set it false '
+                                  'before the car goes on the ground')
         if not self.sim or not self.on_stands:
             return
         ok, word = self.jacks(False)

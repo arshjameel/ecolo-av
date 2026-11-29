@@ -119,6 +119,7 @@ NOT_ON_THE_ROUTE = {
     'vehicle.max_steering_angle': 'M5: full lock, the two front wheel angles',
     'vehicle.max_reverse_speed': 'a choice, not a measurement',
     'vehicle.mass': 'M7: four scales',
+    'vehicle.free_wheel_mass': 'on stands: the free wheels 0 to a speed, one throttle (TODO 285)',
     'vehicle.centre_of_mass': 'M7 and M7b: the scales, then the rear lifted',
     'vehicle.tyre_grip': 'test 4.3 (docs/tests.md)',
     'vehicle.encoder_counts_per_rev': 'count the spokes on the encoder wheel',
