@@ -37,7 +37,9 @@ pixi run ladder report 1 --open      # that run's report page, in the browser
 pixi run ladder run code             # a "before you start" check: code, stack or bench
 pixi run ladder record --from-report ~/aav-tests/<run>      # a car-test run
 pixi run ladder record 1 pass --car --note "on stands, dry" # a rung done by hand
-pixi run ladder all --sim            # the full suite on the virtual car: one report
+pixi run ladder all --sim            # the full suite, in ONE simulator you can watch
+pixi run ladder all --sim --headless # the same, each rung its own simulator, no picture (CI)
+pixi run ladder live                 # the session as it runs: its rung, its step
 ```
 
 | # | Rung | State |
@@ -62,10 +64,27 @@ pixi run ladder all --sim            # the full suite on the virtual car: one re
 
 ### The full suite: `pixi run ladder all --sim`
 
-Every built rung in turn, bottom first, on the virtual car (wrap-up step 5).
+Every built rung in turn, bottom first, on the virtual car (wrap-up step 5), **in one
+simulator on the screen** (Ben, 28 Nov: "We have a testing screen yet this is running
+command line. Why wouldn't it show the actual ravensim at the same time"; "It would be
+nice if we could see the tests being run in the sim").
+
+```
+ one simulator: the one open here, or the dry run's, opened with its picture
+   │
+   ├─ put the car at rung 1's start, on stands ─▶ rung 1 ─▶ e-stop released
+   ├─ put the car at rung 2's start, on the ground ─▶ rung 2 ─▶ e-stop released
+   ├─ ... rung 3, rung 4 (each its own start)
+   └─ closed at the end (only if this session opened it), Ctrl-C too
+```
 
 | What | How |
 |---|---|
+| The simulator | the one open on this computer (`pixi run dry-run`, `pixi run virtualcar`); none: the dry run's simulator and its picture are opened first (`tools/dry_run.py`), and stopped by their process groups at the end. Refused beside anything that is not a simulator |
+| Each rung's start | `tools/ladder/rungs.yaml` `start:`, by world. `tools/sim_place.py` puts the car there, standing still: on stands for rung 1, on the ground for 2 to 4; with the global pose set there too, and the two latches the move itself set (the watchdog's GPS jump, the geofence's JUMP) cleared, as the person who moved the car would |
+| The road world's starts | rungs 1 to 3 at x = -180 m (the far west of the 400 m plane: 370 m ahead, rung 3 needs up to 169 m); rung 4 at -15 m, down the lane to +15 m, 10 m short of the stop sign (2 m right of the lane, never in the way) |
+| `--headless` | each rung starts its own simulator (its command without `--attach`), no picture, nothing placed: CI, a computer with no screen |
+| Live | `<session>/status.yaml`, written whole each time: the rung, its step, the step's newest lines, each answer as it lands. `pixi run ladder live`; the tests window shows it at the top |
 | Each rung | run and recorded as `ladder run <rung>` does, its report page saved |
 | One at a time | one lock for the whole session: nothing else runs between the rungs |
 | Not built yet | skipped, and the report says so (today: rungs 5 to 9 and S) |
@@ -241,7 +260,7 @@ settling 5 s into a hold (its overshoot, TODO 27). A fail is a result: the pass 
 | | |
 |---|---|
 | What runs | `pixi run tools/ros.sh --local python3 tools/rung_navigate.py --sim --attach`: one goal to our navigator; it records where the car really was (`/vehicle/sim/truth`) and every `/plan` |
-| Where | the open simulator if it has navigation, a route of rung 4's and its car near the start: the campus from the EDC (`pixi run virtualcar`, about 50 m) or the test lot. Else its own: `sim.launch.py world:=test_lot`, the default stack, a left turn 15 m on and 15 m left |
+| Where | the open simulator if it has navigation, a route of rung 4's and its car near the start: the road (the dry run's world: x = -15 to +15 m down the lane, the ladder puts the car there), the campus from the EDC (`pixi run virtualcar`, about 50 m) or the test lot. Else its own: `sim.launch.py world:=test_lot`, the default stack, a left turn 15 m on and 15 m left |
 | Passes when | the navigator says it reached the goal, and the car's **mean** distance off the plan in force is **under 0.3 m** (the worst is shown, not judged) |
 | Scored by | `tools/scorecard.py`'s `off_plan`, the sum every recorded drive gets |
 | Refused | the e-stop set (rung 1 leaves it so, as on the car: `pixi run clear estop --sim`); no navigator |
@@ -263,8 +282,37 @@ Not run yet: on the open virtual car (`pixi run virtualcar`, the campus route fr
 
 ## The full suite: rungs 1 to 4 in order
 
-`pixi run ladder all --sim`, 28 Nov, Ben's MacBook, no simulator open (each rung its own,
-ROS domain 117), a fresh progress file; one report, `~/aav-tests/<time>-all-sim/ladder-all.html`.
+**In one simulator, 28 Nov night** (Ben's MacBook, from a branch's worktree, ROS domain
+147 kept on the Mac, a scratch progress file and tests folder, no dry run open). It opened
+the dry run's simulator (`world:=road nav:=true`) and its picture, ran each rung in it,
+then closed it ("nothing is left running"). Every run's report says the same place:
+"the Ravensim already running on this computer (attached ...; ROS domain 147)".
+
+| Rung | Result | Time | The car put at its start |
+|---|---|---|---|
+| 1 On stands | PASS | 229 s | already there (x = -180), lifted onto stands |
+| 2 On the ground | PASS | 64 s | already there, on the ground |
+| 3 A straight line | FAIL (the hold: 0.110 and 0.114 m/s, the mark 0.1; TODO 308) | 119 s | moved back to x = -180 |
+| 4 Navigate | SHUT: rung 3 has not passed | | |
+
+Rung 4 alone, then, in the same kind of open simulator (the dry run, ROS domain 147; rungs
+1 and 3 passed by `--override` on the scratch file only, to open it): `pixi run ladder run
+navigate` put the car at x = -15 and it drove down the lane: **PASS**, 29.3 m, off the plan
+0.03 m mean, 0.07 m worst, 0.69 m from the goal.
+
+**Flaky beside a busy desktop.** With the dry run's three windows open and the computer's
+load at 12 to 14, three runs in a long-open simulator failed for its load, not their
+logic: rung 1's preflight twice (a different check each time: "slows down", "IMU still"),
+rung 2 once ("no /vehicle/odom for 0.5 s"), and rung 4 once (the follower gave up after
+10 m). The fresh session above passed. TODO 309.
+
+![The tests screen while ladder all --sim runs rung 1: RUNNING, its step, its lines](img/ladder-window-live.png)
+
+The window's own screenshot, 28 Nov, while the session ran rung 1 in the dry run's simulator.
+
+**Earlier, 28 Nov** (each rung its own simulator, as `--headless` does now): `pixi run ladder
+all --sim`, Ben's MacBook, ROS domain 117, a fresh progress file; one report,
+`~/aav-tests/<time>-all-sim/ladder-all.html`.
 
 | Rung | Result | Time |
 |---|---|---|
@@ -294,7 +342,7 @@ Which window is which screen, and why no RViz opens:
 
 | It opens | What it is | For |
 |---|---|---|
-| the simulator | `sim.launch.py`, no window of its own; its lines go to `/tmp/aav-dry-run/sim-launch.log` | the car |
+| the simulator | `sim.launch.py`, no window of its own; its lines go to `/tmp/aav-dry-run/domain-<id>/sim-launch.log` | the car |
 | the simulator's picture | the developer window, live (`pixi run dev-window --live`) | watching the car while a test runs |
 | the tests screen | below | running a rung, reading its answer |
 | `--panel` | the hardware panel (`pixi run hw-panel`) | every sensor's number; the buttons |
@@ -311,10 +359,10 @@ world for all of them:
 | Switch | Why |
 |---|---|
 | `world:=road` | the stands test waits for a camera's picture, and its faults break the camera and the lidar: both need something to see; the picture shows a road |
-| `nav:=false` | nothing else drives, as in every actuator test's simulator |
+| `nav:=true` | rung 4 drives with the navigator (since 28 Nov). It drives only on a goal, at twist_mux's 20, under the tests' 60: rungs 1 to 3 passed beside it |
 | `faults:=true` | the stands test's step 5 breaks sensors on purpose |
 | `sim_speed:=3` | ego's cap, for the lot's tests at 2 and 3 m/s |
-| `start_x:=-150`, `geofence_radius:=340` | nobody turns the simulated car round: every pass drives on from where the last one stopped. 340 m of flat ground ahead; the fence ends 10 m before the ground does |
+| `start_x:=-180`, `geofence_radius:=370` | the far west of the plane, rungs 1 to 3's start: 370 m of flat ground ahead; the fence ends 10 m before the ground does |
 
 Any `sim.launch.py` switch can follow the command (`pixi run dry-run world:=empty`); yours win.
 
@@ -322,7 +370,7 @@ Any `sim.launch.py` switch can follow the command (`pixi run dry-run world:=empt
 |---|---|
 | the stands test's last step sets the e-stop, and it stays set | the same. The next test is **refused** until a person clears it: `pixi run clear estop --sim` (`--sim`: this computer only) |
 | a person puts the car on stands, and takes it off | the runner does: up for phase A, down after; down first for the hallway and the lot. The window's switch does it by hand |
-| a person puts the car back on the start line | nobody does: after about 340 m of passes the geofence stops the test. Stop the dry run and start it again |
+| a person puts the car back on the start line | the ladder does, before each rung (`tools/sim_place.py`); a test run by hand drives on from where the car is |
 | the heartbeat fault: a cable pulled | the runner pauses the output mux of **this** simulator (the dry run tells it which process group is its own) |
 
 **Tested, 22 Nov, Ben's MacBook.** See [what can be dry-run](#what-can-be-dry-run-from-the-screen).
@@ -343,7 +391,8 @@ rung 1 ran.
 | Part | Shows | Does |
 |---|---|---|
 | top: **Before you start** | the three checks that move no car, each in words: "the code's own tests: passed 23 Nov" | a small **Run** each; they block no rung |
-| top: **The simulated car** | "on the ground" or "ON STANDS", asked every 5 s; off, with the reason, unless a simulator runs on this computer | **Put it on stands** / **Lower it to the ground** (`pixi run jacks up --sim`, `down`); a run does this by itself |
+| top: **The simulated car** | "on the ground" or "ON STANDS", asked every 5 s; off, with the reason, unless a simulator runs on this computer | **Put it on stands** / **Lower it to the ground** (`pixi run jacks up --sim`, `down`); a run does this by itself; off while a whole session runs |
+| top: **Every rung** | the newest `ladder all --sim` session, from the tool's `--json`, so one typed in a terminal shows too: RUNNING, the rung and its step; where (which simulator, which ROS domain); each rung's answer as it lands; the step's newest lines; when done, the session's report | **Run all** (`pixi run ladder all --sim`: the simulator open here, or the dry run's, opened with its picture); off while any run goes on |
 | left: the ladder | rung 9 at the top, rung 1 at the bottom, S under them; **Simulator** and **The car** side by side; each cell in words: PASS or FAIL with the date, not run, shut, **not built yet** | click a rung |
 | middle: the rung | its question, the graphs that answer it, when it passes, the report chapter it feeds. A rung not built: "NOT BUILT YET", and what exists today | |
 | **Run rung 1 in the simulator** | on when the rung is built, open, and nothing else runs; else it says why. Under it: where it will run ("in the simulator that is open: watch the car in its picture"), and what to do after | `pixi run ladder run <rung>`; one run at a time |
@@ -514,5 +563,5 @@ A challenger replaces the default only by [the league's rules](league.md#how-a-c
 | 7 | ~~One command for the screens side by side~~ built 22 Nov: `pixi run dry-run` | 273 |
 | 8 | The hardware panel and the debug screen do not show "on stands" (the ladder window and `pixi run jacks status --sim` do) | 273 |
 | 10 | ~~The stage-4 tests stop themselves above 1 m/s in Ravensim~~: done 23 Nov, the tests hold their top speed 2.5 s; the runaway rule and the speed loop unchanged. Left: the `default` loop still overshoots (11 % at 1 m/s), TODO 27 | 275 |
-| 11 | Nobody turns the simulated car round or puts it back on the start line: a dry run has 340 m of passes, then needs a restart | 273 |
+| 11 | ~~Nobody puts the simulated car back on the start line~~ done 28 Nov: the ladder puts it at each rung's start (`tools/sim_place.py`). Left: a test run by hand still drives on from where the car is | 273, 309 |
 | 9 | On stands the simulator's free-wheel mass (20 kg) and drag are guesses; its odometry reads the rear wheels, today's car the front | 49b, and a stands measurement |
