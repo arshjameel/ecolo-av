@@ -27,8 +27,11 @@
 //! Serves      http://127.0.0.1:<status_port>/ (8766; 0: off), on 127.0.0.1 only:
 //!               GET  /, /status.json, /health, /config, /scan, /ws   the board's page and its
 //!                    status lines, as sim_esp32's
-//!               GET  /bench, /bench.json, /trace.json   Controls, Measure, Tests
-//!               POST /press?button=, /leave, /test/start?name=, /test/heartbeat, /test/stop
+//!               GET  /bench, /bench.json, /live.json, /trace.json   Drive, Calibration,
+//!                    Graphs, Measure, Tests (the hardware panel's features, bench-core's)
+//!               POST /press?button=, /go, /go/stop, /alive, /cal?press=, /leave,
+//!                    /measure/reset, /measure/tape?m=, /test/start?name=, /test/heartbeat,
+//!                    /test/stop
 //!                    the bench's writes: only from this computer (Host, Origin) and only on
 //!                    the simulator's clock; otherwise 403 (virtual_esp32::page)
 //! Calls       nothing

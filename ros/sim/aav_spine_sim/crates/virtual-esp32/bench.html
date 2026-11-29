@@ -4,53 +4,128 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>spine: bench</title>
-<!-- The virtual car's ESP32 (virtual_esp32): Controls, Measure and Tests, from bench-core.
-     Plain HTML and JS, nothing from the internet. A button moves only while it is held:
-     the page sends its heartbeat every 50 ms, and 100 ms without one is a stop.
+<!-- The ESP32's bench page (virtual_esp32 now, the real board later): the hardware panel's
+     features, done by bench-core and the spine's own test mode. Plain HTML and JS, nothing
+     from the internet. GO moves the car only while it is held: its heartbeat every 50 ms,
+     and 100 ms without one is a stop. The page's own heartbeat every 250 ms: a second
+     without it (a closed tab) takes the car out of the test mode.
      The writes work only from this computer, and only in the simulator. -->
 <style>
-body{margin:0;font:15px system-ui,-apple-system,"Segoe UI",sans-serif;background:#f9f9f7;color:#0b0b0b}
-@media (prefers-color-scheme:dark){body{background:#0d0d0d;color:#f0efec}}
-main{padding:12px;max-width:900px}
+:root{--bg:#f9f9f7;--fg:#0b0b0b;--muted:#5f5e57;--line:#8884;--s1:#2a78d6;--s2:#eb6834;--surface:#fcfcfb}
+@media (prefers-color-scheme:dark){:root{--bg:#0d0d0d;--fg:#f0efec;--muted:#c3c2b7;--s1:#3987e5;--s2:#d95926;--surface:#1a1a19}}
+body{margin:0;font:15px system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--fg)}
+main{padding:12px;max-width:960px}
 h1{font-size:18px;margin:0 0 8px}
-nav button{margin-right:6px}
 nav button.on{font-weight:700;border-width:2px}
-button{font:inherit;padding:10px 16px;margin:4px;border-radius:8px;border:1px solid #8888;background:#8881;color:inherit;touch-action:none;user-select:none}
-button.held{background:#2a78d6;color:#fff}
-button.stop{background:#b42318;color:#fff}
-.card{border:1px solid #8884;border-radius:8px;padding:8px 12px;margin:10px 0}
-#state{font:13px ui-monospace,Menlo,monospace;white-space:pre-wrap}
-table{border-collapse:collapse}td,th{padding:3px 10px;border-bottom:1px solid #8884;text-align:right}
-canvas{width:100%;height:220px;display:block}
+button{font:inherit;padding:10px 16px;margin:4px;border-radius:8px;border:1px solid var(--line);background:#8881;color:inherit;touch-action:none;user-select:none;-webkit-user-select:none}
+button.held{background:var(--s1);color:#fff}
+button.go{min-width:150px;min-height:64px;font-weight:700}
+button.stop,button.estop{background:#b42318;color:#fff}
+button.estop{min-height:64px;font-weight:700}
+.card{border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:10px 0}
+.big{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px}
+.big div{border:1px solid var(--line);border-radius:8px;padding:6px 10px}
+.big b{display:block;font-size:26px;font-variant-numeric:tabular-nums}
+.big small{color:var(--muted)}
+kbd{font:12px ui-monospace,Menlo,monospace;border:1px solid var(--line);border-radius:4px;padding:0 4px}
+#state,pre{font:13px ui-monospace,Menlo,monospace;white-space:pre-wrap}
+table{border-collapse:collapse}td,th{padding:3px 10px;border-bottom:1px solid var(--line);text-align:right}
+canvas{width:100%;height:200px;display:block;background:var(--surface);border-radius:6px}
+.legend span{margin-right:14px}.legend i{display:inline-block;width:18px;height:0;border-top:2px solid;vertical-align:middle;margin-right:4px}
 .warn{color:#b45309;font-weight:600}
 .pass{color:#1a7f37;font-weight:700}.fail{color:#b42318;font-weight:700}
+input{font:inherit;padding:8px;width:7em}
 </style>
 </head>
 <body>
 <main>
 <h1>Spine bench <a href="/">(status)</a></h1>
 <div id="banner" class="warn"></div>
-<nav><button data-tab="controls" class="on">Controls</button><button data-tab="measure">Measure</button><button data-tab="tests">Tests</button></nav>
+<nav><button data-tab="drive" class="on">Drive</button><button data-tab="cal">Calibration</button><button data-tab="graphs">Graphs</button><button data-tab="measure">Measure</button><button data-tab="tests">Tests</button> <small><kbd>Tab</kbd> next page</small></nav>
 
-<section id="controls" class="card">
-  <p>Hold a button to move. Let go and the car holds within 100 ms. CREEP only on stands.</p>
+<section id="drive" class="card">
+  <div class="big">
+    <div><small>speed asked / measured (m/s)</small><b id="d-speed">-</b></div>
+    <div><small>steering asked / measured (rad)</small><b id="d-steer">-</b></div>
+    <div><small>sent to the spine</small><b id="d-sent" style="font-size:18px">-</b></div>
+  </div>
+  <p id="d-why" class="warn"></p>
   <div>
-    <button data-hold="creep">CREEP</button>
-    <button data-hold="left">LEFT</button>
-    <button data-hold="centre">CENTRE</button>
-    <button data-hold="right">RIGHT</button>
+    <button data-press="speed_down">SPEED − <kbd>↓</kbd></button>
+    <button data-press="speed_up">SPEED + <kbd>↑</kbd></button>
+    <button data-press="left">◀ <kbd>←</kbd></button>
+    <button data-press="centre">CENTRE <kbd>C</kbd></button>
+    <button data-press="right">▶ <kbd>→</kbd></button>
   </div>
   <div>
-    <button data-hold="brake_on">BRAKE ON</button>
-    <button data-hold="brake_off">BRAKE OFF</button>
-    <button data-hold="limp">LIMP</button>
-    <button data-hold="stop" class="stop">STOP</button>
+    <button data-press="brake_on">BRAKE ON</button>
+    <button data-press="brake_off">BRAKE OFF</button>
+    <button data-press="stop" class="stop">STOP <kbd>S</kbd></button>
   </div>
+  <div>
+    <button id="go" class="go">GO (hold) <kbd>Space</kbd></button>
+    <button data-press="estop" class="estop">E-STOP <kbd>E</kbd></button>
+    <button data-press="release">RELEASE</button>
+  </div>
+  <p><small>Set the speed and steering, then hold GO: the car moves only while GO is held. Let go, lose the
+  connection or close the tab and it stops (brake on). A speed only on stands; at most 0.4 m/s
+  (the spine leaves its test mode above 0.5). The spine moves one thing at a time: a steering
+  step brakes the wheels while it turns.</small></p>
+</section>
+
+<section id="cal" class="card" hidden>
+  <div class="big">
+    <div><small>mode</small><b id="c-mode">-</b></div>
+    <div><small>position (counts)</small><b id="c-pos">-</b></div>
+    <div><small>marks left / centre / right</small><b id="c-marks" style="font-size:18px">-</b></div>
+  </div>
+  <p id="c-note"></p>
+  <div>
+    <button data-cal="limp">LIMP <kbd>L</kbd></button>
+    <button data-cal="hold">HOLD <kbd>H</kbd></button>
+    <button data-cal="step_left">STEP ◀ <kbd>←</kbd></button>
+    <button data-cal="step_right">STEP ▶ <kbd>→</kbd></button>
+    <button data-cal="end" class="stop">END <kbd>O</kbd></button>
+  </div>
+  <div>
+    <button data-cal="mark_left">MARK LEFT <kbd>1</kbd></button>
+    <button data-cal="mark_centre">MARK CENTRE <kbd>2</kbd></button>
+    <button data-cal="mark_right">MARK RIGHT <kbd>3</kbd></button>
+    <button data-cal="clear_marks">CLEAR MARKS</button>
+    <button data-cal="check">CHECK <kbd>K</kbd></button>
+  </div>
+  <p id="c-checked"></p>
+  <pre id="c-limits"></pre>
+  <p><small>The car must stand still and braked, with no e-stop: the link's own rules (SteerCal) decide.
+  LIMP turns the steering motor off; HOLD stays where the wheels are; STEP jogs 25 counts. Mark both
+  ends and the centre, then CHECK sweeps lock to lock and back, and stops at the first sign of
+  resistance. Copy the lines yourself: the page writes nothing.</small></p>
+</section>
+
+<section id="graphs" class="card" hidden>
+  <p><button id="freeze">FREEZE <kbd>P</kbd></button> <small>the last 30 s, 20 points a second</small></p>
+  <p class="legend"><span><i style="border-color:var(--s2);border-top-style:dashed"></i>asked</span><span><i style="border-color:var(--s1)"></i>measured</span></p>
+  <p><b>Speed</b> (m/s) <span id="g-speed-now"></span></p>
+  <canvas id="g-speed" width="900" height="200"></canvas>
+  <p><b>Steering</b> (rad, + left) <span id="g-steer-now"></span></p>
+  <canvas id="g-steer" width="900" height="200"></canvas>
 </section>
 
 <section id="measure" class="card" hidden>
-  <p>The latest recording (10 ms a sample). Run a test to record one.</p>
-  <canvas id="plot" width="900" height="220"></canvas>
+  <div class="big">
+    <div><small>distance since RESET (m)</small><b id="m-dist">-</b></div>
+    <div><small>top / mean speed (m/s)</small><b id="m-speed">-</b></div>
+    <div><small>gaps in the speed</small><b id="m-gaps">-</b></div>
+  </div>
+  <p>Tape (m): <input id="tape" inputmode="decimal"> <button id="set-tape">SET</button>
+    <button id="m-reset">RESET <kbd>R</kbd></button> <button id="m-save">SAVE <kbd>W</kbd></button></p>
+  <p id="m-check"></p>
+  <pre id="m-report"></pre>
+  <p><small>RESET, turn the wheels past a known distance (push the car along a tape, or count the
+  turns on stands and type turns × circumference), then type it. The check compares the wheel
+  counter with it, within 1 %.</small></p>
+  <h3>The latest test's recording</h3>
+  <canvas id="plot" width="900" height="200"></canvas>
   <table id="steps"><thead><tr><th>step</th><th>from</th><th>to</th><th>delay ms</th><th>rise ms</th><th>end</th><th>off</th></tr></thead><tbody></tbody></table>
 </section>
 
@@ -64,83 +139,237 @@ canvas{width:100%;height:220px;display:block}
 </main>
 <script>
 "use strict";
-const post = (path) => fetch(path, {method: "POST"}).then(r => r.json()).catch(() => null);
-let timer = null, tab = "controls";
+const $ = id => document.getElementById(id);
+const post = path => fetch(path, {method: "POST"}).then(r => r.ok ? r.json() : null).catch(() => null);
+const fmt = (x, d = 3) => (x === null || x === undefined) ? "-" : Number(x).toFixed(d);
+const tabs = ["drive", "cal", "graphs", "measure", "tests"];
+let tab = "drive", s = null;
 
-function hold(start, beat) {
-  stopHold();
-  start();
-  timer = setInterval(beat, 50);
+// GO: held while the pointer or Space is down. Its heartbeat every 50 ms.
+let goTimer = null;
+function startGo() {
+  if (goTimer) return;
+  $("go").classList.add("held");
+  post("/go");
+  goTimer = setInterval(() => post("/go"), 50);
 }
-function stopHold() { if (timer) { clearInterval(timer); timer = null; } }
+function stopGo() {
+  if (!goTimer) return;
+  clearInterval(goTimer); goTimer = null;
+  $("go").classList.remove("held");
+  post("/go/stop");
+}
+const go = $("go");
+go.addEventListener("pointerdown", e => { e.preventDefault(); go.setPointerCapture(e.pointerId); startGo(); });
+for (const ev of ["pointerup", "pointercancel", "lostpointercapture"]) go.addEventListener(ev, stopGo);
+window.addEventListener("blur", stopGo);
+document.addEventListener("visibilitychange", () => { if (document.hidden) stopGo(); });
+window.addEventListener("pagehide", () => fetch("/leave", {method: "POST", keepalive: true}));
 
-for (const b of document.querySelectorAll("[data-hold]")) {
-  const name = b.dataset.hold;
-  const press = () => post("/press?button=" + name);
-  b.addEventListener("pointerdown", e => { e.preventDefault(); b.classList.add("held"); hold(press, press); });
-  for (const ev of ["pointerup", "pointerleave", "pointercancel"]) {
-    b.addEventListener(ev, () => { b.classList.remove("held"); stopHold(); });
+// The page's heartbeat, on the tabs that move things.
+setInterval(() => { if ((tab === "drive" || tab === "cal") && !document.hidden) post("/alive"); }, 250);
+
+const press = name => post("/press?button=" + name);
+const cal = name => post("/cal?press=" + name);
+for (const b of document.querySelectorAll("[data-press]")) b.onclick = () => press(b.dataset.press);
+for (const b of document.querySelectorAll("[data-cal]")) b.onclick = () => cal(b.dataset.cal);
+
+function show(next) {
+  stopGo();
+  if (next !== tab && (tab === "drive" || tab === "cal")) post("/leave");
+  tab = next;
+  for (const n of document.querySelectorAll("nav button")) n.classList.toggle("on", n.dataset.tab === tab);
+  for (const t of tabs) $(t).hidden = t !== tab;
+  if (tab === "measure") trace();
+}
+for (const n of document.querySelectorAll("nav button")) n.onclick = () => show(n.dataset.tab);
+
+// The panel's keys.
+const driveKeys = {ArrowUp: "speed_up", "=": "speed_up", "+": "speed_up", ArrowDown: "speed_down", "-": "speed_down",
+  ArrowLeft: "left", ArrowRight: "right", c: "centre", s: "stop"};
+const calKeys = {l: "limp", h: "hold", ArrowLeft: "step_left", ArrowRight: "step_right", "1": "mark_left",
+  "2": "mark_centre", "3": "mark_right", k: "check", o: "end"};
+document.addEventListener("keydown", e => {
+  if (e.target.tagName === "INPUT") { if (e.key === "Enter") setTape(); return; }
+  const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+  if (k === "Tab") { e.preventDefault(); show(tabs[(tabs.indexOf(tab) + (e.shiftKey ? tabs.length - 1 : 1)) % tabs.length]); return; }
+  if (k === "e") { press("estop"); return; }
+  if (tab === "drive") {
+    if (k === " ") { e.preventDefault(); if (!e.repeat) startGo(); return; }
+    if (driveKeys[k] && !e.repeat) { e.preventDefault(); press(driveKeys[k]); }
+  } else if (tab === "cal" && calKeys[k] && !e.repeat) { e.preventDefault(); cal(calKeys[k]); }
+  else if (tab === "graphs" && k === "p") freeze();
+  else if (tab === "measure" && k === "r") post("/measure/reset");
+  else if (tab === "measure" && k === "w") save();
+});
+document.addEventListener("keyup", e => { if (e.key === " ") stopGo(); });
+
+// The board's state, five times a second.
+async function state() {
+  const n = await fetch("/bench.json").then(r => r.json()).catch(() => null);
+  if (!n) { $("banner").textContent = "No answer from the board: the car holds on its own."; stopGo(); return; }
+  s = n;
+  $("banner").textContent = s.writes ? "" : "Read only: not on the simulator's clock.";
+  const d = s.drive, m = s.measured;
+  $("d-speed").textContent = `${fmt(d.asked_speed, 2)} / ${fmt(m.speed, 2)}`;
+  $("d-steer").textContent = `${fmt(d.asked_steer, 2)} / ${fmt(m.steering, 2)}`;
+  $("d-sent").textContent = d.sent || "nothing";
+  const why = [];
+  if (d.estop) why.push("E-STOP latched: let go of GO, then RELEASE");
+  else if (s.estop) why.push("an e-stop is on");
+  if (d.zeroed) why.push("zeroed by " + d.zeroed + (d.needs_release ? ": let go of GO and press it again" : ""));
+  if (d.refused) why.push(d.refused);
+  if (!s.on_stands) why.push("on the ground: no speed (pixi run jacks up --sim)");
+  $("d-why").textContent = why.join(" · ");
+  const c = s.cal;
+  $("c-mode").textContent = c.mode + (c.target !== null ? " " + c.target : "") + (c.leg ? " (" + c.leg + ")" : "");
+  $("c-pos").textContent = m.counts ?? "-";
+  $("c-marks").textContent = [c.marks.left, c.marks.centre, c.marks.right].map(v => v ?? "-").join(" / ");
+  $("c-note").textContent = (c.note || "") + "  ·  link: " + s.calibration;
+  $("c-checked").textContent = c.checked || "";
+  $("c-checked").className = c.checked ? (c.checked.startsWith("PASSED") ? "pass" : "fail") : "";
+  $("c-limits").textContent = !c.limits ? "" : c.limits.error ? "The marks: " + c.limits.error
+    : `limits ${c.limits.lo} to ${c.limits.hi}, centre ${c.limits.centre}, ${c.limits.half} each side\n` +
+      c.limits.warnings.map(w => "! " + w + "\n").join("") + "\n" + c.limits.lines;
+  const o = s.odometer;
+  $("m-dist").textContent = fmt(o.distance, 2);
+  $("m-speed").textContent = `${fmt(o.top, 2)} / ${fmt(o.mean, 2)}`;
+  $("m-gaps").textContent = o.gaps;
+  const ch = o.check;
+  $("m-check").innerHTML = "";
+  const span = document.createElement("span");
+  if (ch.done) {
+    span.className = ch.pass ? "pass" : "fail";
+    span.textContent = `${ch.pass ? "PASS" : "CHANGE"}: the wheels read ${fmt(ch.error_percent, 2)} % off the tape; ` +
+      `metres a count now ${o.metres_per_count}, suggested ${fmt(ch.suggested, 5)}`;
+  } else span.textContent = "not yet: " + ch.why;
+  $("m-check").appendChild(span);
+  $("state").textContent =
+    `mode ${s.mode}  armed ${s.armed}  e-stop ${s.estop}  stopped ${s.stopped}  faults ${s.faults}  on stands ${s.on_stands}\n` +
+    `spine: steering ${fmt(s.steering_target)} rad  throttle ${fmt(s.throttle)}  brake ${fmt(s.brake)}\n` +
+    `devices: throttle ${fmt(s.devices && s.devices.throttle)}  brake ${fmt(s.devices && s.devices.brake)}  steering ${fmt(s.devices && s.devices.steering)}  limp ${s.devices && s.devices.limp}\n` +
+    `GO ${d.go}  driving ${d.driving}  in the test mode ${d.in_test}  page heard ${d.page_alive}\n` +
+    `test: ${s.test ? s.test.name + " " + s.test.phase : "none"}`;
+  const v = $("verdict");
+  if (s.outcome) {
+    const r = s.outcome.verdict;
+    v.innerHTML = "";
+    const sp = document.createElement("span");
+    sp.className = r.result === "pass" ? "pass" : "fail";
+    sp.textContent = `${s.outcome.name} (${s.outcome.progress}): ${r.result}` + (r.why ? `: ${r.why}` : "") + (r.step ? ` at step ${r.step}` : "");
+    v.appendChild(sp);
   }
 }
 
-for (const n of document.querySelectorAll("nav button")) {
-  n.onclick = () => {
-    stopHold();
-    if (tab === "controls") post("/leave");
-    tab = n.dataset.tab;
-    for (const m of document.querySelectorAll("nav button")) m.classList.toggle("on", m === n);
-    for (const s of ["controls", "measure", "tests"]) document.getElementById(s).hidden = s !== tab;
-    if (tab === "measure") trace();
-  };
+// Measure: the tape, RESET, SAVE (a file to copy; the page writes nothing on the car).
+function setTape() { post("/measure/tape?m=" + encodeURIComponent($("tape").value.trim())); }
+$("set-tape").onclick = setTape;
+$("m-reset").onclick = () => post("/measure/reset");
+function save() {
+  if (!s) return;
+  const o = s.odometer, ch = o.check;
+  const text = `# The ESP32 page's Measure tab, ${new Date().toISOString()}\n` +
+    `# A person copies what is needed into the firmware's calibration; the page never writes it.\n` +
+    `wheels_distance_m: ${fmt(o.distance)}\ntop_speed_mps: ${fmt(o.top)}\ntimed_s: ${fmt(o.timed_s, 2)}\n` +
+    `speed_gaps: ${o.gaps}\n` + (o.tape !== null ? `tape_m: ${fmt(o.tape)}\n` : "") +
+    `metres_per_count_now: ${o.metres_per_count}\n` +
+    (ch.done ? `error_percent: ${fmt(ch.error_percent, 2)}\ncheck: ${ch.pass ? "PASS" : "CHANGE"} (limit 1 %)\nmetres_per_count_suggested: ${fmt(ch.suggested, 5)}\n`
+             : `check: not yet (${ch.why})\n`);
+  $("m-report").textContent = text;
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([text], {type: "text/plain"}));
+  a.download = "measure.txt"; a.click();
 }
-window.addEventListener("blur", () => stopHold());
 
+// Graphs: the board's ring, read from the newest point the page has.
+const live = {t: [], speed_asked: [], speed: [], steer_asked: [], steer: []};
+let since = null, frozen = false, hover = null;
+function freeze() { frozen = !frozen; $("freeze").classList.toggle("held", frozen); }
+$("freeze").onclick = freeze;
+async function pull() {
+  const q = since === null ? "" : "?since=" + since;
+  const p = await fetch("/live.json" + q).then(r => r.json()).catch(() => null);
+  if (!p || !p.t_ms.length) return;
+  // The board restarted (its clock went back): start again.
+  if (since !== null && p.t_ms[0] < since - 60000) for (const k in live) live[k].length = 0;
+  live.t.push(...p.t_ms);
+  for (const k of ["speed_asked", "speed", "steer_asked", "steer"]) live[k].push(...p[k]);
+  since = p.t_ms[p.t_ms.length - 1];
+  const keep = live.t.findIndex(t => t >= since - 30000);
+  if (keep > 0) for (const k in live) live[k].splice(0, keep);
+}
+function css(name) { return getComputedStyle(document.documentElement).getPropertyValue(name).trim(); }
+function chart(canvas, asked, got, nowSpan, unit) {
+  const g = canvas.getContext("2d"), W = canvas.width, H = canvas.height, L = 48, B = 22;
+  g.clearRect(0, 0, W, H);
+  const vals = asked.concat(got).filter(v => v !== null);
+  if (!live.t.length || !vals.length) return;
+  let lo = Math.min(0, ...vals), hi = Math.max(...vals);
+  if (hi - lo < 0.1) { hi += 0.05; lo -= 0.05; }
+  const t1 = live.t[live.t.length - 1], t0 = t1 - 30000;
+  const x = t => L + (t - t0) / 30000 * (W - L - 8), y = v => H - B - (v - lo) / (hi - lo) * (H - B - 8);
+  g.font = "12px system-ui"; g.fillStyle = css("--muted"); g.strokeStyle = "#8883"; g.lineWidth = 1;
+  for (let i = 0; i <= 4; i++) {
+    const v = lo + (hi - lo) * i / 4, yy = y(v);
+    g.beginPath(); g.moveTo(L, yy); g.lineTo(W - 8, yy); g.stroke();
+    g.fillText(v.toFixed(2), 4, yy + 4);
+  }
+  for (let s = 0; s <= 30; s += 10) g.fillText(s === 30 ? "now" : `-${30 - s} s`, x(t0 + s * 1000) - 10, H - 6);
+  for (const [series, colour, dash] of [[asked, css("--s2"), [6, 4]], [got, css("--s1"), []]]) {
+    g.strokeStyle = colour; g.lineWidth = 2; g.setLineDash(dash); g.beginPath();
+    let pen = false;
+    series.forEach((v, i) => {
+      if (v === null) { pen = false; return; }
+      pen ? g.lineTo(x(live.t[i]), y(v)) : g.moveTo(x(live.t[i]), y(v));
+      pen = true;
+    });
+    g.stroke();
+  }
+  g.setLineDash([]);
+  // The crosshair: the values under the pointer, or the newest.
+  let i = live.t.length - 1;
+  if (hover && hover.canvas === canvas) {
+    const t = t0 + (hover.x * W / canvas.clientWidth - L) / (W - L - 8) * 30000;
+    i = Math.max(0, live.t.findIndex(tt => tt >= t));
+    g.strokeStyle = css("--muted"); g.beginPath(); g.moveTo(x(live.t[i]), 4); g.lineTo(x(live.t[i]), H - B); g.stroke();
+  }
+  nowSpan.textContent = `${hover && hover.canvas === canvas ? ((live.t[i] - t1) / 1000).toFixed(1) + " s: " : "now: "}` +
+    `asked ${fmt(asked[i], 2)}, measured ${fmt(got[i], 2)} ${unit}`;
+}
+for (const c of [$("g-speed"), $("g-steer")]) {
+  c.addEventListener("pointermove", e => { hover = {canvas: c, x: e.offsetX}; });
+  c.addEventListener("pointerleave", () => { hover = null; });
+}
+function draw() {
+  if (tab !== "graphs" || frozen) return;
+  chart($("g-speed"), live.speed_asked, live.speed, $("g-speed-now"), "m/s");
+  chart($("g-steer"), live.steer_asked, live.steer, $("g-steer-now"), "rad");
+}
+
+// Tests: hold RUN.
+let runTimer = null;
 const tests = [["steering_steps", "Steering steps"], ["brake_travel", "Brake travel"], ["throttle_spin_up", "Throttle spin-up (on stands)"]];
-const list = document.getElementById("list");
 for (const [name, label] of tests) {
   const b = document.createElement("button");
   b.textContent = "RUN: " + label;
   b.addEventListener("pointerdown", async e => {
     e.preventDefault();
+    b.setPointerCapture(e.pointerId);
     const r = await post("/test/start?name=" + name);
-    if (!r || !r.ok) { document.getElementById("verdict").textContent = "refused: " + (r ? r.why : "no answer"); return; }
+    if (!r || !r.ok) { $("verdict").textContent = "refused: " + (r ? r.why : "no answer"); return; }
     b.classList.add("held");
-    hold(() => {}, () => post("/test/heartbeat"));
+    runTimer = setInterval(() => post("/test/heartbeat"), 50);
   });
-  for (const ev of ["pointerup", "pointerleave", "pointercancel"]) {
-    b.addEventListener(ev, () => { if (b.classList.contains("held")) { b.classList.remove("held"); stopHold(); } });
+  for (const ev of ["pointerup", "pointercancel", "lostpointercapture"]) {
+    b.addEventListener(ev, () => { if (runTimer) { clearInterval(runTimer); runTimer = null; } b.classList.remove("held"); });
   }
-  list.appendChild(b);
+  $("list").appendChild(b);
 }
-
-async function state() {
-  const s = await fetch("/bench.json").then(r => r.json()).catch(() => null);
-  if (!s) return;
-  document.getElementById("banner").textContent = s.writes ? "" : "Read only: not on the simulator's clock.";
-  document.getElementById("state").textContent =
-    `mode ${s.mode}  armed ${s.armed}  faults ${s.faults}\n` +
-    `held ${s.held}  ${s.refused ? "REFUSED: " + s.refused : ""}  on stands ${s.on_stands}\n` +
-    `asked: steering ${fmt(s.steering_target)} rad  throttle ${fmt(s.throttle)}  brake ${fmt(s.brake)}\n` +
-    `devices: throttle ${fmt(s.drive && s.drive.throttle)}  brake ${fmt(s.drive && s.drive.brake)}  steering ${fmt(s.drive && s.drive.steering)}  limp ${s.drive && s.drive.limp}\n` +
-    `measured: speed ${fmt(s.measured.speed)} m/s  steering ${fmt(s.measured.steering)} rad  brake ${fmt(s.measured.brake)}\n` +
-    `steering calibration: ${s.calibration}\n` +
-    `test: ${s.test ? s.test.name + " " + s.test.phase : "none"}`;
-  const v = document.getElementById("verdict");
-  if (s.outcome) {
-    const r = s.outcome.verdict;
-    v.innerHTML = "";
-    const span = document.createElement("span");
-    span.className = r.result === "pass" ? "pass" : "fail";
-    span.textContent = `${s.outcome.name} (${s.outcome.progress}): ${r.result}` + (r.why ? `: ${r.why}` : "") + (r.step ? ` at step ${r.step}` : "");
-    v.appendChild(span);
-  }
-}
-const fmt = x => (x === null || x === undefined) ? "-" : Number(x).toFixed(3);
 
 async function trace() {
   const t = await fetch("/trace.json").then(r => r.json()).catch(() => null);
   if (!t) return;
-  const c = document.getElementById("plot"), g = c.getContext("2d");
+  const c = $("plot"), g = c.getContext("2d");
   g.clearRect(0, 0, c.width, c.height);
   const steering = t.test !== "brake_travel";
   const asked = steering ? t.steer_asked : t.brake_asked, got = steering ? t.steer : t.brake;
@@ -148,11 +377,12 @@ async function trace() {
   if (!all.length) return;
   const lo = Math.min(...all), hi = Math.max(...all), span = (hi - lo) || 1;
   const x = i => i / Math.max(1, asked.length - 1) * c.width, y = v => c.height - 10 - (v - lo) / span * (c.height - 20);
-  for (const [series, colour] of [[asked, "#eb6834"], [got, "#2a78d6"]]) {
-    g.strokeStyle = colour; g.lineWidth = 2; g.beginPath();
+  for (const [series, colour, dash] of [[asked, css("--s2"), [6, 4]], [got, css("--s1"), []]]) {
+    g.strokeStyle = colour; g.lineWidth = 2; g.setLineDash(dash); g.beginPath();
     series.forEach((v, i) => { if (v !== null) (i ? g.lineTo(x(i), y(v)) : g.moveTo(x(i), y(v))); });
     g.stroke();
   }
+  g.setLineDash([]);
   const body = document.querySelector("#steps tbody");
   body.innerHTML = "";
   (steering ? t.steering_steps : t.brake_steps).forEach((r, i) => {
@@ -163,7 +393,9 @@ async function trace() {
     body.appendChild(tr);
   });
 }
+
 setInterval(state, 200);
+setInterval(() => { pull().then(draw); }, 250);
 setInterval(() => { if (tab === "measure") trace(); }, 1000);
 state();
 </script>
