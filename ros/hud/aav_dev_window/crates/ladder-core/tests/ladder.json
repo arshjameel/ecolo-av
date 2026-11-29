@@ -343,25 +343,26 @@
    "id": "things",
    "number": "7",
    "title": "Things around the car, moving ones too",
-   "question": "Does it find them and follow them?",
+   "question": "Does it find them and follow them, and does it stop for a person who could reach its path, and only then?",
    "graphs": [
-    "each thing's track against the truth"
+    "each case: the car's speed past it, under the behaviour's cap",
+    "each thing's track against the truth, and its place 1 s on"
    ],
-   "passes": "found within 1 s; position within 0.5 m (proposed)",
-   "chapter": "Perception",
-   "built": false,
-   "today": "things are tracked; nothing predicts",
-   "how": "docs/wrap-up.md",
-   "after": "",
+   "passes": "In each of the three cases (a parked box beside the lane, a walker on the sidewalk walking along, a walker crossing ahead) the thing is on /world/things within 1 s of being placed and its mean distance from the truth is under 0.5 m; the car reaches its goal; it never stands still short of the goal for the box or the walker along (no false stop); it keeps 0.3 m or more clear of the crossing walker ahead of its bumper while it moves. The place 1 s on is shown, not judged.",
+   "chapter": "Perception; Behaviour; Safety",
+   "built": true,
+   "today": "",
+   "how": "docs/proving-it.md",
+   "after": "Three runs of our own Ravensim road world, headless, each on a ROS domain of its own; nothing is left running. The open simulator is not used.",
    "tests": [],
    "sim": {
-    "state": "not built",
+    "state": "not run",
     "when": "",
     "commit": "",
     "report": "",
     "report_file": "",
     "override": "",
-    "command": "",
+    "command": "pixi run tools/ros.sh --local python3 tools/rung_things.py --sim",
     "blocked_by": []
    },
    "car": {

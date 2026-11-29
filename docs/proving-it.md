@@ -48,7 +48,9 @@ pixi run ladder live                 # the session as it runs: its rung, its ste
 | 2 | On the ground: speed up, slow down | **built** 28 Nov: [below](#rung-2-on-the-ground-speed-up-slow-down) |
 | 3 | A straight line: speed up, hold, slow down | **built** 28 Nov: [below](#rung-3-a-straight-line-speed-up-hold-slow-down) |
 | 4 | Navigate, an empty costmap | **built** 28 Nov: [below](#rung-4-navigate-an-empty-costmap) |
-| 5 to 9, S | [the plan's table](wrap-up.md#1-the-rungs) | **not built yet**: listed, never runnable, never passed or failed |
+| 5, 6 | [the plan's table](wrap-up.md#1-the-rungs) | **not built yet**: listed, never runnable, never passed or failed |
+| 7 | Things around the car, moving ones too | **built** 29 Nov: [below](#rung-7-things-around-the-car-moving-ones-too); opens on rung 4 until 5 and 6 are built |
+| 8, 9, S | [the plan's table](wrap-up.md#1-the-rungs) | **not built yet** |
 
 | Rule | |
 |---|---|
@@ -312,6 +314,25 @@ settling 5 s into a hold (its overshoot, TODO 27). Fixed 29 Nov (above).
 | `ladder run 4`, on a scratch progress file where rung 3 was passed by `--override` (to try the ladder's path; rung 3 fails) | yes | 0.14 m, 0.39 m | 21.1 m | 0.72 m |
 
 Not run yet: on the open virtual car (`pixi run virtualcar`, the campus route from the EDC).
+
+## Rung 7: Things around the car, moving ones too
+
+**The question: does it find them and follow them, and does it stop for a person who could
+reach its path, and only then?**
+
+| | |
+|---|---|
+| What runs | `pixi run tools/ros.sh --local python3 tools/rung_things.py --sim` (`--speed`, 2 m/s): `sim-check --people-only`, three runs of our own road world, headless, the default stack (`people` on), one thing each |
+| The cases | **box**: a parked 1 m box 3.5 m right of the lane, 15 m ahead. **parallel**: a walker 4 m right (the sidewalk), 22 m ahead, walking towards the car at 1.2 m/s. **crossing**: a walker 4 m right, 20 m ahead, stepping out at 1 m/s as the car comes |
+| Passes when | in each case the thing is on `/world/things` within **1 s** of being placed and its **mean** distance from the truth is **under 0.5 m**; the car reaches its goal; for the box and the walker along, **no false stop** (standing 1 s or more short of the goal, but for the road's own stop line, a sign or the goal); for the crossing walker, **0.3 m or more** clear ahead of the bumper while the car moves. The place 1 s on (`ahead`) is shown, not judged |
+| Scored by | `tools/people_measures.py` (no ROS, tested), from the run's `people.json` |
+| The rule it tests | [the stop for people](stopping.md#the-stop-for-people-could-they-reach-the-path-29-nov): a person's reachable circle (2.5 m/s, any way) against the car's path until it could stop |
+
+| Graph (one a case) | Shows |
+|---|---|
+| The speed past it | the car's speed (solid) under the behaviour's cap (dashed), from when the thing was placed; with found, followed, the place 1 s on (its error, and how often inside 2 sigma), the stops, the clearance |
+
+Its runs: below, once run.
 
 ## The full suite: rungs 1 to 4 in order
 

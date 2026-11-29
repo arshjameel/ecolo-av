@@ -26,3 +26,5 @@ its `sum()` is below). The Python stays, as the default.
 | A fence of 3+ corners under 1 m² | `Polygon` raises in the callback | logged, and no fence |
 
 **20 Nov:** the Python (`aav_behaviour`) was removed (Ben, 16 Nov: "lets remove python were possible"; tag `save/python-behaviour`). `gen_vectors.py` went with it; `vectors.json` is a golden fixture now.
+
+- 2026-11-29 (Ben: the stop for people): ours, new: `people.rs` (Mobileye RSS's reachable set), `StopReason::Person` (held on release as an obstacle), `MovingFor::is_sure`; the node's `people*` parameters, and with them on the 10 m moving hold for named vehicles only. Not in the Python, so not in the vectors; every vector still passes.

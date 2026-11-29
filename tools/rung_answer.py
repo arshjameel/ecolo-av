@@ -7,8 +7,8 @@ A rung's answer, from one run's own files: the verdict, the graphs, the numbers,
     save(rung, folder, entry)     the same as one HTML page in the run's folder
                                   (rung-1-report.html), graphs inline; returns its path
 
-Built for rung 1 (`stands`, a car-test --stands run) here, and rungs 2 to 4 (`speed`,
-`straight`, `navigate`) in tools/rung_ground.py, the same shape: docs/wrap-up.md. A rung
+Built for rung 1 (`stands`, a car-test --stands run) here, and rungs 2 to 4 and 7 (`speed`,
+`straight`, `navigate`, `things`) in tools/rung_ground.py, the same shape: docs/wrap-up.md. A rung
 with no builder has no answer yet (None).
 
 Where every number comes from, for rung 1:
@@ -392,7 +392,7 @@ def verdict(steps, expected, faults):
     return {'state': state, 'words': f'{state}: {words}'}
 
 
-BUILT = ('stands', 'speed', 'straight', 'navigate')   # the rungs with an answer here
+BUILT = ('stands', 'speed', 'straight', 'navigate', 'things')   # the rungs with an answer here
 
 
 def answer(rung, folder, entry=None, points=SCREEN_POINTS):

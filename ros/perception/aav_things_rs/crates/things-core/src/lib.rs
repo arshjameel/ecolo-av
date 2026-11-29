@@ -13,6 +13,7 @@
 //!
 //! | Module | Holds | From |
 //! |---|---|---|
+//! | [`ahead`] | [`ahead()`], [`Ahead`], [`Seconds`], [`HORIZONS`]: where each thing will be, its doubt growing (rung 7) | new |
 //! | [`groups`] | [`Group`], [`GroupShape`], [`group`], [`to_frame`] | `groups.py` |
 //! | [`tracker`] | [`Tracker`], [`Track`], [`TrackerShape`], [`RadarCluster`], [`predict`], [`ground_radial_speed`] | `tracker.py` |
 //! | [`radar`] | [`radar::clusters`]: a cluster cloud's rows to [`RadarCluster`]s | `things_node.py` `use_clusters` |
@@ -27,6 +28,7 @@
 //! (`tests/vectors.rs`, written by `gen_vectors.py`).
 #![warn(missing_docs, clippy::missing_errors_doc, clippy::must_use_candidate)]
 
+pub mod ahead;
 pub mod background;
 pub mod cloud;
 pub mod groups;
@@ -36,6 +38,7 @@ pub mod radar;
 pub mod tf_wait;
 pub mod tracker;
 
+pub use ahead::{ahead, Ahead, Seconds, HORIZONS};
 pub use background::{new_only, Background, ChunkBackground};
 pub use groups::{group, to_frame, Group, GroupShape};
 pub use naming::{iou, thing_box, CameraMount, Lens, Namer};

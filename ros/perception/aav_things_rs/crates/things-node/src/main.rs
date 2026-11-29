@@ -25,7 +25,8 @@
 //!                                         <- each camera (names)
 //! Publishes   /world/things               aav_interfaces/Things, odom, at `rate` (10 Hz):
 //!                                         every confirmed thing, moved on its speed to the
-//!                                         stamp
+//!                                         stamp, and where it will be 0.5, 1, 2, 3 s on
+//!                                         (`ahead`: the doubt growing)
 //!             /world/things/markers       visualization_msgs/MarkerArray, odom: a box in its
 //!                                         kind's colour, a speed arrow, and its words
 //! Parameters  aav_things' (config/things.yaml): size, gap, min_cubes, max_size; the
@@ -46,7 +47,7 @@ use behaviour_core::tf::Buffer;
 use ego_core::frames::Transform;
 use params::Declarer;
 use rclrs::*;
-use ros_env::aav_interfaces::msg::{Thing, Things};
+use ros_env::aav_interfaces::msg::{Thing, ThingAhead, Things};
 use ros_env::builtin_interfaces::msg::Time;
 use ros_env::geometry_msgs::msg::Point as PointMsg;
 use ros_env::nav_msgs::msg::{OccupancyGrid, Odometry};
@@ -56,6 +57,7 @@ use ros_env::tf2_msgs::msg::TFMessage;
 use ros_env::vision_msgs::msg::{Detection2DArray, ObjectHypothesisWithPose};
 use ros_env::visualization_msgs::msg::{Marker, MarkerArray};
 use things_core::{
+    ahead::{ahead, HORIZONS},
     background::{new_only, Background, ChunkBackground},
     cloud::{read_columns, CloudView, Field},
     group, looks,
@@ -721,6 +723,15 @@ impl ThingsNode {
                     seen: track.seen,
                     radar: track.radar,
                     coasting: track.coasting,
+                    ahead: ahead(&self.tracker, track, &HORIZONS)
+                        .into_iter()
+                        .map(|a| ThingAhead {
+                            t: a.t.0 as f32,
+                            x: a.x as f32,
+                            y: a.y as f32,
+                            sigma: a.sigma as f32,
+                        })
+                        .collect(),
                 })
                 .collect(),
         };

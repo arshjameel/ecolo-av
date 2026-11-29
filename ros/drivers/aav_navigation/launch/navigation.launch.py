@@ -85,6 +85,8 @@ Switches:
                           ring by ring, the costmap on them (TODO 215, a challenger)
   kerbs:=true             (with lidar:=true) the Rust voxels node's step finder: the local
                           costmap's kerb_layer and the stop zone's steps source (TODO 119)
+  people:=false           with behaviour and things: no stop for people (a person's
+                          reachable circle, 29 Nov); the 10 m moving hold for them instead
   behaviour:=true         the behaviour planner (aav_behaviour_rs):
                           the states and a speed cap, in /world/road_ahead's limits; lane_map:=
                           a lanes.yaml for the road ahead's line; map_stops:= a lanes.yaml
@@ -400,6 +402,9 @@ def nodes(context):
                          # The things: wait only for what moves, a parked thing is the
                          # planner's to go round (behaviour.py moving_ahead).
                          'things': things,
+                         # With things, the stop for people (29 Nov): a person who could
+                         # reach the car's path before it stops (Mobileye RSS's set).
+                         'people': flag(context, 'people'),
                          # The kerbs (TODO 219): one on the road ahead slows the car as
                          # an obstacle does, before the stop zone acts.
                          'kerbs': kerbs,
@@ -923,6 +928,11 @@ def generate_launch_description():
                               description='with costmap_chunks: true, the local costmap'
                                           "'s static layer from the chunks round the car "
                                           'too, not /map (TODO 175)'),
+        DeclareLaunchArgument('people', default_value='true',
+                              description='with behaviour and things: the stop for people, a '
+                                          "person's reachable circle against the car's path "
+                                          'before it can stop (docs/stopping.md); false: the '
+                                          '10 m hold for them, as before 29 Nov'),
         DeclareLaunchArgument('things', default_value='false',
                               description='true (with lidar:=true): aav_things_rs, the cubes as '
                                           'tracked things on /world/things (voxels runs too)'),

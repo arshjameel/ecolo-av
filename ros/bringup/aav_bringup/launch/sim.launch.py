@@ -191,6 +191,9 @@ bench's argument names:
                       and the lidar. The behaviour planner waits for what moves (a hold
                       for anything moving near, 17 Nov). Empty: the stack's choice (on in
                       ours, where nav and the lidar run)
+  people:=false       with behaviour and things: no stop for people (a person's
+                      reachable circle against the car's path before it can stop, 29 Nov,
+                      docs/stopping.md); the 10 m moving hold for them instead
   things_background:=true  with things (the default): low cubes on the saved map are not
                       things (TODO 175); false: every cube is;
                       things_background_chunks:=maps/campus/chunks/ndt: the NDT map's
@@ -840,6 +843,7 @@ def launch_setup(context):
                                behaviour_impl=vehicle.check_behaviour_impl(
                                    arg('behaviour_impl')),
                                things=str(flag['things']).lower(),
+                               people=arg('people'),
                                things_tracker=vehicle.check_things_tracker(
                                    arg('things_tracker')),
                                lane_map=lane_map, lane_costs=lane_costs,
@@ -1485,6 +1489,10 @@ def generate_launch_description():
         DeclareLaunchArgument('kiss_icp', default_value='false',
                               description='KISS-ICP lidar odometry, scored only (a world '
                                           'with the lidar; pixi install --locked -e kiss)'),
+        DeclareLaunchArgument('people', default_value='true',
+                              description='with behaviour and things: the stop for people '
+                                          "(a person's reachable circle against the car's "
+                                          'path, 29 Nov); false: the 10 m moving hold'),
         DeclareLaunchArgument('things_tracker', default_value=stacks.CHOSEN,
                               description='with things:=true: constant_velocity (the champion) '
                                           'or per_kind, a motion model per kind (TODO 217, a '
