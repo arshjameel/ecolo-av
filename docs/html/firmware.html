@@ -7,7 +7,7 @@
 <!-- Generated from docs/firmware.md by tools/build_docs.py. Edit the markdown, not this file. -->
 <header class="bar"><div class="kicker">AAV 2026–27 · AUTONOMY STACK</div>
 <h1>Firmware: the spine and its CAN contract</h1>
-<div class="meta">24 min read · 11 sections</div></header>
+<div class="meta">25 min read · 11 sections</div></header>
 <nav class="menu"><a href="index.html">Start here</a>
 <a href="what-we-built.html">What we built</a>
 <a href="overview.html">Overview</a>
@@ -737,6 +737,36 @@ left stick (CH3):   1000 ◄── forward ──┤ middle ±20 %: throttle off
 </table></div>
 <p>Not known yet: whether the left stick's low end really is forward (<code>throttle_reversed</code> in
 <code>ibus::RcMap</code>, Q7). The transmitter check: <a href="car-day.html#the-rc-transmitter">Car day, the RC transmitter</a>.</p>
+<p><strong>No creep below the start.</strong> With no wheel speed (today's ESP32), the open loop turns a
+speed into throttle on a line that starts where the wheels start to turn, so it can't make
+the car crawl slower than that:</p>
+<div class="table-wrap"><table>
+<thead>
+<tr>
+<th>Speed asked for</th>
+<th>Throttle sent (DAC code)</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>under 0.05 m/s (<code>stopped_speed</code>)</td>
+<td>0, and the hold brake</td>
+</tr>
+<tr>
+<td>0.05 m/s and up</td>
+<td>at least the start: 475 forward, 525 back. 0.06 m/s gets about the same as the least speed that moves the car</td>
+</tr>
+<tr>
+<td>1.0 m/s forward, 0.5 back</td>
+<td>550, 554</td>
+</tr>
+</tbody>
+</table></div>
+<p>That's right for a motor controller that does nothing below its start, but it means small
+speeds aren't really small. Don't tune ego's low speeds, a creep or a slow stop against the
+open loop: they need a wheel speed on the board (<code>SpeedFeedback::Wheel</code>, the closed loop).
+The line applies to the RC and to speed commands (CAN's DRIVE_CMD). The Motor Pi's UART
+commands carry a throttle, not a speed: the spine passes it on as sent, under the cap.</p>
 <p>A person stopping any other way is ego's job, and an obstacle stop is navigation's (the stop zone) and ego's: not
 built yet. The wheel speed reaches the firmware only once the Motor Pi sends frame
 version 4: until then the two speed rules stay off.</p>
