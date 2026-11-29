@@ -318,8 +318,8 @@ def test_the_launch_files_defaults_start_what_they_always_have():
 
 def test_no_rviz_and_no_foxglove_bridge():
     # Both removed 28 Nov (Ben): our own screens show the stack.
-    for actions in (started(SIM, world='road'), started(SIM, world='road', rviz='true',
-                                                         foxglove='true')):
+    asked = started(SIM, world='road', rviz='true', foxglove='true')
+    for actions in (started(SIM, world='road'), asked):
         assert not {'rviz2', 'foxglove_bridge'} & names(actions)
         assert 'foxglove.launch.py' not in included(actions)
 
