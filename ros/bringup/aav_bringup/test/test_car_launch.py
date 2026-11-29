@@ -508,7 +508,9 @@ def test_the_udp_encoder_never_runs_beside_the_can_wheels(monkeypatch, socketcan
 
 
 def test_no_socketcan_skips_the_can_bus(monkeypatch):
-    monkeypatch.setattr(CAR, 'installed', lambda p: p != 'ros2_socketcan')
+    # Everything else as it really is: a package that isn't here can't be included.
+    real = CAR.installed
+    monkeypatch.setattr(CAR, 'installed', lambda p: p != 'ros2_socketcan' and real(p))
     sent = included(started(CAR, machine='orin'))
     assert 'spine.launch.py' not in sent
 
@@ -852,11 +854,14 @@ def test_the_dash_starts_the_two_screens_and_nothing_that_drives():
 def test_the_orin_serves_its_web_page_to_the_car_network(monkeypatch):
     """TODO 310: the Orin's page, read only, on every address, judged as the car."""
     real = CAR.installed
-    monkeypatch.setattr(CAR, 'installed', lambda p: p == 'aav_hud' or real(p))
-    web = included(started(CAR, machine='orin'))['web.launch.py']
-    assert (web['bind'], web['port'], web['profile']) == ('0.0.0.0', '8780', 'car')
-    alone = included(started(CAR, machine='orin', web_bind='127.0.0.1'))['web.launch.py']
-    assert alone['bind'] == '127.0.0.1'
+    # aav_bringup doesn't depend on aav_hud, so colcon's own test run can't see it (as
+    # the dash's test): there the part is skipped with a warning.
+    if real('aav_hud'):
+        web = included(started(CAR, machine='orin'))['web.launch.py']
+        assert (web['bind'], web['port'], web['profile']) == ('0.0.0.0', '8780', 'car')
+        assert web.get('drive', 'false') == 'false'    # no Drive tab on the car
+        alone = included(started(CAR, machine='orin', web_bind='127.0.0.1'))
+        assert alone['web.launch.py']['bind'] == '127.0.0.1'
     monkeypatch.setattr(CAR, 'installed', lambda p: p != 'aav_hud' and real(p))
     assert 'web.launch.py' not in included(started(CAR, machine='orin'))
 
