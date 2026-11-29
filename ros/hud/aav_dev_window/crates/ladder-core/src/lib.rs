@@ -12,6 +12,7 @@
 //! | [`ladder`] | the tool's JSON as types: [`Ladder`], [`Rung`], [`Side`], [`State`], [`Place`] |
 //! | [`show`] | what a cell says, whether the run button is on and why not, the car's side |
 //! | [`command`] | the argument lists for `tools/ladder.py`: the table, a run, a record |
+//! | [`live`] | a `ladder all --sim` session as it runs: its rung, step, lines, answers |
 //! | [`jacks`] | the simulated car on stands or on the ground: `tools/jacks.py`'s commands and answer |
 //! | [`answer`] | a rung's answer from one run: the verdict, the graphs and their numbers, the faults |
 //! | [`report`] | a session's steps, numbers, graph and fits, as the tool's `session --json` prints them |
@@ -23,6 +24,7 @@ pub mod answer;
 pub mod command;
 pub mod jacks;
 pub mod ladder;
+pub mod live;
 pub mod pretend;
 pub mod process;
 pub mod report;
@@ -34,6 +36,7 @@ pub use answer::{Answer, AnswerGraph, FaultRow, Faults, Verdict, VerdictState};
 pub use command::{Outcome, RecordForm, ToolCommand, Which};
 pub use jacks::Jacks;
 pub use ladder::{Check, Ladder, ParseError, Place, Rung, Side, SingleTest, State};
+pub use live::{Live, LiveLine, LiveRung, LiveState};
 pub use report::{Fit, Graph, Lines, Report, Status, StepRow};
 pub use research::{Watch, WatchButton};
 pub use session::{Session, Source};

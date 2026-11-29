@@ -7,6 +7,7 @@ use crate::{
     command::ToolCommand,
     jacks::Jacks,
     ladder::{Check, Rung, Side, SingleTest, State},
+    live::Live,
 };
 
 /// The sentence under the car's command. A safety rule: the window never moves the car.
@@ -96,6 +97,21 @@ pub fn check_button(check: &Check, running: Option<&str>) -> RunButton {
     match running {
         Some(busy) => RunButton::Off(WhyNot::Running { rung: busy.into() }),
         None => RunButton::Ready(ToolCommand::run_check(check)),
+    }
+}
+
+/// Decide "Run all": every built rung in one simulator. `running`: the window's own run,
+/// if any; `live`: the newest session the tool reports (one started in a terminal too).
+#[must_use]
+pub fn all_button(running: Option<&str>, live: Option<&Live>) -> RunButton {
+    if let Some(busy) = running {
+        return RunButton::Off(WhyNot::Running { rung: busy.into() });
+    }
+    match live {
+        Some(live) if live.state.is_going() => RunButton::Off(WhyNot::Running {
+            rung: "a ladder all --sim session (started elsewhere)".into(),
+        }),
+        _ => RunButton::Ready(ToolCommand::run_all_in_simulator()),
     }
 }
 
@@ -242,6 +258,26 @@ mod tests {
         ladder::{Ladder, Place},
         pretend,
     };
+
+    #[test]
+    fn run_all_is_off_while_any_run_goes_on_here_or_elsewhere() {
+        assert_eq!(
+            all_button(None, None),
+            RunButton::Ready(ToolCommand::run_all_in_simulator())
+        );
+        assert!(matches!(
+            all_button(Some("stands"), None),
+            RunButton::Off(WhyNot::Running { .. })
+        ));
+        let mut live: Live =
+            serde_json::from_str(r#"{"session": "/s", "state": "running"}"#).expect("reads");
+        assert!(matches!(
+            all_button(None, Some(&live)),
+            RunButton::Off(WhyNot::Running { .. })
+        ));
+        live.state = crate::live::LiveState::Lost;
+        assert!(matches!(all_button(None, Some(&live)), RunButton::Ready(_)));
+    }
 
     fn real() -> Ladder {
         Ladder::parse(include_str!("../tests/ladder.json")).expect("the tool's JSON reads")

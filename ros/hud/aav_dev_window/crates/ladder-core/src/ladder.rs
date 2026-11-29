@@ -2,6 +2,8 @@
 
 use serde::Deserialize;
 
+use crate::live::Live;
+
 /// Where a rung is run. The two are never mixed: a pass in one says nothing of the other.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Place {
@@ -171,7 +173,7 @@ impl Rung {
 }
 
 /// The whole ladder, bottom rung first, as the tool prints it.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize)]
 pub struct Ladder {
     /// The progress file the tool reads and writes. The window never opens it.
     pub file: String,
@@ -182,6 +184,9 @@ pub struct Ladder {
     /// A line about older results that are kept and not shown, or empty.
     #[serde(default)]
     pub note: String,
+    /// The newest `ladder all --sim` session, as it runs or as it ended; `None`: none yet.
+    #[serde(default)]
+    pub live: Option<Live>,
 }
 
 /// The tool's output was not the ladder.
