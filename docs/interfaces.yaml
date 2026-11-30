@@ -1044,6 +1044,11 @@ topics:
     pub: [costmap]
     sub: [planner]
     note: The same grid as /drivers/nav/costmap/global, raw costs (0-255). aav_planner's planner plans on it.
+  /drivers/nav/costmap/painted:
+    type: nav2_msgs/msg/Costmap
+    pub: [rung_painted]
+    sub: [costmap]
+    note: Reliable, transient local (latched), depth 1. A hand-painted costmap (rung 5 of the test ladder, 29 Nov; aav_costmap's painted layer, costmap::painted) - map frame, Nav2's raw costs - 0 nothing, 1-252 a soft cost added over the inflation (the global costmap only, at most 252, never a wall), 253-254 lethal (both costmaps, inflated as an obstacle), 255 nothing. Not sensed - a recovery's clear keeps it. An empty grid (0 x 0) takes it away. Nobody publishes it unless a test paints - tools/rung_painted.py sends tools/ladder/painted.yaml's road (kerbs, keep right, two parked cars) for the run and takes it away after. The costmap's status says what is painted (painted).
   /drivers/nav/costmap/status:
     type: diagnostic_msgs/msg/DiagnosticStatus
     pub: [costmap]
