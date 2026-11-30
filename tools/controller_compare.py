@@ -1099,6 +1099,13 @@ TRACKER_VARIANTS = {'safe_mpc': ('mpc_lag_rs', ['ghost:=true', 'mpc_barriers:=tr
 # <tracker>+keep: the same follower with the navigator keeping the line
 # (replan_from:=path, 29 Nov): a replan starts on the old path, not at the car.
 TRACKER_VARIANTS.update({f'{t}+keep': (t, ['replan_from:=path']) for t in vehicle.TRACKERS})
+# <tracker>+line: the same follower with its map -> odom corrected slowly while it drives
+# (map_correction:=slow, TODO 186; 29 Nov): with newest, a path is put into odom once, so
+# the odometry's own drift (0.2-0.4 m over 100 m on the proving ground) moves the car off
+# the line in map until the next plan. +line+keep: both.
+TRACKER_VARIANTS.update({f'{t}+line': (t, ['map_correction:=slow']) for t in vehicle.TRACKERS})
+TRACKER_VARIANTS.update({f'{t}+line+keep': (t, ['map_correction:=slow', 'replan_from:=path'])
+                         for t in vehicle.TRACKERS})
 RESEARCH_TRACKERS = ('safe_mpc', 'mpc_data')
 COLOURS['safe_mpc'] = '#c92a2a'
 
