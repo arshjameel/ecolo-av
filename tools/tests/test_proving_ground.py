@@ -66,7 +66,7 @@ def test_nothing_solid_in_the_lane_or_the_walkers_paths(built):
     _, _, solids = built
     # The lane, the length of every station: the car's half width and a metre more.
     lane = 0.5 * BODY['width'] + 1.0
-    for x in range(int(pg.PAD_X) - 5, int(pg.BOX_X) + 10):
+    for x in range(int(pg.PAD_X) - 5, int(pg.PAINTED_END) + 10):
         assert near(solids, x, 0.0, lane) == [], x
     # Rung 7: the crossing walker's line across the road and on, the parallel walker's way.
     start = pg.STATIONS['things']['start'][0]

@@ -5,7 +5,8 @@
 
   One road east along y = 0; a station per rung on it: the stands pad (x = -180, rung 1),
   the straight with a post every 5 m (rungs 2, 3), the crosswalk (x = 40, rung 7), the lot
-  (x = 56 to 98, north, rung 4), rung 5's painted spot (x = 120). Trees, buildings, parked
+  (x = 56 to 98, north, rung 4), rung 5's painted road (x = 90 to 170: two parked cars,
+  red kerbs, drawn for the eye only). Trees, buildings, parked
   cars and cones beside it, so a moving car is seen to move.
 
   The ravensim::sensors plugin draws the car's cameras and casts the lidar and radar here.
@@ -1879,117 +1880,1321 @@
         <visual name="roof"><geometry><box><size>30.4 10.4 0.2</size></box></geometry><material><ambient>0.3 0.3 0.32 1</ambient><diffuse>0.3 0.3 0.32 1</diffuse></material></visual>
       </link>
     </model>
-    <model name="hatch_0">
+    <model name="paint_kerb_n_0">
       <static>true</static>
-      <pose>118 0 0.008 0 0 0</pose>
+      <pose>90.5 3.25 0.06 0 0 0</pose>
       <link name="link">
-        <visual name="paint"><geometry><box><size>0.25 2 0.004</size></box></geometry><material><ambient>0.95 0.8 0.1 1</ambient><diffuse>0.95 0.8 0.1 1</diffuse></material></visual>
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.8 0.12 0.1 1</ambient><diffuse>0.8 0.12 0.1 1</diffuse></material></visual>
       </link>
     </model>
-    <model name="hatch_1">
+    <model name="paint_kerb_n_1">
       <static>true</static>
-      <pose>119 0 0.008 0 0 0</pose>
+      <pose>91.5 3.25 0.06 0 0 0</pose>
       <link name="link">
-        <visual name="paint"><geometry><box><size>0.25 2 0.004</size></box></geometry><material><ambient>0.95 0.8 0.1 1</ambient><diffuse>0.95 0.8 0.1 1</diffuse></material></visual>
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
       </link>
     </model>
-    <model name="hatch_2">
+    <model name="paint_kerb_n_2">
       <static>true</static>
-      <pose>120 0 0.008 0 0 0</pose>
+      <pose>92.5 3.25 0.06 0 0 0</pose>
       <link name="link">
-        <visual name="paint"><geometry><box><size>0.25 2 0.004</size></box></geometry><material><ambient>0.95 0.8 0.1 1</ambient><diffuse>0.95 0.8 0.1 1</diffuse></material></visual>
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.8 0.12 0.1 1</ambient><diffuse>0.8 0.12 0.1 1</diffuse></material></visual>
       </link>
     </model>
-    <model name="hatch_3">
+    <model name="paint_kerb_n_3">
       <static>true</static>
-      <pose>121 0 0.008 0 0 0</pose>
+      <pose>93.5 3.25 0.06 0 0 0</pose>
       <link name="link">
-        <visual name="paint"><geometry><box><size>0.25 2 0.004</size></box></geometry><material><ambient>0.95 0.8 0.1 1</ambient><diffuse>0.95 0.8 0.1 1</diffuse></material></visual>
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
       </link>
     </model>
-    <model name="hatch_4">
+    <model name="paint_kerb_n_4">
       <static>true</static>
-      <pose>122 0 0.008 0 0 0</pose>
+      <pose>94.5 3.25 0.06 0 0 0</pose>
       <link name="link">
-        <visual name="paint"><geometry><box><size>0.25 2 0.004</size></box></geometry><material><ambient>0.95 0.8 0.1 1</ambient><diffuse>0.95 0.8 0.1 1</diffuse></material></visual>
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.8 0.12 0.1 1</ambient><diffuse>0.8 0.12 0.1 1</diffuse></material></visual>
       </link>
     </model>
-    <model name="box_cone_0">
+    <model name="paint_kerb_n_5">
       <static>true</static>
-      <pose>117 -4 0.35 0 0 0</pose>
+      <pose>95.5 3.25 0.06 0 0 0</pose>
       <link name="link">
-        <visual name="cone"><geometry><box><size>0.3 0.3 0.7</size></box></geometry><material><ambient>0.95 0.45 0.05 1</ambient><diffuse>0.95 0.45 0.05 1</diffuse></material></visual><collision name="cone_collision"><geometry><box><size>0.3 0.3 0.7</size></box></geometry></collision>
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
       </link>
     </model>
-    <model name="box_cone_0_band">
+    <model name="paint_kerb_n_6">
       <static>true</static>
-      <pose>117 -4 0.45 0 0 0</pose>
+      <pose>96.5 3.25 0.06 0 0 0</pose>
       <link name="link">
-        <visual name="band"><geometry><box><size>0.32 0.32 0.1</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.8 0.12 0.1 1</ambient><diffuse>0.8 0.12 0.1 1</diffuse></material></visual>
       </link>
     </model>
-    <model name="box_cone_1">
+    <model name="paint_kerb_n_7">
       <static>true</static>
-      <pose>117 4 0.35 0 0 0</pose>
+      <pose>97.5 3.25 0.06 0 0 0</pose>
       <link name="link">
-        <visual name="cone"><geometry><box><size>0.3 0.3 0.7</size></box></geometry><material><ambient>0.95 0.45 0.05 1</ambient><diffuse>0.95 0.45 0.05 1</diffuse></material></visual><collision name="cone_collision"><geometry><box><size>0.3 0.3 0.7</size></box></geometry></collision>
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
       </link>
     </model>
-    <model name="box_cone_1_band">
+    <model name="paint_kerb_n_8">
       <static>true</static>
-      <pose>117 4 0.45 0 0 0</pose>
+      <pose>98.5 3.25 0.06 0 0 0</pose>
       <link name="link">
-        <visual name="band"><geometry><box><size>0.32 0.32 0.1</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.8 0.12 0.1 1</ambient><diffuse>0.8 0.12 0.1 1</diffuse></material></visual>
       </link>
     </model>
-    <model name="box_cone_2">
+    <model name="paint_kerb_n_9">
       <static>true</static>
-      <pose>123 -4 0.35 0 0 0</pose>
+      <pose>99.5 3.25 0.06 0 0 0</pose>
       <link name="link">
-        <visual name="cone"><geometry><box><size>0.3 0.3 0.7</size></box></geometry><material><ambient>0.95 0.45 0.05 1</ambient><diffuse>0.95 0.45 0.05 1</diffuse></material></visual><collision name="cone_collision"><geometry><box><size>0.3 0.3 0.7</size></box></geometry></collision>
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
       </link>
     </model>
-    <model name="box_cone_2_band">
+    <model name="paint_kerb_n_10">
       <static>true</static>
-      <pose>123 -4 0.45 0 0 0</pose>
+      <pose>100.5 3.25 0.06 0 0 0</pose>
       <link name="link">
-        <visual name="band"><geometry><box><size>0.32 0.32 0.1</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.8 0.12 0.1 1</ambient><diffuse>0.8 0.12 0.1 1</diffuse></material></visual>
       </link>
     </model>
-    <model name="box_cone_3">
+    <model name="paint_kerb_n_11">
       <static>true</static>
-      <pose>123 4 0.35 0 0 0</pose>
+      <pose>101.5 3.25 0.06 0 0 0</pose>
       <link name="link">
-        <visual name="cone"><geometry><box><size>0.3 0.3 0.7</size></box></geometry><material><ambient>0.95 0.45 0.05 1</ambient><diffuse>0.95 0.45 0.05 1</diffuse></material></visual><collision name="cone_collision"><geometry><box><size>0.3 0.3 0.7</size></box></geometry></collision>
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
       </link>
     </model>
-    <model name="box_cone_3_band">
+    <model name="paint_kerb_n_12">
       <static>true</static>
-      <pose>123 4 0.45 0 0 0</pose>
+      <pose>102.5 3.25 0.06 0 0 0</pose>
       <link name="link">
-        <visual name="band"><geometry><box><size>0.32 0.32 0.1</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.8 0.12 0.1 1</ambient><diffuse>0.8 0.12 0.1 1</diffuse></material></visual>
       </link>
     </model>
-    <model name="board_box">
+    <model name="paint_kerb_n_13">
+      <static>true</static>
+      <pose>103.5 3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_n_14">
+      <static>true</static>
+      <pose>104.5 3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.8 0.12 0.1 1</ambient><diffuse>0.8 0.12 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_n_15">
+      <static>true</static>
+      <pose>105.5 3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_n_16">
+      <static>true</static>
+      <pose>106.5 3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.8 0.12 0.1 1</ambient><diffuse>0.8 0.12 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_n_17">
+      <static>true</static>
+      <pose>107.5 3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_n_18">
+      <static>true</static>
+      <pose>108.5 3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.8 0.12 0.1 1</ambient><diffuse>0.8 0.12 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_n_19">
+      <static>true</static>
+      <pose>109.5 3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_n_20">
+      <static>true</static>
+      <pose>110.5 3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.8 0.12 0.1 1</ambient><diffuse>0.8 0.12 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_n_21">
+      <static>true</static>
+      <pose>111.5 3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_n_22">
+      <static>true</static>
+      <pose>112.5 3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.8 0.12 0.1 1</ambient><diffuse>0.8 0.12 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_n_23">
+      <static>true</static>
+      <pose>113.5 3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_n_24">
+      <static>true</static>
+      <pose>114.5 3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.8 0.12 0.1 1</ambient><diffuse>0.8 0.12 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_n_25">
+      <static>true</static>
+      <pose>115.5 3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_n_26">
+      <static>true</static>
+      <pose>116.5 3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.8 0.12 0.1 1</ambient><diffuse>0.8 0.12 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_n_27">
+      <static>true</static>
+      <pose>117.5 3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_n_28">
+      <static>true</static>
+      <pose>118.5 3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.8 0.12 0.1 1</ambient><diffuse>0.8 0.12 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_n_29">
+      <static>true</static>
+      <pose>119.5 3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_n_30">
+      <static>true</static>
+      <pose>120.5 3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.8 0.12 0.1 1</ambient><diffuse>0.8 0.12 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_n_31">
+      <static>true</static>
+      <pose>121.5 3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_n_32">
+      <static>true</static>
+      <pose>122.5 3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.8 0.12 0.1 1</ambient><diffuse>0.8 0.12 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_n_33">
+      <static>true</static>
+      <pose>123.5 3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_n_34">
+      <static>true</static>
+      <pose>124.5 3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.8 0.12 0.1 1</ambient><diffuse>0.8 0.12 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_n_35">
+      <static>true</static>
+      <pose>125.5 3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_n_36">
+      <static>true</static>
+      <pose>126.5 3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.8 0.12 0.1 1</ambient><diffuse>0.8 0.12 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_n_37">
+      <static>true</static>
+      <pose>127.5 3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_n_38">
+      <static>true</static>
+      <pose>128.5 3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.8 0.12 0.1 1</ambient><diffuse>0.8 0.12 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_n_39">
+      <static>true</static>
+      <pose>129.5 3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_n_40">
+      <static>true</static>
+      <pose>130.5 3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.8 0.12 0.1 1</ambient><diffuse>0.8 0.12 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_n_41">
+      <static>true</static>
+      <pose>131.5 3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_n_42">
+      <static>true</static>
+      <pose>132.5 3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.8 0.12 0.1 1</ambient><diffuse>0.8 0.12 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_n_43">
+      <static>true</static>
+      <pose>133.5 3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_n_44">
+      <static>true</static>
+      <pose>134.5 3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.8 0.12 0.1 1</ambient><diffuse>0.8 0.12 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_n_45">
+      <static>true</static>
+      <pose>135.5 3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_n_46">
+      <static>true</static>
+      <pose>136.5 3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.8 0.12 0.1 1</ambient><diffuse>0.8 0.12 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_n_47">
+      <static>true</static>
+      <pose>137.5 3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_n_48">
+      <static>true</static>
+      <pose>138.5 3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.8 0.12 0.1 1</ambient><diffuse>0.8 0.12 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_n_49">
+      <static>true</static>
+      <pose>139.5 3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_n_50">
+      <static>true</static>
+      <pose>140.5 3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.8 0.12 0.1 1</ambient><diffuse>0.8 0.12 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_n_51">
+      <static>true</static>
+      <pose>141.5 3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_n_52">
+      <static>true</static>
+      <pose>142.5 3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.8 0.12 0.1 1</ambient><diffuse>0.8 0.12 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_n_53">
+      <static>true</static>
+      <pose>143.5 3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_n_54">
+      <static>true</static>
+      <pose>144.5 3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.8 0.12 0.1 1</ambient><diffuse>0.8 0.12 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_n_55">
+      <static>true</static>
+      <pose>145.5 3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_n_56">
+      <static>true</static>
+      <pose>146.5 3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.8 0.12 0.1 1</ambient><diffuse>0.8 0.12 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_n_57">
+      <static>true</static>
+      <pose>147.5 3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_n_58">
+      <static>true</static>
+      <pose>148.5 3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.8 0.12 0.1 1</ambient><diffuse>0.8 0.12 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_n_59">
+      <static>true</static>
+      <pose>149.5 3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_n_60">
+      <static>true</static>
+      <pose>150.5 3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.8 0.12 0.1 1</ambient><diffuse>0.8 0.12 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_n_61">
+      <static>true</static>
+      <pose>151.5 3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_n_62">
+      <static>true</static>
+      <pose>152.5 3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.8 0.12 0.1 1</ambient><diffuse>0.8 0.12 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_n_63">
+      <static>true</static>
+      <pose>153.5 3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_n_64">
+      <static>true</static>
+      <pose>154.5 3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.8 0.12 0.1 1</ambient><diffuse>0.8 0.12 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_n_65">
+      <static>true</static>
+      <pose>155.5 3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_n_66">
+      <static>true</static>
+      <pose>156.5 3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.8 0.12 0.1 1</ambient><diffuse>0.8 0.12 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_n_67">
+      <static>true</static>
+      <pose>157.5 3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_n_68">
+      <static>true</static>
+      <pose>158.5 3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.8 0.12 0.1 1</ambient><diffuse>0.8 0.12 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_n_69">
+      <static>true</static>
+      <pose>159.5 3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_n_70">
+      <static>true</static>
+      <pose>160.5 3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.8 0.12 0.1 1</ambient><diffuse>0.8 0.12 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_n_71">
+      <static>true</static>
+      <pose>161.5 3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_n_72">
+      <static>true</static>
+      <pose>162.5 3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.8 0.12 0.1 1</ambient><diffuse>0.8 0.12 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_n_73">
+      <static>true</static>
+      <pose>163.5 3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_n_74">
+      <static>true</static>
+      <pose>164.5 3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.8 0.12 0.1 1</ambient><diffuse>0.8 0.12 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_n_75">
+      <static>true</static>
+      <pose>165.5 3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_n_76">
+      <static>true</static>
+      <pose>166.5 3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.8 0.12 0.1 1</ambient><diffuse>0.8 0.12 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_n_77">
+      <static>true</static>
+      <pose>167.5 3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_n_78">
+      <static>true</static>
+      <pose>168.5 3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.8 0.12 0.1 1</ambient><diffuse>0.8 0.12 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_n_79">
+      <static>true</static>
+      <pose>169.5 3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_s_0">
+      <static>true</static>
+      <pose>90.5 -3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.8 0.12 0.1 1</ambient><diffuse>0.8 0.12 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_s_1">
+      <static>true</static>
+      <pose>91.5 -3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_s_2">
+      <static>true</static>
+      <pose>92.5 -3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.8 0.12 0.1 1</ambient><diffuse>0.8 0.12 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_s_3">
+      <static>true</static>
+      <pose>93.5 -3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_s_4">
+      <static>true</static>
+      <pose>94.5 -3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.8 0.12 0.1 1</ambient><diffuse>0.8 0.12 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_s_5">
+      <static>true</static>
+      <pose>95.5 -3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_s_6">
+      <static>true</static>
+      <pose>96.5 -3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.8 0.12 0.1 1</ambient><diffuse>0.8 0.12 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_s_7">
+      <static>true</static>
+      <pose>97.5 -3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_s_8">
+      <static>true</static>
+      <pose>98.5 -3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.8 0.12 0.1 1</ambient><diffuse>0.8 0.12 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_s_9">
+      <static>true</static>
+      <pose>99.5 -3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_s_10">
+      <static>true</static>
+      <pose>100.5 -3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.8 0.12 0.1 1</ambient><diffuse>0.8 0.12 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_s_11">
+      <static>true</static>
+      <pose>101.5 -3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_s_12">
+      <static>true</static>
+      <pose>102.5 -3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.8 0.12 0.1 1</ambient><diffuse>0.8 0.12 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_s_13">
+      <static>true</static>
+      <pose>103.5 -3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_s_14">
+      <static>true</static>
+      <pose>104.5 -3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.8 0.12 0.1 1</ambient><diffuse>0.8 0.12 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_s_15">
+      <static>true</static>
+      <pose>105.5 -3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_s_16">
+      <static>true</static>
+      <pose>106.5 -3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.8 0.12 0.1 1</ambient><diffuse>0.8 0.12 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_s_17">
+      <static>true</static>
+      <pose>107.5 -3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_s_18">
+      <static>true</static>
+      <pose>108.5 -3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.8 0.12 0.1 1</ambient><diffuse>0.8 0.12 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_s_19">
+      <static>true</static>
+      <pose>109.5 -3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_s_20">
+      <static>true</static>
+      <pose>110.5 -3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.8 0.12 0.1 1</ambient><diffuse>0.8 0.12 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_s_21">
+      <static>true</static>
+      <pose>111.5 -3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_s_22">
+      <static>true</static>
+      <pose>112.5 -3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.8 0.12 0.1 1</ambient><diffuse>0.8 0.12 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_s_23">
+      <static>true</static>
+      <pose>113.5 -3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_s_24">
+      <static>true</static>
+      <pose>114.5 -3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.8 0.12 0.1 1</ambient><diffuse>0.8 0.12 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_s_25">
+      <static>true</static>
+      <pose>115.5 -3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_s_26">
+      <static>true</static>
+      <pose>116.5 -3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.8 0.12 0.1 1</ambient><diffuse>0.8 0.12 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_s_27">
+      <static>true</static>
+      <pose>117.5 -3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_s_28">
+      <static>true</static>
+      <pose>118.5 -3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.8 0.12 0.1 1</ambient><diffuse>0.8 0.12 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_s_29">
+      <static>true</static>
+      <pose>119.5 -3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_s_30">
+      <static>true</static>
+      <pose>120.5 -3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.8 0.12 0.1 1</ambient><diffuse>0.8 0.12 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_s_31">
+      <static>true</static>
+      <pose>121.5 -3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_s_32">
+      <static>true</static>
+      <pose>122.5 -3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.8 0.12 0.1 1</ambient><diffuse>0.8 0.12 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_s_33">
+      <static>true</static>
+      <pose>123.5 -3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_s_34">
+      <static>true</static>
+      <pose>124.5 -3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.8 0.12 0.1 1</ambient><diffuse>0.8 0.12 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_s_35">
+      <static>true</static>
+      <pose>125.5 -3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_s_36">
+      <static>true</static>
+      <pose>126.5 -3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.8 0.12 0.1 1</ambient><diffuse>0.8 0.12 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_s_37">
+      <static>true</static>
+      <pose>127.5 -3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_s_38">
+      <static>true</static>
+      <pose>128.5 -3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.8 0.12 0.1 1</ambient><diffuse>0.8 0.12 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_s_39">
+      <static>true</static>
+      <pose>129.5 -3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_s_40">
+      <static>true</static>
+      <pose>130.5 -3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.8 0.12 0.1 1</ambient><diffuse>0.8 0.12 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_s_41">
+      <static>true</static>
+      <pose>131.5 -3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_s_42">
+      <static>true</static>
+      <pose>132.5 -3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.8 0.12 0.1 1</ambient><diffuse>0.8 0.12 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_s_43">
+      <static>true</static>
+      <pose>133.5 -3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_s_44">
+      <static>true</static>
+      <pose>134.5 -3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.8 0.12 0.1 1</ambient><diffuse>0.8 0.12 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_s_45">
+      <static>true</static>
+      <pose>135.5 -3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_s_46">
+      <static>true</static>
+      <pose>136.5 -3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.8 0.12 0.1 1</ambient><diffuse>0.8 0.12 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_s_47">
+      <static>true</static>
+      <pose>137.5 -3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_s_48">
+      <static>true</static>
+      <pose>138.5 -3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.8 0.12 0.1 1</ambient><diffuse>0.8 0.12 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_s_49">
+      <static>true</static>
+      <pose>139.5 -3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_s_50">
+      <static>true</static>
+      <pose>140.5 -3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.8 0.12 0.1 1</ambient><diffuse>0.8 0.12 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_s_51">
+      <static>true</static>
+      <pose>141.5 -3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_s_52">
+      <static>true</static>
+      <pose>142.5 -3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.8 0.12 0.1 1</ambient><diffuse>0.8 0.12 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_s_53">
+      <static>true</static>
+      <pose>143.5 -3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_s_54">
+      <static>true</static>
+      <pose>144.5 -3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.8 0.12 0.1 1</ambient><diffuse>0.8 0.12 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_s_55">
+      <static>true</static>
+      <pose>145.5 -3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_s_56">
+      <static>true</static>
+      <pose>146.5 -3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.8 0.12 0.1 1</ambient><diffuse>0.8 0.12 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_s_57">
+      <static>true</static>
+      <pose>147.5 -3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_s_58">
+      <static>true</static>
+      <pose>148.5 -3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.8 0.12 0.1 1</ambient><diffuse>0.8 0.12 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_s_59">
+      <static>true</static>
+      <pose>149.5 -3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_s_60">
+      <static>true</static>
+      <pose>150.5 -3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.8 0.12 0.1 1</ambient><diffuse>0.8 0.12 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_s_61">
+      <static>true</static>
+      <pose>151.5 -3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_s_62">
+      <static>true</static>
+      <pose>152.5 -3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.8 0.12 0.1 1</ambient><diffuse>0.8 0.12 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_s_63">
+      <static>true</static>
+      <pose>153.5 -3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_s_64">
+      <static>true</static>
+      <pose>154.5 -3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.8 0.12 0.1 1</ambient><diffuse>0.8 0.12 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_s_65">
+      <static>true</static>
+      <pose>155.5 -3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_s_66">
+      <static>true</static>
+      <pose>156.5 -3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.8 0.12 0.1 1</ambient><diffuse>0.8 0.12 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_s_67">
+      <static>true</static>
+      <pose>157.5 -3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_s_68">
+      <static>true</static>
+      <pose>158.5 -3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.8 0.12 0.1 1</ambient><diffuse>0.8 0.12 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_s_69">
+      <static>true</static>
+      <pose>159.5 -3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_s_70">
+      <static>true</static>
+      <pose>160.5 -3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.8 0.12 0.1 1</ambient><diffuse>0.8 0.12 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_s_71">
+      <static>true</static>
+      <pose>161.5 -3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_s_72">
+      <static>true</static>
+      <pose>162.5 -3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.8 0.12 0.1 1</ambient><diffuse>0.8 0.12 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_s_73">
+      <static>true</static>
+      <pose>163.5 -3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_s_74">
+      <static>true</static>
+      <pose>164.5 -3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.8 0.12 0.1 1</ambient><diffuse>0.8 0.12 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_s_75">
+      <static>true</static>
+      <pose>165.5 -3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_s_76">
+      <static>true</static>
+      <pose>166.5 -3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.8 0.12 0.1 1</ambient><diffuse>0.8 0.12 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_s_77">
+      <static>true</static>
+      <pose>167.5 -3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_s_78">
+      <static>true</static>
+      <pose>168.5 -3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.8 0.12 0.1 1</ambient><diffuse>0.8 0.12 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_kerb_s_79">
+      <static>true</static>
+      <pose>169.5 -3.25 0.06 0 0 0</pose>
+      <link name="link">
+        <visual name="kerb"><visibility_flags>2</visibility_flags><geometry><box><size>1 0.5 0.12</size></box></geometry><material><ambient>0.92 0.92 0.92 1</ambient><diffuse>0.92 0.92 0.92 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_centre_0">
+      <static>true</static>
+      <pose>91 0 0.007 0 0 0</pose>
+      <link name="link">
+        <visual name="line"><visibility_flags>2</visibility_flags><geometry><box><size>2 0.12 0.004</size></box></geometry><material><ambient>0.95 0.8 0.1 1</ambient><diffuse>0.95 0.8 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_centre_1">
+      <static>true</static>
+      <pose>95 0 0.007 0 0 0</pose>
+      <link name="link">
+        <visual name="line"><visibility_flags>2</visibility_flags><geometry><box><size>2 0.12 0.004</size></box></geometry><material><ambient>0.95 0.8 0.1 1</ambient><diffuse>0.95 0.8 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_centre_2">
+      <static>true</static>
+      <pose>99 0 0.007 0 0 0</pose>
+      <link name="link">
+        <visual name="line"><visibility_flags>2</visibility_flags><geometry><box><size>2 0.12 0.004</size></box></geometry><material><ambient>0.95 0.8 0.1 1</ambient><diffuse>0.95 0.8 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_centre_3">
+      <static>true</static>
+      <pose>103 0 0.007 0 0 0</pose>
+      <link name="link">
+        <visual name="line"><visibility_flags>2</visibility_flags><geometry><box><size>2 0.12 0.004</size></box></geometry><material><ambient>0.95 0.8 0.1 1</ambient><diffuse>0.95 0.8 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_centre_4">
+      <static>true</static>
+      <pose>107 0 0.007 0 0 0</pose>
+      <link name="link">
+        <visual name="line"><visibility_flags>2</visibility_flags><geometry><box><size>2 0.12 0.004</size></box></geometry><material><ambient>0.95 0.8 0.1 1</ambient><diffuse>0.95 0.8 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_centre_5">
+      <static>true</static>
+      <pose>111 0 0.007 0 0 0</pose>
+      <link name="link">
+        <visual name="line"><visibility_flags>2</visibility_flags><geometry><box><size>2 0.12 0.004</size></box></geometry><material><ambient>0.95 0.8 0.1 1</ambient><diffuse>0.95 0.8 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_centre_6">
+      <static>true</static>
+      <pose>115 0 0.007 0 0 0</pose>
+      <link name="link">
+        <visual name="line"><visibility_flags>2</visibility_flags><geometry><box><size>2 0.12 0.004</size></box></geometry><material><ambient>0.95 0.8 0.1 1</ambient><diffuse>0.95 0.8 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_centre_7">
+      <static>true</static>
+      <pose>119 0 0.007 0 0 0</pose>
+      <link name="link">
+        <visual name="line"><visibility_flags>2</visibility_flags><geometry><box><size>2 0.12 0.004</size></box></geometry><material><ambient>0.95 0.8 0.1 1</ambient><diffuse>0.95 0.8 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_centre_8">
+      <static>true</static>
+      <pose>123 0 0.007 0 0 0</pose>
+      <link name="link">
+        <visual name="line"><visibility_flags>2</visibility_flags><geometry><box><size>2 0.12 0.004</size></box></geometry><material><ambient>0.95 0.8 0.1 1</ambient><diffuse>0.95 0.8 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_centre_9">
+      <static>true</static>
+      <pose>127 0 0.007 0 0 0</pose>
+      <link name="link">
+        <visual name="line"><visibility_flags>2</visibility_flags><geometry><box><size>2 0.12 0.004</size></box></geometry><material><ambient>0.95 0.8 0.1 1</ambient><diffuse>0.95 0.8 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_centre_10">
+      <static>true</static>
+      <pose>131 0 0.007 0 0 0</pose>
+      <link name="link">
+        <visual name="line"><visibility_flags>2</visibility_flags><geometry><box><size>2 0.12 0.004</size></box></geometry><material><ambient>0.95 0.8 0.1 1</ambient><diffuse>0.95 0.8 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_centre_11">
+      <static>true</static>
+      <pose>135 0 0.007 0 0 0</pose>
+      <link name="link">
+        <visual name="line"><visibility_flags>2</visibility_flags><geometry><box><size>2 0.12 0.004</size></box></geometry><material><ambient>0.95 0.8 0.1 1</ambient><diffuse>0.95 0.8 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_centre_12">
+      <static>true</static>
+      <pose>139 0 0.007 0 0 0</pose>
+      <link name="link">
+        <visual name="line"><visibility_flags>2</visibility_flags><geometry><box><size>2 0.12 0.004</size></box></geometry><material><ambient>0.95 0.8 0.1 1</ambient><diffuse>0.95 0.8 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_centre_13">
+      <static>true</static>
+      <pose>143 0 0.007 0 0 0</pose>
+      <link name="link">
+        <visual name="line"><visibility_flags>2</visibility_flags><geometry><box><size>2 0.12 0.004</size></box></geometry><material><ambient>0.95 0.8 0.1 1</ambient><diffuse>0.95 0.8 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_centre_14">
+      <static>true</static>
+      <pose>147 0 0.007 0 0 0</pose>
+      <link name="link">
+        <visual name="line"><visibility_flags>2</visibility_flags><geometry><box><size>2 0.12 0.004</size></box></geometry><material><ambient>0.95 0.8 0.1 1</ambient><diffuse>0.95 0.8 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_centre_15">
+      <static>true</static>
+      <pose>151 0 0.007 0 0 0</pose>
+      <link name="link">
+        <visual name="line"><visibility_flags>2</visibility_flags><geometry><box><size>2 0.12 0.004</size></box></geometry><material><ambient>0.95 0.8 0.1 1</ambient><diffuse>0.95 0.8 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_centre_16">
+      <static>true</static>
+      <pose>155 0 0.007 0 0 0</pose>
+      <link name="link">
+        <visual name="line"><visibility_flags>2</visibility_flags><geometry><box><size>2 0.12 0.004</size></box></geometry><material><ambient>0.95 0.8 0.1 1</ambient><diffuse>0.95 0.8 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_centre_17">
+      <static>true</static>
+      <pose>159 0 0.007 0 0 0</pose>
+      <link name="link">
+        <visual name="line"><visibility_flags>2</visibility_flags><geometry><box><size>2 0.12 0.004</size></box></geometry><material><ambient>0.95 0.8 0.1 1</ambient><diffuse>0.95 0.8 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_centre_18">
+      <static>true</static>
+      <pose>163 0 0.007 0 0 0</pose>
+      <link name="link">
+        <visual name="line"><visibility_flags>2</visibility_flags><geometry><box><size>2 0.12 0.004</size></box></geometry><material><ambient>0.95 0.8 0.1 1</ambient><diffuse>0.95 0.8 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="paint_centre_19">
+      <static>true</static>
+      <pose>167 0 0.007 0 0 0</pose>
+      <link name="link">
+        <visual name="line"><visibility_flags>2</visibility_flags><geometry><box><size>2 0.12 0.004</size></box></geometry><material><ambient>0.95 0.8 0.1 1</ambient><diffuse>0.95 0.8 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="painted_right_car">
+      <static>true</static>
+      <pose>120 -1.5 0.55 0 0 0</pose>
+      <link name="link">
+        <visual name="body"><visibility_flags>2</visibility_flags><geometry><box><size>4.4 1.8 0.8</size></box></geometry><material><ambient>0.7 0.1 0.1 1</ambient><diffuse>0.7 0.1 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="painted_right_car_cabin">
+      <static>true</static>
+      <pose>119.7 -1.5 1.2 0 0 0</pose>
+      <link name="link">
+        <visual name="cabin"><visibility_flags>2</visibility_flags><geometry><box><size>2.2 1.6 0.55</size></box></geometry><material><ambient>0.15 0.18 0.22 1</ambient><diffuse>0.15 0.18 0.22 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="painted_left_car">
+      <static>true</static>
+      <pose>140 1.5 0.55 0 0 0</pose>
+      <link name="link">
+        <visual name="body"><visibility_flags>2</visibility_flags><geometry><box><size>4.4 1.8 0.8</size></box></geometry><material><ambient>0.15 0.25 0.6 1</ambient><diffuse>0.15 0.25 0.6 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="painted_left_car_cabin">
+      <static>true</static>
+      <pose>139.7 1.5 1.2 0 0 0</pose>
+      <link name="link">
+        <visual name="cabin"><visibility_flags>2</visibility_flags><geometry><box><size>2.2 1.6 0.55</size></box></geometry><material><ambient>0.15 0.18 0.22 1</ambient><diffuse>0.15 0.18 0.22 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="painted_goal_mark">
+      <static>true</static>
+      <pose>165 -1.5 0.008 0 0 0</pose>
+      <link name="link">
+        <visual name="paint"><visibility_flags>2</visibility_flags><geometry><box><size>1.2 1.2 0.004</size></box></geometry><material><ambient>0.95 0.8 0.1 1</ambient><diffuse>0.95 0.8 0.1 1</diffuse></material></visual>
+      </link>
+    </model>
+    <model name="board_painted">
       <static>true</static>
       <link name="link">
-        <visual name="sign"><geometry><mesh><uri>proving_ground/meshes/board_board_box.obj</uri></mesh></geometry>
+        <visual name="sign"><geometry><mesh><uri>proving_ground/meshes/board_board_painted.obj</uri></mesh></geometry>
           <material><diffuse>1 1 1 1</diffuse><ambient>1 1 1 1</ambient><pbr><metal>
-            <albedo_map>proving_ground/textures/board_box.png</albedo_map><metalness>0.0</metalness><roughness>0.9</roughness>
+            <albedo_map>proving_ground/textures/board_painted.png</albedo_map><metalness>0.0</metalness><roughness>0.9</roughness>
           </metal></pbr></material>
         </visual>
       </link>
     </model>
-    <model name="board_box_back">
+    <model name="board_painted_back">
       <static>true</static>
-      <pose>110.04 7 2.1 0 0 3.14159</pose>
+      <pose>92.04 7 2.1 0 0 3.14159</pose>
       <link name="link">
         <visual name="back"><geometry><box><size>0.05 3 1.4</size></box></geometry><material><ambient>0.2 0.2 0.22 1</ambient><diffuse>0.2 0.2 0.22 1</diffuse></material></visual><collision name="back_collision"><geometry><box><size>0.05 3 1.4</size></box></geometry></collision>
       </link>
     </model>
-    <model name="board_box_pole">
+    <model name="board_painted_pole">
       <static>true</static>
-      <pose>110.04 7 0.7 0 0 0</pose>
+      <pose>92.04 7 0.7 0 0 0</pose>
       <link name="link">
         <visual name="pole"><geometry><box><size>0.1 0.1 1.4</size></box></geometry><material><ambient>0.5 0.5 0.52 1</ambient><diffuse>0.5 0.5 0.52 1</diffuse></material></visual><collision name="pole_collision"><geometry><box><size>0.1 0.1 1.4</size></box></geometry></collision>
       </link>

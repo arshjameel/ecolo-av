@@ -11,11 +11,11 @@ with the actual things its reacting too. and we need stuff aroudn to see if thin
 moving." So: one long road east along y = 0, a station for each rung on it, and things
 beside it that show the car moving.
 
-    x (m)  -180     -175 ... 0            40              66..95        120
-           STANDS   the straight          the crosswalk   the lot       the box
-           rung 1   rungs 2, 3: a post    rung 7: its     rung 4: its   rung 5's spot
-                    every 5 m, a number   walkers cross   route, a      (not built:
-                    board every 10 m      here            left turn     painted only)
+    x (m)  -180     -175 ... 0            40              66..95        95..165
+           STANDS   the straight          the crosswalk   the lot       the painted road
+           rung 1   rungs 2, 3: a post    rung 7: its     rung 4: its   rung 5: two parked
+                    every 5 m, a number   walkers cross   route, a      cars, red kerbs,
+                    board every 10 m      here            left turn     an S round them
 
 | Part | Where | Solid? |
 |---|---|---|
@@ -25,10 +25,15 @@ beside it that show the car moving.
 | distance posts | every 5 m, pad to x = 0, 6 m out; red tops, a number every 10 m | yes |
 | station boards | a big board at each station, 7 m north, facing the car | yes |
 | trees, buildings, parked cars, cones | beside the road, round the lot, far off | yes |
+| rung 5's cars, red kerbs | where painted.yaml paints them | no: for the eye only |
 
 Nothing solid stands within 5 m of the lane or of rung 7's walkers' paths, so no test
 meets a thing it was not given: the things the stack reacts to (rung 7's box and walkers)
-are placed by the rung itself. Every station's start is tools/ladder/rungs.yaml's
+are placed by the rung itself. Rung 5's cars and kerbs are painted into the costmap by the
+rung (tools/rung_painted.py); the world draws them where they are painted, so Ben sees
+them, but with `<visibility_flags>2</visibility_flags>`: the cameras draw them, the lidar,
+the radar and the wheels never meet them (painted, not sensed: rung 6 is the lidar's).
+Every station's start is tools/ladder/rungs.yaml's
 `start: proving_ground:` and rung 4's route tools/rung_measures.ROUTES['proving_ground'];
 tools/tests/test_proving_ground.py checks they agree with STATIONS here.
 
@@ -51,6 +56,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / 'tools'))
 
 from campus_world import BALL, Mesh  # noqa: E402, I100
+import painted  # noqa: E402
 
 WORLDS = ROOT / 'ros' / 'sim' / 'aav_sim_models' / 'worlds'
 SDF = WORLDS / 'proving_ground.sdf'
@@ -66,12 +72,15 @@ STATIONS = {
     'navigate': {'start': (66.0, 14.0, 0.0), 'jacks': 'down', 'goal': (81.0, 29.0, math.pi / 2)},
     'things': {'start': (18.0, 0.0, 0.0), 'jacks': 'down'},
 }
+PAINTING = painted.load()     # rung 5's road (tools/ladder/painted.yaml)
+STATIONS['painted'] = {'start': PAINTING.start, 'jacks': 'down', 'goal': PAINTING.goal}
 PAD_X = -180.0          # the stands pad: rungs 1 to 3 start here
 STRAIGHT_END = 0.0      # m: the last distance post (180 m from the pad)
 CROSSWALK_X = 40.0      # the crosswalk's middle
 CROSSWALK_WIDTH = 4.0   # m along the road
 LOT = (56.0, 98.0, 8.0, 40.0)    # x0, x1, y0, y1: the lot's tarmac
-BOX_X = 120.0           # rung 5's box, in the lane, when rung 5 is built
+PAINTED_END = PAINTING.stretch[1]    # the far end of rung 5's painted road
+EYES_ONLY = 2           # <visibility_flags>: the cameras' bit, not the rays' (sim-core RAY_FLAG)
 
 ROAD_X = (-215.0, 235.0)
 ROAD_HALF = 3.0         # m: the tarmac each side of the centre line
@@ -115,17 +124,22 @@ class World:
         self.pictures = {}
         self.solids = []     # (name, x, y, half size x, half size y): for the checks
 
-    def box(self, model, name, at, size, rgb, solid=False, yaw=0.0):
-        """Add one box, its centre at `at` (x, y, z), size (x, y, z) m."""
+    def box(self, model, name, at, size, rgb, solid=False, yaw=0.0, rays=True):
+        """
+        Add one box, its centre at `at` (x, y, z), size (x, y, z) m.
+
+        rays: False draws it for the cameras only (EYES_ONLY): no ray hits it.
+        """
         x, y, z = at
         sx, sy, sz = size
         geometry = f'<geometry><box><size>{sx:g} {sy:g} {sz:g}</size></box></geometry>'
         collision = (f'<collision name="{name}_collision">{geometry}</collision>'
                      if solid else '')
+        flags = '' if rays else f'<visibility_flags>{EYES_ONLY}</visibility_flags>'
         self.models.append(
             f'    <model name="{model}">\n      <static>true</static>\n'
             f'      <pose>{x:g} {y:g} {z:g} 0 0 {yaw:g}</pose>\n      <link name="link">\n'
-            f'        <visual name="{name}">{geometry}{colour(rgb)}</visual>{collision}\n'
+            f'        <visual name="{name}">{flags}{geometry}{colour(rgb)}</visual>{collision}\n'
             '      </link>\n    </model>\n')
         if solid:
             c, s = abs(math.cos(yaw)), abs(math.sin(yaw))
@@ -195,13 +209,20 @@ class World:
         self.box(f'{model}_roof', 'roof', (x, y, sz + 0.1), (sx + 0.4, sy + 0.4, 0.2),
                  (0.30, 0.30, 0.32), yaw=yaw)
 
-    def parked_car(self, model, at, yaw, rgb):
-        """Add a parked car: a body and a cabin, 4.4 x 1.8 m, solid."""
+    def parked_car(self, model, at, yaw, rgb, size=(4.4, 1.8), painted=False):
+        """
+        Add a parked car: a body and a cabin, 4.4 x 1.8 m, solid.
+
+        painted: rung 5's, for the eye only (EYES_ONLY, no collision): the costmap has it
+        because the rung paints it, not because a sensor saw it.
+        """
         x, y = at
-        self.box(model, 'body', (x, y, 0.55), (4.4, 1.8, 0.8), rgb, solid=True, yaw=yaw)
+        length, width = size
+        self.box(model, 'body', (x, y, 0.55), (length, width, 0.8), rgb, solid=not painted,
+                 yaw=yaw, rays=not painted)
         self.box(f'{model}_cabin', 'cabin', (x - 0.3 * math.cos(yaw), y - 0.3 * math.sin(yaw),
-                                             1.2), (2.2, 1.6, 0.55), (0.15, 0.18, 0.22),
-                 yaw=yaw)
+                                             1.2), (length / 2, width - 0.2, 0.55),
+                 (0.15, 0.18, 0.22), yaw=yaw, rays=not painted)
 
     def cone(self, model, at):
         """Add a traffic cone: 0.7 m tall, orange with a white band."""
@@ -319,14 +340,32 @@ def lot(world):
                    (0.55, 0.52, 0.48))
 
 
-def box_station(world):
-    """Rung 5 (not built): its spot painted in the lane, cones well beside it, its board."""
-    for i in range(5):
-        world.box(f'hatch_{i}', 'paint', (BOX_X - 2.0 + i, 0.0, 0.008), (0.25, 2.0, 0.004),
-                  YELLOW)
-    for i, (dx, y) in enumerate((dx, y) for dx in (-3.0, 3.0) for y in (-4.0, 4.0)):
-        world.cone(f'box_cone_{i}', (BOX_X + dx, y))
-    world.board('board_box', (BOX_X - 10.0, 7.0), (3.0, 1.4), 'RUNG 5\nBOX (to build)')
+def painted_station(world):
+    """
+    Rung 5: what tools/ladder/painted.yaml paints, drawn where it is painted, for the eye only.
+
+    The two parked cars; red and white kerb blocks, a metre each, over the painted kerbs
+    (inner edge to outer, a little above the world's own kerb); the centre line dashed in
+    yellow; the goal's mark; the board. Nothing here is solid or seen by a ray.
+    """
+    p = PAINTING
+    x0, x1 = p.stretch
+    inner, outer = p.kerb
+    for side, sign in (('n', 1.0), ('s', -1.0)):
+        for i in range(int(x1 - x0)):
+            world.box(f'paint_kerb_{side}_{i}', 'kerb', (x0 + i + 0.5, sign * (inner + outer) / 2,
+                                                         0.06), (1.0, outer - inner, 0.12),
+                      RED if i % 2 == 0 else WHITE, rays=False)
+    for i in range(int((x1 - x0) / 4)):
+        world.box(f'paint_centre_{i}', 'line', (x0 + 4 * i + 1.0, 0.0, 0.007), (2.0, 0.12, 0.004),
+                  YELLOW, rays=False)
+    for car, rgb in zip(p.cars, (CAR_COLOURS[0], CAR_COLOURS[1])):
+        world.parked_car(f'painted_{car.name}', (car.x, car.y), 0.0, rgb,
+                         size=(car.length, car.width), painted=True)
+    gx, gy, _ = p.goal
+    world.box('painted_goal_mark', 'paint', (gx, gy, 0.008), (1.2, 1.2, 0.004), YELLOW,
+              rays=False)
+    world.board('board_painted', (x0 + 2.0, 7.0), (3.0, 1.4), 'RUNG 5\nPAINTED')
 
 
 def scenery(world):
@@ -361,7 +400,7 @@ def build():
     straight(world)
     crosswalk(world)
     lot(world)
-    box_station(world)
+    painted_station(world)
     scenery(world)
     meshes = []
     for name in ('bark', 'leaves'):
@@ -396,7 +435,8 @@ def world_sdf(models):
 
   One road east along y = 0; a station per rung on it: the stands pad (x = -180, rung 1),
   the straight with a post every 5 m (rungs 2, 3), the crosswalk (x = 40, rung 7), the lot
-  (x = 56 to 98, north, rung 4), rung 5's painted spot (x = 120). Trees, buildings, parked
+  (x = 56 to 98, north, rung 4), rung 5's painted road (x = 90 to 170: two parked cars,
+  red kerbs, drawn for the eye only). Trees, buildings, parked
   cars and cones beside it, so a moving car is seen to move.
 
   The ravensim::sensors plugin draws the car's cameras and casts the lidar and radar here.
