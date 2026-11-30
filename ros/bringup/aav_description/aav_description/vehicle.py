@@ -913,8 +913,46 @@ def navigator_action(action):
     return '/' + action
 
 
+# The navigator's BackUp recovery (TODO 319, Ben 30 Nov: "back up and look"). The roof
+# lidar's lowest beam (15 degrees down) meets the road lidar height / tan 15 deg out
+# (5.67 m): nearer, nothing is seen, and aav_voxels_rs keeps a kerb there for as long as
+# it stays (TODO 219). A car held before something there must back up until the spot
+# is in view again: then the lidar sees a real kerb once more, or sees through the spot
+# and forgets it. Without a lidar place, Nav2's own 1 m.
+LIDAR_LOWEST_BEAM = math.radians(15.0)
+BACKUP_MARGIN = 0.5      # m past the blind circle's edge
+BACKUP_DEFAULT = 1.0     # m: Nav2's back up, with no lidar to see past
+
+
+def backup_distance(v, lidar_xyz=None, stops_short=0.0):
+    """
+    Return the BackUp recovery's distance (m): far enough for the lidar to look again.
+
+    Something the car stopped for, at most STOP_ZONE_AHEAD past the bumper, leaves the
+    lidar's blind circle by BACKUP_MARGIN. v: vehicle.yaml's vehicle block; lidar_xyz:
+    its sensors.lidar_link.xyz (None: BACKUP_DEFAULT). stops_short (m): the follower ends
+    a path up to this short (its goal checker's xy_goal_tolerance: sim-check --kerb,
+    30 Nov, backed 3.2 m of 3.86 asked).
+    Today's car: 5.67 - (1.80 + 1.0 - 0.49) + 0.5 = 3.86 m, + 1.0 short = 4.86 m.
+    """
+    if lidar_xyz is None:
+        return BACKUP_DEFAULT
+    x, _, z = (float(a) for a in lidar_xyz)
+    body = v['body']
+    front = body['length'] - body['rear_overhang']
+    blind = z / math.tan(LIDAR_LOWEST_BEAM)
+    out = blind - (front + STOP_ZONE_AHEAD - x) + BACKUP_MARGIN + float(stops_short)
+    return round(max(BACKUP_DEFAULT, out), 2)
+
+
+def follower_stops_short(nav2):
+    """Return the follower's goal tolerance (m): it ends a path up to this short."""
+    server = nav2['controller_server']['ros__parameters']
+    return float(server[server['goal_checker_plugins'][0]]['xy_goal_tolerance'])
+
+
 def navigator_params(v, reversing, waypoints='pass_through', replan_hz=None,
-                     replan_from=DEFAULT_REPLAN_FROM):
+                     replan_from=DEFAULT_REPLAN_FROM, lidar_xyz=None, stops_short=0.0):
     """
     Return aav_navigator's settings (navigator:=own) as a dict, for its JSON parameter.
 
@@ -922,7 +960,10 @@ def navigator_params(v, reversing, waypoints='pass_through', replan_hz=None,
     keeps a valid path up to 10 s (keep_path_age: the trees since 14 Nov, TODO 149; here
     since 15 Nov, TODO 168) (through-poses 0.333 Hz), the final approach
     (final_approach(v), TODO 17), 6 recoveries, Wait 5 s,
-    BackUp 1 m at half max_reverse_speed only with reversing, RemovePassedGoals' 1 m.
+    BackUp at half max_reverse_speed only with reversing, far enough for the lidar to see
+    what held the car (backup_distance(v, lidar_xyz, stops_short), TODO 319; 1 m without
+    lidar_xyz; stops_short: the follower's xy_goal_tolerance),
+    RemovePassedGoals' 1 m.
     waypoints: pass_through (ours: one through-poses goal, TODO 140) or stop_at_each
     (Nav2's waypoint_follower). The time limits, so a server that dies mid-goal fails it:
     plan_timeout, twice nav2.yaml's max_planning_time (5 s); follow_timeout, the
@@ -944,7 +985,8 @@ def navigator_params(v, reversing, waypoints='pass_through', replan_hz=None,
            'rejoin_ahead': REJOIN_AHEAD, 'rejoin_max_gap': REJOIN_MAX_GAP,
            'rejoin_max_detour': REJOIN_MAX_DETOUR}
     if reversing:
-        out['backup'] = {'distance': 1.0, 'speed': 0.5 * float(v['max_reverse_speed'])}
+        out['backup'] = {'distance': backup_distance(v, lidar_xyz, stops_short),
+                         'speed': 0.5 * float(v['max_reverse_speed'])}
     return out
 
 

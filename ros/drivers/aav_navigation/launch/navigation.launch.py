@@ -125,7 +125,8 @@ Obstacles, from where the sensors are:
 
 Reversing: nothing but the lidar senses behind the car, so it is off unless asked for:
   reversing:=true         Reeds-Shepp paths, the follower backs up to -max_reverse_speed, the
-                          navigator backs up 1 m when stuck, the stop zone's box behind.
+                          navigator backs up when stuck far enough for the lidar to see
+                          what held it (4.86 m, TODO 319), the stop zone's box behind.
                           The simulator and the bench turn it on; car.launch.py with the lidar
 
 The car's footprint, turning radius and reverse speed come from
@@ -558,9 +559,10 @@ def nodes(context):
         package='aav_navigator', executable='navigator', name='navigator',
         output='screen', respawn=True, respawn_delay=RESPAWN_DELAY,
         parameters=[{
-            'settings': json.dumps(vehicle.navigator_params(v, reversing,
-                                                            replan_hz=replan_hz,
-                                                            replan_from=replan_from)),
+            'settings': json.dumps(vehicle.navigator_params(
+                v, reversing, replan_hz=replan_hz, replan_from=replan_from,
+                lidar_xyz=cfg['sensors']['lidar_link']['xyz'],
+                stops_short=vehicle.follower_stops_short(tuned))),
             'planner_action': ('/compute_path_to_pose' if diffusion
                                else vehicle.OWN_PLANNER_ACTION),
             'planner_through_action': vehicle.OWN_PLANNER_THROUGH_ACTION,

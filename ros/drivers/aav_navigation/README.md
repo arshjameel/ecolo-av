@@ -45,7 +45,7 @@ Launch: `ros2 launch aav_navigation navigation.launch.py [args]`
 | `camera_obstacles` | false | the costmap's camera layer reads `/perception/camera_obstacles` (off until Q22) |
 | `camera_guard` | false | with `camera_obstacles`: the stop zone stops for them too |
 | `ghost` | false | a pretend person (`aav_ghost`, `/safety/ghost/scan`) |
-| `reversing` | false | true: Reeds-Shepp paths, reverse to `-max_reverse_speed`, the navigator backs up 1 m |
+| `reversing` | false | true: Reeds-Shepp paths, reverse to `-max_reverse_speed`, the navigator backs up far enough for the lidar to see what held the car (`vehicle.backup_distance`: 4.86 m on today's car, TODO 319) |
 | `max_speed` | empty (1.0 m/s) | the follower's top speed (`sim.launch.py sim_speed:=`) |
 | `controller` | `mppi` | the only one: nav2.yaml's MPPI block, which `mppi_lag` reads |
 | `planner` | `own` | `own`: our planner (`aav_planner`: Nav2's State Lattice in Rust, `config/lattice_ackermann.json`; refused if it no longer fits `vehicle.yaml` or the map's cells); `diffusion`: the model draws, the guard checks, ours behind it (a trial; the car only with `diffusion_trial`). `docs/own-planner.md` |
