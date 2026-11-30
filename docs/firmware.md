@@ -345,7 +345,9 @@ That's right for a motor controller that does nothing below its start, but it me
 speeds aren't really small. Don't tune ego's low speeds, a creep or a slow stop against the
 open loop: they need a wheel speed on the board (`SpeedFeedback::Wheel`, the closed loop).
 The line applies to the RC and to speed commands (CAN's DRIVE_CMD). The Motor Pi's UART
-commands carry a throttle, not a speed: the spine passes it on as sent, under the cap.
+commands carry a throttle, not a speed: since the throttle in percent
+([above](#the-throttle-in-percent-29-nov)) the spine reads it as an effort under the cap,
+and a code under the start becomes 0 (the C++ sent its small code, which moved nothing).
 
 A person stopping any other way is ego's job, and an obstacle stop is navigation's (the stop zone) and ego's: not
 built yet. The wheel speed reaches the firmware only once the Motor Pi sends frame
