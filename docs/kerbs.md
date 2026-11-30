@@ -139,9 +139,43 @@ it gone either. Once the car backs away and it is in view, it ages again: 10 s.
 |---|---|
 | in the lidar's view | 10 s after it was last seen |
 | under every beam (within 5.7 m of the lidar) | never, while it stays there |
+| in view again, and the lidar sees through its spot (30 Nov) | at once |
 | further than 12 m | at once |
 
 `cargo test -p voxels memory` (`a_kerb_under_every_beam_is_kept_while_the_car_stands_before_it`).
+
+### A held car backs up and looks (30 Nov, TODO 319)
+
+Weak point 4 ([30 Nov](weak-points-2026-11-30.md)): `sim-check --kerb` failed 2 of 2. The
+car stopped 1.2 m before the kerb (good), but once the kerb was taken away it never moved
+again: the kerb was under every beam, so it was kept for good. The navigator's back up
+(1 m) never brought it into view, and driving on brought it back under every beam.
+
+Ben, 30 Nov: "Back up and look".
+
+```text
+   lidar ●                                 a beam that reached the road past the
+          ╲                                held point went under its top: nothing
+   ▪ held  ╲                               stands there now. A real kerb stops it.
+   ────────●──── road return
+```
+
+| Part | What changed |
+|---|---|
+| the navigator's back up (`vehicle.backup_distance`) | from 1 m to far enough that something 1 m past the bumper leaves the blind circle by 0.5 m, plus the follower's 1 m goal tolerance: **4.86 m** on today's car, at 0.25 m/s, the rear stop zone watching |
+| the memory (`StepMemory::forget_seen_gone`) | out of the blind circle, a held point is forgotten once 3 beams reach the road 0.15 m or more past its spot, within 5 cm beside it, at least 5 cm under its top |
+
+| Test | Result |
+|---|---|
+| `sim-check --kerb-only` (the lidar; the lidar and the radar) | before: FAIL 2 of 2, never moved again. After: PASS 2 of 2, one back up, goal reached 29 m on |
+| a real kerb (0.3 and 0.15 m; 0.3 m deep, or a pavement behind it), the car backing 2, 3.9 and 6 m and driving up again: points seen gone | 0 of every point held, all 12 drives |
+| the same kerbs taken away while the car stands | all forgotten after the back up (the old way: kept for good) |
+| backing only 1 m | still held: the spot never comes into view |
+| `sim-check --lidar-obstacle --rear-obstacle` | PASS, PASS |
+
+`cargo test -p voxels kerb` (`a_kerb_taken_away_is_forgotten_once_the_car_backs_up_and_looks`,
+`a_kerb_still_there_is_never_seen_gone`, `backing_up_too_little_never_shows_the_lidar_the_spot`).
+Not yet on the car: the car's lidar and road are noisier than the sim's 3 cm.
 
 ### A walker's foot (20 Nov, TODO 189)
 
