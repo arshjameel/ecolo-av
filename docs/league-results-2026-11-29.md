@@ -268,8 +268,8 @@ drove from y = -0.1 to +1.1 m over 25 m, and the global EKF agreed with the trut
 
 | What is left | Where |
 |---|---|
-| The follower drifts up to 1 m off a straight plan, and comes back slowly | `mppi_lag` at 3 m/s: its path critics are weak on a straight. A follower's job, not the plan's |
-| The plan's S-bend at the goal: a 0.1 m offset becomes a 1 m swerve in the last 10 m | the lattice's 16 headings (22.5 deg apart): it can't shift 0.1 m sideways gently. With `path`, the old line keeps the first plan's small offset to the end |
+| The follower drifts up to 1 m off a straight plan, and comes back slowly | `mppi_lag` at 3 m/s: its path critics are weak on a straight. A follower's job, not the plan's. **Later that night: wrong**, it is the frame ([below](#the-follower-on-a-straight-29-nov-night)) |
+| The plan's S-bend at the goal: a 0.1 m offset becomes a 1 m swerve in the last 10 m | the lattice's 16 headings (22.5 deg apart): it can't shift 0.1 m sideways gently (and the 0.25 m cells: [below](#the-swerve-near-the-goal-explained-not-fixed)). With `path`, the old line keeps the first plan's small offset to the end |
 | IsPathValid said "the kept path is blocked" on the empty straight (3 times a leg in one set) | the planner's check of the inscribed cells; worth a look on its own. Each one falls back to the car |
 
 ### Recommendation
@@ -279,3 +279,143 @@ drove from y = -0.1 to +1.1 m over 25 m, and the global EKF agreed with the trut
 | `replan_from` | **keep `car` the default**; keep `path` as a challenger | it takes the ratchet out, but on the straight `mppi_lag` wandered no less (0.58 against 0.48 m RMS), only `mpc_lag_rs` clearly less (0.40 against 0.59). The lot and the box: no loss |
 | Next, for straight lines | the follower's own drift on a straight (`mppi_lag`'s path weights at 3 m/s), and the plan's S-bend at the goal | that is most of what is left |
 | Then try `path` again | once those are fixed: the old line is then worth keeping | |
+
+## The follower on a straight (29 Nov, night)
+
+"Its path critics are weak on a straight" (above) was **wrong**. The follower holds its
+own line within a few centimetres. What moved the car was **where it thought the line
+was**.
+
+### The cause
+
+`mppi_lag` (and `mpc_lag_rs`) follows in `odom`. A path comes in `map`. With
+`map_correction:=newest` (what `stack:=best`, the league and the car run) a path is put
+into `odom` **once**, when it arrives, and never moved again. The local odometry drifts
+from the truth, so the line drifts with it.
+
+```
+map:   ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━  the plan (y = 0)
+odom:  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━  the same plan, put into odom at the start
+truth:   ●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━  the car: on the odom line, 0.3 m off the map's
+            ↑ odometry's drift, never taken out until the next plan
+```
+
+Every replan (each 10 s) then moves the line again by the global EKF's newest jump
+(the follower's `map_gap_m`: 0.1-0.4 m). `map_correction:=slow` (TODO 186, `ours`'s pick
+since 15 Nov) moves the follower's map -> odom toward the newest at up to 0.1 m/s while
+it drives, so both go.
+
+### The numbers that found it
+
+| Case | What | Off the line |
+|---|---|---|
+| **No ROS**, held line, its own model (`--example straight`), from 0.3 m off | 1, 2, 3 m/s, 2 seeds | **0.01-0.04 m** worst after 10 m |
+| the same, the car's steering 0.02 rad off and the model not told | 3 m/s | 0.12 m worst; ego - wheels = the offset, taken out by the measured steering |
+| **Ravensim**, held line, no planner (`tools/straight_hold.py`), `newest` | 3 m/s, 2 runs | truth **0.23 / 0.28 m RMS**, worst 0.34 / 0.36 m; the follower's own cross-track 0.02 m; ego - wheels 0.0001 rad |
+| the same, `map_correction:=slow` | 3 m/s, 2 runs | truth **0.08 / 0.12 m RMS**, worst 0.18 / 0.40 m (the 0.40: the first 10 m) |
+
+Ruled out, with numbers:
+
+| Suspect | Seen |
+|---|---|
+| a steering offset or lag between the model and the sim | ego's steering - the wheels' = 0.0001 rad mean; offline a 0.02 rad offset costs 0.07 m RMS |
+| no lateral cost (only a point ahead) | `PathAlignCritic` scores the distance at the same arc length, 10 per metre; offline the car holds 0.01 m |
+| the path's poses too far apart | 0.25 m; `PathAlignCritic` needs 20 reached (5 m): on at speed |
+| sampling noise, a biased mean | offline 0.01 m at every speed with the node's 2000 samples |
+| the frame | **yes**: the follower's cross-track was 0.2-0.3 m from the truth's, and that gap is the drift |
+
+A test pins it (`tests/map_correction.rs`, `a_held_plan_stays_on_the_line_as_the_odometry_drifts`):
+odometry drifting 1 cm/s, one plan: 0.63 m off with `newest`, 0.01 m with the held one.
+
+### Scored: `mppi_lag` against `mppi_lag+line` (= `map_correction:=slow`)
+
+| | |
+|---|---|
+| Commands | `pixi run measure controllers --domain 223 --tours straight --speed 3 --runs 3 --trackers mppi_lag mppi_lag+line`; `--tours lot obstacle --runs 2` |
+| Where | Ben's MacBook, Ravensim headless, ROS domain 223, one simulator at a time; branch `straight-follower` |
+| Folders | `log/straight-line/`, `log/lot-line/` (not in git) |
+
+The straight, 3 runs each (mean / worst leg). Smaller is better; **bold**: clearly better.
+
+| Score | mppi_lag | mppi_lag+line |
+|---|---:|---:|
+| Legs reached | 9/9 | 9/9 |
+| Wander after 10 m, RMS (m), legs 1-2 | 0.63 / 1.03 | **0.18 / 0.24** |
+| Wander after 10 m, worst (m), legs 1-2 | 1.38 / 2.48 | **0.53 / 0.85** |
+| Start swing, first 5 m (m), legs 1-2 | 0.25 / 0.60 | **0.11 / 0.28** |
+| Recovery: wander after 10 m, worst (m) | 1.80 / 2.65 | **0.96 / 1.01** |
+| Recovery: crossed to the other side (m) | 0.71 / 0.92 | 0.47 / 0.50 |
+| Sway, the whole tour (m/s²) | 0.212 | **0.145** |
+| Left-right changes per 100 m | **13.0** | 19.4 |
+| Off the path, mean / worst (m) | 0.30 / 2.43 | **0.09 / 0.68** |
+
+The lot and the box, 2 runs each:
+
+| Score | lot: mppi_lag | lot: +line | box: mppi_lag | box: +line |
+|---|---:|---:|---:|---:|
+| Legs reached | 8/8 | 8/8 | 2/2 | 2/2 |
+| Sway (m/s²) | 0.032 | 0.031 | 0.029 | 0.039 |
+| Left-right changes per 100 m | 11.6 | 15.1 | 9.9 | 9.8 |
+| Off the path, mean / worst (m) | 0.17 / 0.75 | 0.13 / 0.54 | 0.27 / 0.75 | 0.13 / 0.40 |
+| Closest to the box (m) | - | - | 2.40 | 2.12 |
+
+What it costs: the wheels change side more often (13 to 19 a 100 m on the straight,
+12 to 15 on the lot): small corrections as the line moves 0.1 m/s. The sway is lower or
+the same, except the box (0.029 to 0.039, one run each way).
+
+### `mpc_lag_rs`
+
+The same cause: it follows in `odom` and takes the same `map_correction`.
+Scored the same way, 2 runs each (`--trackers mpc_lag_rs mpc_lag_rs+line`,
+`log/straight-line-mpc/`):
+
+| Score | mpc_lag_rs | mpc_lag_rs+line |
+|---|---:|---:|
+| Legs reached | 6/6 | 6/6 |
+| Wander after 10 m, RMS (m), legs 1-2 | 0.55 / 0.70 | **0.27 / 0.34** |
+| Wander after 10 m, worst (m), legs 1-2 | 1.36 / 1.77 | 0.98 / 1.21 |
+| Start swing, first 5 m (m), legs 1-2 | 0.11 / 0.32 | 0.17 / 0.44 |
+| Recovery: crossed to the other side (m) | 1.05 / 1.29 | **0.37 / 0.73** |
+| Sway, the whole tour (m/s²) | 0.230 | 0.202 |
+| Off the path, mean / worst (m) | 0.22 / 0.88 | **0.11 / 0.54** |
+
+Half the wander; less than `mppi_lag+line` gains, and its start swing a little worse
+(2 runs). Not a bug in either follower: the same switch fixes both.
+
+### The swerve near the goal (explained, not fixed)
+
+Our lattice plans on the global costmap's **0.25 m cells**. The proving ground's goals sit
+on `y = 0`, exactly **on a cell edge** (the map's origin is -100 m). Planned offline
+(`aav_planner`'s `teach` example, the empty map, 40 m to the goal at (10, 0)):
+
+| The car starts at y = | The plan's worst, last 15 m (m) |
+|---:|---:|
+| 0.00 to 0.24 | as the start (a straight line; the plan ends up to 0.24 m off the goal) |
+| -0.01 | **0.79** (out to the left and back) |
+| -0.10 | 0.70 |
+| 0.26 | 1.06 |
+| 0.30 | 1.10 |
+| 0.50 | 1.30 |
+
+So a car **1 cm** the wrong side of a cell edge gets a 0.8 m swerve in the last 8 m: the
+goal is one cell row over, and the lattice's moves (16 headings, 22.5 deg, a 3.6 m
+radius) shift no less than about 0.55 m in an S, so it goes out and comes back.
+The analytic finish (`analytic_expansion_max_length` 3 m) is too short to take it.
+
+The smallest fix (for Ben to decide; not applied, it changes the planner's goals):
+
+| Fix | What | Cost |
+|---|---|---|
+| **Recommended**: snap the goal along the start's line | when the goal faces the start's way (within one heading bin), lies ahead, and is less than one cell (0.25 m) beside the start's line, plan to the point on that line beside the goal | the car stops up to 0.25 m beside the asked goal, inside the goal checker's tolerance; no swerve |
+| an S-bend finish | replace the lattice's last stretch by a gentle lateral blend (the lane join's `vehicle.s_bend_length` idea) | more code; the same idea as the lane map's fix |
+| a finer global costmap (0.1 m) | the edge moves closer, the swerve stays | slower plans; doesn't fix it |
+
+### Recommendation (the follower on a straight)
+
+| | Recommended | Why |
+|---|---|---|
+| `map_correction` | **`slow` the default** for `stack:=best` (`steer: mppi_lag` with `map_correction: slow` in `stacks.yaml`), and later the car's | the wander on a straight falls by 3 to 4 times (0.63 to 0.18 m RMS), the worst from 2.5 to 0.85 m; the lot and the box: every leg, no worse off the path. Cost: more small steering changes |
+| Then | the goal snap above | the last swerve left on an empty road |
+| Then try `replan_from:=path` again (`mppi_lag+line+keep`) | with the line no longer drifting, keeping it may now pay | not scored tonight |
+
+**No default was changed.** `mppi_lag+line` (any tracker) runs the switch in the league.
