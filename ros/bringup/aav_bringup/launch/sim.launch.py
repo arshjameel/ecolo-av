@@ -1537,7 +1537,7 @@ def generate_launch_description():
                                           'challenger, 29 Nov)'),
         DeclareLaunchArgument('goal_snap', default_value=vehicle.DEFAULT_GOAL_SNAP,
                               description="the planner's goal: off, the asked goal (the "
-                                          "default); line, a goal less than one cell beside "
+                                          'default); line, a goal less than one cell beside '
                                           "the car's line planned to the line (a challenger, "
                                           '29 Nov)'),
         DeclareLaunchArgument('replan_hz', default_value='1.0',
