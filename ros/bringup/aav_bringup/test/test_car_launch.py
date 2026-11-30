@@ -877,3 +877,9 @@ def test_the_joystick_runs_on_the_motor_pi_where_it_is_plugged_in():
     assert 'teleop.launch.py' in included(started(CAR, machine='motor_pi'))
     assert 'teleop.launch.py' not in included(started(CAR, machine='orin'))
     assert 'teleop.launch.py' not in included(started(CAR, machine='localization'))
+
+
+def test_goal_snap_reaches_navigation_off_by_default():
+    assert included(started(CAR, machine='orin'))['navigation.launch.py']['goal_snap'] == 'off'
+    sent = included(started(CAR, machine='orin', goal_snap='line'))
+    assert sent['navigation.launch.py']['goal_snap'] == 'line'

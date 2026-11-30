@@ -1064,3 +1064,8 @@ def test_sim_passes_rc_pad_to_ravensim():
     sent = included(started(SIM, spine='true', rc_pad='true', rc_pad_mode='low'))
     assert sent['ravensim.launch.py']['rc_pad'] == 'true'
     assert sent['ravensim.launch.py']['rc_pad_mode'] == 'low'
+
+
+def test_goal_snap_reaches_navigation_off_by_default():
+    assert included(started(SIM))['navigation.launch.py']['goal_snap'] == 'off'
+    assert included(started(SIM, goal_snap='line'))['navigation.launch.py']['goal_snap'] == 'line'
