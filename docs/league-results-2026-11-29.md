@@ -410,6 +410,8 @@ The smallest fix (for Ben to decide; not applied, it changes the planner's goals
 | an S-bend finish | replace the lattice's last stretch by a gentle lateral blend (the lane join's `vehicle.s_bend_length` idea) | more code; the same idea as the lane map's fix |
 | a finer global costmap (0.1 m) | the edge moves closer, the swerve stays | slower plans; doesn't fix it |
 
+Built and scored later that night, with two more causes found: [the goal snap](#the-goal-snap-29-nov-late).
+
 ### Recommendation (the follower on a straight)
 
 | | Recommended | Why |
@@ -419,3 +421,89 @@ The smallest fix (for Ben to decide; not applied, it changes the planner's goals
 | Then try `replan_from:=path` again (`mppi_lag+line+keep`) | with the line no longer drifting, keeping it may now pay | not scored tonight |
 
 **Ben, 29 Nov: `slow` is now the default**, in the simulator and on the car ("Sim and car now"). `<tracker>+newest` scores the old way in the league.
+
+## The goal snap (29 Nov, late)
+
+Ben, 29 Nov: "Yes, as a switch, then score." `goal_snap:=line` (planner, navigation, sim
+and car launch files; **off by default**, not changed). How it works: [our own
+planner](own-planner.md#the-goal-snap-goal_snapline-29-nov-a-challenger).
+
+### What it fixes: three causes, not one
+
+The swerve above had **three** causes, all Nav2's. Offline, all three go:
+
+| Cause | When | `goal_snap:=line` does |
+|---|---|---|
+| 1. the goal one cell row over | the car 1 cm the other side of a cell edge | plans to the point on the car's line beside the goal |
+| 2. the estimate: node cell corner to the goal's exact point, rounded | the goal more than half a cell across its row, **the car on its line** too | measures from the goal's cell (snapped goals only) |
+| 3. the straight moves hop over the goal's cell | a long leg: the league's 105 m west leg, even on the line | the plan **is** the straight line, when the car fits all along it |
+
+The line runs along the car's heading **bin**, not its yaw (1.3° off over 105 m is 2.4 m).
+
+### Scored
+
+| | |
+|---|---|
+| Commands | `pixi run measure controllers --tours straight --speed 3 --trackers mppi_lag mppi_lag+snap --runs 3 --domain 223`; `--tours lot obstacle --runs 2` |
+| Where | Ben's MacBook, Ravensim headless, ROS domain 223, one simulator at a time, `quiet_machine.py` quiet before each; branch `goal-snap` (770178e3) |
+| Baseline | today's default: `map_correction:=slow` |
+| Folders | `~/aav-tests/goal-snap/straight/`, `lot/` (earlier builds: `straight-v1`, `straight-v2`, `lot-v2`) |
+
+The straight, 3 runs each. Smaller is better; **bold**: clearly better.
+
+| Score | mppi_lag | mppi_lag+snap |
+|---|---:|---:|
+| Legs reached | 9/9 | 9/9 |
+| The first plan's swerve, last 15 m (m): west leg | 0.92, 0.92, 0.92 | **0.00, 0.00, 0.00** |
+| The first plan's swerve, last 15 m (m): east leg | 0.00 | 0.00 |
+| The car, worst off the line, last 15 m (m): east | 0.49 | **0.14** |
+| The car, worst off the line, last 15 m (m): west | 0.76 | **0.28** |
+| Wander after 10 m, RMS (m), legs 1-2 | 0.18 | **0.13** |
+| Wander after 10 m, worst (m), legs 1-2 | 0.64 | **0.33** |
+| Recovery from 1 m off: wander after 10 m, RMS (m) | 0.84 | 0.77 |
+| Sway, the whole tour (m/s²) | 0.141 | 0.146 |
+| Left-right changes per 100 m | 18.8 | 20.1 |
+| Off the path, mean / worst (m) | 0.09 / 0.55 | 0.08 / 0.96 |
+
+The 0.96: one west run. 20 m from the goal the car's estimated place was 0.31 m off the
+line, **more than a cell**, so that replan was not snapped and the lattice swerved
+0.9 m (cause 1). The recovery leg starts 1 m off: a lane change, never snapped.
+
+The lot and the box, 2 runs each:
+
+| Score | lot: mppi_lag | lot: +snap | box: mppi_lag | box: +snap |
+|---|---:|---:|---:|---:|
+| Legs reached | 8/8 | 8/8 | 2/2 | 2/2 |
+| Sway (m/s²) | 0.029 | 0.029 | 0.035 | 0.026 |
+| Left-right changes per 100 m | 13.9 | 13.1 | 13.1 | 9.9 |
+| Off the path, mean / worst (m) | 0.13 / 0.57 | 0.14 / 0.67 | 0.14 / 0.38 | 0.09 / 0.33 |
+| Closest to the box (m) | - | - | 2.83 | 2.24 |
+| Time (s) | 332 | 333 | 69 | 67 |
+
+The box: with the snap the plan goes round its right side, not its left (the same
+3.6 m out), so the car passes 0.6 m nearer it, still over 2 m away. Offline, every lot leg
+plans the same path, pose for pose (`tests/goal_snap.rs`).
+
+Rung 5 (the painted road), the dry run's simulator headless (`tools/dry_run.py`'s
+`SIM_ARGS`, domain 223), `pixi run ladder run 5`:
+
+| Run | Result | Nearest a painted thing | Stops | Left outside the zone | Driven |
+|---|---|---:|---:|---:|---:|
+| default (off) | PASS | 0.72 m (car 1) | 0 | 0 % | 69.6 m |
+| `goal_snap:=line` | PASS | 0.70 m (car 1) | 0 | 0 % | 69.9 m |
+
+### What the earlier builds showed
+
+| Build | What it did | The straight |
+|---|---|---|
+| v1: the snap, the car's own yaw for its line | the west leg's car 1.3° off: no snap; and on the line, cause 3 | no better: worst near the goal east 0.44 / 0.43 m, west 0.64 / 0.81 m (off / snap) |
+| v2: + the bin's line, + the straight plan, the estimate changed for **every** search | the swerve gone from the first plans | worst near the goal west 0.78 to 0.50 m; one lot leg (turn back) drove a 13 m loop the other way |
+| v3 (scored above): the estimate for snapped goals only | a plan the snap leaves alone is Nav2's | as above; the lot's loop gone |
+
+### Recommendation (the goal snap)
+
+| | Recommended | Why |
+|---|---|---|
+| `goal_snap` | **`line` for the simulator's `ours`**, once the two-cell try (next row) is scored; the car later | near the goal the car keeps its line: 0.49 to 0.14 m (east), 0.76 to 0.28 m (west); the wander after 10 m halves; the lot, the box and rung 5 pass as before |
+| Next | snap up to **two cells** (0.5 m), not one | the one bad run was a replan 0.31 m off; the navigator's goal tolerance (1.0 m) leaves room. Not tried |
+| Not changed | the default stays `off` | Ben decides |
