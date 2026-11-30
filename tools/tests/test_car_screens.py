@@ -160,6 +160,17 @@ def test_the_units_script_is_executable():
     assert SCREEN.stat().st_mode & 0o111, 'chmod +x tools/car_screen.sh'
 
 
+def test_mesa_may_report_gl_3_3_before_any_window():
+    # The dash's Pi 4 does OpenGL 3.1; raylib asks for 3.3 (docs/car-screens.md).
+    # Set before --list too: listing the monitors opens a window.
+    text = SCREEN.read_text()
+    for line in ('export MESA_GL_VERSION_OVERRIDE="${MESA_GL_VERSION_OVERRIDE:-3.3}"',
+                 'export MESA_GLSL_VERSION_OVERRIDE="${MESA_GLSL_VERSION_OVERRIDE:-330}"'):
+        assert line in text
+        assert text.index(line) < text.index('hud --list-monitors')
+        assert text.index(line) < text.index('cmd=(ros2 launch')
+
+
 @pytest.mark.parametrize('script', [SCREEN, INSTALL])
 def test_scripts_parse(script):
     subprocess.run(['bash', '-n', str(script)], check=True)

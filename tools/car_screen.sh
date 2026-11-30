@@ -73,6 +73,14 @@ while [[ $# -gt 0 ]]; do
   shift
 done
 
+# The dash is a Raspberry Pi 4: its GPU (V3D 4.2, Mesa) does OpenGL 3.1 at most, and
+# raylib asks for 3.3, so GLFW fails with GLXBadFBConfig and no window opens (29 Nov, on
+# the car). Mesa may report 3.3: the HUD and the map draw only with raylib's own shaders,
+# which V3D runs. Only Mesa reads these (NVIDIA and macOS ignore them); a GPU that already
+# has 3.3 draws as before. Set either one yourself and that value wins.
+export MESA_GL_VERSION_OVERRIDE="${MESA_GL_VERSION_OVERRIDE:-3.3}"
+export MESA_GLSL_VERSION_OVERRIDE="${MESA_GLSL_VERSION_OVERRIDE:-330}"
+
 if [[ $list == 1 ]]; then
   ros2 run aav_hud hud --list-monitors
 elif [[ -z "$which" ]]; then
