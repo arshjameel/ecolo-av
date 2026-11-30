@@ -433,6 +433,15 @@ def test_the_steering_gamma_and_the_strong_smoother_reach_their_nodes():
         nav_nodes(planner='own', plan_smoothing='soft')
 
 
+def test_goal_snap_reaches_our_planner_off_by_default():
+    s = json.loads(given(nav_nodes(planner='own')['planner'])['settings'])
+    assert s['goal_snap'] == 'off'
+    s = json.loads(given(nav_nodes(planner='own', goal_snap='line')['planner'])['settings'])
+    assert s['goal_snap'] == 'line'
+    with pytest.raises(ValueError, match='goal_snap:='):
+        nav_nodes(planner='own', goal_snap='lane')
+
+
 def test_the_behaviour_planner_slows_for_the_kerbs_with_kerbs_on():
     # TODO 219: kerbs:=true (with the lidar) gives the behaviour planner the steps.
     assert given(nav_nodes(behaviour='true', lidar='true')['behaviour'])['kerbs'] is False

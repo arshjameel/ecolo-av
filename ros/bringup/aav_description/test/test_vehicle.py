@@ -1146,6 +1146,18 @@ def test_the_navigator_replans_from_the_car_unless_asked_to_keep_the_line():
         vehicle.check_replan_from('goal')
 
 
+def test_the_planner_snaps_its_goal_only_when_asked():
+    nav2 = yaml.safe_load(NAV2_YAML.read_text())
+    v = vehicle.load(CONFIG)['vehicle']
+    tuned = vehicle.nav2_tuned(nav2, v, reversing=False, planner='own',
+                               lattice_file='/x/l.json')
+    assert vehicle.planner_params(tuned, v)['goal_snap'] == 'off' == vehicle.DEFAULT_GOAL_SNAP
+    assert vehicle.planner_params(tuned, v, goal_snap='line')['goal_snap'] == 'line'
+    assert vehicle.check_goal_snap('') == 'off'
+    with pytest.raises(ValueError, match='off, line'):
+        vehicle.check_goal_snap('lane')
+
+
 def test_rewrite_follows_rewrittenyamls_rules():
     # Nav2's RewrittenYaml, ours (no ROS): a leaf name everywhere, a dotted path once.
     cfg = {'a': {'footprint': 'x', 'b': {'footprint': 'y', 'n': 1}}, 'c': [{'footprint': 'z'}]}

@@ -350,6 +350,23 @@ def check_replan_from(name):
     return name
 
 
+# The planner's goal snap (goal_snap:=, 29 Nov): off, the asked goal (Nav2's way, the
+# default); line, a challenger: a goal ahead, facing the car's way and less than one cell
+# beside the car's line is planned to the point on that line, so the lattice doesn't
+# swerve near it (aav_planner's snap.rs; docs/league-results-2026-11-29.md, "The goal
+# snap"). The navigator still judges arrival against the asked goal.
+GOAL_SNAPS = ('off', 'line')
+DEFAULT_GOAL_SNAP = 'off'
+
+
+def check_goal_snap(name):
+    """Return goal_snap:= checked: off or line; empty gives DEFAULT_GOAL_SNAP."""
+    name = (name or DEFAULT_GOAL_SNAP).strip().lower()
+    if name not in GOAL_SNAPS:
+        raise ValueError(f'goal_snap:={name}: one of {", ".join(GOAL_SNAPS)}')
+    return name
+
+
 # The follower's tuning block in nav2.yaml (controller_server's FollowPath): mppi, Nav2's
 # MPPI block, which mppi_lag and the trackers read. Nav2's controller_server, and with it
 # Regulated Pure Pursuit (rpp), went with Nav2 on 17 Nov (TODO 184): its scores are in
@@ -1335,7 +1352,8 @@ OWN_HYBRID_KEYS = ('angle_quantization_bins', 'allow_primitive_interpolation',
                    'downsample_obstacle_heuristic')
 
 
-def planner_params(tuned, v, costmap='own', search='lattice', nav2=None):
+def planner_params(tuned, v, costmap='own', search='lattice', nav2=None,
+                   goal_snap=DEFAULT_GOAL_SNAP):
     """
     Return aav_planner's settings (planner:=own) as a dict, from the tuned nav2.yaml.
 
@@ -1347,9 +1365,11 @@ def planner_params(tuned, v, costmap='own', search='lattice', nav2=None):
     block (`nav2`, the file as loaded: nav2_tuned keeps only the lattice's), as
     nav2_rewrites writes it for planner:=hybrid: the planning radius
     (plan_turning_radius), and REEDS_SHEPP when the lattice may reverse, else DUBIN; and
-    the global costmap's cells, which its moves are made for.
+    the global costmap's cells, which its moves are made for. goal_snap (GOAL_SNAPS): off,
+    or line, the goal snap (check_goal_snap).
     """
     search = check_planner_search(search)
+    goal_snap = check_goal_snap(goal_snap)
     block = tuned['planner_server']['ros__parameters']['GridBased']
     gc = tuned['global_costmap']['global_costmap']['ros__parameters']
     if search == 'hybrid':
@@ -1364,6 +1384,7 @@ def planner_params(tuned, v, costmap='own', search='lattice', nav2=None):
         out['resolution'] = float(gc.get('resolution', 0.05))
     else:
         out = {k: block[k] for k in OWN_PLANNER_KEYS if k in block}
+    out['goal_snap'] = goal_snap
     out['footprint'] = footprint_points(v)
     out['footprint_padding'] = float(gc.get('footprint_padding', 0.01))
     out['costmap_timeout'] = costmap_timeout(tuned['planner_server']['ros__parameters'], gc)

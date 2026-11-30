@@ -9,7 +9,7 @@ Navigation as one more driver: goals in, /drivers/nav/cmd_vel (TwistStamped) out
       [diffusion_model:=] [diffusion_provider:=CPUExecutionProvider] [diffusion_record:=]
       [diffusion_python:=] [diffusion_smoothing:=gear] [diffusion_impl:=python]
       [plan_around:=true] [behaviour:=false] [behaviour_impl:=rust] [things:=false]
-      [replan_hz:=1.0] [replan_from:=car] [tracker:=mppi_lag] [live_swap:=false]
+      [replan_hz:=1.0] [replan_from:=car] [goal_snap:=off] [tracker:=mppi_lag] [live_swap:=false]
       [map_correction:=slow] [speed_loop:=default]
       [amcl:=false] [amcl_impl:=rust] [amcl_x:=0.0] [amcl_y:=0.0] [amcl_yaw:=0.0]
       [amcl_map:=]
@@ -105,6 +105,10 @@ Switches:
                           old path 2 m ahead of the car, not at the car, so the follower
                           is pulled back to the line; from the car when it is over 1.5 m
                           off, the path is blocked, or the start is refused. car: Nav2's way
+  goal_snap:=line         a challenger (29 Nov): our planner plans a goal less than one
+                          cell beside the car's line to the point on that line, so the
+                          lattice doesn't swerve near it (aav_planner's snap.rs). The
+                          navigator still judges arrival against the asked goal
 
 Obstacles, from where the sensors are:
   radar:=true             the local costmap's obstacle layer reads /sensors/radar/points
@@ -517,7 +521,9 @@ def nodes(context):
     # aav_planner (Rust): Nav2's lattice ported, from the same tuned Lattice block (or
     # Hybrid-A*, planner_search:=hybrid, from nav2.yaml's own Hybrid-A* block), the car's
     # outline and the global costmap's inflation. Not a lifecycle node.
-    settings = vehicle.planner_params(tuned, v, 'own', search, nav2)
+    settings = vehicle.planner_params(
+        tuned, v, 'own', search, nav2,
+        goal_snap=vehicle.check_goal_snap(LaunchConfiguration('goal_snap').perform(context)))
     if lane_route:
         settings['lanes'] = lane_map.planner_block(
             lane_route, LaunchConfiguration('lane_graph').perform(context))
@@ -903,6 +909,11 @@ def generate_launch_description():
                                            "(Nav2's trees); path, a challenger: on the old "
                                            'path 2 m ahead, so the follower is pulled back '
                                            'to the line (29 Nov)')),
+        DeclareLaunchArgument('goal_snap', default_value=vehicle.DEFAULT_GOAL_SNAP,
+                              description=('our planner: off, the asked goal (the default); '
+                                           'line, a challenger: a goal less than one cell '
+                                           "beside the car's line planned to the line (29 "
+                                           'Nov)')),
         DeclareLaunchArgument('behaviour', default_value='false',
                               description='true: aav_behaviour_rs, the behaviour states and a '
                                           'speed cap on Nav2 (a trial, docs/stopping.md)'),

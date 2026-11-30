@@ -282,6 +282,9 @@ bench's argument names:
   replan_from:=path   a challenger (29 Nov): the navigator's replan for the same goal starts
                       on the old path 2 m ahead of the car, not at the car (keep the
                       line); car, the default: from the car (navigation.launch.py)
+  goal_snap:=line     a challenger (29 Nov): the planner plans a goal less than one cell
+                      beside the car's line to the point on it, no swerve near the goal;
+                      off, the default: the asked goal (navigation.launch.py)
   map_correction:=slow  the default since 29 Nov (Ben: the straight-line wander cut 3 to 4
                       times): the follower's held map -> odom, moved toward the newest slowly
                       (TODO 186); newest: each new path by the newest map -> odom
@@ -843,6 +846,7 @@ def launch_setup(context):
                                plan_around=str(flag['plan_around']).lower(),
                                replan_hz=arg('replan_hz'),
                                replan_from=vehicle.check_replan_from(arg('replan_from')),
+                               goal_snap=vehicle.check_goal_snap(arg('goal_snap')),
                                map_correction=arg('map_correction'),
                                behaviour=str(flag['behaviour']).lower(),
                                behaviour_impl=vehicle.check_behaviour_impl(
@@ -1531,6 +1535,11 @@ def generate_launch_description():
                               description='where the navigator replans the same goal from: '
                                           'car (the default) or path (keep the line, a '
                                           'challenger, 29 Nov)'),
+        DeclareLaunchArgument('goal_snap', default_value=vehicle.DEFAULT_GOAL_SNAP,
+                              description="the planner's goal: off, the asked goal (the "
+                                          "default); line, a goal less than one cell beside "
+                                          "the car's line planned to the line (a challenger, "
+                                          '29 Nov)'),
         DeclareLaunchArgument('replan_hz', default_value='1.0',
                               description='how often the navigator plans a to-pose goal '
                                           'again; 0: once per goal (a test)'),
