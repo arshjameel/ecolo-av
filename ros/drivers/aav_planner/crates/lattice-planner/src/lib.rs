@@ -459,6 +459,25 @@ impl Planner {
         }
     }
 
+    /// With `goal_snap: Line`, the snap for a plan from `start` to `goal`
+    /// ([`snap::snapped`]), if the car fits at its goal; else None.
+    fn snap(
+        &self,
+        grid: &Grid,
+        start: &Pose,
+        goal: &Pose,
+    ) -> Result<Option<snap::Snap>, PlanError> {
+        if self.settings.goal_snap == GoalSnap::Off {
+            return Ok(None);
+        }
+        let tables = self.tables(grid)?;
+        let lattice = &tables.lattice;
+        match snap::snapped(start, goal, lattice.resolution, &lattice.headings) {
+            Some(s) if self.fits(grid, &s.goal)? => Ok(Some(s)),
+            _ => Ok(None),
+        }
+    }
+
     /// The goal a plan from `start` to `goal` aims at: with `goal_snap: Line`, the point on
     /// the start's line beside a goal less than one cell off it ([`snap::snapped`]), if the
     /// car fits there; else `goal` itself.
@@ -467,20 +486,53 @@ impl Planner {
     ///
     /// [`PlanError::WrongResolution`] if the lattice's cells aren't the grid's.
     pub fn aim(&self, grid: &Grid, start: &Pose, goal: &Pose) -> Result<Pose, PlanError> {
-        if self.settings.goal_snap == GoalSnap::Off {
-            return Ok(*goal);
-        }
+        Ok(self.snap(grid, start, goal)?.map_or(*goal, |s| s.goal))
+    }
+
+    /// The straight line of a snap that faces the start's own bin, a pose every cell, if
+    /// the car fits all the way and no cell under it costs more than an analytic finish
+    /// may cross (`analytic_expansion_max_cost`); else None. The search can't always find
+    /// it: its straight moves step a whole number of cells, so they may hop over the
+    /// goal's cell, and the finish nearest it wins, an S (29 Nov).
+    fn straight(
+        &self,
+        grid: &Grid,
+        start: &Pose,
+        s: &snap::Snap,
+    ) -> Result<Option<Plan>, PlanError> {
+        let began = Instant::now();
         let tables = self.tables(grid)?;
-        let lattice = &tables.lattice;
-        match snap::snapped(start, goal, lattice.resolution, &lattice.headings) {
-            Some(on_line) if self.fits(grid, &on_line)? => Ok(on_line),
-            _ => Ok(*goal),
+        let (dx, dy) = (s.goal.x - start.x, s.goal.y - start.y);
+        let steps = (dx.hypot(dy) / grid.resolution).ceil().max(1.0) as usize;
+        let mut poses = Vec::with_capacity(steps + 1);
+        for i in 0..=steps {
+            let t = i as f64 / steps as f64;
+            let yaw = if i == steps { s.goal.yaw } else { s.line };
+            let p = Pose::new(start.x + t * dx, start.y + t * dy, yaw);
+            let (cx, cy) = (
+                (p.x - grid.origin_x) / grid.resolution,
+                (p.y - grid.origin_y) / grid.resolution,
+            );
+            match tables.checker.fit(grid, cx, cy, yaw) {
+                collision::Fit::Free(c)
+                    if f64::from(c) <= self.settings.analytic_expansion_max_cost => {}
+                _ => return Ok(None),
+            }
+            poses.push(p);
         }
+        let total_time = began.elapsed().as_secs_f64();
+        Ok(Some(Plan {
+            raw: poses.clone(),
+            poses,
+            iterations: 0,
+            search_time: total_time,
+            total_time,
+        }))
     }
 
     /// Plan from `start` to `goal` (world poses on `grid`'s frame), to the goal [`Planner::aim`]
-    /// gives (`goal` itself unless `goal_snap` is on). `cancelled` is asked now and then;
-    /// true stops the search.
+    /// gives (`goal` itself unless `goal_snap` is on; then a straight line when one will
+    /// do). `cancelled` is asked now and then; true stops the search.
     ///
     /// # Errors
     ///
@@ -492,8 +544,30 @@ impl Planner {
         goal: &Pose,
         cancelled: &dyn Fn() -> bool,
     ) -> Result<Plan, PlanError> {
-        let aim = self.aim(grid, start, goal)?;
-        self.plan_exact(grid, start, &aim, cancelled)
+        self.plan_aimed(grid, start, goal, cancelled)
+            .map(|(plan, _)| plan)
+    }
+
+    /// [`Planner::plan`], and the goal it aimed at.
+    fn plan_aimed(
+        &self,
+        grid: &Grid,
+        start: &Pose,
+        goal: &Pose,
+        cancelled: &dyn Fn() -> bool,
+    ) -> Result<(Plan, Pose), PlanError> {
+        let Some(s) = self.snap(grid, start, goal)? else {
+            return self
+                .plan_exact(grid, start, goal, cancelled)
+                .map(|p| (p, *goal));
+        };
+        if s.straight {
+            if let Some(plan) = self.straight(grid, start, &s)? {
+                return Ok((plan, s.goal));
+            }
+        }
+        self.plan_exact(grid, start, &s.goal, cancelled)
+            .map(|p| (p, s.goal))
     }
 
     /// Plan from `start` to exactly `goal`, never snapped: for a goal that must be met, such
@@ -619,9 +693,8 @@ impl Planner {
         let mut from = *start;
         for (leg, goal) in goals.iter().enumerate() {
             // The next leg starts where this one ends: the snapped goal, if it was.
-            let aim = self.aim(grid, &from, goal).map_err(|e| (leg, e))?;
-            let plan = self
-                .plan_exact(grid, &from, &aim, cancelled)
+            let (plan, aim) = self
+                .plan_aimed(grid, &from, goal, cancelled)
                 .map_err(|e| (leg, e))?;
             // Each leg after the first starts where the last one ended: drop the repeat.
             let skip = usize::from(leg > 0);

@@ -91,6 +91,57 @@ fn more_than_a_cell_off_is_a_lane_change_the_snap_leaves_alone() {
 }
 
 #[test]
+fn the_long_west_leg_the_car_off_its_bin_drives_its_bin_straight() {
+    // The league's west leg, 105 m: the search's straight moves hop over the goal's cell,
+    // and an S wins even with the car on the goal's line; the car 1.3 degrees off west
+    // has its line along the bin. With the snap: the straight line itself.
+    use std::f64::consts::PI;
+    let grid = Grid::new((-200.0, -100.0), scenes::RESOLUTION, 1600, 800, FREE);
+    let goal = Pose::new(-95.0, 0.0, PI);
+    let worst = |snap, start: Pose| {
+        let plan = planner(snap)
+            .plan(&grid, &start, &goal, &|| false)
+            .expect("a plan");
+        let w = plan
+            .poses
+            .iter()
+            .filter(|q| q.x <= goal.x + 15.0)
+            .map(|q| (q.y - start.y).abs())
+            .fold(0.0, f64::max);
+        (w, plan.iterations)
+    };
+    let on_line = Pose::new(9.84, 0.0, PI);
+    assert!(
+        worst(GoalSnap::Off, on_line).0 > 0.5,
+        "the hop is gone: re-measure"
+    );
+    for start in [on_line, Pose::new(9.84, -0.09, -3.119)] {
+        let (w, iterations) = worst(GoalSnap::Line, start);
+        assert!(
+            w < 0.01 && iterations == 0,
+            "{start:?}: {w:.2} m, {iterations} iterations"
+        );
+    }
+}
+
+#[test]
+fn a_box_on_the_line_still_goes_to_the_search() {
+    use costmap::cost::LETHAL;
+    let mut grid = road();
+    // A box 1 m square on the line, 20 m ahead.
+    for cx in 360..364 {
+        for cy in 398..402 {
+            grid.set(cx, cy, LETHAL);
+        }
+    }
+    let start = Pose::new(-30.0, -0.01, 0.0);
+    let plan = planner(GoalSnap::Line)
+        .plan(&grid, &start, &Pose::new(10.0, 0.0, 0.0), &|| false)
+        .expect("a way round");
+    assert!(plan.iterations > 0, "the straight went through the box");
+}
+
+#[test]
 fn the_hand_made_maps_plan_as_before_with_the_snap() {
     let p = planner(GoalSnap::Line);
     for scene in scenes::all() {
