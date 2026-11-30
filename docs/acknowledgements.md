@@ -185,7 +185,7 @@ Outside the capstone's scope (Ben's MASc research, off by default): `aav_mpc_dat
 
 | Source | Licence | Kind | Where we used it |
 |---|---|---|---|
-| **Gazebo** (Open Robotics) | Apache-2.0 | ran (until 16 Nov), idea | the first simulator, deleted 16 Nov ([as it was](history/gazebo-as-it-was.md)); its source stays in `vendor/gazebo/` to read; its world files (SDF) and sensor models are what ours copies the numbers from |
+| **Gazebo** (Open Robotics) | Apache-2.0 | ran (until 16 Nov), idea | the first simulator, deleted 16 Nov ([as it was](history/gazebo-as-it-was.md)); its source stays in `vendor/gazebo/` to read; its world files (SDF) and sensor models are what ours copies the numbers from; its visuals' `visibility_flags` against a sensor's mask is the idea behind Ravensim's eye-only shapes (rung 5's painted cars, 29 Nov) |
 | CARLA | MIT | runs | `pixi run carla-car` |
 | **Bevy** | MIT / Apache-2.0 | runs | our simulator's cameras, the developer window |
 | **bevy_grass** (GEMI, [github.com/GEMI/bevy-grass](https://github.com/GEMI/bevy-grass), 0.20.6, from crates.io) | MIT | runs | the grass blades in Ravensim's pretty pictures (TODO 280), and Christmas's frosted grass (its `FROSTED_MEADOW` preset): a dependency of `aav_sim_cameras`, not copied. Its snow-covered field gave Ben the Christmas idea (29 Nov) |

@@ -6,6 +6,11 @@
 //! shapes are the visuals, because Gazebo's lidars render what you see; the collisions are
 //! there for a footprint check. Spheres, heightmaps and DAE meshes are skipped, with a
 //! warning (none of our worlds has one).
+//!
+//! A visual whose SDF `<visibility_flags>` leaves out [`RAY_FLAG`] is drawn by the
+//! cameras but never hit by a ray (the lidar, the radar, the ground under the wheels):
+//! paint for the eye only, as Gazebo's sensors' `visibility_mask` does (29 Nov: rung 5's
+//! painted cars, seen in the 3D view, are not the lidar's to find).
 
 use std::path::{Path, PathBuf};
 
@@ -14,6 +19,17 @@ use roxmltree::{Document, Node};
 use crate::geo::Datum;
 use crate::math::{Pose, Vec3};
 use crate::scene::{Mesh, Scene, Triangle};
+
+/// The bit of a visual's `<visibility_flags>` that the rays see. A visual without the
+/// element is seen by everything (Gazebo's default, every bit set).
+pub const RAY_FLAG: u32 = 1;
+
+/// Does a shape's `<visibility_flags>` (absent: all bits) let the rays see it?
+fn rays_see(shape: Node) -> bool {
+    text(shape, "visibility_flags")
+        .and_then(|t| t.parse::<u32>().ok())
+        .is_none_or(|flags| flags & RAY_FLAG != 0)
+}
 
 /// Which of a link's shapes to read.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -453,7 +469,9 @@ impl Reader<'_> {
                 };
                 if let Some((mesh, kind)) = self.geometry(geometry, folder)? {
                     let placed = at.then(&pose_of(shape));
-                    self.triangles.extend(mesh.transformed(&placed).triangles);
+                    if rays_see(shape) {
+                        self.triangles.extend(mesh.transformed(&placed).triangles);
+                    }
                     let material = child(shape, "material");
                     let colour = material.and_then(|m| colour(m, "diffuse"));
                     let metal = material
