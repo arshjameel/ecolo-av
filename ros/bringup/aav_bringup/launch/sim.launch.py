@@ -385,7 +385,7 @@ from launch_ros.actions import Node, SetParameter
 from launch_ros.substitutions import FindPackageShare
 
 MAPS = {'empty': 'empty.yaml', 'test_lot': 'example_lot.yaml', 'road': 'empty.yaml',
-        'proving_ground': 'empty.yaml',
+        'proving_ground': 'proving_ground.yaml',   # the empty map, 100 m longer east (rung 5)
         worlds.CAMPUS: os.path.abspath(worlds.CAMPUS_MAP)}
 DEFAULT_NDT_MAP = os.path.join('maps', 'ndt', 'test_lot.pcd')
 

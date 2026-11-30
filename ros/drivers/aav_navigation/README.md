@@ -107,7 +107,7 @@ Files:
 | `config/lattice_ackermann.json` | the State Lattice planner's moves for our car: made by Nav2's generator, `pixi run python3 tools/lattice_primitives.py` (`tools/lattice_primitives.py`); never edit by hand. `lattice_ackermann_32.json`: the same with 32 headings, a trial (`--headings 32`, `lattice_headings:=32`) |
 | `config/lattice_ackermann_smooth.json`, `_smooth_fast.json` | the smooth moves, a trial (`lattice_moves:=`): made by `pixi run python3 tools/lattice_smooth.py` (ours: Nav2's generator draws no ramps); never edit by hand |
 | `config/amcl.yaml` | AMCL, the trial (`amcl:=true`), ours and stock alike: `tf_broadcast: false`, the lidar scan, base_link |
-| `maps/` | `empty` and `example_lot` maps and their specs ([maps/README.md](./maps/README.md)) |
+| `maps/` | `empty`, `proving_ground` and `example_lot` maps and their specs ([maps/README.md](./maps/README.md)) |
 
 ## Invariants
 

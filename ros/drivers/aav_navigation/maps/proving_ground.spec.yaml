@@ -1,0 +1,12 @@
+# The proving ground's map (tools/proving_ground.py, the test ladder's world): all free,
+# 300 m x 200 m, from x = -100 to 200. The empty map's 200 m square, 100 m longer to the
+# east, so rung 5's painted road (x = 90 to 170, tools/ladder/painted.yaml) is on the map:
+# the planner plans only on the map, and the painting is drawn only where the map is.
+# Rungs 1 to 3 (from x = -180) drive no planner: they need no map.
+# Rebuild with: tools/make_map.py ros/drivers/aav_navigation/maps/proving_ground.spec.yaml
+name: proving_ground
+resolution: 0.25
+size: [300, 200]
+origin: [-100, -100]
+default: free
+border: 0

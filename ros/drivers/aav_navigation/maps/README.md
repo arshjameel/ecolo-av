@@ -7,6 +7,7 @@ costmap's static layer reads `/map`.
 | File | What it is |
 |---|---|
 | `empty.yaml` + `empty.pgm` | Phase 2: 200 m x 200 m, all free, 0.25 m cells, centred on the datum. The planner plans straight to a goal within the car's turning limits. |
+| `proving_ground.yaml` + `.pgm` | The proving ground's (`world:=proving_ground`, 29 Nov): all free, 300 m x 200 m, x = -100 to 200: the empty map 100 m longer east, so rung 5's painted road (x = 90 to 170) is on it. |
 | `example_lot.yaml` + `.pgm` | Phase 3 example, made up: an 80 m x 60 m lot with a wall, a building, a row of parked cars and an entrance gap. Shows how a pre-rendered costmap is drawn. |
 | `example_lot_amcl.yaml` + `.pgm` | The same lot for AMCL only (`amcl:=true`): 0.05 m cells, each obstacle only its outline. Made from the spec's `amcl:` section. |
 | `*.spec.yaml` | The short specs `tools/make_map.py` builds the maps from. Edit these, not the PGMs. |
