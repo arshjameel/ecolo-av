@@ -1110,6 +1110,9 @@ TRACKER_VARIANTS.update({f'{t}+line+keep': (t, ['map_correction:=slow', 'replan_
 # scores the old way, for comparison.
 TRACKER_VARIANTS.update({f'{t}+newest': (t, ['map_correction:=newest'])
                          for t in vehicle.TRACKERS})
+# <tracker>+snap: the same follower with the planner's goal snap (goal_snap:=line, 29 Nov):
+# a goal less than one cell beside the car's line is planned to the line, no swerve near it.
+TRACKER_VARIANTS.update({f'{t}+snap': (t, ['goal_snap:=line']) for t in vehicle.TRACKERS})
 RESEARCH_TRACKERS = ('safe_mpc', 'mpc_data')
 COLOURS['safe_mpc'] = '#c92a2a'
 
