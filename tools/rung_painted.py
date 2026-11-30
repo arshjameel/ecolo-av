@@ -31,10 +31,10 @@ It sends one goal to the navigator (/navigate_to_pose: the right lane past the s
 car) and records the simulator's truth (with heading: the body's outline is judged) and
 every plan (/plan) until the navigator answers or the time runs out.
 
-The run's folder, <time>-painted-sim/ (--show: <time>-painted-show/) (read by tools/ladder.py and tools/rung_answer.py):
-report.yaml (one step, `painted`: PASS when every pass mark held), drive.yaml (the world,
-the painting's file, the goal, the poses as t, x, y, yaw, the plans, the notes), run.log,
-and with our own simulator sim-launch.log.
+The run's folder, <time>-painted-sim/ (--show: <time>-painted-show/), read by
+tools/ladder.py and tools/rung_answer.py: report.yaml (one step, `painted`: PASS when
+every pass mark held), drive.yaml (the world, the painting's file, the goal, the poses as
+t, x, y, yaw, the plans, the notes), run.log, and with our own simulator sim-launch.log.
 
 Subscribes: /system/source (latched, --attach only), /vehicle/sim/truth
 (nav_msgs/Odometry), /plan (nav_msgs/Path), /safety/sensor_watchdog/lock (std_msgs/Bool),

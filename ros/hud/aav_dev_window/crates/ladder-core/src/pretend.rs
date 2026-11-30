@@ -138,7 +138,7 @@ mod tests {
             RunButton::Ready(_)
         ));
         assert!(matches!(
-            run_button(&ladder.rungs[4], None),
+            run_button(&ladder.rungs[5], None),
             RunButton::Off(WhyNot::NotBuilt { .. })
         ));
     }

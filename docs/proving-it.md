@@ -504,8 +504,13 @@ What it shows:
 - The two follower settings are alike here: the road is short and straight, and the
   drift `slow` fixes grows over a longer straight ([league results](league-results-2026-11-29.md)).
 
-Not run yet: on the car (needs the costmap's painted topic on the car, and a painted place
-we can drive); `ladder all --sim` with rung 5 in it.
+**And in the whole suite**: `pixi run ladder all --sim` in the same simulator (run 5's,
+domain 223): rungs 1, 2, 3, 4, **5** and 7 PASS, in order; rung 5 0.51 m from car 1, no
+stop, 0 % left outside the zone.
+
+Not run yet: on the car (needs the painted topic on the car, and a place to paint).
+The tests window draws rung 5's two lines, not yet the painted cells under them (the
+report page draws both).
 
 ## Rung 7: Things around the car, moving ones too
 

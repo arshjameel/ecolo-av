@@ -169,7 +169,7 @@ fn a_check_runs_like_a_rung_and_one_run_at_a_time_and_stop_ends_it() {
 fn a_rung_not_built_never_reaches_the_tools_run() {
     let root = Root::new("not-built");
     let mut session = root.session();
-    session.select("painted");
+    session.select("lidar");
     assert!(matches!(
         session.run_button(),
         Some(RunButton::Off(WhyNot::NotBuilt { .. }))
