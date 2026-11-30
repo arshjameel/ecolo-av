@@ -142,6 +142,22 @@ fn a_box_on_the_line_still_goes_to_the_search() {
 }
 
 #[test]
+fn a_plan_the_snap_leaves_alone_is_nav2s_own() {
+    // The lot tour's turns: no goal faces the car's way, so each plan is the off one,
+    // pose for pose (the estimate too is Nav2's unless the goal was snapped).
+    let lot = scenes::map("example_lot").expect("the example lot's map");
+    let (off, line) = (planner(GoalSnap::Off), planner(GoalSnap::Line));
+    let mut from = Pose::new(0.0, 0.0, 0.0);
+    for (name, x, y, heading) in scenes::LOT_TOUR {
+        let goal = Pose::new(x, y, heading.to_radians());
+        let a = off.plan(&lot, &from, &goal, &|| false).expect("a plan");
+        let b = line.plan(&lot, &from, &goal, &|| false).expect("a plan");
+        assert_eq!(a.raw, b.raw, "{name}");
+        from = goal;
+    }
+}
+
+#[test]
 fn the_hand_made_maps_plan_as_before_with_the_snap() {
     let p = planner(GoalSnap::Line);
     for scene in scenes::all() {

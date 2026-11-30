@@ -73,4 +73,29 @@ fn main() {
             row[1].1
         );
     }
+    // The lot tour (`measure controllers --tours lot`): each leg's length, both ways, from
+    // the last goal; and from a car a little off it (the car is never quite there).
+    let lot = scenes::map("example_lot").expect("the example lot's map");
+    println!();
+    println!("| lot leg | car off by (m) | off: length (m) | line: length (m) |");
+    println!("|---|---:|---:|---:|");
+    for shift in [0.0, -0.1, 0.15] {
+        let mut from = Pose::new(0.0, 0.0, 0.0);
+        for (name, x, y, heading) in scenes::LOT_TOUR {
+            let goal = Pose::new(x, y, heading.to_radians());
+            let start = Pose::new(from.x, from.y + shift, from.yaw);
+            let lengths: Vec<f64> = planners
+                .iter()
+                .map(|p| {
+                    p.plan(&lot, &start, &goal, &|| false)
+                        .map_or(f64::NAN, |plan| lattice_planner::length(&plan.poses))
+                })
+                .collect();
+            println!(
+                "| {name} | {shift:.2} | {:.1} | {:.1} |",
+                lengths[0], lengths[1]
+            );
+            from = goal;
+        }
+    }
 }

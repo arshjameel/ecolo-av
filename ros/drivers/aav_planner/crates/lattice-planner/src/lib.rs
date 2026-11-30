@@ -566,7 +566,7 @@ impl Planner {
                 return Ok((plan, s.goal));
             }
         }
-        self.plan_exact(grid, start, &s.goal, cancelled)
+        self.search(grid, start, &s.goal, cancelled, true)
             .map(|p| (p, s.goal))
     }
 
@@ -583,7 +583,31 @@ impl Planner {
         goal: &Pose,
         cancelled: &dyn Fn() -> bool,
     ) -> Result<Plan, PlanError> {
+        self.search(grid, start, goal, cancelled, false)
+    }
+
+    /// The search from `start` to exactly `goal`. `snapped`: the goal is a snap's, so the
+    /// lattice's estimate measures from its cell (`search.rs`); every other plan keeps
+    /// Nav2's estimate, so only a snapped plan changes.
+    fn search(
+        &self,
+        grid: &Grid,
+        start: &Pose,
+        goal: &Pose,
+        cancelled: &dyn Fn() -> bool,
+        snapped: bool,
+    ) -> Result<Plan, PlanError> {
         let began = Instant::now();
+        let unsnapped;
+        let settings = if snapped || self.settings.goal_snap == GoalSnap::Off {
+            &self.settings
+        } else {
+            unsnapped = Settings {
+                goal_snap: GoalSnap::Off,
+                ..self.settings.clone()
+            };
+            &unsnapped
+        };
         let tables = self.tables(grid)?;
         let to_cells = |p: &Pose| {
             (
@@ -615,7 +639,7 @@ impl Planner {
         }
         let search = Search {
             lattice: &tables.lattice,
-            settings: &self.settings,
+            settings,
             checker: &tables.checker,
             distances: &tables.distances,
             kind: self.kind,
