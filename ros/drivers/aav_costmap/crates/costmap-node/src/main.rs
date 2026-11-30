@@ -20,6 +20,12 @@
 //!             drivers/nav/planner/route   nav_msgs/Path (ahead_topic), only with a
 //!                                         chunks block: the route level's whole way to
 //!                                         the goal; its chunks ahead are held too
+//!             drivers/nav/costmap/painted nav2_msgs/Costmap, reliable, transient local
+//!                                         (painted_topic): costs a person drew in the map
+//!                                         frame (rung 5; costmap::painted). Lethal cells
+//!                                         go to both costmaps, soft ones to the global
+//!                                         one only; an empty grid takes it away. Nobody
+//!                                         publishes it unless a test paints
 //!             each source's topic         sensor_msgs/LaserScan or PointCloud2, best
 //!                                         effort, as nav2.yaml's layers name them (the
 //!                                         lidar scan; the radar, the cubes, the cameras'
@@ -82,8 +88,8 @@ use anyhow::{anyhow, bail, Context as _, Result};
 use costmap::{
     cost::{occupancy, LETHAL},
     footprint, Arrival, CameraLanes, CameraSettings, Changed, ChunkSource, Costmap, Lanes,
-    Observation, ObstacleLayer, Paint, Pose2, PoseHistory, Ramp, Road, Seen, SeenLine, Settings,
-    Source, StaticMap, Transform3,
+    Observation, ObstacleLayer, Paint, Painted, Pose2, PoseHistory, Ramp, Road, Seen, SeenLine,
+    Settings, Source, StaticMap, Transform3,
 };
 use rclrs::*;
 use ros_env::aav_lane_geometry::msg::LaneGeometry;
@@ -132,6 +138,7 @@ fn main() -> Result<()> {
     let clear_prefix = text_param("clear_prefix", "/drivers/nav/costmap/clear_entirely_")?;
     let route_topic = text_param("route_topic", "/plan")?;
     let ahead_topic = text_param("ahead_topic", "/drivers/nav/planner/route")?;
+    let painted_topic = text_param("painted_topic", "/drivers/nav/costmap/painted")?;
 
     let status: Publisher<DiagnosticStatus> = node.create_publisher(status_topic.as_str())?;
     let mut maps = Vec::new();
@@ -230,6 +237,16 @@ fn main() -> Result<()> {
             |s: &mut Core, msg: OccupancyGrid| s.on_map(msg),
         )?));
     }
+    keep.push(Box::new(
+        worker.create_subscription(
+            painted_topic
+                .as_str()
+                .keep_last(1)
+                .reliable()
+                .transient_local(),
+            |s: &mut Core, msg: CostmapMsg| s.on_painted(&msg),
+        )?,
+    ));
     if lanes {
         keep.push(Box::new(worker.create_subscription(
             route_topic.as_str(),
@@ -637,6 +654,8 @@ enum Job {
     Ahead(Arc<Vec<(f64, f64)>>),
     /// The camera's lines and base_link in map at their stamp; None: forget them.
     Lanes(Option<(Seen, Pose2)>),
+    /// A hand-painted grid in map; None: take it away.
+    Painted(Arc<Option<Painted>>),
     /// The timer: update now with these inputs, or say why it can't.
     Tick(Tick),
 }
@@ -779,6 +798,7 @@ impl One {
                         }
                     }
                     Job::Ahead(route) => self.spec.costmap.set_ahead(&route),
+                    Job::Painted(p) => self.spec.costmap.set_painted((*p).clone()),
                     Job::Lanes(Some((seen, car))) => {
                         self.spec.costmap.see_lanes(Some(&seen), &car);
                     }
@@ -987,6 +1007,7 @@ impl One {
             kv("chunk_moves", &self.chunk_moves.to_string()),
             kv("chunks", &self.chunk_last),
             kv("lethal_cells", &self.lethal.to_string()),
+            kv("painted", &painted_words(self.spec.costmap.painted())),
             kv("cells", &format!("{}x{}", g.width, g.height)),
             kv("waiting_for", &self.waiting),
         ];
@@ -1106,6 +1127,33 @@ impl Core {
         });
         for k in 0..self.maps.len() {
             self.send(k, Job::Map(Arc::clone(&map)));
+        }
+    }
+
+    /// A painting (rung 5), to every costmap's thread; an empty one takes it away. Only a
+    /// painting in map is used.
+    fn on_painted(&mut self, msg: &CostmapMsg) {
+        let m = &msg.metadata;
+        let frame = bare(&msg.header.frame_id);
+        let painted = if frame == "map" || frame.is_empty() {
+            Painted::from_costs(
+                (m.origin.position.x, m.origin.position.y),
+                f64::from(m.resolution),
+                m.size_x as usize,
+                m.size_y as usize,
+                msg.data.clone(),
+            )
+        } else {
+            log_warn!(
+                &self.logger,
+                "a painting in {frame}, not map: ignored (taken away)"
+            );
+            None
+        };
+        log_info!(&self.logger, "painted: {}", painted_words(painted.as_ref()));
+        let painted = Arc::new(painted);
+        for k in 0..self.maps.len() {
+            self.send(k, Job::Painted(Arc::clone(&painted)));
         }
     }
 
@@ -1447,6 +1495,11 @@ impl Core {
         }
         out
     }
+}
+
+/// The painting in words, for the status: its size, or none.
+fn painted_words(p: Option<&Painted>) -> String {
+    p.map_or_else(|| "none".to_string(), Painted::describe)
 }
 
 fn kv(key: &str, value: &str) -> KeyValue {

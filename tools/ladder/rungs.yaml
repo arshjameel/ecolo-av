@@ -147,15 +147,29 @@ rungs:
     id: painted
     title: Navigate, a hand-painted obstacle
     question: Does it go round what we drew?
-    graphs: ['the path driven over the plan, with the obstacle']
-    passes: never touches; reaches the goal (proposed)
+    graphs:
+      - 'the path driven over the plan, from above, with the painted cells'
+      - "the room to the nearest painted thing, along the road"
+    passes: >-
+      On the painted road (tools/ladder/painted.yaml: lethal kerbs, the left half dearer,
+      a parked car in the right lane then one in the left) the navigator says it reached
+      the goal; the body (vehicle.yaml's) never comes within 0.3 m of a painted car or
+      kerb; after it first moves it never stands still for 1 s more than 2 m from the
+      goal; outside the right-lane car's passing zone (12 m before it to 8 m after it)
+      its middle is left of the centre line for at most 10 % of the metres driven.
     chapter: Planning; Following; Safety
-    built: false
-    today: a ghost object only; painting a costmap by hand is to build
+    built: true
     needs: [navigate]
-    sim: ''
+    sim: pixi run tools/ros.sh --local python3 tools/rung_painted.py --sim --attach
+    start:        # tools/ladder/painted.yaml's start (a test keeps them equal)
+      proving_ground: {x: 95.0, y: -1.5, yaw: 0.0, jacks: down}    # the right lane
+    after: >-
+      In the open simulator if it is the proving ground (pixi run dry-run): the car put
+      at the painted road's start, the painting sent to the costmap for the run and taken
+      away after. Else our own Ravensim, the proving ground, with no picture; nothing is
+      left running. The car stays at the goal.
     car: ''
-    how: docs/wrap-up.md
+    how: docs/proving-it.md
   - number: '6'
     id: lidar
     title: "Navigate, the lidar's costmap"
@@ -187,7 +201,8 @@ rungs:
       bumper while it moves. The place 1 s on is shown, not judged.
     chapter: Perception; Behaviour; Safety
     built: true
-    # Rungs 5 and 6 are not built yet: rung 7 opens on rung 4 until they are (29 Nov).
+    # Rung 6 is not built yet: rung 7 opens on rung 4 until it is (29 Nov). Rung 5 is a
+    # sibling for now, not a gate: a rung on the painted road should not shut the people.
     needs: [navigate]
     sim: pixi run tools/ros.sh --local python3 tools/rung_things.py --sim --attach
     start:        # 22 m short of the crosswalk: the crossing walker steps out onto it

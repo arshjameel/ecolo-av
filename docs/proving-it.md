@@ -134,11 +134,11 @@ if things are moving." So the ladder has a world of its own, `world:=proving_gro
 road east, a station for each rung on it, and things beside it that show the car moving.
 
 ```
- x (m)  -180            -175 ... 0          40            56..98         120
-        STANDS PAD      THE STRAIGHT        CROSSWALK     THE LOT        BOX SPOT
+ x (m)  -180            -175 ... 0          40            56..98         90..170
+        STANDS PAD      THE STRAIGHT        CROSSWALK     THE LOT        THE PAINTED ROAD
         rung 1          rungs 2, 3          rung 7        rung 4         rung 5
-        (on stands)     a post every 5 m,   the walkers   a left turn,   painted only
-                        a number every 10   cross here    cars parked    (not built)
+        (on stands)     a post every 5 m,   the walkers   a left turn,   two parked cars,
+                        a number every 10   cross here    cars parked    red kerbs: an S
 ```
 
 | Station | The car starts | What is there |
@@ -147,14 +147,15 @@ road east, a station for each rung on it, and things beside it that show the car
 | the straight | x = -180, on the ground | white posts every 5 m both sides, 6 m out, red tops and a number board (metres from the pad) every 10 m, to x = 0 (180 m: rung 3 needs up to about 170) |
 | the crosswalk | x = 18 | zebra stripes at x = 40, stop lines, two orange beacons; rung 7's crossing walker steps out onto it, 20 m ahead of the bumper |
 | the lot | (66, 14), facing east | tarmac 42 x 32 m north of the road, bay lines, parked cars on its far sides, a shop behind; rung 4 turns left to (81, 29), facing north (its yellow square) |
-| the box spot | (none yet) | rung 5's spot painted in the lane at x = 120, cones beside it; the box itself goes in when rung 5 is built |
+| the painted road | (95, -1.5): the right lane | red and white kerb blocks on both edges from x = 90 to 170, a car in the right lane at x = 120 and one in the left at x = 140, the goal's yellow square at (165, -1.5): **for the eye only**, the rays never hit them ([rung 5](#rung-5-navigate-a-hand-painted-obstacle)) |
 | all along | | a 6 m road with edge lines, 6 cm kerbs, sidewalks, grass (blades and Christmas's snow grow on it), trees (with Christmas lights), buildings far off |
 
 | Rule | Why |
 |---|---|
 | nothing solid within the lane (the car's half width + 1 m), nor within 5 m of rung 7's walkers' paths or 3 m of rung 4's way | a test meets only the things it places itself (`tools/tests/test_proving_ground.py` checks) |
 | kerbs 0.06 m high | under the kerb finder's 0.10 m step (`kerbs:=true` in ours): seen, never an obstacle |
-| the lot and the crosswalk inside the empty map (200 m square round the origin) | the navigator plans on it |
+| the lot, the crosswalk and the painted road on the map (`maps/proving_ground.yaml`: all free, x = -100 to 200, since 29 Nov; it was the empty map's 200 m square) | the planner plans only on the map, and the painting is drawn only where the map is |
+| rung 5's cars and kerbs drawn with `<visibility_flags>2</visibility_flags>` | the cameras draw them; the lidar, the radar and the wheels never meet them: painted, not sensed (rung 6 is the lidar's) |
 | the geofence: 370 m round the start (x = -180) | it ends at x = 190, before the hall at the road's end (x = 223) and the grass's edge (245) |
 
 The world is **made** by `tools/proving_ground.py` (its stations in `STATIONS`), kept in git
@@ -393,6 +394,123 @@ settling 5 s into a hold (its overshoot, TODO 27). Fixed 29 Nov (above).
 | `ladder run 4`, on a scratch progress file where rung 3 was passed by `--override` (to try the ladder's path; rung 3 fails) | yes | 0.14 m, 0.39 m | 21.1 m | 0.72 m |
 
 Not run yet: on the open virtual car (`pixi run virtualcar`, the campus route from the EDC).
+
+## Rung 5: Navigate, a hand-painted obstacle
+
+**The question: does it go round what we drew?**
+
+Ben, 29 Nov: "The road should be a cost map with the left side costing more than the right
+side ... put cars in the way that we need to drive around. Like one on the left and one on
+the right so we need to do an s curve to get through. The two cars should be spaced out so
+you can go around one then the other."
+
+![The painted road: lethal kerbs, the dear left half, a car in each lane](img/rung5-painted.svg)
+
+### The painted road
+
+| Part | Where (map frame, m) | Cost |
+|---|---|---|
+| the stretch | x = 90 to 170 | nothing painted outside it |
+| kerbs | \|y\| = 3.0 to 3.5, both edges | lethal |
+| the right lane | its centre y = -1.5 | 0, rising straight to... |
+| the centre line | y = 0 | 80 |
+| the left half | y = 0 to 3.0 | 120 |
+| car 1, in the right lane | x = 117.8 to 122.2, y = -2.4 to -0.6 | lethal: go left |
+| car 2, in the left lane | x = 137.8 to 142.2, y = 0.6 to 2.4 | lethal: come back right |
+| start | (95, -1.5), facing east, standing | |
+| goal | (165, -1.5), facing east | |
+
+The soft costs are **added** over the inflation, as the lanes layer's, at most 252: never
+a wall. With the kerbs' inflation the global costmap reads, at x = 100 (0-100): 24 at the
+right lane's centre, 53 on the centre line, 74 at the left lane's centre. So the right
+lane is the cheapest place across the road.
+
+### Why the cars are 15.6 m apart
+
+| Step | Metres |
+|---|---|
+| tightest turn: 1.561 / tan(0.5) (vehicle.yaml's wheelbase, max steering) | 2.86 |
+| the planner's turn: 1.25 x that (nav2.yaml) | 3.59 |
+| across 1.8 m (the cheap lines either side) as two arcs of 3.59 m | 4.8 along |
+| the car's rear 0.3 m past car 1, its front 0.3 m short of car 2 | 0.5 + 2.1 |
+| **the least gap** | **7.4** |
+| the gap painted (car 1's front to car 2's rear) | **15.6**: twice that |
+
+Neither car can be passed on its kerb side: 0.6 m is left there, the car is 1.0 m wide.
+`tools/tests/test_painted.py` checks both.
+
+### How it is painted
+
+```text
+ tools/ladder/painted.yaml ──▶ tools/painted.py (no ROS) ──▶ the cells (0.25 m)
+          │                                                    │
+          ▼                                                    ▼ tools/rung_painted.py
+ tools/proving_ground.py: cars, red kerbs          /drivers/nav/costmap/painted (latched)
+ (for the eye only)                                            │
+                                                               ▼
+                         costmap (aav_costmap): the painted layer (costmap::painted)
+                         lethal → both costmaps, before the inflation
+                         soft   → the global one only, after it
+```
+
+| Part | What |
+|---|---|
+| The description | `tools/ladder/painted.yaml`: about 15 lines. Change it, then `pixi run python3 tools/proving_ground.py` and `pixi run python3 tools/painted.py --svg docs/img/rung5-painted.svg` (the tests check both are current) |
+| The layer | `aav_costmap`'s `painted.rs` (no ROS, tested): a grid in the map frame; 253-254 lethal, 1-252 soft, 0 nothing. **Off until something paints**: nobody publishes the topic but the rung. An empty grid takes it away; a recovery's clear keeps it |
+| The topic | `/drivers/nav/costmap/painted`, `nav2_msgs/Costmap`, reliable, transient local ([interfaces](interfaces.md)) |
+| Did it land? | the costmap's status says it: `painted: x 90.0 to 170.0 m, y -3.5 to 3.5 m: 1568 lethal cells, 5544 soft` |
+| In the world | the two cars and red and white kerb blocks, where they are painted, with `<visibility_flags>2</visibility_flags>`: Ravensim's cameras draw them, its rays never hit them (`sim-core` `RAY_FLAG`). So the lidar never marks them: painted, not sensed |
+| On the screens | the global costmap, `/drivers/nav/costmap/global`, carries the painted costs: the developer window's map draws it (its danger halo) |
+| To look at it | `pixi run tools/ros.sh --local python3 tools/rung_painted.py --sim --attach --show`: paints the open proving ground and holds it until Ctrl-C; nothing drives |
+
+### The rung
+
+| | |
+|---|---|
+| What runs | `pixi run tools/ros.sh --local python3 tools/rung_painted.py --sim --attach`: paints, waits for both costmaps to say so, sends one goal to our navigator, records the truth (with heading) and every `/plan`, takes the painting away |
+| Where | the open proving ground, its car at the start (the ladder puts it there); else its own: `sim.launch.py world:=proving_ground` at the start, the default stack (`--launch name:=value` adds switches) |
+| Passes when | the navigator says it **reached the goal**; the body (vehicle.yaml's 2.0 x 1.0 m) **never within 0.3 m** of a painted car or kerb; **no stop** on the way (standing 1 s or more, more than 2 m from the goal, after it first moved); **keeps right**: outside car 1's passing zone (12 m before it to 8 m after it) its middle is left of the centre line for at most **10 %** of the metres |
+| Scored by | `tools/painted.py`'s `judge` (no ROS, tested), from the run's `drive.yaml` |
+| Opens | after rung 4 (`needs: [navigate]`); rung 6 opens after it |
+
+| Graph | Shows |
+|---|---|
+| The path driven over the plan, on the painted road | from above, map frame: the painted cars, kerbs and left half shaded; the first plan (dashed), the true path |
+| The room to the nearest painted thing | along the road: the body's room to the nearest car or kerb (solid), the 0.3 m mark (dashed) |
+
+### The runs (29 Nov, Ben's MacBook)
+
+The dry run's simulator, headless (`tools/dry_run.py`'s `SIM_ARGS`, ROS domain 223,
+`tools/ros.sh --local`), then `pixi run ladder run 4` (PASS: 21.1 m, 0.14 m off the plan),
+then `pixi run ladder run 5`. The default stack (`stack:=ours`) already follows with
+`map_correction:=slow` (its steering, `mppi_lag_1k`; the follower's parameter read back:
+true). Runs 4 and 5: the simulator started again with the switch. **PASS all five.**
+
+| Run | Follower's map correction | Nearest: car 1 | car 2 | right kerb | left kerb | Furthest left passing car 1 | Stops | Left outside the zone | Stopped from the goal |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | slow (the default) | 0.64 m | 1.35 m | 1.00 m | 1.62 m | y = 0.78 | 0 | 0 % of 45 m | 0.66 m |
+| 2 | slow | 0.86 m | 1.52 m | 0.83 m | 1.39 m | y = 1.01 | 0 | 0 % | 0.75 m |
+| 3 | slow | 0.62 m | 1.38 m | 0.91 m | 1.67 m | y = 0.73 | 0 | 0 % | 0.72 m |
+| 4 | `map_correction:=newest` | 0.79 m | 1.06 m | 0.86 m | 1.44 m | y = 0.96 | 0 | 0 % | 0.94 m |
+| 5 | `map_correction:=slow`, given by hand | 0.62 m | 1.17 m | 0.92 m | 1.50 m | y = 0.87 | 0 | 0 % | 0.77 m |
+
+Each drive: about 70 m in 29 s of the simulator's clock (`sim_speed:=3`), 3 plans.
+
+What it shows:
+
+- The plan goes left only as far as it must: the left half costs 120 more, so the car
+  passes car 1 with its middle at y = 0.7 to 1.0, 0.6 to 0.9 m clear of it.
+- Car 2 needs no move: the car is back in its lane by x = 130, 8 m before car 2.
+- The two follower settings are alike here: the road is short and straight, and the
+  drift `slow` fixes grows over a longer straight ([league results](league-results-2026-11-29.md)).
+
+**And in the whole suite**: `pixi run ladder all --sim` in the same simulator (run 5's,
+domain 223): rungs 1, 2, 3, 4, **5** and 7 PASS, in order; rung 5 0.51 m from car 1, no
+stop, 0 % left outside the zone.
+
+Not run yet: on the car (needs the painted topic on the car, and a place to paint).
+The tests window draws rung 5's two lines, not yet the painted cells under them (the
+report page draws both).
 
 ## Rung 7: Things around the car, moving ones too
 

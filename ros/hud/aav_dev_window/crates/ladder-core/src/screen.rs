@@ -324,11 +324,11 @@ mod tests {
     fn the_rungs_go_in_number_order_one_at_the_top_and_not_built_ones_fold() {
         let ladder = pretend::ladder();
         let listed: Vec<_> = ladder.in_order().map(|r| r.number.as_str()).collect();
-        assert_eq!(listed, ["1", "2", "3", "4", "7"]);
+        assert_eq!(listed, ["1", "2", "3", "4", "5", "7"]);
         let folded: Vec<_> = ladder.not_built().map(|r| r.number.as_str()).collect();
-        assert_eq!(folded, ["5", "6", "8", "9", "S"]);
-        assert_eq!(ladder.place_of("things"), Some((5, 5)));
-        assert_eq!(ladder.place_of("painted"), None);
+        assert_eq!(folded, ["6", "8", "9", "S"]);
+        assert_eq!(ladder.place_of("things"), Some((6, 6)));
+        assert_eq!(ladder.place_of("lidar"), None);
     }
 
     #[test]
@@ -337,7 +337,7 @@ mod tests {
         let mark = |id: &str| rung_mark(ladder.rung(id).expect("a rung"), false);
         assert_eq!(mark("stands"), Mark::Pass);
         assert_eq!(mark("things"), Mark::Busy);
-        assert_eq!(mark("painted"), Mark::NotBuilt);
+        assert_eq!(mark("lidar"), Mark::NotBuilt);
         assert_eq!(rung_mark(&ladder.rungs[2], true), Mark::Running);
         let mut rung = ladder.rung("things").expect("rung 7").clone();
         rung.sim.under_load = false;
@@ -428,7 +428,7 @@ mod tests {
         session.tick(Instant::now());
         let line = status_line(&session);
         assert_eq!(line.mark, Mark::Running);
-        assert_eq!(line.words, "Rung 3 running · 3 of 5 · hold a speed · 4 min");
+        assert_eq!(line.words, "Rung 3 running · 3 of 6 · hold a speed · 4 min");
         assert_eq!(line.load, Some(("load OK (3.1)".to_owned(), false)));
     }
 

@@ -134,7 +134,7 @@ def test_the_tool_prints_a_rungs_newest_session(tmp_path, monkeypatch, capsys):
     assert out['rung'] == 'stands' and out['found'] and not out['recorded']
     assert out['steps'][0]['graph']['kind'] == 'steering'
     assert out['answer']['found'] and out['answer']['verdict']['state'] == 'ONE TEST ONLY'
-    assert ladder.main(['session', 'painted', '--json']) == 0
+    assert ladder.main(['session', 'lidar', '--json']) == 0
     unbuilt = json.loads(capsys.readouterr().out)
     assert not unbuilt['found'] and unbuilt['answer'] is None
     assert ladder.main(['run', 'stands', '--only', 'no-such-test']) == 2

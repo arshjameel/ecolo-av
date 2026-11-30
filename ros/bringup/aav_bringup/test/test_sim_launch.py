@@ -316,6 +316,12 @@ def test_the_launch_files_defaults_start_what_they_always_have():
     assert names(actions) == {'goal_leash', 'imu_filter_madgwick', 'run_info'}
 
 
+def test_the_proving_ground_has_its_own_longer_map():
+    # Rung 5's painted road (x = 90 to 170) is past the empty map's east edge (x = 100).
+    nav = included(started(SIM, world='proving_ground'))['navigation.launch.py']
+    assert nav['map'].endswith(os.path.join('maps', 'proving_ground.yaml'))
+
+
 def test_no_rviz_and_no_foxglove_bridge():
     # Both removed 28 Nov (Ben): our own screens show the stack.
     asked = started(SIM, world='road', rviz='true', foxglove='true')

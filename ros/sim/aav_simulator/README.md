@@ -74,6 +74,14 @@ a wheel rolls up; 0: flat ground), `seed`, `wheel_noise` (m/s on each wheel read
 `camera_timeout` (10 s: run free if the cameras say nothing that long). The node's docstring has
 them all.
 
+### For the eye only: `<visibility_flags>`
+
+A visual whose SDF `<visibility_flags>` leaves out bit 1 (`sim-core`'s `RAY_FLAG`), such as
+`<visibility_flags>2</visibility_flags>`, is drawn by the cameras but never hit by a ray:
+the lidar, the radar and the ground under the wheels pass through it (29 Nov). The proving
+ground's rung-5 cars and kerbs use it: painted into the costmap, not sensed. A visual
+without the element is seen by everything, as in Gazebo.
+
 ## Invariants
 
 - Same names, types, frames, rates and QoS as Gazebo's bridges had: `pixi run drop-in` checks.

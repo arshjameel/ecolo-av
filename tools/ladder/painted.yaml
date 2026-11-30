@@ -1,0 +1,36 @@
+# Rung 5's hand-painted costmap (Ben, 29 Nov): "The road should be a cost map with the left
+# side costing more than the right side ... put cars in the way that we need to drive
+# around. Like one on the left and one on the right so we need to do an s curve to get
+# through. The two cars should be spaced out so you can go around one then the other."
+#
+# tools/painted.py reads this (no ROS, tested): the costs it paints, the cars and kerbs the
+# proving ground draws there (tools/proving_ground.py), the rung's start and goal, and the
+# shapes rung 5 is judged against. Map frame, metres; costs are Nav2's (0-254).
+#
+#   y (m)
+#    3.5 ┤████████████████████████████████████████████████  kerb: lethal (3.0 to 3.5)
+#    1.5 ┤░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░[left_car]░░░░░░░░  left half: soft 120
+#    0.0 ┤- - - - - - - - - - - - - - - - - - - - - - - - -  centre line: soft 80
+#   -1.5 ┤ S ────────[right_car]─────────────────────── G    right lane's centre: 0
+#   -3.5 ┤████████████████████████████████████████████████  kerb: lethal
+#        90        120 (car 1)        140 (car 2)       170  x (m)
+#
+# The spacing, from vehicle.yaml: wheelbase 1.561 m, max steering 0.5 rad, so the tightest
+# turn is 1.561 / tan(0.5) = 2.86 m; the planner plans at 1.25 x that, 3.59 m (nav2.yaml).
+# Moving 1.8 m across the road (y -0.9 to +0.9, the cheapest lines either side) as two
+# arcs of 3.59 m takes 2 x 3.59 x sin(41.5 deg) = 4.8 m along it. Between the cars the car
+# needs its rear 0.3 m past car 1 (base_link 0.5 m past its front), then that 4.8 m, then
+# its front 0.3 m short of car 2 (base_link 2.1 m short): 7.4 m at the least. The gap is
+# 15.6 m (122.2 to 137.8), twice that: room to go round one and then the other.
+resolution: 0.25          # m a cell: the global costmap's
+stretch: [90.0, 170.0]    # x (m): the painted part of the road
+kerb: [3.0, 3.5]          # |y| (m): lethal, both edges (the world's kerb starts at 3.0)
+keep_right:               # soft costs, added over the inflation (as the lanes layer's)
+  lane_centre: -1.5       # y (m) of the right lane's centre: 0 there
+  centre_line: 80         # at y = 0, rising straight from the lane's centre
+  left_half: 120          # everywhere left of the centre line
+cars:                     # parked cars, painted lethal: the world's 4.4 x 1.8 m car
+  - {name: right_car, x: 120.0, y: -1.5, length: 4.4, width: 1.8}   # first: go left
+  - {name: left_car, x: 140.0, y: 1.5, length: 4.4, width: 1.8}     # then: back right
+start: [95.0, -1.5, 0.0]  # x, y (m), yaw (rad): standing still in the right lane
+goal: [165.0, -1.5, 0.0]  # the right lane past the second car

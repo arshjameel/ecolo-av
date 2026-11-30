@@ -297,17 +297,18 @@
    "title": "Navigate, a hand-painted obstacle",
    "question": "Does it go round what we drew?",
    "graphs": [
-    "the path driven over the plan, with the obstacle"
+    "the path driven over the plan, from above, with the painted cells",
+    "the room to the nearest painted thing, along the road"
    ],
-   "passes": "never touches; reaches the goal (proposed)",
+   "passes": "On the painted road (tools/ladder/painted.yaml: lethal kerbs, the left half dearer, a parked car in the right lane then one in the left) the navigator says it reached the goal; the body (vehicle.yaml's) never comes within 0.3 m of a painted car or kerb; after it first moves it never stands still for 1 s more than 2 m from the goal; outside the right-lane car's passing zone (12 m before it to 8 m after it) its middle is left of the centre line for at most 10 % of the metres driven.",
    "chapter": "Planning; Following; Safety",
-   "built": false,
-   "today": "a ghost object only; painting a costmap by hand is to build",
-   "how": "docs/wrap-up.md",
-   "after": "",
+   "built": true,
+   "today": "",
+   "how": "docs/proving-it.md",
+   "after": "In the open simulator if it is the proving ground (pixi run dry-run): the car put at the painted road's start, the painting sent to the costmap for the run and taken away after. Else our own Ravensim, the proving ground, with no picture; nothing is left running. The car stays at the goal.",
    "tests": [],
    "sim": {
-    "state": "not built",
+    "state": "not run",
     "when": "",
     "commit": "",
     "report": "",
@@ -316,11 +317,13 @@
     "under_load": false,
     "load_peak": null,
     "load_note": "",
-    "command": "",
-    "blocked_by": []
+    "command": "pixi run tools/ros.sh --local python3 tools/rung_painted.py --sim --attach",
+    "blocked_by": [
+     "rung 4 (navigate) has not passed (sim)"
+    ]
    },
    "car": {
-    "state": "not built",
+    "state": "not run",
     "when": "",
     "commit": "",
     "report": "",
@@ -330,7 +333,10 @@
     "load_peak": null,
     "load_note": "",
     "command": "",
-    "blocked_by": []
+    "blocked_by": [
+     "rung 4 (navigate) has not passed (car)",
+     "rung 5 (painted) has not passed in the simulator"
+    ]
    }
   },
   {

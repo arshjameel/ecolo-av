@@ -276,7 +276,7 @@ mod tests {
             }
             assert!(!rung.today.is_empty(), "{} says what exists today", rung.id);
         }
-        assert_eq!(ladder.rungs.iter().filter(|r| r.built).count(), 5);
+        assert_eq!(ladder.rungs.iter().filter(|r| r.built).count(), 6);
         assert_eq!(State::NotBuilt.word(), "not built yet");
         Ok(())
     }
