@@ -12,7 +12,7 @@ run: it is the map, and the list of what is missing.
 > **The short version**
 > 1. **Set 1, the ladder:** does the *car* work? Ten rungs, named for what the car can do
 >    ([the plan](wrap-up.md), 23 Nov); each answers one question with a graph. **Rungs 1
->    to 4 are built** (2 to 4 on 28 Nov); the others are listed as "not built yet".
+>    to 5 and 7 are built** (2 to 4 on 28 Nov, 5 and 7 on 29 Nov); the others are listed as "not built yet".
 > 2. **Set 2, the algorithm tests:** which *algorithm* is best? Every one drives the same
 >    tests and is scored the same way.
 > 3. **Every car test has a twin in the simulator**, with the same command and the same
@@ -27,7 +27,7 @@ is `tools/ladder/rungs.yaml`: number, name, the question, its graphs, the pass m
 simulator's command, the car's command, the report chapter it feeds.
 
 ```bash
-pixi run ladder                      # every rung: the simulator's side and the car's
+pixi run ladder                      # the tests window; ladder table: every rung, the simulator's side and the car's
 pixi run ladder next                 # the next open rung and its command (--car: the car's)
 pixi run ladder run 1                # run rung 1 in the simulator (or: run stands); recorded,
                                      # and its report page saved
@@ -48,8 +48,9 @@ pixi run ladder live                 # the session as it runs: its rung, its ste
 | 2 | On the ground: speed up, slow down | **built** 28 Nov: [below](#rung-2-on-the-ground-speed-up-slow-down) |
 | 3 | A straight line: speed up, hold, slow down | **built** 28 Nov: [below](#rung-3-a-straight-line-speed-up-hold-slow-down) |
 | 4 | Navigate, an empty costmap | **built** 28 Nov: [below](#rung-4-navigate-an-empty-costmap) |
-| 5, 6 | [the plan's table](wrap-up.md#1-the-rungs) | **not built yet**: listed, never runnable, never passed or failed |
-| 7 | Things around the car, moving ones too | **built** 29 Nov: [below](#rung-7-things-around-the-car-moving-ones-too); opens on rung 4 until 5 and 6 are built |
+| 5 | Navigate, a hand-painted obstacle | **built** 29 Nov: [below](#rung-5-navigate-a-hand-painted-obstacle); the simulator only (no car command yet) |
+| 6 | [the plan's table](wrap-up.md#1-the-rungs) | **not built yet**: listed, never runnable, never passed or failed |
+| 7 | Things around the car, moving ones too | **built** 29 Nov: [below](#rung-7-things-around-the-car-moving-ones-too); opens on rung 4 until 6 is built |
 | 8, 9, S | [the plan's table](wrap-up.md#1-the-rungs) | **not built yet** |
 
 | Rule | |
@@ -76,14 +77,14 @@ nice if we could see the tests being run in the sim").
    │
    ├─ put the car at rung 1's start, on stands ─▶ rung 1 ─▶ e-stop released
    ├─ put the car at rung 2's start, on the ground ─▶ rung 2 ─▶ e-stop released
-   ├─ ... rung 3, rung 4 (each its own start)
+   ├─ ... rungs 3, 4, 5 and 7 (each its own start)
    └─ closed at the end (only if this session opened it), Ctrl-C too
 ```
 
 | What | How |
 |---|---|
 | The simulator | the one open on this computer (`pixi run dry-run`, `pixi run virtualcar`); none: the dry run's simulator and its picture are opened first (`tools/dry_run.py`), and stopped by their process groups at the end. Refused beside anything that is not a simulator |
-| Each rung's start | `tools/ladder/rungs.yaml` `start:`, by world. `tools/sim_place.py` puts the car there, standing still: on stands for rung 1, on the ground for 2 to 4; with the global pose set there too, and the two latches the move itself set (the watchdog's GPS jump, the geofence's JUMP) cleared, as the person who moved the car would |
+| Each rung's start | `tools/ladder/rungs.yaml` `start:`, by world. `tools/sim_place.py` puts the car there, standing still: on stands for rung 1, on the ground for 2 to 7; with the global pose set there too, and the two latches the move itself set (the watchdog's GPS jump, the geofence's JUMP) cleared, as the person who moved the car would |
 | The world | the dry run's: [the proving ground](#the-proving-ground-29-nov), a station per rung. Rungs 1 to 3 at its stands pad (x = -180 m), rung 4 in its lot, rung 7 at its crosswalk. The road world's starts are kept: rungs 1 to 3 at x = -180 m, rung 4 at -15 m |
 | Rungs 2 and 3 | only in a simulator wired as the car (`esp32:=true`, TODO 308): the dry run's is |
 | Rung 7 | in the open simulator too, if it is the proving ground: the car put back at the crosswalk's start before each of its three cases (`rung_things.py --attach`); elsewhere, its own road world, headless |
@@ -93,7 +94,7 @@ nice if we could see the tests being run in the sim").
 | Live | `<session>/status.yaml`, written whole each time: the rung, its step, the step's newest lines, each answer as it lands, the seconds since it began, the load now and its peak. `pixi run ladder live`; the tests window shows it at the top |
 | Each rung | run and recorded as `ladder run <rung>` does, its report page saved |
 | One at a time | one lock for the whole session: nothing else runs between the rungs |
-| Not built yet | skipped, and the report says so (today: rungs 5 to 9 and S) |
+| Not built yet | skipped, and the report says so (today: rungs 6, 8, 9 and S) |
 | Shut | skipped, with which rung under it failed |
 | Ctrl-C | the rung's own command stops its simulator and is waited for; nothing is recorded for it; the rest are skipped |
 | The report | one page: `~/aav-tests/<time>-all-sim/ladder-all.html` (and `.yaml`): each rung, its result, its time, a link to its own page |
@@ -718,7 +719,7 @@ Pictures: the window's own screenshots, pretend data (`--pretend`, `--rung`, `--
 |---|---|
 | green tick | PASS |
 | red cross | FAIL |
-| amber triangle with ! | FAIL while the computer was busy: [run it again on a quiet computer](#the-full-suite-pixi-run-ladder-all---sim) |
+| amber triangle with ! | FAIL while the computer was busy: [run it again on a quiet computer](#the-full-suite-pixi-run-ladder-all-sim) |
 | blue play arrow, ringed, NOW | running now |
 | grey tick | a step this run has done; its result comes at the end |
 | empty ring | not run yet |

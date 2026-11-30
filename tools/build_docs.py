@@ -77,6 +77,8 @@ PAGES = [
     ('audit-questions.md', 'Audit questions', 'What only the car can tell us'),
     ('car-evening.md', 'Tonight: drive as is',
      'Nothing flashed: their stack drives, and we record everything'),
+    ('before-the-car.md', 'Before the live car test',
+     'The order, what changed, what to measure, the weak points'),
     ('car-day.md', 'Car day', 'The order: Day A changes nothing, Day B upgrades'),
     ('car-day-2026-11-21.md', 'Car day, 21 Nov',
      'Flash, calibrate the steering, record drives for the maps'),

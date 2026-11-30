@@ -1,6 +1,6 @@
 # Status: what works and what doesn't yet
 
-Where things stand on 28 November 2026. Each row carries the date of its last run: a
+Where things stand on 30 November 2026 (before the exam break; the next car day: [Before the live car test](before-the-car.md)). Each row carries the date of its last run: a
 row dated October hasn't been run again unless it says so. The newest work is in
 [Since 20 November](#since-20-november) and [Since 16 November](#since-16-november); the older "Next" lists are in
 [the status log](history/status-log.md).
@@ -146,7 +146,7 @@ Ravensim on Ben's MacBook unless the row says so; none of it on the car yet.
 
 | Box | Implemented by | Status |
 |---|---|---|
-| The test ladder (22 Nov) | `pixi run ladder`, the tests window (`ladder-core`) | [[works]] the tool and the window's tests; rung 1 done in the simulator (23 Nov). [[untested]] a person pressing Run; Linux (TODO 271, 277) |
+| The test ladder (22 Nov) | `pixi run ladder`, the tests window (`ladder-core`) | [[works]] the tool and the window's tests; rungs 1, 2, 3, 4, 5 and 7 PASS in one simulator on the proving ground (`ladder all --sim`, 29 Nov); the window redone to Ben's layout (29 Nov). [[untested]] Linux (TODO 271, 277); every rung on the car |
 | The car on jacks (22 Nov) | `pixi run jacks up/down --sim`, `on_stands:=true` | [[works]] `car-test --stands --sim`: 12 PASS, 2 SKIPPED. The free wheels' mass is a guess (TODO 272, 285) |
 | The virtual car (25-26 Nov) | `pixi run virtualcar` (`setup:=car`): the ESP32 stand-in, the Pi's bridge, the Orin's nodes | [[works]] `pixi run check virtual`: 0 failed; drive-to-point through the UART bridge stopped 0.06 m from B (TODO 278, 288) |
 | Our navigation view (23 Nov) | `pixi run nav-view`, `nav-core` | [[works]] beside `barrier-watch`; some layers only with pretend data (TODO 276) |
@@ -154,6 +154,10 @@ Ravensim on Ben's MacBook unless the row says so; none of it on the car yet.
 | The Orin's web page (27-28 Nov) | `aav_web` (`aav_hud`), started by `virtualcar` | [[works]] on the virtual car: CAR all OK, ROS 65 of 65 live, the hops ego, mux and Pi OK; the ESP32 hop NOT TESTED (version 1 frames). [[untested]] on the Orin (TODO 289) |
 | The ESP32 page's bench (27 Nov; the hardware panel's features 28 Nov) | `bench-core` (firmware) | [[works]] in its 37 tests and on the virtual car's ESP32 in Ravensim (`esp32_impl:=rust`); no board runs it yet (TODO 289, step 5) |
 | The radar survives a short frame (28 Nov) | `aav_radar_ti` | [[works]] in its test; [[untested]] on the radar (TODO 290) |
+
+| The follower corrects its line slowly (29 Nov) | `map_correction:=slow`, the default in the sim and on the car | [[works]] the straight-line wander 0.63 to 0.18 m RMS, every leg on the lot and the box ([league](league-results-2026-11-29.md)) |
+| The weak points (30 Nov) | every area scored once ([weak points](weak-points-2026-11-30.md)) | five ranked; TODO 316-321 |
+| A held car backs up and looks (30 Nov) | the navigator's 4.86 m back up; the kerb memory's `forget_seen_gone` | [[works]] `sim-check --kerb-only` 2 of 2 (was 0 of 2), `--lidar-obstacle`, `--rear-obstacle` ([kerbs](kerbs.md#a-held-car-backs-up-and-looks-30-nov-todo-319)) |
 
 ## Since 16 November
 

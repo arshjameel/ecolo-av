@@ -1,5 +1,10 @@
 # Simulation and the real car: how far we've got
 
+> **A record of 13 November.** Gazebo went on 16 Nov, Nav2 on 17 Nov, collision_monitor
+> became our stop zone: where this page says Gazebo, read Ravensim; Nav2, our navigation.
+> Today: [Status](status.md), [How it fits](how-it-fits.md), and for the next car day
+> [Before the live car test](before-the-car.md).
+
 Written 15 October 2026, checked 25 October and 13 November. **This page:** what is
 simulated, what is real, and which layer swaps. How to run it: [Simulation](simulation.md);
 the plan behind it: [Full simulation](full-simulation.md); the simulator: [Ravensim](own-simulator.md), our own (Gazebo until 16 Nov:
@@ -147,7 +152,7 @@ Merged from the branch `wt/sim-full` on 15 Oct. Rates measured on Ben's Mac, on 
 | See its sensor data | in another terminal: `pixi run tools/ros.sh ros2 topic hz /sensors/gps/fix` |
 | Look at one GPS message | `pixi run tools/ros.sh ros2 topic echo --once /sensors/gps/fix` |
 | Drive it | `pixi run keyboard --sim` |
-| Check the whole graph | `pixi run check sim` |
+| Check the whole graph | `pixi run check virtual` (the virtual car, `pixi run virtualcar`) |
 | The road world, with cameras, radar and lidar | `pixi run sim world:=road` |
 | The parking lot, with every sensor | `pixi run sim world:=test_lot` |
 | Test the road world end to end | `pixi run sim-check` (2 minutes, no window) |
