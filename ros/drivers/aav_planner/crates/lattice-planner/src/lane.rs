@@ -832,7 +832,7 @@ impl LaneRouter {
         let head = if snap_start {
             Ok(straight(start, &entry))
         } else {
-            planner.plan(grid, start, &entry, cancelled)
+            planner.plan_exact(grid, start, &entry, cancelled)
         };
         let tail = if snap_goal {
             Ok(straight(&exit, &target))
