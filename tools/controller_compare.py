@@ -1106,6 +1106,10 @@ TRACKER_VARIANTS.update({f'{t}+keep': (t, ['replan_from:=path']) for t in vehicl
 TRACKER_VARIANTS.update({f'{t}+line': (t, ['map_correction:=slow']) for t in vehicle.TRACKERS})
 TRACKER_VARIANTS.update({f'{t}+line+keep': (t, ['map_correction:=slow', 'replan_from:=path'])
                          for t in vehicle.TRACKERS})
+# slow is the default since 29 Nov (Ben), so +line is now the plain follower; <tracker>+newest
+# scores the old way, for comparison.
+TRACKER_VARIANTS.update({f'{t}+newest': (t, ['map_correction:=newest'])
+                         for t in vehicle.TRACKERS})
 RESEARCH_TRACKERS = ('safe_mpc', 'mpc_data')
 COLOURS['safe_mpc'] = '#c92a2a'
 

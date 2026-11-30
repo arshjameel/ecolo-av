@@ -418,4 +418,4 @@ The smallest fix (for Ben to decide; not applied, it changes the planner's goals
 | Then | the goal snap above | the last swerve left on an empty road |
 | Then try `replan_from:=path` again (`mppi_lag+line+keep`) | with the line no longer drifting, keeping it may now pay | not scored tonight |
 
-**No default was changed.** `mppi_lag+line` (any tracker) runs the switch in the league.
+**Ben, 29 Nov: `slow` is now the default**, in the simulator and on the car ("Sim and car now"). `<tracker>+newest` scores the old way in the league.

@@ -10,7 +10,7 @@ Navigation as one more driver: goals in, /drivers/nav/cmd_vel (TwistStamped) out
       [diffusion_python:=] [diffusion_smoothing:=gear] [diffusion_impl:=python]
       [plan_around:=true] [behaviour:=false] [behaviour_impl:=rust] [things:=false]
       [replan_hz:=1.0] [replan_from:=car] [tracker:=mppi_lag] [live_swap:=false]
-      [map_correction:=newest] [speed_loop:=default]
+      [map_correction:=slow] [speed_loop:=default]
       [amcl:=false] [amcl_impl:=rust] [amcl_x:=0.0] [amcl_y:=0.0] [amcl_yaw:=0.0]
       [amcl_map:=]
       [use_sim_time:=false] [autostart:=true]
@@ -984,10 +984,11 @@ def generate_launch_description():
                                           "aav_track's): " +
                                           ', '.join(vehicle.TRACKERS) +
                                           '. docs/trials.md'),
-        DeclareLaunchArgument('map_correction', default_value='newest',
-                              description='with a tracker: newest, each new path by the '
-                                          'newest map -> odom; slow (a challenger, TODO '
-                                          '186), the held map -> odom slewed toward it'),
+        DeclareLaunchArgument('map_correction', default_value='slow',
+                              description='with a tracker: slow (the default since 29 Nov, '
+                                          'Ben: it cut the straight-line wander 3 to 4 '
+                                          'times), the held map -> odom slewed toward the '
+                                          'newest; newest, each new path by the newest'),
         DeclareLaunchArgument('live_swap', default_value='false',
                               description='true (sim.launch.py sets it): the tracker can be '
                                           'changed while it runs, `ros2 param set /track '

@@ -282,9 +282,9 @@ bench's argument names:
   replan_from:=path   a challenger (29 Nov): the navigator's replan for the same goal starts
                       on the old path 2 m ahead of the car, not at the car (keep the
                       line); car, the default: from the car (navigation.launch.py)
-  map_correction:=slow  with a trial tracker (mppi_lag, aav_track), a challenger: the
-                      follower's held map -> odom, moved toward the newest slowly (TODO 186);
-                      newest (the default): each new path by the newest map -> odom
+  map_correction:=slow  the default since 29 Nov (Ben: the straight-line wander cut 3 to 4
+                      times): the follower's held map -> odom, moved toward the newest slowly
+                      (TODO 186); newest: each new path by the newest map -> odom
   plan_around:=false  the planner sees only the map, not the radar and lidar: the car
                       stops for an obstacle instead of planning round it (the stop tests)
   watchdog:=true      the sensor watchdog (aav_safety): twist_mux's sensors lock stops navigation
@@ -504,7 +504,7 @@ STACK_FALLBACK = {'controller': vehicle.DEFAULT_CONTROLLER, 'tracker': vehicle.D
                   'behaviour': 'false', 'ndt_ekf': 'false', 'kiss_ekf': 'false',
                   'lattice_moves': vehicle.LATTICE_MOVES[0],
                   'planner_search': vehicle.PLANNER_SEARCHES[0],
-                  'plan_smoothing': 'nav2', 'map_correction': 'newest',
+                  'plan_smoothing': 'nav2', 'map_correction': 'slow',
                   'mppi_lag_steer_gamma': '', 'mppi_lag_batch': '', 'mppi_lag_sampling': '',
                   'lane_pass_shape': '', 'ground': '', 'odom_lidar': '', 'things_tracker': '',
                   'lane_costs': 'false', 'lane_source': DEFAULT_LANE_SOURCE, 'lane_route': 'false',

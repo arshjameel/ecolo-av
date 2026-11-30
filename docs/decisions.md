@@ -380,5 +380,7 @@ From tonight's audits and the Mac work. They're small, but someone has to say ye
 | **Throttle in percent** (0-100 % of the range that moves the car; 475, 525, 700 only in the board's calibration): built on branch `effort`, for Arsh to review | Ben: "the controllers should say 0 to 100 percent ro something not these weird nubmers" |
 | **Rung 7's stop for people stays on by default** (`people:=true`, the car too) | Ben, 29 Nov: "Keep it on"; it only adds stops |
 | **The car tries the Motor Pi's `pi` speed loop on the next car day**: rung 1 on stands, then rungs 2-3 on the ground; `legacy.yaml`'s default changes only if they pass | Ben, 29 Nov; rung 3 proved `pi` in the simulator (hold 0.011 m/s) |
+| **The follower corrects its line slowly** (`map_correction:=slow`), the default in the simulator and on the car | Ben, 29 Nov: "Sim and car now". The straight-line wander fell 3 to 4 times (0.63 to 0.18 m RMS); every leg on the lot and the box. Not yet driven on the car |
+| **The goal snap** (a goal less than one 0.25 m cell beside the car's line is planned on that line): built as a switch, scored, then Ben picks | Ben, 29 Nov: "Yes, as a switch, then score" |
 | **The website's look: tentative** until Ben has seen it; a team member asks University Communications about the official raven | Ben, 29 Nov: "Looks good, ask", noting "i havent' seen it yet" |
 

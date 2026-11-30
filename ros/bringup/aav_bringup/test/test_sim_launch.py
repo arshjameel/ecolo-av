@@ -145,7 +145,7 @@ OURS = {'planner': 'own', 'controller': 'mppi', 'tracker': 'mppi_lag', 'costmap'
 BEST = {'planner': 'own', 'controller': 'mppi', 'tracker': 'mppi_lag', 'costmap': 'own',
         'navigator': 'own', 'smoother': 'own', 'behaviour': 'false', 'road_ahead': 'false',
         'ndt_ekf': 'false', 'kiss_ekf': 'false', 'lattice_moves': 'nav2',
-        'planner_search': 'lattice', 'plan_smoothing': 'nav2', 'map_correction': 'newest',
+        'planner_search': 'lattice', 'plan_smoothing': 'nav2', 'map_correction': 'slow',
         'mppi_lag_steer_gamma': ''}
 
 

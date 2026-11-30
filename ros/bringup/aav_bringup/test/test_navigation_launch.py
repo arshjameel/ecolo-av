@@ -302,16 +302,17 @@ def test_bad_trackers_and_reversing_trackers_are_refused():
 
 def test_map_correction_newest_turns_the_followers_slew_off():
     # TODO 186: a switch of its own (a rate set here would lose to the node's own file).
+    # slow is the default since 29 Nov (Ben: the straight-line wander cut 3 to 4 times).
     for tracker, name in (('mppi_lag', 'mppi_lag'), ('mpc', 'track')):
         p = given(nav_nodes(tracker=tracker)[name])
-        assert p['map_correction'] is False and 'map_correction_speed' not in p
-        p = given(nav_nodes(tracker=tracker, map_correction='slow')[name])
         assert p['map_correction'] is True
+        p = given(nav_nodes(tracker=tracker, map_correction='newest')[name])
+        assert p['map_correction'] is False and 'map_correction_speed' not in p
     with pytest.raises(ValueError, match='slow or newest'):
         nav_nodes(tracker='mpc', map_correction='fast')
-    # The sim's stack picks it (15 Nov, TODO 168): ours slow, best newest; by hand wins.
+    # The sim's stack picks it (15 Nov, TODO 168): slow for both since 29 Nov; by hand wins.
     assert sent_to_navigation(SIM)['map_correction'] == 'slow'
-    assert sent_to_navigation(SIM, stack='best')['map_correction'] == 'newest'
+    assert sent_to_navigation(SIM, stack='best')['map_correction'] == 'slow'
     assert sent_to_navigation(SIM, map_correction='newest')['map_correction'] == 'newest'
     assert sent_to_navigation(SIM, stack='best',
                               map_correction='slow')['map_correction'] == 'slow'
