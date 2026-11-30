@@ -1,8 +1,8 @@
 # Status: what works and what doesn't yet
 
-Where things stand on 18 November 2026. Each row carries the date of its last run: a
+Where things stand on 28 November 2026. Each row carries the date of its last run: a
 row dated October hasn't been run again unless it says so. The newest work is in
-[Since 16 November](#since-16-november); the older "Next" lists are in
+[Since 20 November](#since-20-november) and [Since 16 November](#since-16-november); the older "Next" lists are in
 [the status log](history/status-log.md).
 
 | Word | Means |
@@ -85,7 +85,7 @@ car, in what order: [Rolling out](rollout.md).
 | Ghost obstacles (16 Oct) | `aav_ghost`, `pixi run ghost` | [[works]] in Gazebo: `sim-check --ghost` stopped 0.21 m before it ([Ghost obstacles](ghost-obstacles.md)). [[untested]] on the car |
 | Actuator tests (15 Oct) | `aav_actuator_tests`, `pixi run actuator-test` | [[works]] in Gazebo. [[untested]] on stands ([Actuator tests](actuator-tests.md)) |
 | The speed loop's `smooth` profile (25 Oct) | spine-core `SpeedLoopProfile`, `speed_loop:=smooth` in sim and bench | [[works]] in the model and Gazebo: overshoot 15% -> 0%. Not the default. [[untested]] on stands |
-| Watch from a laptop (24 Oct) | `foxglove.launch.py`, three layouts in `tools/foxglove/` | [[works]] live with the road sim and the bench: every layout topic served. The layouts not yet opened in the app by hand. [[untested]] at the car ([Foxglove](foxglove.md)) |
+| Watch from a laptop (24 Oct; Foxglove removed 28 Nov) | `pixi run screens --car` (listen only), the Orin's web page; Foxglove and Lichtblick [as they were](history/foxglove-as-it-was.md) | [[works]] against the virtual car, 28 Nov: the world view and the map, live, WATCH ONLY. [[untested]] on the car's network |
 | Car-day kit (24 Oct) | `pixi run car-day-build`, `pixi run car-day-check` | [[works]] on Ben's Mac: both ESP32 builds, QEMU passes, the check's 35 tests ([Car day](car-day.md)) |
 | Lidar | a Velodyne VLP-16 on the roof (the 16 Oct audit: 192.168.1.201, sending to the Jetson). The stock `velodyne` driver (`aav_sensors` `lidar:=true`, the `lidar` part in `car.launch.py`) -> `/sensors/lidar/points`; a generic 16-beam one in Gazebo | [[works]] against `tools/fake_vlp16.py`: a post 6 m ahead came out at 5.80-6.00 m, Nav2's scan 6.75 m from `base_link`, 10 Hz (20 Oct). [[untested]] with the real lidar |
 
@@ -108,7 +108,7 @@ page. All of these are trials or sim-only unless the row says "default".
 | Lane drives, scored (8 Nov; retired 19 Nov with the lane follower, TODO 264) | `pixi run measure lane` (gone) | [[works]] in Ravensim: Library Road, 171 m at 1.4 m/s, mean error 4 cm. In Gazebo on the campus the lane was lost in 68 % of pictures (not diagnosed) ([Perception](history/lane-followers.md#earlier-lane-drives-8-nov-the-2025-26-pid)) |
 | **Navigation** | | |
 | The State Lattice planner: the default (1 Nov) | Nav2's until 17 Nov (deleted, with `hybrid`, `smac2d`, `navfn`, `theta_star`); ours since, `aav_planner` | [[works]] in Gazebo, 30 Oct, reversing, 3-4 runs: every leg, 184 s a tour (Hybrid-A* 213 s) ([Switches](switches.md)) |
-| Trial path followers (29 Oct) | `aav_track`, `tracker:=pure_pursuit`, `stanley`, `lqr`, `mpc`, `mpc_full`, `mpc_lag` | [[works]] in Gazebo, 29 Oct: pure pursuit, Stanley and MPC 12 of 12 legs. `mpc_lag` in Ravensim, 8 Nov: 6 of 12. Forward only; none reads the costmap |
+| Trial path followers (29 Oct) | `aav_track`, `tracker:=mpc`, `mpc_full`, `mpc_lag` (pure pursuit, Stanley, LQR removed 26 Nov (Ben), tag `save/trackers-stanley-lqr-pp-2026-11-26`) | [[works]] in Gazebo, 29 Oct: pure pursuit, Stanley and MPC 12 of 12 legs. `mpc_lag` in Ravensim, 8 Nov: 6 of 12. Forward only; none reads the costmap |
 | MPPI that knows the lag (7 Nov) | `aav_mppi_lag` (Rust), `tracker:=mppi_lag` | [[works]] in Ravensim, 8 Nov, 3 runs: 11 of 12 legs (Nav2's MPPI 8). **Open:** overshoots the campus's first goal at 2.5 m/s; twice Nav2's CPU. [[untested]] on the Orin ([page](mppi-lag.md)) |
 | Our own costmap (8 Nov) | `aav_costmap` (Rust), `costmap:=own` | [[works]] in Ravensim: 100 % of 40,000 cells as Nav2's; the lidar obstacle 3 of 3 ([page](own-costmap.md)) |
 | Our own planner (8 Nov) | `aav_planner` (Rust), `planner:=own` | [[works]] in Ravensim: test lot 12 of 12 legs, as Nav2's lattice. On long campus plans slower: 168-195 ms against 138-151 (TODO 152) ([page](own-planner.md)) |
@@ -135,10 +135,25 @@ page. All of these are trials or sim-only unless the row says "default".
 | Hardware panel, with its steering-calibration and graphs pages (29 Oct - 7 Nov) | `aav_hud` `hw_panel`, `pixi run hw-panel` | [[works]] beside Gazebo and the bench, and with `--demo`. [[untested]] on the car ([HUD](hud.md#the-hardware-panel)) |
 | Debug screen (29 Oct) | `aav_hud` `debug_hud`, `pixi run demo --debug` | [[works]] with `--demo`; the cubes and health panels [[untested]] live (1 Nov) |
 | Developer window (5 Nov) | `ros/hud/aav_dev_window` (Bevy; a crate, not a ROS package), `pixi run dev-window` | [[works]] live on Gazebo, with goals through its gates (5 Nov). 15 Nov: the things with their names (key K), the lanes and the chunks: built, never looked at on a screen. Left: the algorithm list, SWAP |
-| The Drive screen's algorithms table (3 Nov) | `aav_run_info` -> `/system/algorithms`; the Lichtblick cockpit | [[works]] live in Gazebo's test lot, 3 Nov. The bench doesn't start it |
+| The Drive screen's algorithms table (3 Nov) | `aav_run_info` -> `/system/algorithms`; the developer window's ALGORITHMS tab (the Lichtblick cockpit until 28 Nov) | [[works]] live in Gazebo's test lot, 3 Nov. The bench doesn't start it |
 | Switch picker (29 Oct) | `pixi run pick` | [[works]] 3 Nov: 23 of 23 switches each drove a leg in Gazebo |
 | Car setup, the rollout, "Know the car" (1-8 Nov) | `tools/car_setup.sh <role>`, [Rolling out](rollout.md), [Know the car](know-the-car.md) | [[untested]] on a car computer |
 | Radar and battery drivers (ported 9 Oct) | `aav_radar_ti`, `aav_battery_victron` | [[untested]] need the devices |
+
+## Since 20 November
+
+Ravensim on Ben's MacBook unless the row says so; none of it on the car yet.
+
+| Box | Implemented by | Status |
+|---|---|---|
+| The test ladder (22 Nov) | `pixi run ladder`, the tests window (`ladder-core`) | [[works]] the tool and the window's tests; rung 1 done in the simulator (23 Nov). [[untested]] a person pressing Run; Linux (TODO 271, 277) |
+| The car on jacks (22 Nov) | `pixi run jacks up/down --sim`, `on_stands:=true` | [[works]] `car-test --stands --sim`: 12 PASS, 2 SKIPPED. The free wheels' mass is a guess (TODO 272, 285) |
+| The virtual car (25-26 Nov) | `pixi run virtualcar` (`setup:=car`): the ESP32 stand-in, the Pi's bridge, the Orin's nodes | [[works]] `pixi run check virtual`: 0 failed; drive-to-point through the UART bridge stopped 0.06 m from B (TODO 278, 288) |
+| Our navigation view (23 Nov) | `pixi run nav-view`, `nav-core` | [[works]] beside `barrier-watch`; some layers only with pretend data (TODO 276) |
+| The corridor (26 Nov) | `mpc_lag_corridor:=true`, a challenger | [[works]] University Drive: 5 of 6 legs, 100 % in the lane (TODO 284) |
+| The Orin's web page (27-28 Nov) | `aav_web` (`aav_hud`), started by `virtualcar` | [[works]] on the virtual car: CAR all OK, ROS 65 of 65 live, the hops ego, mux and Pi OK; the ESP32 hop NOT TESTED (version 1 frames). [[untested]] on the Orin (TODO 289) |
+| The ESP32 page's bench (27 Nov; the hardware panel's features 28 Nov) | `bench-core` (firmware) | [[works]] in its 37 tests and on the virtual car's ESP32 in Ravensim (`esp32_impl:=rust`); no board runs it yet (TODO 289, step 5) |
+| The radar survives a short frame (28 Nov) | `aav_radar_ti` | [[works]] in its test; [[untested]] on the radar (TODO 290) |
 
 ## Since 16 November
 
@@ -173,7 +188,7 @@ Ravensim on a Mac unless the row says so; none of it on the car yet.
 | The same `pixi.toml` on macOS | [[works]] on an Apple Silicon Mac (macOS 27), 10 Oct: build 18 s, `pixi run test` all green after one fix (GNU `coreutils`, see [Your Mac](mac.md)) |
 | On the Mac: the turtle, Ravensim headless, a goal, the docs, `pixi run doctor`, recording a drive | [[works]] |
 | On the Mac: Ravensim's developer window | [[untested]] by a person: `pixi run ravensim` opens it beside the sim (17 Nov) |
-| On the Mac: RViz, rqt_graph | [[untested]] they open; nobody has looked at them yet |
+| On the Mac: rqt_graph | [[untested]] it opens; nobody has looked at it yet (RViz went 28 Nov) |
 | The same `pixi.toml` on 64-bit ARM Linux | [[works]] in CI on Ubuntu 24.04 ARM (25 Oct): `pixi run test`, and the car kit installed with no network. [[untested]] on the car's own computers (Ubuntu 22.04, JetPack 6) |
 
 ## Is it all on Jazzy?

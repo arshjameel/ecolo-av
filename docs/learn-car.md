@@ -139,7 +139,7 @@ Details: [CAN plan](can-plan.md).
 ```bash
 pixi run bench        # the car's software, with stand-ins for every box above
 pixi run bench-check  # start it and check the whole graph (2 min)
-pixi run view         # the car's 3D model and its sensor frames, in RViz
+pixi run dev-window   # its CAR tab: the car and its sensor frames
 ```
 
 On the car's network, once it runs Jazzy: `pixi run doctor` says whether your laptop can

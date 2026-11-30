@@ -248,6 +248,16 @@ def test_verdicts():
     assert ct.counts(bad) == {'PASS': 1, 'FAIL': 1, 'SKIPPED': 0, 'NOT RUN': 1}
 
 
+def test_a_refused_run_is_incomplete_never_a_pass():
+    """26 Nov: every step refused (the car moving) exited 0 and the ladder recorded PASS."""
+    refused = results(*[ct.Status.NOT_RUN] * len(ct.STEPS))
+    assert not ct.failed(refused) and ct.incomplete(refused)
+    assert not ct.incomplete(results(*[ct.Status.PASS] * len(ct.STEPS)))
+    # Skipped on purpose (--no-manual) is not incomplete.
+    assert not ct.incomplete(results(ct.Status.PASS, ct.Status.SKIPPED))
+    assert ct.incomplete([])
+
+
 def test_table_and_markdown():
     rs = results(ct.Status.PASS, ct.Status.FAIL, ct.Status.NOT_RUN)
     text = ct.table(rs)
@@ -300,6 +310,9 @@ def test_the_attached_simulators_process_group_only_from_the_one_who_started_it(
     assert ct.attached_launch(env, str(tmp_path)) == ('/tmp/x.log', 4242)   # the env first
     (tmp_path / 'sim-launch.pgid').write_text('not a number')
     assert ct.attached_launch({}, str(tmp_path)) == ('', None)
+    # The dry run's note is kept a ROS domain: another domain's simulator is not this one.
+    assert ct.dry_run_dir({'ROS_DOMAIN_ID': '42'}) == '/tmp/aav-dry-run/domain-42'
+    assert ct.dry_run_dir({}) == '/tmp/aav-dry-run/domain-0'
 
 
 def test_the_estop_lock_is_read_from_twist_muxs_own_word():
@@ -318,7 +331,7 @@ def test_the_estop_lock_is_read_from_twist_muxs_own_word():
 
 def test_the_lot_is_every_stage_4_test_that_is_not_a_hallway_pass():
     assert ct.LOT_NAMES == ('speed-up', 'coast', 'brake', 'throttle-map', 'circles',
-                            'straight')
+                            'straight', 'hold')
     assert set(ct.LOT_NAMES) == {n for n, t in pr.TESTS.items()
                                  if t.stage == 4 and not t.hallway}
     planned = ct.lot_plan(['brake'])
@@ -337,6 +350,47 @@ def test_the_lot_is_the_simulators_only_and_at_speed():
     assert args[0] == 'speed-up' and '--sim' in args and '--stands' not in args
     assert args[args.index('--max-speed') + 1] == '3'
     assert 'sim_speed:=3' in ct.lot_launch_args() and 'nav:=false' in ct.lot_launch_args()
+
+
+def test_a_rung_on_the_ground_is_some_of_the_lots_tests_in_its_own_folder():
+    a = ct.parse(['--lot', '--sim', '--attach', '--rung', 'speed'])
+    assert a.rung == 'speed' and a.only == ['speed-up', 'brake']
+    assert names(ct.lot_plan(a.only, a.rung)) == ['speed-up', 'brake']
+    one = ct.parse(['--lot', '--sim', '--rung', 'straight', '--only', 'hold'])
+    planned = ct.lot_plan(one.only, one.rung)
+    assert [(s.name, why) for s, why in planned] == [
+        ('straight', 'not asked for (--only)'), ('hold', None)]
+    for bad in (['--stands', '--rung', 'speed'], ['--lot', '--sim', '--rung', 'navigate'],
+                ['--lot', '--sim', '--rung', 'speed', '--only', 'circles']):
+        with pytest.raises(SystemExit):
+            ct.parse(bad)
+    assert ct.report_folder('/t', True, datetime.datetime(2026, 11, 28, 9, 0, 0),
+                            'speed') == '/t/2026-11-28-090000-speed-sim'
+
+
+def test_a_rung_on_the_ground_uses_the_open_simulator_only_with_room_ahead():
+    for world in ct.ROOMY_WORLDS:
+        assert ct.attach_world(world)[0]
+    use, why = ct.attach_world('campus')
+    assert not use and 'campus' in why and 'our own simulator' in why
+    assert not ct.attach_world('')[0]
+
+
+def test_a_world_file_path_is_its_name():
+    """Ravensim's `world` may be the file's path (the dry run's road.sdf): still 'road'."""
+    path = '/x/install/aav_sim_models/share/aav_sim_models/worlds/road.sdf'
+    assert ct.world_name(path) == ct.world_name(' road\n') == 'road'
+    assert ct.attach_world(ct.world_name(path))[0]
+    assert ct.world_name('') == ''
+
+
+def test_the_hold_test_is_judged_after_it_settles():
+    rows, _ = drive(pr.plan('hold', pr.Settings(cap=3.0)).steps)
+    found = reports.holds(rows)
+    assert [h.asked for h in found] == [1.0, 2.0]
+    assert all(h.samples > 1000 and abs(h.mean - h.asked) < 0.05 for h in found)
+    rep = reports.analyse('hold', rows, reports.Context(wheelbase=1.57, max_steering=0.5))
+    assert len(rep.rows) == 6 and 'first 5 s' in rep.notes[-1]
 
 
 def test_a_lot_step_passes_when_its_test_ran_to_the_end():

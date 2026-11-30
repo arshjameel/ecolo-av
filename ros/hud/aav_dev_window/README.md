@@ -17,12 +17,14 @@ simulator; the other choices are made at launch. The plan:
 │                            ├──────────────────────┤
 ├────────────────────────────┤ the map: click to go │
 │ console                    ├──────────────────────┤
-│                            │ the pages | keys |   │
+│                            │ the pages | plots... │
 │                            │ algorithms           │
 └────────────────────────────┴──────────────────────┘
 ```
 
 The pages: SENSORS, WHERE AM I, WHAT IT SEES, PLAN ([below](#the-world-view-the-debug-screens-pages)).
+Then PLOTS, EVENTS, DIAGNOSTICS and CAR, what Foxglove and RViz showed
+([below](#plots-events-diagnostics-car-and-the-radar-28-nov)); then KEYS and ALGORITHMS.
 
 ## Subdirectories & Boundaries
 
@@ -33,6 +35,8 @@ The pages: SENSORS, WHERE AM I, WHAT IT SEES, PLAN ([below](#the-world-view-the-
 | `src/feed.rs` | what the window is told, and the gates on commands: no Bevy, no ROS, tested |
 | `src/pages.rs` | the world view's four pages, row by row, from `debug-core`'s `DebugState`: no Bevy, no egui, tested |
 | `src/pretend.rs` | pretend data, as a `Feed`: no Bevy, no ROS, tested |
+| `src/plots.rs`, `src/events.rs`, `src/diagnostics.rs`, `src/car_frames.rs` | the PLOTS, EVENTS, DIAGNOSTICS and CAR tabs' logic: no Bevy, no egui, no ROS, tested |
+| `src/radar.rs` | the map's Radar layer: radar_link to base_link, the clusters' boxes: no Bevy, no ROS, tested |
 | `src/map_nav.rs` | how the map panel moves: follow the car, the whole map, or free; drag, wheel, pinch, F: no Bevy, no egui, tested |
 | `src/chunks.rs` | the chunks loaded (`map_chunks::wanted`), their outlines, labels and saved maps: no Bevy, no egui, tested |
 | `src/lanes.rs` | the lane map's lines and their looks (`lanelet-map`) |
@@ -67,6 +71,7 @@ pixi run dev-window --cubes 60000 --seconds 8 --screenshot /tmp/window.png
 pixi run dev-window --live --lanes maps/campus/campus.osm   # the lane map's lines (pixi run campus)
 pixi run dev-window --live --chunks maps/campus/chunks     # the chunks loaded, their saved map
 pixi run dev-window --page where                   # starts on a page: sensors, where, sees or plan
+pixi run dev-window --page plots                   # or a tab: plots, events, diagnostics, car
 pixi run nav-view --live                           # the map panel alone, in its own window (--map-only): what RViz was for
 pixi run map-edit bags/<drive>/map                         # the map editor: no ROS (docs/map-editor.md)
 pixi run ladder-window                                     # the tests screen: no ROS (docs/proving-it.md)
@@ -89,7 +94,7 @@ map window's debug page (key D) shows the whole command path.
 | F | the map: follow the car, or the whole map (also its buttons) | B | the car's trail on the map (on) |
 | J | the local costmap on the map, amber (on) | Z | the ghost, the keep-out circle, the stop zone's box (on) |
 | Q | the map's grid of round metres (on) | W | where each localizer puts the car, 3D and map (on) |
-| A | AMCL's particles, 3D (off) | | |
+| A | AMCL's particles, 3D (off) | X | the radar's points and clusters on the map (on) |
 
 ### The world view: the debug screen's pages
 
@@ -144,8 +149,46 @@ odom only), `/sensors/imu/data`, `/sensors/gps/fix`, `/vehicle/wheels`, `/vehicl
 subscriptions: no new publisher, no new call. The IMU, wheels, truth and `/tf` reach the
 window at most 10 times a second: a row needs only its freshness.
 
-`debug-hud` and RViz stay for now: step 5 turns the old names into aliases once this has
-been used.
+`debug-hud` stays for now (RViz went 28 Nov): step 5 turns the old names into aliases
+once this has been used.
+
+### PLOTS, EVENTS, DIAGNOSTICS, CAR and the radar (28 Nov)
+
+Ben, 28 Nov, as Foxglove, Lichtblick and RViz's views go: "Can we add in the extra
+features?" Four more tabs in the corner, and a layer on the map. They only listen: no
+new publisher, so `--watch` stays watch-only. Pretend data fills them all.
+
+| Tab | Shows | From |
+|---|---|---|
+| PLOTS | speed: wheels, local EKF, command; steering: command, measured. The last 20 s, now on the right | `/vehicle/odom`, `/localization/odom/local`, `/control/cmd_vel`; `/vehicle/steering` |
+| EVENTS | each change, newest first: its time, what changed, what it says now; green, amber, red | the watchdog lock, the output mux, the sensor mux, the e-stop (`/vehicle/status`), behaviour, the command mux |
+| DIAGNOSTICS | every status by name: OK, WARN, ERROR or STALE (quiet 3 s), its message, its values (the watchdog's `rate_hz` and `longest_gap_s` first; 8 at most) | `/diagnostics` |
+| CAR | the car from above and from the side, each sensor frame a numbered dot with its heading; a row each: x, y, z, roll, pitch, yaw, and whether `vehicle.yaml` agrees | the body from `vehicle.yaml`; the frames from `/tf_static` |
+
+| Map layer | Shows | From |
+|---|---|---|
+| Radar (key X, on) | the radar's points, small orange dots; each cluster's points in its colour, with a box round them. Quiet 2 s: not drawn | `/sensors/radar/points`, `/perception/radar/clusters` (radar_link, moved by `vehicle.yaml`'s mount) |
+
+| PLOTS | EVENTS |
+|---|---|
+| ![PLOTS, pretend data](../../../docs/img/dev-window-plots.png) | ![EVENTS, pretend data](../../../docs/img/dev-window-events.png) |
+| **DIAGNOSTICS** | **CAR** |
+| ![DIAGNOSTICS, pretend data](../../../docs/img/dev-window-diagnostics.png) | ![CAR, pretend data](../../../docs/img/dev-window-car.png) |
+
+On the virtual car (`pixi run virtualcar`, 28 Nov, ROS domain 117, this computer only),
+`--live`, with the keyboard slot asking 1 m/s:
+
+| Seen | Picture |
+|---|---|
+| PLOTS: the command at 1.0 m/s, the wheels and the EKF at 0: the car didn't follow | [live PLOTS](../../../docs/img/dev-window-plots-live.png) |
+| DIAGNOSTICS: 33 OK, both EKFs' `odometry/filtered topic status` ERROR, "No events recorded" | [live DIAGNOSTICS](../../../docs/img/dev-window-diagnostics-live.png) |
+| the Radar layer: a wall's points as one cluster, boxed | [live radar](../../../docs/img/dev-window-radar-live.png) |
+| EVENTS (behaviour APPROACH (obstacle), keyboard (90), OPEN - sim) and CAR (seven frames, as `vehicle.yaml`) | |
+
+The logic has no Bevy and no ROS, with its tests: `plots.rs` (each line's samples, 20 s),
+`events.rs` (a line only on a change, 300 kept), `diagnostics.rs` (the newest of each,
+STALE, the values cut short), `radar.rs` (radar_link to base_link, the clusters' boxes),
+`car_frames.rs` (the static tree to base_link, roll, pitch, yaw, against `vehicle.yaml`).
 
 ### The squiggly line (Ben, 7 Nov)
 
@@ -261,7 +304,10 @@ from behind the car. The live window [before](../../../docs/img/dev-window-rings
   this computer (`pixi run dry-run`), or starts its own. It never writes the progress file, and
   it has no control that starts a car test. For the simulated car's jacks it starts
   `tools/ros.sh --local python3 tools/jacks.py status --sim --json` (5 s after each answer),
-  and `up` or `down` on a press: the simulator only, this computer only.
+  and `up` or `down` on a press: the simulator only, this computer only. **Run all**
+  starts `python3 tools/ladder.py all --sim` (every built rung in one simulator on
+  screen: the open one, or the dry run's, which the tool opens with its picture); the
+  session's progress comes back in `--json`'s `live`, so one typed in a terminal shows too.
 - Opens a window. `--live` publishes `/goal_pose` and `/safety/estop` (only ever true), after
   every gate: developer mode, ROS kept on this computer, every sensor SIM. Behind the same
   gates it calls `/navigate_to_pose/_action/cancel_goal` (CANCEL THE GOAL: every goal, the navigator's or
@@ -287,6 +333,10 @@ pixi run bash -c 'source install/setup.bash && cd ros/hud/aav_dev_window \
   && export LIBRARY_PATH=$(ls -d $PWD/../../../install/*/lib | tr "\n" ":")$CONDA_PREFIX/lib \
   && cargo clippy --release --features ros --all-targets -- -D warnings'
 ```
+
+Tested 28 Nov (PLOTS, EVENTS, DIAGNOSTICS, CAR, the radar): `cargo test --release` (92
+tests), `cargo clippy --all-targets -D warnings` with and without `ros`, pretend data's
+pictures above, and live on the virtual car (above).
 
 Tested 25 Nov (the pages): `cargo test --release` (58 tests), `cargo clippy --all-targets`
 with and without `ros`; the four pages' pictures above; and live, on ROS domain 147 kept on

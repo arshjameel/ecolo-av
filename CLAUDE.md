@@ -112,8 +112,10 @@ These are the conventions decided so far. They apply to people and to Claude ses
 - **Each node's module docstring** lists what it subscribes, publishes, serves and calls.
 - **Pins, I2C addresses and calibration belong in the firmware.** ROS never sees a pin.
 - **Docs are for a dyslexic reader**: short pages with sections, tables and pictures; no
-  walls of text. Edit `docs/*.md`, run `pixi run docs`, and commit the HTML (the PDF is
-  rebuilt on demand). The reading order is `PAGES` in `tools/build_docs.py`.
+  walls of text. Edit `docs/*.md` and commit only the Markdown (Ben, 26 Nov: anything
+  generated stays out of git). `pixi run docs` builds the HTML and the PDFs into
+  `docs/html/` on your computer; CI builds them on every push to main (the `docs`
+  artifact). The reading order is `PAGES` in `tools/build_docs.py`.
 - **Macs are first-class**: the team drives and watches the car from MacBooks
   (`docs/mac.md`; `pixi run doctor` checks the network). Keep scripts portable: no
   GNU-only flags, no bash 4 features, no Linux-only serial speeds without `#ifdef`.
@@ -144,7 +146,7 @@ EGM artifact directory: docs/designs
 - Pixi + RoboStack provide Jazzy without admin rights: on Ben's AlmaLinux workstation
   (oirp-spss), on Macs, and on any Linux. `pixi.toml` and `pixi.lock` define the
   environment; `pixi run <task>` runs a command inside it. That machine has no screen
-  for GUIs: run headless there (`QT_QPA_PLATFORM=offscreen`, `rviz:=false`).
+  for GUIs: run headless there (`QT_QPA_PLATFORM=offscreen`).
 - Say what you actually ran. A profile that hasn't been launched is "untested", not
   "works".
 - Keep `pixi run test` all green: it's the first thing a new laptop runs.
@@ -154,7 +156,7 @@ EGM artifact directory: docs/designs
 - On a shared machine, give each test run its own `ROS_DOMAIN_ID` and
   `ROS_AUTOMATIC_DISCOVERY_RANGE=LOCALHOST`, and stop it by its process group. Never
   `pkill` by node name: someone else's run may be live.
-- The stand-in tasks (`turtle`, `sim`, `bench`, `bench-check`, `view`) run through
+- The stand-in tasks (`turtle`, `sim`, `bench`, `bench-check`) run through
   `tools/ros.sh --local`, so they never reach a real car on the same network.
   `tools/test.sh` checks it; give any new stand-in task the same.
 - The MCP server (`tools/mcp_server.py`, `docs/mcp.md`) only reads. Never give it a call

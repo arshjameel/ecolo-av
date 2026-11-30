@@ -71,10 +71,10 @@ On the car, as planned (Q22 picks the cameras; the rates are ours or the 21 Oct 
 | Twist command | `/control/cmd_vel` | 20 | 76 B | 0.002 | 0.01 | Orin | stays | ego | measured |
 | Odometry, both EKFs | `/vehicle/odom`, `/localization/odom/*` | 50, 30, 30 | 724 B | 0.08 | 0.6 | Orin | stays | navigation, the HUD's map | measured |
 | TF | `/tf` | 75 | 243 B | 0.02 | 0.15 | Orin | to every viewer | everyone | measured |
-| Local costmap | `/local_costmap/costmap` | 2 | 40 kB | 0.08 | 0.6 | Orin | only to a viewer | RViz, Foxglove | measured (200 x 200 cells) |
-| Global costmap | `/drivers/nav/costmap/global` (Nav2's `/global_costmap/costmap` then) | 1 | 640 kB | 0.64 | 5.1 | Orin | only to a viewer | RViz, Foxglove | measured (Gazebo's road map; grows with the map) |
+| Local costmap | `/local_costmap/costmap` | 2 | 40 kB | 0.08 | 0.6 | Orin | only to a viewer | the screens | measured (200 x 200 cells) |
+| Global costmap | `/drivers/nav/costmap/global` (Nav2's `/global_costmap/costmap` then) | 1 | 640 kB | 0.64 | 5.1 | Orin | only to a viewer | the screens | measured (Gazebo's road map; grows with the map) |
 | The plan | `/plan` | 1 | 4-7 kB | 0.007 | 0.06 | Orin | to the map screen | map window | measured |
-| Foxglove to a laptop | WebSocket, port 8765 (8766 while the 2025-26 bridge holds 8765) | | | **what you open** | | Orin | **WiFi** | Lichtblick, Foxglove | measured (Gazebo, 24 Oct): our three layouts at once, 0.17 MB/s ([Watch from a laptop](foxglove.md)) |
+| Foxglove to a laptop (until 28 Nov) | WebSocket, port 8765 (8766 while the 2025-26 bridge holds 8765) | | | **what you open** | | Orin | **WiFi** | Lichtblick, Foxglove | measured (Gazebo, 24 Oct): our three layouts at once, 0.17 MB/s ([Watch from a laptop](history/foxglove-as-it-was.md)) |
 
 Without the cameras, the whole car is about **2 MB/s (16 Mbit/s)**, the lidar's packets half
 of it.
@@ -121,7 +121,7 @@ it out from the DBC, so it stays right when the contract changes:
 ### WiFi: the laptops
 
 Plan for about **20 Mbit/s (2.5 MB/s)** for all laptops together (a guess: measure it on the
-car). Watching over Foxglove or Lichtblick (port 8765) costs only what you open:
+car). Watching over Foxglove or Lichtblick (port 8765, until 28 Nov) cost only what you opened:
 
 | A laptop opens | MB/s | Mbit/s | Fits? |
 |---|---:|---:|---|
@@ -139,10 +139,10 @@ car). Watching over Foxglove or Lichtblick (port 8765) costs only what you open:
 | 1 | **Compress pictures on the camera's own computer**, and send only `/compressed` over the network | 93 MB/s becomes about 4.5. The USB camera already sends MJPEG: keep it as JPEG instead of unpacking it to RGB and packing it again, if the driver can (check `usb_cam` and `camera_ros`, Q22) |
 | 2 | **Or plug the cameras into the Orin** | then raw pictures never touch the network. The Orin decodes JPEG in hardware (NVJPEG) |
 | 3 | **Keep the lidar's points on the Orin** | the packets (0.94 MB/s) come in once; the points (~7 MB/s) and the scan stay there |
-| 4 | **Lower rates for people** | a screen needs 5 Hz, not 15. Foxglove and Lichtblick can subscribe to a throttled copy (`topic_tools throttle`) |
+| 4 | **Lower rates for people** | a screen needs 5 Hz, not 15. a laptop's screens can subscribe to a throttled copy (`topic_tools throttle`) |
 | 5 | **Give the HUD a small picture** | the raylib HUD reads the raw front camera. Feed it a 640x360 copy at 5 Hz (3.5 MB/s raw, ~0.15 MB/s JPEG), or teach the HUD JPEG |
 | 6 | **Same computer: one process** | where a camera and its reader share the Orin, run them in one process (composable nodes), so the picture is passed, not copied |
-| 7 | **Viewers subscribe to one costmap**, not every layer | each of Nav2's layers was its own 40-640 kB topic (Gazebo days). RViz or Foxglove opening all of them is 5 MB/s |
+| 7 | **Viewers subscribe to one costmap**, not every layer | each of Nav2's layers was its own 40-640 kB topic (Gazebo days). a viewer opening all of them is 5 MB/s |
 | 8 | **Measure on the car** with `pixi run measure bandwidth` | every "guess" above becomes a number |
 
 ### Cyclone DDS, the default from 23 Oct (Ben)

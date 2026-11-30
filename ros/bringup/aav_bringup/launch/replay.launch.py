@@ -1,7 +1,7 @@
 """
 Re-run localization (and optionally Nav2) on a recorded drive, on any laptop.
 
-  ros2 launch aav_bringup replay.launch.py [nav:=false] [rviz:=false]
+  ros2 launch aav_bringup replay.launch.py [nav:=false]
   ros2 bag play <bag> --clock --topics /vehicle/odom /sensors/imu/data_raw \
       /sensors/gps/fix /sensors/gps/fix_velocity /tf_static
 
@@ -67,17 +67,11 @@ def launch_setup(context):
     ]
     if LaunchConfiguration('nav').perform(context).lower() == 'true':
         actions.append(include('aav_navigation', 'navigation.launch.py'))
-    if LaunchConfiguration('rviz').perform(context).lower() == 'true':
-        actions.append(Node(package='rviz2', executable='rviz2', name='rviz2',
-                            arguments=['-d', os.path.join(share('aav_bringup'), 'rviz',
-                                                          'drive.rviz')],
-                            parameters=[{'use_sim_time': True}]))
     return actions
 
 
 def generate_launch_description():
     return LaunchDescription([
         DeclareLaunchArgument('nav', default_value='false'),
-        DeclareLaunchArgument('rviz', default_value='false'),
         OpaqueFunction(function=launch_setup),
     ])

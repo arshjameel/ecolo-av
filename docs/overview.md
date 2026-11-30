@@ -64,7 +64,7 @@ The main ones. Every package: [Packages](packages.md).
 | `aav_safety`, `aav_ghost` | the sensor watchdog, the geofence, the stop hold and the joystick-alive check (twist_mux locks); a pretend person only navigation sees | safety |
 | `aav_simulator`, `aav_sim_cameras` | Ravensim in Rust, the default since 8 Nov, and its cameras (Bevy) | sim |
 | `aav_turtlesim`, `aav_simulator`, `aav_sim_models`, `aav_carla` | the turtle, Ravensim's car, a CARLA car (untested) | sim |
-| `aav_bringup`, `aav_run_info` | the profiles, the machine files (each picks its parts, perception too), the RViz layout; which algorithms a run uses (`/system/algorithms`) | bringup |
+| `aav_bringup`, `aav_run_info` | the profiles, the machine files (each picks its parts, perception too); which algorithms a run uses (`/system/algorithms`) | bringup |
 | `aav_hud`, `aav_dev_window` | the HUD, the map window, the debug screen and the hardware panel (Rust, raylib); the developer window (Bevy) | hud |
 | `aav_spine_sim`, `aav_bench` | bench mode: the spine on a laptop, and pretend sensors | sim |
 | `firmware/can`, `spine-core`, `aav-inputs` | the CAN contract, the spine's logic, clean inputs | firmware |
@@ -84,7 +84,7 @@ Off unless a switch turns them on; in the simulator only, except where it says
 |---|---|---|
 | `aav_ndt`, `aav_kiss_icp`, `aav_localization_health_rs` | NDT on a saved lidar map (Rust); KISS-ICP lidar odometry (stock, MIT); health checks that only warn (on by default) | localization |
 | `aav_voxels` | the lidar as 0.25 m cubes for the costmap | perception |
-| `aav_track`, `aav_mppi_lag` | path followers: pure pursuit, Stanley, LQR, MPC, a lag-aware MPC; Nav2's MPPI in Rust on a model with the car's lags | drivers |
+| `aav_track`, `aav_mppi_lag` | path followers: MPC, a lag-aware MPC (pure pursuit, Stanley and LQR went on 26 Nov); Nav2's MPPI in Rust on a model with the car's lags | drivers |
 | `aav_costmap`, `aav_planner`, `aav_navigator`, `aav_smoother` | Nav2's costmap, State Lattice planner, navigator and velocity smoother, ported to Rust: the defaults since 17 Nov | drivers |
 | `aav_diffusion_planner` | a small model draws the path, a guard checks it, the lattice is the fallback | drivers |
 | `aav_behaviour_rs` | the behaviour planner: a speed cap on navigation before a stop sign, an obstacle, the fence and the goal | drivers |
@@ -113,8 +113,7 @@ Off unless a switch turns them on; in the simulator only, except where it says
 | The mux | `twist_mux` | picks one command, by priority |
 | Backends | `ros2_socketcan` | the CAN bus (Linux only) |
 | Backends | `turtlesim` | the turtle (the simulated car is ours: Ravensim; Gazebo until 16 Nov) |
-| Watching | `rviz2`, `rqt_graph`, `rqt_tf_tree` | the 3D view, the node graph, the frame tree |
-| Watching | `foxglove_bridge` | Foxglove or Lichtblick on a laptop, on the car |
+| Watching | `rqt_graph`, `rqt_tf_tree` | the node graph, the frame tree (the 3D view is ours: the developer window) |
 | Recording | `rosbag2`, with MCAP files | `tools/record.sh` and replay |
 | Ready, not used yet | `rosbridge_server` | a web page could read ROS through it; nothing uses it since the Flutter HUD was archived (25 Oct) |
 

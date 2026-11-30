@@ -101,7 +101,7 @@ A site drawn on another datum is refused at start-up.
 | the point driver | refuses a B outside the fence |
 | the drive server (`aav_language`) | refuses a drive, turn or GPS goal that ends outside; never clears it |
 | the actuator tests | stop on NEAR, OUTSIDE, JUMP or LOST on the ground; refuse STANDS there |
-| RViz, Lichtblick | draw `/safety/geofence/fence` |
+| the screens | draw `/safety/geofence/fence` |
 
 ## What we measured (bench, 29 Oct)
 

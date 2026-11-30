@@ -786,7 +786,7 @@ def session(launch_args, checks, log_path, label=''):
     print(f'Starting bench mode{tag} on ROS domain {env["ROS_DOMAIN_ID"]} (local only)...',
           flush=True)
     log = open(log_path, 'w')
-    launch = subprocess.Popen(['ros2', 'launch', 'aav_bringup', 'bench.launch.py', 'rviz:=false',
+    launch = subprocess.Popen(['ros2', 'launch', 'aav_bringup', 'bench.launch.py',
                                *launch_args],
                               cwd=ROOT, env=env, stdout=log, stderr=subprocess.STDOUT,
                               start_new_session=True)

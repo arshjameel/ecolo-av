@@ -23,9 +23,9 @@ tools read is `tools/ladder/rungs.yaml`; a rung not built is shown as "not built
 | # | Rung | The question | Its graph | Passes when (proposed) | Today |
 |---|---|---|---|---|---|
 | 1 | On stands: accelerate, brake, turn | do the actuators follow a command, the right way? | wheel speed and steering, asked against measured | each follows within its lag; every fault stops the car | **a rung, in the simulator** (23 Nov): `pixi run ladder run 1`, or **Run** on the tests screen; its answer is a verdict line, three graphs with their numbers and the faults table, saved as one page ([Proving it](proving-it.md#rung-1-on-stands-accelerate-brake-turn)). The car's side is a slot: no car run yet |
-| 2 | On the ground: speed up, slow down | how fast does it speed up and stop? | speed against time; stopping distance against speed | the model's speed within 10 %, its stop within 0.2 m | built (`speed-up`, `brake`) |
-| 3 | A straight line: speed up, hold, slow down | does it hold a speed, and drive straight? | speed held; drift to the side | wanders under 0.1 m/s; drifts under 0.2 m in 10 m | built in part (hallway session; a hold test is TODO 266) |
-| 4 | Navigate, an empty costmap | does the whole stack drive A to B with nothing in the way? | the path driven over the plan; metres off it | reaches the goal; under 0.3 m off the plan | the stack does it; no rung |
+| 2 | On the ground: speed up, slow down | how fast does it speed up and stop? | speed against time; stopping distance against speed | the model's speed within 10 %, its stop within 0.2 m | **a rung, in the simulator** (28 Nov): `pixi run ladder run 2`; the model against the car, both runs and each stop. First run: PASS (1 % off; stops within 0.06 m) ([Proving it](proving-it.md#rung-2-on-the-ground-speed-up-slow-down)) |
+| 3 | A straight line: speed up, hold, slow down | does it hold a speed, and drive straight? | speed held; drift to the side | wanders under 0.1 m/s; drifts under 0.2 m in 10 m | **a rung, in the simulator** (28 Nov): `pixi run ladder run 3`, with the new `hold` test. First run: FAIL (wandered 0.11 and 0.21 m/s; drift 0.03 m) ([Proving it](proving-it.md#rung-3-a-straight-line-speed-up-hold-slow-down)) |
+| 4 | Navigate, an empty costmap | does the whole stack drive A to B with nothing in the way? | the path driven over the plan; metres off it | reaches the goal; under 0.3 m off the plan (the mean) | **a rung, in the simulator** (28 Nov): `pixi run ladder run 4`, one goal through the whole stack. First run: PASS (0.16 m off on average) ([Proving it](proving-it.md#rung-4-navigate-an-empty-costmap)) |
 | 5 | Navigate, a hand-painted obstacle | does it go round what we drew? | the same, with the obstacle | never touches; reaches the goal | a ghost object only; painting is to build |
 | 6 | Navigate, the lidar's costmap | does it go round what it sees? | the same, with what the lidar marked | never touches; reaches the goal | runs in the simulator; no rung |
 | 7 | Things around the car, moving ones too | does it find them and follow them? | each thing's track against the truth | found within 1 s; position within 0.5 m | things are tracked; nothing predicts |
@@ -60,10 +60,11 @@ ros messaging system."
 
 | Want to | Today | The one command |
 |---|---|---|
-| Start the virtual car | `sim`, `demo`, `dry-run`, `ravensim`, `sim-cameras` | **`pixi run sim`**: Ravensim as the car, every topic the car has (step 1) |
+| Start the virtual car | `sim`, `demo`, `dry-run`, `ravensim`, `sim-cameras` | **`pixi run virtualcar`**: everything the car provides, no windows (step 1; 26 Nov) |
+| Watch it | `ravensim`, `dev-window --live` | **`pixi run ravensim`**: window 4, watching the virtual car (26 Nov) |
 | Start the real car | `car` | **`pixi run car <computer>`** |
-| Open the screens | `hud`, `map`, `debug-hud`, `hw-panel`, `dev-window`, `nav-view`, `ladder-window`, `rviz` | **`pixi run screens`**: windows 1, 2 and 4 below, for whichever car runs |
-| Run the tests | `ladder`, `car-test`, `actuator-test`, `sim-check`, `bench-check`, `measure` | **`pixi run ladder`**: window 3; `ladder all --sim` is the full suite on the virtual car, one report |
+| Open the screens | `hud`, `map`, `debug-hud`, `hw-panel`, `dev-window`, `nav-view`, `ladder-window` | **`pixi run screens`**: windows 1 and 2 below (and 4 for the real car), for whichever car runs |
+| Run the tests | `ladder`, `car-test`, `actuator-test`, `sim-check`, `bench-check`, `measure` | **`pixi run ladder`**: window 3, a screen; `ladder all --sim` is the full suite on the virtual car, one report |
 
 The rest stay as what a rung runs, or as tools (maps, firmware, set-up). The old names keep
 working until the new ones have been used for a while; then they go. `sim.launch.py`'s 127
@@ -89,7 +90,7 @@ moving.
 | 1 | **HUD** | car screen 1 (raylib, Pi) | the driver's screen | `hud` |
 | 2 | **Map + Hardware** | car screen 2 (raylib, Pi) | the street map; one key flips to the hardware page: every number, commanded against measured as graphs | `map`, `hw-panel` |
 | 3 | **Test bench** | laptop (raylib) | the ladder: automated tests, Run, results, reports; live graphs; small steps by hand (speed +0.1 m/s, steering +2°) | `ladder-window`, `hw-panel`'s drive keys |
-| 4 | **World view** | laptop (Bevy) | Ravensim's 3D picture (the real car: the same from its data), with the occupancy, costmaps, plan and lidar cubes on top | `dev-window`, `nav-view`, `debug-hud`, `rviz` |
+| 4 | **World view** | laptop (Bevy) | Ravensim's 3D picture (the real car: the same from its data), with the occupancy, costmaps, plan and lidar cubes on top | `dev-window`, `nav-view`, `debug-hud` |
 
 On a laptop, windows 1 and 2 are the very programs the car runs: in the simulator you see
 what the car's screens would show. Windows 2 and 3 share their graphs, in raylib, so the
@@ -101,7 +102,7 @@ stays for the board's direct numbers, on the bench.
 | The map editor | chunks, street map, NDT's map, labels | built (`map-edit`) |
 | Painting a costmap by hand | rung 5 | to build, inside the map editor |
 
-RViz opens only when asked for by name (since 23 Nov). Gazebo went on 16 Nov.
+RViz went on 28 Nov (Ben), and Foxglove with it; Gazebo on 16 Nov.
 
 ### The steps for the screens and the virtual car (Ben, 25 Nov: "yes")
 
@@ -118,20 +119,34 @@ RViz opens only when asked for by name (since 23 Nov). Gazebo went on 16 Nov.
 WHERE AM I, WHAT IT SEES, PLAN), each localizer's car and AMCL's particles, from
 `debug-core`'s own state ([the table](hud.md#the-debug-hud-into-the-world-view)). Left: the
 lidar's own kept cubes (not ported: the car's cubes stand for them), NDT's match as
-ellipses. `debug-hud`, `nav-view` and the `.rviz` layouts stay until step 5.
+ellipses. `debug-hud` and `nav-view` stay until step 5; the `.rviz` layouts went 28 Nov.
 
 **Step 5, where it is (26 Nov):** the four commands are in, first in the README's
 [Every command](../README.md#the-four-commands); every old name still works, marked "old
 name: use ...".
 
-| Command | What it does now |
-|---|---|
-| `pixi run sim` | `sim.launch.py setup:=car`: the road world and the ESP32, the virtual car. A named set-up (`aav_description` `setups.py`), not a new default: with no `setup:=` the launch file keeps `world:=empty esp32:=false`, so `sim-check`, `car-test --sim`, `dry-run`, `measure` and the launch tests start what they did. A switch by hand wins |
-| `pixi run screens` | the world view, the HUD and the map window, each in its own process group; `--sim`, `--car` or asks `/system/source`. The real car is only watched: the world view `--watch`, the map without its hardware page, no HUD |
-| `pixi run ladder all --sim` | every built rung in turn, one report (`ladder-all.html`); not built yet: skipped, saying so; `--car` refused. Only rung 1 is built |
+Ben, 26 Nov: "a ravensim that is just the monitoring everything and displays the results.
+THats it. Next we have a pixi run virtualcar ... everything the car would be providing";
+"why is the testing screen now a command prompt instead of a screen"; "Maybe we can create
+a consinstent map between all 3." (TODO 288)
 
-`debug-hud`, `nav-view`, `ladder-window`, `rviz`, `view`, `demo`, `dry-run` and
-`ravensim` go once the new commands have been used for a while.
+| Command | What it does now (26 Nov) |
+|---|---|
+| `pixi run virtualcar` | `sim.launch.py setup:=car`: everything the car provides, no windows. Carleton's campus (`world:=campus`), the ESP32 stand-in, the Motor Pi's bridge, the Orin's stack with the stop-sign detector (`perception:=true detector_impl:=rust`). A named set-up (`aav_description` `setups.py`), not a new default: with no `setup:=` the launch file keeps `world:=empty esp32:=false perception:=false`, so `sim-check`, `car-test --sim`, `dry-run`, `measure` and the launch tests start what they did. A switch by hand wins. `pixi run sim` is its old name |
+| `pixi run ravensim` | the world view (window 4) on the running virtual car: no simulator of its own. It asks the simulator which world it runs and draws that world's maps |
+| `pixi run screens` | the HUD and the map window, each in its own process group; `--sim`, `--car` or asks `/system/source`. The virtual car's world view is `ravensim`'s (`--only world` opens one here). The real car is only watched: the world view `--watch`, the map without its hardware page, no HUD |
+| `pixi run ladder` | the tests window (window 3). Any word after it is the text tool: `ladder table`, `ladder next`, `ladder run 1` |
+| `pixi run ladder all --sim` | every built rung in turn, one report (`ladder-all.html`), in **one simulator you can watch**: the one open here, or the dry run's, opened with its picture; each rung's car put at its start first (28 Nov); `--headless`: each its own, no picture; not built yet: skipped, saying so; `--car` refused. Rungs 1 to 4 are built |
+
+**One map for all three** (26 Nov): the virtual car runs on the campus, so the world view,
+the map window (its `/map` is `campus.pgm`; its street map is the real Carleton) and the
+simulator show the same place. `pixi run campus` puts a stop sign at each of
+OpenStreetMap's (85 on the campus), facing the traffic, its painted line before the road it
+meets, and writes the lines into `lanes.yaml`: the behaviour planner stops at each from the
+map, and the detector sees the sign.
+
+`debug-hud`, `nav-view`, `ladder-window`, `demo`, `dry-run` and
+`sim` go once the new commands have been used for a while.
 
 ## 5. The final report
 

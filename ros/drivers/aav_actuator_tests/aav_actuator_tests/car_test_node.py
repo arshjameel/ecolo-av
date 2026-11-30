@@ -16,10 +16,13 @@ stopped here, and its car is put on stands for phase A (lowered after) and on th
 for phase B. Nothing heard: it starts its own, as --sim alone. Anything else (REAL, BENCH,
 REPLAY): refused, nothing starts. The heartbeat step pauses the simulator's output mux only
 when the one who started it says which process group is its own (AAV_SIM_LAUNCH_LOG and
-AAV_SIM_LAUNCH_PGID, or the dry run's note in /tmp/aav-dry-run); else that step is
+AAV_SIM_LAUNCH_PGID, or the dry run's note in /tmp/aav-dry-run/domain-<id>); else that step is
 SKIPPED. An e-stop an earlier test left set stays set, as on the car: the session is
 refused until a person clears it (pixi run clear estop --sim). --lot --sim (LotTest): the
 lot's simulator twin, every stage-4 test that is not a hallway pass, up to 3 m/s.
+--lot --sim --rung speed|straight: only that rung of the ladder's tests (car_test.
+GROUND_RUNGS), into <time>-<rung>-sim; with --attach, the open simulator only when its
+world has room ahead (car_test.attach_world), else our own.
 
 --hallway (HallwayTest): asks the hallway's measured length (or --length) and works out
 its top speed (safety.hallway_limits: speed up + stop + margin, within 1.0 m/s); then each
@@ -66,7 +69,7 @@ Signals     --sim only: its own Ravensim's output_mux, SIGSTOP then SIGCONT (the
             step), found in its own launch's log and checked in its own process group:
             never anyone else's process
 Runs        python -m aav_actuator_tests.actuator_test per tool step; with --sim,
-            sim.launch.py (world:=road faults:=true nav:=false rviz:=false),
+            sim.launch.py (world:=road faults:=true nav:=false),
             in its own process group, stopped by that group at the end
 
 The logic is in car_test.py (no ROS); this file only connects it to ROS.
@@ -111,7 +114,7 @@ MEND_TIME = 30.0       # s for the watchdog to say OK again after a fault is men
 COUNTED = {'gps': 'gps', 'imu': 'imu_filtered', 'camera': 'camera', 'lidar': 'lidar'}
 # on_stands:=true: our Ravensim's car is on stands (on jacks) from the start, as the real
 # car is for phase A: the rear wheels spin and steer, the car stays put (TODO 272).
-SIM_ARGS = ('world:=road', 'rviz:=false', 'faults:=true', 'nav:=false', 'on_stands:=true')
+SIM_ARGS = ('world:=road', 'faults:=true', 'nav:=false', 'on_stands:=true')
 JACKS_SERVICE = '/vehicle/sim/set_jacks'   # Ravensim's own: only ever called in --sim
 
 
@@ -1073,7 +1076,7 @@ class LotTest(CarTest):
     title = 'car-test --lot'
 
     def steps(self):
-        return ct.lot_plan(self.args.only)
+        return ct.lot_plan(self.args.only, self.args.rung or '')
 
     def prepare(self):
         """Every check before anything moves; returns why not, or None. Simulators only."""
@@ -1094,9 +1097,16 @@ class LotTest(CarTest):
         why = self.to_ground()
         if why:
             return why
-        self.notes.append('Each step passes when its test ran to the end and made its '
-                          "report. The hallway's pass rule (the model's speed within 10 %, "
-                          'its stop within 0.2 m) is NOT judged here: read each summary')
+        if self.args.rung:
+            self.notes.append(f'Rung {self.args.rung} of the ladder: each step passes when '
+                              'its test ran to the end. The rung itself is judged on its '
+                              "pass mark from the steps' own logs (pixi run ladder session "
+                              f'{self.args.rung}; tools/rung_answer.py)')
+        else:
+            self.notes.append('Each step passes when its test ran to the end and made its '
+                              "report. The hallway's pass rule (the model's speed within "
+                              '10 %, its stop within 0.2 m) is NOT judged here: read each '
+                              'summary')
         self.say(f'Driving: {d.reason} ({kind.value}); every step on the ground, capped at '
                  f'{d.cap:g} m/s')
         return None
@@ -1195,6 +1205,17 @@ def heard_source(seconds=4.0):
     return safety.source_kind(sources)
 
 
+def simulator_world():
+    """--attach: the open Ravensim's world (its /simulator `world` parameter), or ''."""
+    try:
+        said = subprocess.run(['ros2', 'param', 'get', '/simulator', 'world'],
+                              capture_output=True, text=True, timeout=20.0).stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return ''
+    # "String value is: campus", or the world file's whole path
+    return ct.world_name(said.split('value is:', 1)[-1]) if 'value is' in said else ''
+
+
 def main(argv=None):
     args = ct.parse(sys.argv[1:] if argv is None else argv)
     if args.analyse:
@@ -1208,8 +1229,11 @@ def main(argv=None):
             print('REFUSED: nothing moved', flush=True)
             return 1
         attach = choice is ct.Attach.ATTACH
+        if attach and args.rung:
+            attach, why = ct.attach_world(simulator_world())
+            print(why, flush=True)
     now = datetime.datetime.now()
-    phase = 'hallway' if args.hallway else 'lot' if args.lot else 'stands'
+    phase = ('hallway' if args.hallway else (args.rung or 'lot') if args.lot else 'stands')
     folder = ct.report_folder(args.out, args.sim, now, phase)
     os.makedirs(folder, exist_ok=True)
     out = Tee(os.path.join(folder, 'run.log'))
@@ -1265,7 +1289,11 @@ def main(argv=None):
                 sim.stop()
     if args.hallway:
         return 5 if run.failed() else 0
-    return 5 if ct.failed(run.results) else 0
+    # 6: nothing failed but a step never ran (refused: the car moving, say). The ladder
+    # records any code but 0 as a fail, so a refusal is never a pass (26 Nov).
+    if ct.failed(run.results):
+        return 5
+    return 6 if ct.incomplete(run.results) else 0
 
 
 if __name__ == '__main__':

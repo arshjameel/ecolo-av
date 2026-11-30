@@ -101,6 +101,13 @@ impl ToolCommand {
         Self::new(["run", &rung.id])
     }
 
+    /// Every built rung in turn, in one simulator on screen: the open one, or the dry
+    /// run's, which the tool opens with its picture. Only [`crate::show::all_button`]
+    /// makes one. `all --car` is refused by the tool, and never made here.
+    pub(crate) fn run_all_in_simulator() -> Self {
+        Self::new(["all", "--sim"])
+    }
+
     /// Run one of a rung's tests alone, in the simulator; the tool records nothing. Only
     /// [`crate::show::test_button`] makes one. The tool's `run --only` has no car side.
     pub(crate) fn run_one_in_simulator(rung: &Rung, test: &SingleTest) -> Self {
@@ -198,6 +205,13 @@ mod tests {
             .into_iter()
             .find(|r| r.id == id)
             .unwrap_or_else(|| panic!("the pretend ladder has no {id}"))
+    }
+
+    #[test]
+    fn run_all_is_the_simulators_suite_only() {
+        let all = ToolCommand::run_all_in_simulator();
+        assert_eq!(all.args(), ["tools/ladder.py", "all", "--sim"]);
+        assert!(!all.args().iter().any(|a| a == "--car"));
     }
 
     #[test]

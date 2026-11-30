@@ -124,10 +124,10 @@ def test_no_samples_and_a_car_still_rolling():
 
 def test_each_mode_has_its_switches():
     plain = br.launch_switches('plain', 1.0)
-    assert plain == ['world:=road', 'rviz:=false', 'tracker:=mpc_lag_rs', 'ghost:=true']
-    assert br.launch_switches('step', 3.0)[4:] == ['mpc_barriers:=true', 'mpc_barrier_gamma:=1',
+    assert plain == ['world:=road', 'tracker:=mpc_lag_rs', 'ghost:=true']
+    assert br.launch_switches('step', 3.0)[3:] == ['mpc_barriers:=true', 'mpc_barrier_gamma:=1',
                                                    'sim_speed:=3']
-    assert br.launch_switches('barrier', 1.0)[4:] == ['mpc_barriers:=true']
+    assert br.launch_switches('barrier', 1.0)[3:] == ['mpc_barriers:=true']
     assert 'mpc_barrier_gamma:=0.02' in br.launch_switches('barrier', 1.0, gamma=0.02)
 
 
@@ -137,3 +137,15 @@ def test_wrong_settings_are_refused():
                                ('barrier', 1.0, 1.5)):
         with pytest.raises(ValueError):
             br.launch_switches(mode, speed, gamma)
+
+
+def test_mppi_is_the_baseline_with_no_barrier():
+    switches = br.launch_switches('mppi', 2.0)
+    assert 'tracker:=mppi_lag' in switches
+    assert not any(s.startswith('mpc_barrier') for s in switches)
+    assert 'tracker:=mpc_lag_rs' in br.launch_switches('barrier', 2.0)
+
+
+def test_a_car_that_never_set_off_is_no_answer_not_a_stop():
+    still = br.verdict(drive([(0.0, 0.0, 0.0)] * 5), BODY, CENTRE, RADIUS)
+    assert still.outcome == 'never drove'

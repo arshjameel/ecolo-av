@@ -155,7 +155,7 @@ def test_the_radar_clusters_are_the_rust_node(monkeypatch):
     monkeypatch.setattr(CAR, 'load_machine', lambda machine: {'parts': {'radar_clusters': True}})
     sent = included(started(CAR, machine='orin'))
     assert sent['radar_clusters.launch.py'] == {
-        'mock': 'false', 'eps': '0.8', 'minimum_points': '15', 'radar_rviz': 'false'}
+        'mock': 'false', 'eps': '0.8', 'minimum_points': '15'}
     clusters = load('aav_radar_clusters', 'radar_clusters.launch.py')
     started_nodes = {(a.node_package, a.node_executable)
                      for a in clusters.generate_launch_description().entities

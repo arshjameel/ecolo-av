@@ -37,7 +37,7 @@ each one's README has its topics.
 | `aav_language` | drivers | plain English: a local model plans drive tools, you say yes | [[works]] Gazebo and the turtle | new |
 | `aav_navigation` | drivers | our navigation, set up for a car (each node a port of a Nav2 server), and the maps | [[works]] goals reached in Ravensim | new |
 | `aav_routes` | drivers | street routes (Valhalla) as GPS waypoints for the navigator; directions on the campus (`router:=campus`) | [[works]] in Gazebo | new |
-| `aav_track` | drivers | trial path followers in `mppi_lag`'s place (`tracker:=` pure_pursuit, stanley, lqr, mpc, mpc_full, mpc_lag) | built 29 Oct; trials, off by default ([Trials](trials.md)) | new |
+| `aav_track` | drivers | trial path followers in `mppi_lag`'s place (`tracker:=` mpc, mpc_full, mpc_lag; pure pursuit, Stanley and LQR went on 26 Nov) | built 29 Oct; trials, off by default ([Trials](trials.md)) | new |
 | `aav_mpc_lag` | drivers | `mpc_lag_rs`: `aav_track`'s lag-aware MPC in Rust, a challenger (`tracker:=mpc_lag_rs`) | built 15 Nov; scored 16 Nov ([league](league-results-2026-11-16.md)) | new: a port of `aav_track`'s `mpc_lag` |
 | `aav_mppi_lag` | drivers | Nav2's MPPI in Rust, on a car model that knows the actuators' lag (`tracker:=mppi_lag`) | built 7 Nov; the default follower ([its page](mppi-lag.md)) | new: a port of Nav2's MPPI (`PROVENANCE.md`) |
 | `aav_costmap` | drivers | our own costmap in Rust (`costmap:=own`) | built 8 Nov; the only one since 17 Nov ([its page](own-costmap.md)) | new: a port of Nav2's `costmap_2d` layers |
@@ -71,7 +71,7 @@ each one's README has its topics.
 | `aav_ghost` | safety | ghost obstacles: a pretend person only navigation sees | [[works]] in Gazebo | new |
 | `aav_stop_zone` | safety | the stop zone (Rust): zeroes navigation's command when the radar or lidar sees points just ahead, or goes silent; the lock since 17 Nov | [[works]] in Ravensim: stopped every time Nav2's `collision_monitor` did, in its shadow run ([Nav2, as it was](history/nav2-as-it-was.md)) | new: a port of Nav2's `collision_monitor` |
 | `aav_interfaces` | ecolo_msgs | our 13 messages (such as `VehicleStatus`, `DataSource`, `Heartbeat`) and 2 actions (`ScriptedDrive`, `DriveToPoint`) | [[works]] builds | new |
-| `aav_bringup` | bringup | the six profiles, `stack.launch.py`, Foxglove, the machine files, the RViz layouts | [[works]] turtle, sim, replay, bench | new |
+| `aav_bringup` | bringup | the six profiles, `stack.launch.py`, the machine files | [[works]] turtle, sim, replay, bench | new |
 | `aav_run_info` | bringup | `run_info`: which algorithms this run uses, on `/system/algorithms`, for the screens | built 3 Nov | new |
 | `aav_detector` | perception | RF-DETR (the default) or YOLO on the camera's images, and the stop-sign watcher | [[works]] on the bench | 2024-25 `camera_ros2_ws` |
 | `aav_stop_sign_rs` | perception | `stop_sign_watcher` in Rust, the default (17 Nov; the Python removed 22 Nov) | [[works]] against the Python's answers, and a process test | new: a port of `aav_detector`'s watcher |
@@ -108,7 +108,7 @@ each one's README has its topics.
 
 | Package | Reads | Publishes | Notes |
 |---|---|---|---|
-| `aav_description` | `vehicle.yaml`, `/vehicle/joint_states` | `/robot_description`, `/tf`, `/tf_static` | `pixi run view` shows the model |
+| `aav_description` | `vehicle.yaml`, `/vehicle/joint_states` | `/robot_description`, `/tf`, `/tf_static` | the developer window's CAR tab shows the frames |
 | `aav_localization`: `ekf_local` | `/vehicle/odom`, `/sensors/imu/data` | `/localization/odom/local`, odom → base_link | smooth; use it to steer |
 | `aav_localization`: `ekf_global` | the same, plus `/localization/gps/odom` and `/localization/gps/heading` | `/localization/odom/global`, map → odom | stays near the truth; use it to plan |
 | `aav_localization`: `navsat_transform` | `/sensors/gps/fix`, `/sensors/imu/data`, `/localization/odom/global` | `/localization/gps/odom`, `/localization/gps/fix` | the datum in `navsat.yaml` is a placeholder near Carleton |
@@ -166,7 +166,7 @@ Only one runs at a time.
 | Package | Holds |
 |---|---|
 | `aav_interfaces` | 13 messages: `VehicleStatus` (mode, armed, e-stop, speed, steering, throttle, brake, fault bits), `ActuatorState`, `ActuatorRaw`, `DataSource`, `SensorSource`, `SourceCheck`, `Heartbeat`, `LinkFrame`, `RcSticks`, `SpineOutputs`, `SteeringCalibration`, `UplinkHealth`, `WheelSpeeds`; 2 actions: `ScriptedDrive`, `DriveToPoint` |
-| `aav_bringup` | the profiles `turtle`, `sim`, `bench`, `car`, `carla`, `replay`; `stack.launch.py target:=`; `foxglove.launch.py`; the machine files `orin`, `motor_pi`, `motor_pi_alone`, `localization`, `laptop`, `all`, which pick the car's parts, perception too; the RViz layouts |
+| `aav_bringup` | the profiles `turtle`, `sim`, `bench`, `car`, `carla`, `replay`; `stack.launch.py target:=`; the machine files `orin`, `motor_pi`, `motor_pi_alone`, `localization`, `laptop`, `all`, which pick the car's parts, perception too |
 
 ## Firmware
 

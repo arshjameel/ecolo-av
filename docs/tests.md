@@ -123,6 +123,7 @@ Built; **untested on the car**.
 | 4.2 | **Coast** | at 2 m/s, let go: no throttle, no brake. `actuator-test coast` (with the spine; not the ESP32) | how fast it slows: rolling resistance and drag | 🔧 |
 | 4.3 | **Brake** | at 1, 2, 3 m/s, a fixed brake (50%, full). `actuator-test brake`: a normal stop, as no brake command exists. **Twice: the car empty, then with a person (or sandbags, weighed)** | stopping distance and deceleration in **g**, for each load: how much weaker the same brake is with a person | 🔧 |
 | 4.4 | **Throttle map** | repeat 4.1 at several throttles; `actuator-test throttle-map` | a table: throttle % → acceleration; and the deadband (the throttle where it starts to move) | 🔧 |
+| 4.27 | **Hold a speed** (TODO 266) | 1 m/s for 30 s, then 2 m/s for 30 s (only what is under the cap: 1 m/s on the car); `actuator-test hold` | how far the speed wanders from the speed asked, after the first 5 s: under 0.1 m/s is the ladder's rung 3 | 🔧 sim: FAILS, 28 Nov ([Proving it](proving-it.md#rung-3-a-straight-line-speed-up-hold-slow-down)) |
 
 ### 4b. Steering on the ground
 
@@ -153,7 +154,7 @@ and the coast-down (4.2) subtracted, so drag doesn't count as motor or brake.
 | 4.14 | Global EKF + GPS | drive a loop: the EKF's track stays within 2 m of the GPS track | ⬜ |
 | 4.15 | Cameras: the freeze | 1 hour with no freeze, power and heat logged (`history/friday-todo-2026-10-16.md` part 5) | ⬜ |
 | 4.16 | Radar | `/perception/radar/clusters` shows a person walking in front | ⬜ |
-| 4.17 | Lidar (the roof VLP-16, stock `velodyne` driver) | `car.launch.py` (lidar on by default): an obstacle shows in RViz's local costmap (`lidar_layer`), and a person in front stops navigation | ⬜ untested with the real lidar; ✅ in Gazebo (1.11) and against a pretend VLP-16 |
+| 4.17 | Lidar (the roof VLP-16, stock `velodyne` driver) | `car.launch.py` (lidar on by default): an obstacle shows in the developer window's local costmap (`lidar_layer`), and a person in front stops navigation | ⬜ untested with the real lidar; ✅ in Gazebo (1.11) and against a pretend VLP-16 |
 | 4.18 | **Sensor failures on the car** | pull the GPS's, the IMU's, the wheel sensors' CAN cable while navigation drives at walking pace: the HUD's red banner names it, and the car stops | ⬜ |
 
 ### 4e. Record the lot: the maps and the scores

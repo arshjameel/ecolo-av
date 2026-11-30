@@ -4,9 +4,9 @@ The whole stack in a simulator: same nodes and configs as the car, simulated har
   ros2 launch aav_bringup sim.launch.py [setup:=|car] [stack:=ours|best|car|]
       [pose:=] [path:=] [steer:=] [lanes:=]
       [world:=empty|test_lot|road|campus] [nav:=true]
-      [teleop:=false] [rviz:=false]
+      [teleop:=false]
       [perception:=false] [lane:=false|true] [camera_obstacles:=false] [hud:=false]
-      [map:=false] [foxglove:=false] [chase_camera:=true] [cameras:=true]
+      [map:=false] [chase_camera:=true] [cameras:=true]
       [obstacle:=false] [start_x:=0.0] [start_y:=0.0] [start_yaw:=0.0] [lidar:=true] [radar:=true]
       [actuator_model:=true] [speed_loop:=default|smooth|lqi|firm] [speed_loop_model:=]
       [sim_speed:=]
@@ -25,7 +25,8 @@ The whole stack in a simulator: same nodes and configs as the car, simulated har
       [plan_around:=true] [things:=false]
       [watchdog:=true] [geofence:=true] [geofence_radius:=]
       [watch_hud:=false] [faults:=false] [spine:=false] [arm:=true]
-      [esp32:=false] [esp32_loop:=pi] [legacy_impl:=rust]
+      [esp32:=false] [esp32_loop:=pi] [esp32_impl:=cpp] [esp32_status_port:=8766]
+      [legacy_impl:=rust]
       [bridge:=rust|python]
       [ghost:=false] [simulator:=ravensim] [camera_lockstep:=auto] [graphics:=auto]
   pixi run sim                                     the virtual car: setup:=car (below)
@@ -78,13 +79,9 @@ bench's argument names:
   hud:=true           the HUD window (aav_hud, as pixi run hud): needs a screen
   map:=true           the map window (aav_hud, as pixi run map): the map, the
                       car, the plan, the distance left. Needs a screen
-  foxglove:=true      foxglove_bridge on 127.0.0.1:8765, for Lichtblick or Foxglove on this
-                      computer: open ws://localhost:8765 and a layout from tools/foxglove/
-                      (foxglove.launch.py: the car's topic list, and the front camera's
-                      preview where the world renders it; docs/foxglove.md)
   chase_camera:=false no chase camera: by default a camera behind and above the car
-                      (aav_sim_models), for Lichtblick's cockpit layout (tools/foxglove/
-                      cockpit.json): /vehicle/sim/chase_camera/compressed
+                      (aav_sim_models), for the developer window's scene (pixi run
+                      ravensim): /vehicle/sim/chase_camera/compressed
   cameras:=false      no cameras at all (no picture, no chase camera): Ravensim then
                       runs on a computer with no GPU, as CI's runners; perception, lane
                       and camera_obstacles are refused
@@ -125,14 +122,17 @@ bench's argument names:
                       a tick may use (empty: 0.05; 1: a plain distance limit)
                       mpc_lag_tube:=0: mpc_lag_rs's tube off (empty: 0.3 m, tuned
                       21 Nov: it leaves the car alone that near the path, less sway)
+                      mpc_lag_corridor:=true: mpc_lag_rs keeps between its lane's two
+                      lines, from the world's lane map (with path:=lane or
+                      lane_costs:=true; a challenger, Ben 26 Nov); the tube elsewhere
                       mppi_lag_sampling:=smooth: mppi_lag samples the steering's
                       change, so its commands come out smooth (TODO 212, a challenger)
                       lattice_moves:=smooth|smooth_fast: the lattice's trial moves,
                       curvature no faster than the steering turns (tools/lattice_smooth.py)
                       planner_search:=hybrid: ours runs Nav2's Hybrid-A* ported instead
                       of the lattice (a challenger, the league's hybrid_rs)
-  tracker:=lqr        another path follower (mppi_lag, ours in Rust, is the default;
-                      aav_track: pure_pursuit, stanley, lqr or mpc; mpc_lag_rs), on the
+  tracker:=mpc        another path follower (mppi_lag, ours in Rust, is the default;
+                      aav_track: mpc, mpc_full or mpc_lag; mpc_lag_rs), on the
                       same planner, smoother and stop zone. aav_track's drive forwards
                       only: with reversing:=false (docs/trials.md); mppi_lag reverses too
   costmap:=own, navigator:=own, smoother:=own, controller:=mppi
@@ -315,6 +315,10 @@ bench's argument names:
                       legacy_impl:=rust (the default, aav_legacy_rs) or python picks the
                       bridge's language. Like the car, it also runs the boot self-test
                       (actuators: the bridge's frames) and a battery stand-in (mock_battery)
+                      esp32_impl:=cpp (the default: sim_esp32, the C++ in Python) or
+                      rust (aav_spine_sim's virtual_esp32: the Rust firmware's own logic,
+                      the same port, topic and page, plus Controls, Measure and Tests at
+                      http://127.0.0.1:8766/bench; web screens step 4)
   ghost:=true        a pretend person only navigation sees (aav_ghost), for stopping tests
                       with nothing in the world: pixi run ghost ahead 10, pixi run ghost off.
                       Its own costmap layer and stop zone source: it only adds
@@ -361,9 +365,10 @@ from aav_description.lane_map import (check_lane_graph, check_lane_source,
                                       DEFAULT_LANE_GRAPH, DEFAULT_LANE_SOURCE)
 from aav_sim_models import worlds
 from aav_spine import bridges
-from ament_index_python.packages import get_package_share_directory
+from ament_index_python.packages import get_package_share_directory, PackageNotFoundError
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument, IncludeLaunchDescription, OpaqueFunction
+from launch.actions import (DeclareLaunchArgument, IncludeLaunchDescription, LogInfo,
+                            OpaqueFunction)
 from launch.substitutions import LaunchConfiguration
 from launch_ros.actions import Node, SetParameter
 from launch_ros.substitutions import FindPackageShare
@@ -393,6 +398,43 @@ def campus_ndt_chunks(given, world, ndt_map):
     return ''
 
 
+def map_stops_file(share, world, given):
+    """
+    Return the lanes.yaml whose stops the behaviour planner reads (map_stops:=), or ''.
+
+    world (the default): this world's own lane map, '' if it has none; false or empty:
+    none; else a lanes.yaml's path (which must be there).
+    """
+    given = (given or '').strip()
+    if given.lower() in ('', 'false'):
+        return ''
+    if given != 'world':
+        return worlds.lane_map_file(share, world, given)
+    try:
+        return worlds.lane_map_file(share, world, 'world')
+    except ValueError:
+        return ''
+
+
+def detector_or_warning(impl, root):
+    """
+    Return why the detector can't run here ('' if it can), as a warning to print.
+
+    The Rust detector reads models/rf-detr-nano.onnx (not in git: pixi run get models,
+    then tools/export_model.py --format onnx). Without it the virtual car still starts:
+    the stop-sign watcher runs, sees nothing, and the map's stop lines still stop the car.
+    """
+    if impl != 'rust':
+        return ''
+    model = os.path.join(root, 'models', 'rf-detr-nano.onnx')
+    if os.path.isfile(model):
+        return ''
+    return (f'perception:=true: no {model}, so no detector (pixi run get models, then '
+            'pixi run -e ml python3 tools/export_model.py --format onnx; docs/onnx.md). '
+            "The stop-sign watcher runs and sees nothing; the map's stop lines still stop "
+            'the car')
+
+
 def campus_costmap_chunks(given, world):
     """
     Return costmap_chunks:= for navigation.launch.py: '' for the whole map, else a folder.
@@ -412,8 +454,6 @@ def campus_costmap_chunks(given, world):
     return os.path.abspath(given)
 
 
-# What each world shows in RViz: the road world adds the camera, the radar and the truth.
-LAYOUTS = {'road': 'road.rviz', 'test_lot': 'road.rviz', worlds.CAMPUS: 'road.rviz'}
 # The parts that read the camera, so need a world that renders it.
 CAMERA_PARTS = ('perception', 'camera_obstacles')
 
@@ -424,6 +464,15 @@ def check_pose_source(word):
     if word not in ('gps', 'ndt'):
         raise ValueError(f'pose_source:={word}: use gps or ndt')
     return word
+
+
+def package_found(package):
+    """Say if a package is built and installed here."""
+    try:
+        get_package_share_directory(package)
+    except PackageNotFoundError:
+        return False
+    return True
 
 
 def include(context, package, launch_file, **args):
@@ -507,7 +556,7 @@ def launch_setup(context):
         # Not on the world's origin unless someone asks: it's on a station shelter.
         worlds.world_file('', world)
         with open(worlds.CAMPUS_PLACE) as place:
-            x, y, yaw = worlds.campus_start(place.read())
+            x, y, yaw = worlds.campus_spot(arg('spot'), place.read())
         if float(start_x) == 0.0 and float(start_y) == 0.0:
             start_x, start_y, start_yaw = str(x), str(y), str(yaw)
         if ndt_map == DEFAULT_NDT_MAP:
@@ -515,8 +564,8 @@ def launch_setup(context):
     ndt_chunks = campus_ndt_chunks(arg('ndt_chunks'), world, ndt_map)
     sim_speed = arg('sim_speed') or (worlds.CAMPUS_SPEED if world == worlds.CAMPUS else '')
     flag = {n: arg(n).lower() == 'true'
-            for n in ('nav', 'teleop', 'rviz', 'perception', 'camera_obstacles', 'hud',
-                      'map', 'foxglove', 'reversing', 'watchdog', 'faults',
+            for n in ('nav', 'teleop', 'perception', 'camera_obstacles', 'hud',
+                      'map', 'reversing', 'watchdog', 'faults',
                       'ghost', 'plan_around', 'watch_hud', 'geofence', 'voxels',
                       'screen_cubes', 'behaviour', 'things', 'kerbs')}
     lane = arg('lane').lower()
@@ -557,6 +606,10 @@ def launch_setup(context):
     simulator = worlds.check_simulator(arg('simulator'))
     world_path = worlds.world_file(models_share, world)
     lane_map = worlds.lane_map_file(models_share, world, arg('lane_map').strip())
+    # The map's stop lines (lanes.yaml's stops; the campus's from OpenStreetMap): the
+    # behaviour planner stands 2 s at each on its way. world: this world's lane map, if
+    # it has one; false (or empty): none.
+    map_stops = map_stops_file(models_share, world, arg('map_stops'))
     # lane_costs: the lane map lane_map:= names, else the world's own, if it has one;
     # lane_source:=camera|both: the lane finder's lines too (TODO 264).
     lane_costs = ''
@@ -594,6 +647,11 @@ def launch_setup(context):
     # Each only where the world renders it, as ravensim.launch.py decides.
     radar = sensors and arg('radar').lower() == 'true'
     lidar = sensors and arg('lidar').lower() == 'true'
+    # Picked by the set-up (setup:=car), not by hand: only where a camera is drawn.
+    if flag['perception'] and raw('perception').strip() == setups.CHOSEN and not cameras:
+        print(f'[sim.launch.py] perception: off here (world:={world} draws no camera)',
+              flush=True)
+        flag['perception'] = False
     wanted = ([n for n in CAMERA_PARTS if flag[n]] + (['lane'] if lane == 'true' else [])
               + (['lane_pose'] if lane_pose else [])
               + ([f'lane_source:={lane_source}'] if lane_camera else []))
@@ -645,6 +703,7 @@ def launch_setup(context):
                 arm_when_open_impl=vehicle.check_arm_when_open_impl(
                     arg('arm_when_open_impl')),
                 esp32=arg('esp32'), esp32_loop=arg('esp32_loop'),
+                esp32_impl=arg('esp32_impl'), esp32_status_port=arg('esp32_status_port'),
                 legacy_impl=vehicle.check_legacy_impl(arg('legacy_impl')),
                 camera_lockstep=arg('camera_lockstep'), graphics=arg('graphics')),
         include(context, 'aav_command_mux', 'mux.launch.py', use_sim_time='true',
@@ -736,6 +795,7 @@ def launch_setup(context):
                                mppi_lag_batch=arg('mppi_lag_batch'),
                                mppi_lag_sampling=arg('mppi_lag_sampling'),
                                mpc_lag_tube=arg('mpc_lag_tube'),
+                               mpc_lag_corridor=arg('mpc_lag_corridor'),
                                mpc_barriers=arg('mpc_barriers'),
                                mpc_barrier_gamma=arg('mpc_barrier_gamma'),
                                lattice_moves=arg('lattice_moves'),
@@ -777,6 +837,7 @@ def launch_setup(context):
                                things_tracker=vehicle.check_things_tracker(
                                    arg('things_tracker')),
                                lane_map=lane_map, lane_costs=lane_costs,
+                               map_stops=map_stops,
                                lane_source=lane_source,
                                # Every model of the car: the car's loop unless told (TODO 163).
                                speed_loop=model_loop,
@@ -873,13 +934,31 @@ def launch_setup(context):
                                           'config', 'bench.yaml'),
                              {'use_sim_time': True, 'source': 'sim'}]),
         ]
+    if arg('web').lower() == 'true' and not package_found('aav_hud'):
+        # The car's own build skips aav_hud (tools/car_install.sh), so nothing may depend
+        # on it: without it, the simulator runs with no web page and says so.
+        actions.append(LogInfo(msg='web:=true, but aav_hud is not built: no web page'))
+    elif arg('web').lower() == 'true':
+        # The Orin's web page, as on the car (docs/designs/2026-11-27_web-screens.md): it
+        # reads the simulated ESP32's lines straight from it, as it will the board's.
+        actions.append(include(
+            context, 'aav_hud', 'web.launch.py', use_sim_time='true',
+            profile='virtual' if setup.strip().lower() == setups.CAR else 'sim',
+            esp32=(f"ws://127.0.0.1:{arg('esp32_status_port')}/ws"
+                   if arg('esp32').lower() == 'true' else '')))
     if flag['teleop']:
         actions.append(include(context, 'aav_teleop', 'teleop.launch.py', use_sim_time='true'))
     if flag['perception']:
+        detector_impl = vehicle.check_detector_impl(arg('detector_impl'))
+        why = detector_or_warning(detector_impl,
+                                  os.environ.get('PIXI_PROJECT_ROOT', os.getcwd()))
+        if why:
+            print(f'[sim.launch.py] WARNING {why}', flush=True)
+        else:
+            actions.append(include(context, 'aav_detector', 'detector.launch.py',
+                                   labels='stop sign', use_sim_time='true',
+                                   detector_impl=detector_impl))
         actions += [
-            include(context, 'aav_detector', 'detector.launch.py', labels='stop sign',
-                    use_sim_time='true',
-                    detector_impl=vehicle.check_detector_impl(arg('detector_impl'))),
             # With things named (TODO 192), the lidar gives the stop sign's distance.
             Node(package=vehicle.STOP_SIGN_IMPLS[
                      vehicle.check_stop_sign_impl(arg('stop_sign_impl'))],
@@ -903,20 +982,6 @@ def launch_setup(context):
         actions.append(include(context, 'aav_hud', 'hud.launch.py'))
     if flag['map']:
         actions.append(include(context, 'aav_hud', 'map.launch.py'))
-    if flag['foxglove']:
-        # This computer only, like the rest of the simulator (tools/ros.sh --local), and
-        # the front camera's small preview where the world renders cameras, as on the car.
-        actions.append(include(context, 'aav_bringup', 'foxglove.launch.py',
-                               foxglove_address='127.0.0.1', foxglove_port=8765,
-                               use_sim_time=True, foxglove_control=True,
-                               foxglove_topics='wifi',
-                               foxglove_preview='front_left' if cameras else ''))
-    if flag['rviz']:
-        actions.append(Node(
-            package='rviz2', executable='rviz2', name='rviz2',
-            arguments=['-d', os.path.join(FindPackageShare('aav_bringup').perform(context),
-                                          'rviz', LAYOUTS.get(world, 'drive.rviz'))],
-            parameters=[{'use_sim_time': True}]))
     return actions
 
 
@@ -982,9 +1047,7 @@ def generate_launch_description():
         DeclareLaunchArgument('nav', default_value='true'),
         DeclareLaunchArgument('teleop', default_value='false',
                               description='true if a joystick is plugged into this computer'),
-        # Off: our own navigation view is the nav screen (pixi run nav-view, docs/hud.md).
-        DeclareLaunchArgument('rviz', default_value='false'),
-        DeclareLaunchArgument('perception', default_value='false',
+        DeclareLaunchArgument('perception', default_value=setups.CHOSEN,
                               description='the object detector and the stop-sign watcher (the ml '
                                           'environment; world:=road)'),
         DeclareLaunchArgument('lane', default_value='false',
@@ -998,8 +1061,6 @@ def generate_launch_description():
         DeclareLaunchArgument('map', default_value='false',
                               description="the big screen's map window (aav_hud); "
                                           'needs a screen'),
-        DeclareLaunchArgument('foxglove', default_value='false',
-                              description='foxglove_bridge on 127.0.0.1:8765 (Lichtblick)'),
         DeclareLaunchArgument('obstacle', default_value='false',
                               description="a 1 m box in the car's lane, 15 m ahead"),
         DeclareLaunchArgument('start_x', default_value='0.0',
@@ -1010,9 +1071,8 @@ def generate_launch_description():
                               description='rad: start the car turned this far left of east '
                                           '(the EKFs still start facing east)'),
         DeclareLaunchArgument('chase_camera', default_value='true',
-                              description='a camera behind and above the car, for '
-                                          "Lichtblick's cockpit layout (world:=road or "
-                                          'test_lot)'),
+                              description='a camera behind and above the car, for the '
+                                          "developer window's scene"),
         DeclareLaunchArgument('cameras', default_value='true',
                               description='false: no cameras, so Ravensim runs on a '
                               'computer with no GPU (the parts that read them are refused)'),
@@ -1075,6 +1135,15 @@ def generate_launch_description():
         DeclareLaunchArgument('rc_pad_mode', default_value='high',
                               description="with rc_pad:=true: the mode switch's start, "
                                           'high (manual) or low (normal)'),
+        DeclareLaunchArgument('spot', default_value=setups.CHOSEN,
+                              description='where the car starts on the campus: p4 (place.yaml, '
+                              'the default) or edc (the lot outside the Engineering Design '
+                              "Center; setup:=car's); start_x/start_y win"),
+        DeclareLaunchArgument('web', default_value=setups.CHOSEN,
+                              description="the Orin's web page (aav_hud aav_web, read only) "
+                                          'on 127.0.0.1:8780: the car, the hops, ROS against '
+                                          "the contract. Empty: the set-up's choice, else "
+                                          'false'),
         DeclareLaunchArgument('esp32', default_value=setups.CHOSEN,
                               description="today's car in the loop: legacy_uart_bridge and "
                                           'sim_esp32, the C++ firmware standing in. Empty: '
@@ -1082,6 +1151,15 @@ def generate_launch_description():
         DeclareLaunchArgument('legacy_impl', default_value=vehicle.DEFAULT_LEGACY_IMPL,
                               description='with esp32:=true: legacy_uart_bridge in rust '
                                           '(aav_legacy_rs) or python (aav_legacy)'),
+        DeclareLaunchArgument('esp32_impl', default_value='cpp',
+                              description='with esp32:=true: which ESP32 stands in: cpp '
+                                          "(sim_esp32, the 2025-26 C++ firmware's logic in "
+                                          "Python) or rust (virtual_esp32, the Rust firmware's "
+                                          'own, with Controls, Measure and Tests on its page)'),
+        DeclareLaunchArgument('esp32_status_port', default_value='8766',
+                              description="with esp32:=true: the ESP32 stand-in's page and "
+                                          '/ws on 127.0.0.1, which the web page reads; another '
+                                          'for a second run on this computer'),
         DeclareLaunchArgument('esp32_loop', default_value='pi',
                               description="with esp32:=true: the bridge's speed_loop.mode, "
                                           'pi or open'),
@@ -1101,9 +1179,10 @@ def generate_launch_description():
         DeclareLaunchArgument('watch_hud', default_value='false',
                               description="the watchdog also wants the HUD's heartbeat, "
                                           'with no HUD window (hud:=true watches it anyway)'),
-        DeclareLaunchArgument('faults', default_value='false',
-                              description='route the front left picture through '
-                                          'sim_adapter, for fault.camera'),
+        DeclareLaunchArgument('faults', default_value=setups.CHOSEN,
+                              description='route the front left picture and the lidar '
+                                          'through their relays, for fault.camera and '
+                                          "fault.lidar (setup:=car's: car-test's faults)"),
         DeclareLaunchArgument('watch_screens', default_value='',
                               description='screens whose heartbeat commands need, such as '
                                           'dev_window,hw_panel: lose one and, with '
@@ -1142,7 +1221,7 @@ def generate_launch_description():
         DeclareLaunchArgument('voxels_impl', default_value=vehicle.DEFAULT_VOXELS_IMPL,
                               description='python or rust: which voxels node cuts the '
                                           'cubes (aav_voxels, or aav_voxels_rs)'),
-        DeclareLaunchArgument('detector_impl', default_value=vehicle.DEFAULT_DETECTOR_IMPL,
+        DeclareLaunchArgument('detector_impl', default_value=setups.CHOSEN,
                               description='python or rust: which object detector runs, '
                                           'with perception:=true (aav_detector, or '
                                           'aav_detector_rs: ONNX Runtime)'),
@@ -1225,6 +1304,11 @@ def generate_launch_description():
                               description='with mpc_barriers:=true: the share of the room '
                                           'a tick may use, above 0 up to 1 (empty: 0.05; '
                                           '1: a plain distance limit; research)'),
+        DeclareLaunchArgument('mpc_lag_corridor', default_value='false',
+                              description='with tracker:=mpc_lag_rs: true, it keeps between '
+                                          "its lane's two lines, from the world's lane map "
+                                          '(path:=lane or lane_costs:=true; a challenger, '
+                                          'Ben 26 Nov)'),
         DeclareLaunchArgument('mpc_lag_tube', default_value='',
                               description='with tracker:=mpc_lag_rs: m each side of the '
                                           'path where being off it costs nothing (the '
@@ -1281,6 +1365,10 @@ def generate_launch_description():
                               description='true: the behaviour states, the road ahead and '
                                           'a speed cap (aav_behaviour_rs); false: none. '
                                           "Empty: the stack's choice (on in ours)"),
+        DeclareLaunchArgument('map_stops', default_value='world',
+                              description="with behaviour:=true: world (the world's lane "
+                                          "map's stops, if it has a lane map), false, or a "
+                                          "lanes.yaml: the map's stop lines, 2 s at each"),
         DeclareLaunchArgument('lane_map', default_value='',
                               description="with behaviour:=true: world (the world's lane "
                                           "map) or a lanes.yaml: the road ahead's line on "

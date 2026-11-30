@@ -30,7 +30,7 @@ The exact commands you ran and what happened. Say what you did NOT test.
 
 ## Screenshots
 
-<!-- For the HUD, RViz or anything visual. Delete this section if not. -->
+<!-- For the HUD, the screens or anything visual. Delete this section if not. -->
 
 ## Checklist
 

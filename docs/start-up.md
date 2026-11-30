@@ -14,7 +14,7 @@ deeper on two parts of this page.
 ## 1. The layers, bottom to top
 
 ```text
- 8  People      HUD screen, laptop (Foxglove, RViz), e-stop buttons
+ 8  People      HUD screen, laptop (`screens --car`), e-stop buttons
  7  Choose      twist_mux picks ONE driver → ego turns it into speed + steering angle
  6  Drivers     keyboard, joystick, scripted drive, navigation, AI (lane keeping), replay
  5  Perception  RF-DETR (cameras), radar clusters, lidar scan, lane finder → costmap, stop sign
@@ -70,7 +70,7 @@ Its **machine file** (`ros/bringup/aav_bringup/config/machines/<name>.yaml`) lis
 
 | Machine | Parts that run there |
 |---|---|
-| `orin` | car model, mux, ego, scripted, drive to point, lidar, the two camera streams (RF-DETR inside), stop-sign watcher, localization, navigation (ours), the CAN bus (wheels), Foxglove |
+| `orin` | car model, mux, ego, scripted, drive to point, lidar, the two camera streams (RF-DETR inside), stop-sign watcher, localization, navigation (ours), the CAN bus (wheels), the web page |
 | `motor_pi` | the legacy backend: UART to the ESP32 |
 | `motor_pi_alone` | the Motor Pi by itself, for first moves: mux, ego, joystick, stop-sign watcher, the legacy backend (1 Nov) |
 | `localization` | the IMU and GPS drivers, on the localization Pi's USB (8 Nov); the EKFs stay on the Orin |
@@ -103,7 +103,7 @@ A part that can't run there (no device, no model file, no PyTorch) is **skipped 
 | 1 | Join the car's WiFi | |
 | 2 | `pixi run doctor` | checks the domain ID, discovery and firewall, and says what to fix |
 | 3 | Make sure `ROS_AUTOMATIC_DISCOVERY_RANGE=SUBNET` | `pixi run sim` and friends use LOCALHOST on purpose, so a laptop's simulator never meets the car |
-| 4 | Watch: Foxglove (port 8765 on the Orin), RViz, `pixi run hud` | |
+| 4 | Watch: the Orin's web page (port 8780), `pixi run screens --car` | |
 
 ### What stops it
 

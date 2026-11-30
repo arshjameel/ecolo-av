@@ -21,7 +21,7 @@ wheelbase / tan(max steering angle), and the footprint polygon from the body. It
 ## What is measured, and what is still a guess
 
 Checked against `vehicle.yaml` on 14 Nov. The tape measurements are Betsi's (PR #18,
-1 Nov); the file calls them PROVISIONAL until the mounts are frozen and checked in RViz.
+1 Nov); the file calls them PROVISIONAL until the mounts are frozen and checked in the developer window's CAR tab.
 
 | Value | In the file | State |
 |---|---|---|
@@ -137,7 +137,7 @@ You need Jazzy installed and the workspace built: see [Run it](run.md).
 ros2 launch aav_description view.launch.py
 ```
 
-RViz opens with the car model and every frame's axes (red x forward, green y left, blue
+The developer window's CAR tab (`pixi run dev-window`) shows the car and every sensor frame (red x forward, green y left, blue
 z up). Each sensor is an orange box. A slider window moves the steering and wheel joints.
 
 The shapes are only for looking at, and every size comes from `vehicle.yaml`: a red tub

@@ -282,7 +282,7 @@ run uses. Live in Gazebo's test lot, 3 Nov:
 | **Tips** | send a goal with the 3D panel's **Publish** tool, set to **Pose**. Lichtblick keeps its old copy of a layout it already has: import under a new name. On the car it is watch only. The street map needs the internet |
 | **How solid** | sim, seen live 3 Nov. Not showing yet: the EKFs' arrows and NDT's scan (two layout scripts); NDT's map and KISS-ICP's cloud have no topic yet |
 
-More: [Watch from a laptop](foxglove.md#cockpit). Where it's going (0.3): one **Drive**
+More: [Watch from a laptop](history/foxglove-as-it-was.md#cockpit). Where it's going (0.3): one **Drive**
 screen that takes in the debug screen's views, and the **Hardware** panel apart (TODO 90):
 
 | Screen | 0.2 | 0.3 |
@@ -690,7 +690,7 @@ More: [Car setup](car-setup.md).
 | **Tips** | Lichtblick is our pick (open source, no account). Its Mac app isn't notarized: right-click → Open the first time. Layouts: driving, sensors health, map, cockpit |
 | **How solid** | sim. On the car: watch only |
 
-More: [Watch from a laptop](foxglove.md).
+More: [Watch from a laptop](history/foxglove-as-it-was.md).
 
 ### The MCP server
 

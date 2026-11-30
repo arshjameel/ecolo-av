@@ -124,32 +124,50 @@
     "speed against time",
     "stopping distance against speed"
    ],
-   "passes": "the model's speed within 10 %, its stop within 0.2 m (proposed)",
+   "passes": "The car model, with vehicle.yaml's numbers, predicts the car: in the speed-up and the brake runs its speed is within 10 % (rms, of the run's top speed) of the measured, and every stop is within 0.2 m of the model's.",
    "chapter": "The car and its model",
-   "built": false,
-   "today": "the tests exist (speed-up, brake; car-test --hallway); no rung reads them yet",
-   "how": "docs/wrap-up.md",
-   "after": "",
-   "tests": [],
+   "built": true,
+   "today": "",
+   "how": "docs/proving-it.md",
+   "after": "The car drives on from where it stands, about 80 m forward on open ground (the open simulator is used only if its world is empty or road; else its own, with no picture). In the open simulator the session first puts it at the plane's west end (start).",
+   "tests": [
+    {
+     "name": "speed-up",
+     "number": "4.1",
+     "title": "speed up: time to 1, 2, 3 m/s; acceleration in g",
+     "command": "pixi run car-test --lot --sim --attach --rung speed --only speed-up"
+    },
+    {
+     "name": "brake",
+     "number": "4.3",
+     "title": "brake: stopping distance and deceleration in g",
+     "command": "pixi run car-test --lot --sim --attach --rung speed --only brake"
+    }
+   ],
    "sim": {
-    "state": "not built",
+    "state": "not run",
     "when": "",
     "commit": "",
     "report": "",
     "report_file": "",
     "override": "",
-    "command": "",
-    "blocked_by": []
+    "command": "pixi run car-test --lot --sim --attach --rung speed",
+    "blocked_by": [
+     "rung 1 (stands) has not passed (sim)"
+    ]
    },
    "car": {
-    "state": "not built",
+    "state": "not run",
     "when": "",
     "commit": "",
     "report": "",
     "report_file": "",
     "override": "",
-    "command": "",
-    "blocked_by": []
+    "command": "pixi run actuator-test speed-up, then pixi run actuator-test brake (each asks for its name; 1 m/s cap)",
+    "blocked_by": [
+     "rung 1 (stands) has not passed (car)",
+     "rung 2 (speed) has not passed in the simulator"
+    ]
    }
   },
   {
@@ -161,32 +179,50 @@
     "the speed held",
     "drift to the side"
    ],
-   "passes": "wanders under 0.1 m/s; drifts under 0.2 m in 10 m (proposed)",
+   "passes": "Each speed held (1 m/s for 30 s, then 2 m/s) wanders under 0.1 m/s from the speed asked for, after its first 5 s; the straight drifts under 0.2 m to the side in 10 m.",
    "chapter": "The car and its model",
-   "built": false,
-   "today": "built in part (the straight test); a hold-a-speed test is TODO 266",
-   "how": "docs/wrap-up.md",
-   "after": "",
-   "tests": [],
+   "built": true,
+   "today": "",
+   "how": "docs/proving-it.md",
+   "after": "The car drives on from where it stands, up to about 170 m forward on open ground (as rung 2; put back at the west end first).",
+   "tests": [
+    {
+     "name": "straight",
+     "number": "4.7",
+     "title": "straight line: the sideways drift over 10 m",
+     "command": "pixi run car-test --lot --sim --attach --rung straight --only straight"
+    },
+    {
+     "name": "hold",
+     "number": "4.27",
+     "title": "hold a speed: 1 m/s for 30 s, then 2 m/s: how far it wanders",
+     "command": "pixi run car-test --lot --sim --attach --rung straight --only hold"
+    }
+   ],
    "sim": {
-    "state": "not built",
+    "state": "not run",
     "when": "",
     "commit": "",
     "report": "",
     "report_file": "",
     "override": "",
-    "command": "",
-    "blocked_by": []
+    "command": "pixi run car-test --lot --sim --attach --rung straight",
+    "blocked_by": [
+     "rung 2 (speed) has not passed (sim)"
+    ]
    },
    "car": {
-    "state": "not built",
+    "state": "not run",
     "when": "",
     "commit": "",
     "report": "",
     "report_file": "",
     "override": "",
-    "command": "",
-    "blocked_by": []
+    "command": "pixi run actuator-test hold, then pixi run actuator-test straight (each asks for its name; 1 m/s cap)",
+    "blocked_by": [
+     "rung 2 (speed) has not passed (car)",
+     "rung 3 (straight) has not passed in the simulator"
+    ]
    }
   },
   {
@@ -198,32 +234,37 @@
     "the path driven over the plan",
     "metres off the plan"
    ],
-   "passes": "reaches the goal; under 0.3 m off the plan (proposed)",
+   "passes": "The navigator says it reached the goal, and the car's mean distance off the plan in force is under 0.3 m (the worst is shown, not judged).",
    "chapter": "Localization and mapping; Planning; Following",
-   "built": false,
-   "today": "the stack does it in the simulator; no rung",
-   "how": "docs/wrap-up.md",
-   "after": "",
+   "built": true,
+   "today": "",
+   "how": "docs/proving-it.md",
+   "after": "The open simulator is used if it has navigation, a route of rung 4's (the road, the dry run's world: 30 m down its lane, stopping 10 m before the stop sign; the campus from the EDC: pixi run virtualcar; the test lot) and its car near the start (the session puts it there); else our own test lot, with no picture. The car stays at the goal.",
    "tests": [],
    "sim": {
-    "state": "not built",
+    "state": "not run",
     "when": "",
     "commit": "",
     "report": "",
     "report_file": "",
     "override": "",
-    "command": "",
-    "blocked_by": []
+    "command": "pixi run tools/ros.sh --local python3 tools/rung_navigate.py --sim --attach",
+    "blocked_by": [
+     "rung 3 (straight) has not passed (sim)"
+    ]
    },
    "car": {
-    "state": "not built",
+    "state": "not run",
     "when": "",
     "commit": "",
     "report": "",
     "report_file": "",
     "override": "",
-    "command": "",
-    "blocked_by": []
+    "command": "pixi run tools/record.sh rung4, a goal sent from the map window, then pixi run tools/ros.sh python3 tools/score_drive.py bags/<that drive>",
+    "blocked_by": [
+     "rung 3 (straight) has not passed (car)",
+     "rung 4 (navigate) has not passed in the simulator"
+    ]
    }
   },
   {
@@ -481,5 +522,6 @@
    "title": "the bench stand-in: the real boards, no car"
   }
  ],
- "note": "Older results kept in the file and not shown, from rungs that are gone: hallway (1). The new rungs 2 to 4 will be judged by their own graphs."
+ "note": "Older results kept in the file and not shown, from rungs that are gone: hallway (1). Rungs 2 to 4 are judged by their own graphs, not by those.",
+ "live": null
 }

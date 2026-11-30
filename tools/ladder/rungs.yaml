@@ -18,6 +18,9 @@
 #              (tools/ladder_report.py), and the command for one ({test}); never recorded
 #   after      what a person does after its run, as on the car
 #   how        the page about it
+#   start      where the session puts the car before the rung runs, by the open
+#              simulator's world: x, y (m, map frame), yaw (rad), jacks up (on stands) or
+#              down (tools/sim_place.py; a world not listed: the car is left where it is)
 #   The word --attach in a sim command: it uses the Ravensim already open on this
 #   computer (pixi run dry-run), so the car in the picture is the one tested; with none
 #   open it starts its own, with no picture (car-test decides).
@@ -27,8 +30,12 @@
 #
 # Old names (before 23 Nov): stands is still stands (rung 1: the same run, the same pass
 # mark). code, stack and bench are the checks below. hallway, lot and route are not rungs
-# any more: their old lines stay in the progress file and are not shown (rungs 2 to 4 will
-# be judged by their own graphs, not by those sessions' pass marks).
+# any more: their old lines stay in the progress file and are not shown (rungs 2 to 4 are
+# judged by their own graphs, not by those sessions' pass marks).
+#
+# Rungs 2 to 4 (28 Nov): their pass marks were written here before their first run; the
+# ladder records a pass only when the run ended well AND its answer says PASS
+# (tools/rung_ground.py judges it from the run's own logs).
 rungs:
   - number: '1'
     id: stands
@@ -47,6 +54,9 @@ rungs:
     built: true
     needs: []
     sim: pixi run car-test --stands --sim --attach --no-manual
+    start:        # on stands at the dry run's own start (tools/dry_run.py start_x)
+      road: {x: -180.0, y: 0.0, yaw: 0.0, jacks: up}
+      empty: {x: -180.0, y: 0.0, yaw: 0.0, jacks: up}
     sim_one: pixi run car-test --stands --sim --attach --no-manual --only {test}
     tests: stands
     after: >-
@@ -60,40 +70,73 @@ rungs:
     title: 'On the ground: speed up, slow down'
     question: How fast does it speed up and stop?
     graphs: [speed against time, stopping distance against speed]
-    passes: "the model's speed within 10 %, its stop within 0.2 m (proposed)"
+    passes: >-
+      The car model, with vehicle.yaml's numbers, predicts the car: in the speed-up and
+      the brake runs its speed is within 10 % (rms, of the run's top speed) of the
+      measured, and every stop is within 0.2 m of the model's.
     chapter: The car and its model
-    built: false
-    today: 'the tests exist (speed-up, brake; car-test --hallway); no rung reads them yet'
+    built: true
     needs: [stands]
-    sim: ''
-    car: ''
-    how: docs/wrap-up.md
+    sim: pixi run car-test --lot --sim --attach --rung speed
+    start:        # the far west end of the 400 m plane: 370 m of open ground ahead
+      road: {x: -180.0, y: 0.0, yaw: 0.0, jacks: down}
+      empty: {x: -180.0, y: 0.0, yaw: 0.0, jacks: down}
+    sim_one: pixi run car-test --lot --sim --attach --rung speed --only {test}
+    tests: speed
+    after: >-
+      The car drives on from where it stands, about 80 m forward on open ground (the
+      open simulator is used only if its world is empty or road; else its own, with no
+      picture). In the open simulator the session first puts it at the plane's west
+      end (start).
+    car: pixi run actuator-test speed-up, then pixi run actuator-test brake (each asks for its name; 1 m/s cap)
+    how: docs/proving-it.md
   - number: '3'
     id: straight
     title: 'A straight line: speed up, hold, slow down'
     question: Does it hold a speed, and drive straight?
     graphs: [the speed held, drift to the side]
-    passes: wanders under 0.1 m/s; drifts under 0.2 m in 10 m (proposed)
+    passes: >-
+      Each speed held (1 m/s for 30 s, then 2 m/s) wanders under 0.1 m/s from the speed
+      asked for, after its first 5 s; the straight drifts under 0.2 m to the side in 10 m.
     chapter: The car and its model
-    built: false
-    today: 'built in part (the straight test); a hold-a-speed test is TODO 266'
+    built: true
     needs: [speed]
-    sim: ''
-    car: ''
-    how: docs/wrap-up.md
+    sim: pixi run car-test --lot --sim --attach --rung straight
+    start:        # the far west end of the 400 m plane: 370 m of open ground ahead
+      road: {x: -180.0, y: 0.0, yaw: 0.0, jacks: down}
+      empty: {x: -180.0, y: 0.0, yaw: 0.0, jacks: down}
+    sim_one: pixi run car-test --lot --sim --attach --rung straight --only {test}
+    tests: straight
+    after: >-
+      The car drives on from where it stands, up to about 170 m forward on open ground
+      (as rung 2; put back at the west end first).
+    car: pixi run actuator-test hold, then pixi run actuator-test straight (each asks for its name; 1 m/s cap)
+    how: docs/proving-it.md
   - number: '4'
     id: navigate
     title: Navigate, an empty costmap
     question: Does the whole stack drive from A to B with nothing in the way?
     graphs: ['the path driven over the plan', metres off the plan]
-    passes: reaches the goal; under 0.3 m off the plan (proposed)
+    passes: >-
+      The navigator says it reached the goal, and the car's mean distance off the plan
+      in force is under 0.3 m (the worst is shown, not judged).
     chapter: Localization and mapping; Planning; Following
-    built: false
-    today: the stack does it in the simulator; no rung
+    built: true
     needs: [straight]
-    sim: ''
-    car: ''
-    how: docs/wrap-up.md
+    sim: pixi run tools/ros.sh --local python3 tools/rung_navigate.py --sim --attach
+    start:        # each route's start (tools/rung_measures.py ROUTES; a test keeps them equal)
+      road: {x: -15.0, y: 0.0, yaw: 0.0, jacks: down}
+      test_lot: {x: 0.0, y: 0.0, yaw: 0.0, jacks: down}
+    after: >-
+      The open simulator is used if it has navigation, a route of rung 4's (the road,
+      the dry run's world: 30 m down its lane, stopping 10 m before the stop sign; the
+      campus from the EDC: pixi run virtualcar; the test lot) and its car near the
+      start (the session puts it there); else our own test lot, with no picture. The
+      car stays at the goal.
+    car: >-
+      pixi run tools/record.sh rung4, a goal sent from the map window, then
+      pixi run tools/ros.sh python3 tools/score_drive.py bags/<that drive>
+    how: docs/proving-it.md
   - number: '5'
     id: painted
     title: Navigate, a hand-painted obstacle

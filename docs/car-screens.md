@@ -26,7 +26,7 @@ in the car, on the dash Pi; laptop screens can be Bevy; the Orin runs no graphic
 
 | Screen | For | Where it's going |
 |---|---|---|
-| **Drive**: the [cockpit](foxglove.md#cockpit) (Lichtblick) | the chase camera's view, the goal, the cubes, the localizers, which algorithms run | stays, as a layout |
+| **Drive**: the [cockpit](history/foxglove-as-it-was.md#cockpit) (Lichtblick, until 28 Nov; the developer window since) | the chase camera's view, the goal, the cubes, the localizers, which algorithms run | the developer window (`pixi run screens`) |
 | **Developer window** (Bevy, `pixi run dev-window`; Ben, 5 Nov) | the scene, what the lidar sees with NDT, a map you click, a console: live on the simulators | absorbs the debug screen ([design](designs/2026-11-05_one-window.md)); not the cockpit, as planned on 3 Nov |
 | **Hardware**: the [hardware panel](hud.md#the-hardware-panel) | every sensor, simple buttons, the steering's ends | its own window on a laptop; since 25 Nov also the map screen's [HARDWARE page](hud.md#the-hardware-page-f2) (F2) |
 
@@ -136,6 +136,30 @@ Already installed? Just the screens: `bash ~/aav-jazzy/aav/tools/car_screens_ins
 > even after systemd restarts it: the screen says **AUTO STOP, HUD LOST**. A person
 > checks the screen, then `pixi run clear watchdog`.
 
+## The dash's Pi 4 and OpenGL
+
+The dash computer is a Raspberry Pi 4. Its GPU (V3D 4.2) does **OpenGL 3.1** at most, and
+raylib asks for **3.3**: without help no window opens, and the journal says
+
+```text
+GLFW: Error: 65543 Description: GLX: Failed to create context: GLXBadFBConfig
+Attempting to create window failed!
+```
+
+`tools/car_screen.sh` sets `MESA_GL_VERSION_OVERRIDE=3.3` and
+`MESA_GLSL_VERSION_OVERRIDE=330` before it starts anything (`--list` too), so Mesa reports
+3.3. The HUD and the map draw only with raylib's built-in shaders, which V3D runs (seen on
+the car, 29 Nov: both full screen, no restarts). Only Mesa reads these: NVIDIA (the Orin)
+and macOS ignore them, and a GPU that already has 3.3 draws as before. To try a screen by
+hand outside `car_screen.sh`, set them yourself:
+
+```bash
+MESA_GL_VERSION_OVERRIDE=3.3 MESA_GLSL_VERSION_OVERRIDE=330 \
+  ~/aav-jazzy/aav.sh ros2 launch aav_hud map.launch.py fullscreen:=true monitor:=HDMI-1
+```
+
+Check the GPU: `glxinfo -B` (package `mesa-utils`), line "Max core profile version".
+
 ## The 2025-26 way, for comparison
 
 Their UI Pi started three scripts from systemd system services (`hud/scripts/*_bootup.sh`,
@@ -154,5 +178,5 @@ on 25 Oct (Q29).
 | `car_screen.sh`: the settings, bad ones → 78, the command it runs | [[works]] `--print`, in the same test |
 | `car_screens_install.sh --dry-run`, `car_install.sh --screens --dry-run` | [[works]] on a Mac: shows the plan, refuses (not Linux), writes nothing |
 | `shellcheck`, `bash -n` | [[works]] |
-| A window on a chosen monitor | [[untested]]: no window could open from the session that built it (plain `--demo` failed the same way) |
+| A window on a chosen monitor | [[works]] on the dash (Pi 4), 29 Nov: HUD on `DSI-1`, map on `HDMI-1`, with the Mesa 3.3 override; without it, `GLXBadFBConfig` |
 | systemd starting them at login, on the car | [[untested]]: once the dash computer runs our Jazzy |

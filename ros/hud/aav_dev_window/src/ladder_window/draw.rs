@@ -13,9 +13,9 @@ use ladder_core::{
     report::tick_label,
     session::Notice,
     show::{check_words, CAR_RULE},
-    Answer, AnswerGraph, CarSide, Cell, Faults, Fit, Graph, Jacks, Ladder, Lines, Outcome, Place,
-    Report, RunButton, Rung, Session, Side, Source, State, Status, StepRow, VerdictState, Watch,
-    WatchButton, Which,
+    Answer, AnswerGraph, CarSide, Cell, Faults, Fit, Graph, Jacks, Ladder, Lines, Live, LiveState,
+    Outcome, Place, Report, RunButton, Rung, Session, Side, Source, State, Status, StepRow,
+    VerdictState, Watch, WatchButton, Which,
 };
 
 const GREEN: egui::Color32 = egui::Color32::from_rgb(45, 210, 110);
@@ -39,6 +39,7 @@ const DETAIL_CHARS: usize = 60;
 enum Action {
     Select(String),
     Run,
+    RunAll,
     Stop,
     Record,
     Jacks,
@@ -90,6 +91,7 @@ pub fn window(ctx: &egui::Context, session: &mut Session) {
             before_you_start(ui, session, ladder, &mut actions);
         }
         jacks(ui, session, &mut actions);
+        suite(ui, session, &mut actions);
     });
     egui::Panel::bottom("console")
         .default_size(130.0)
@@ -135,6 +137,7 @@ pub fn window(ctx: &egui::Context, session: &mut Session) {
         match action {
             Action::Select(id) => session.select(&id),
             Action::Run => session.press_run(),
+            Action::RunAll => session.press_run_all(),
             Action::Stop => session.press_stop(),
             Action::Record => session.press_record(),
             Action::Jacks => session.press_jacks(),
@@ -248,6 +251,90 @@ fn jacks(ui: &mut egui::Ui, session: &Session, actions: &mut Vec<Action>) {
             said(ui, notice, "Done", "REFUSED");
         }
     });
+}
+
+/// The whole suite: "Run all" (every built rung, in one simulator on screen), and the
+/// newest session as it runs: which rung, which step, its newest lines, each answer as it
+/// lands. Read from the tool (`live` in its `--json`), so a session typed in a terminal
+/// shows too.
+fn suite(ui: &mut egui::Ui, session: &Session, actions: &mut Vec<Action>) {
+    ui.horizontal_wrapped(|ui| {
+        ui.strong("Every rung:");
+        let button = session.all_button();
+        let hover = match &button {
+            RunButton::Off(why) => format!("Off: {why}"),
+            RunButton::Ready(command) => format!(
+                "It runs: {} (pixi run ladder all --sim): every built rung, in the \
+                 simulator open here, or the dry run's, opened with its picture",
+                command.line()
+            ),
+        };
+        if ui
+            .add_enabled(
+                matches!(button, RunButton::Ready(_)),
+                egui::Button::new("Run all"),
+            )
+            .on_hover_text(&hover)
+            .on_disabled_hover_text(&hover)
+            .clicked()
+        {
+            actions.push(Action::RunAll);
+        }
+        match session.live() {
+            Some(live) => {
+                let colour = match live.state {
+                    LiveState::Starting | LiveState::Running => AMBER,
+                    LiveState::Done => GREEN,
+                    LiveState::Stopped | LiveState::Refused | LiveState::Lost => RED,
+                };
+                ui.label(egui::RichText::new(live.headline()).strong().color(colour));
+            }
+            None => {
+                ui.label(egui::RichText::new("no session yet").color(GREY));
+            }
+        }
+    });
+    if let Some(live) = session.live() {
+        live_session(ui, live);
+    }
+}
+
+fn live_session(ui: &mut egui::Ui, live: &Live) {
+    if !live.place.is_empty() {
+        ui.label(egui::RichText::new(format!("Where: {}", live.place)).color(GREY));
+    }
+    ui.horizontal_wrapped(|ui| {
+        for line in live.answered() {
+            let colour = match line.state.as_str() {
+                "pass" => GREEN,
+                "fail" | "stopped" => RED,
+                _ => GREY,
+            };
+            let hover = [
+                line.why.as_str(),
+                line.placed.as_str(),
+                line.report_file.as_str(),
+            ]
+            .into_iter()
+            .filter(|words| !words.is_empty())
+            .collect::<Vec<_>>()
+            .join("\n");
+            let label = ui.label(egui::RichText::new(line.to_string()).color(colour));
+            if !hover.is_empty() {
+                label.on_hover_text(hover);
+            }
+            ui.add_space(12.0);
+        }
+    });
+    if live.state.is_going() {
+        for line in live.lines.iter().rev().take(4).rev() {
+            ui.label(egui::RichText::new(line).monospace().color(GREY));
+        }
+    } else if !live.report_file.is_empty() {
+        ui.label(
+            egui::RichText::new(format!("The session's report: {}", live.report_file)).color(GREY),
+        );
+    }
 }
 
 /// The ladder: the top rung at the top, a row a rung, a column a place; the sensors'
@@ -718,6 +805,7 @@ fn answer_graph(ui: &mut egui::Ui, graph: &AnswerGraph) {
     self::graph(
         ui,
         lines,
+        &graph.x_label,
         &graph.y_label,
         &graph.unit,
         [&graph.asked_words, &graph.measured_words],
@@ -897,6 +985,7 @@ fn step_detail(ui: &mut egui::Ui, step: &StepRow) {
         Some(graph) => self::graph(
             ui,
             graph.lines(),
+            Graph::TIME_LABEL,
             &graph.value_label(),
             &graph.unit,
             [Graph::COMMANDED, Graph::MEASURED],
@@ -956,11 +1045,12 @@ fn fits_table(ui: &mut egui::Ui, fits: &[Fit]) {
 }
 
 /// One graph: what was asked for (dashed) against what was measured (solid), over the
-/// run's time. One value axis; the axes and the legend say what they are in words; hover
+/// run's time (or the graph's own x: `x_label`). One value axis; the axes and the legend say what they are in words; hover
 /// reads both lines.
 fn graph(
     ui: &mut egui::Ui,
     graph: Lines<'_>,
+    x_label: &str,
     value_label: &str,
     unit: &str,
     legend: [&str; 2],
@@ -1055,14 +1145,15 @@ fn graph(
     painter.text(
         egui::pos2(plot.center().x, rect.bottom() - 2.0),
         egui::Align2::CENTER_BOTTOM,
-        Graph::TIME_LABEL,
+        x_label,
         font,
         BRIGHT,
     );
     let line =
         |values| -> Vec<egui::Pos2> { graph.points(values).map(|(t, v)| place(t, v)).collect() };
+    let asked: Vec<egui::Pos2> = graph.asked_points().map(|(t, v)| place(t, v)).collect();
     painter.extend(egui::Shape::dashed_line(
-        &line(graph.asked),
+        &asked,
         egui::Stroke::new(2.0, COMMANDED),
         8.0,
         5.0,
@@ -1090,7 +1181,7 @@ fn graph(
             egui::Stroke::new(1.0, GREY),
         );
         response.on_hover_text_at_pointer(format!(
-            "{t:.2} s\nasked for {asked:.3} {unit}\nmeasured {got:.3} {unit}"
+            "{x_label}: {t:.2}\nasked for {asked:.3} {unit}\nmeasured {got:.3} {unit}"
         ));
     }
 }

@@ -76,7 +76,6 @@ Rows below dated before 16 Nov were measured in Gazebo; Ravensim copies its numb
 | `nav` | `true` | start navigation (our stack: `stack:=ours`) |
 | `teleop` | `false` | `true` with a joystick plugged in |
 | `camera_lockstep` | `auto` | hold the clock until each picture is out: `auto` under `tools/software_gl.sh` (no GPU), `true`, `false` |
-| `rviz` | `true` | open RViz |
 | `lidar` | `true` | the simulated roof lidar, in the road and test_lot worlds, read by the costmap and the stop zone ([below](#the-lidar-the-sim-only)); `false` drops it |
 | `radar` | `true` | the radar stand-in, in the road and test_lot worlds; `false`: the lidar alone feeds the stop zone |
 | `watchdog` | `true` | the sensor watchdog: stops navigation and the AI slot when a sensor fails ([below](#sensor-failures-on-purpose)) |
@@ -105,7 +104,7 @@ the ROS topics itself.
 | Rear camera, looking back | `/aav/camera_rear/image` | `/sensors/camera/rear/image_raw`, `.../camera_info` | 10 Hz | none | road |
 | Radar | `/aav/radar/points` (a lidar shaped like the radar) | `/sensors/radar/points` | 10 Hz | 5 cm | road |
 | Lidar (roof) | `/aav/lidar/points` | `/sensors/lidar/points` | 10 Hz | 3 cm | road and test_lot; on by default, `lidar:=false` drops it |
-| Chase camera (the sim's view, not a sensor) | `/aav/chase_camera/image` | `/vehicle/sim/chase_camera/image_raw`, and its JPEG `.../compressed`, for Lichtblick's [cockpit](foxglove.md#cockpit) | 10 Hz | none | road and test_lot; on by default, `chase_camera:=false` drops it |
+| Chase camera (the sim's view, not a sensor) | `/aav/chase_camera/image` | `/vehicle/sim/chase_camera/image_raw`, and its JPEG `.../compressed`, for the developer window's scene | 10 Hz | none | road and test_lot; on by default, `chase_camera:=false` drops it |
 | Where the car really is | `/model/aav/truth` | `/vehicle/sim/truth`, for checks only | 50 Hz | none | road |
 | Steering, throttle, brake | (the actuator model) | `/vehicle/steering`, `/vehicle/throttle`, `/vehicle/brake`: command and measured | 50 Hz | none | all |
 | Each wheel's speed | `/world/aav/model/aav/joint_state` | `/vehicle/wheels` (m/s, all four) | 50 Hz | none | all |
@@ -179,7 +178,7 @@ ego's angle ──────────────────────�
 - No command for 0.2 s: the model brakes to a stop, like the spine's watchdog.
   For the spine's real watchdog, e-stops and arming: [`spine:=true`](#the-spine-in-the-loop-spinetrue).
 - Plot command against measured: `/vehicle/steering`, `/vehicle/throttle`, `/vehicle/brake`
-  (Foxglove or PlotJuggler).
+  (the developer window's PLOTS, or PlotJuggler).
 - **Check it:** `pixi run actuator-test <test> --sim` runs the car's stage 3-4 tests in
   Gazebo and prints these numbers back ([Actuator tests](actuator-tests.md)). On 15 Oct
   all but the throttle deadband came back within a few percent.
@@ -212,11 +211,11 @@ How the simulated car connects:
 
 To drive it:
 - **Keyboard:** `pixi run keyboard --sim`.
-- **A goal:** in RViz, click **2D Goal Pose**, then click and drag on the map. Any
+- **A goal:** in the developer window (`pixi run ravensim`), click on the map. Any
   human input overrides navigation.
 
 !!! tip "No GPU, or in a virtual machine?"
-  Ravensim has no window: watch in RViz or Foxglove. The empty world draws nothing, so it
+  Ravensim has no window: watch it with `pixi run ravensim`. The empty world draws nothing, so it
   runs anywhere. The road, test_lot and campus worlds draw the cameras: with no GPU, start
   it through `tools/software_gl.sh` (Mesa's lavapipe). Its clock then waits for each
   picture (camera lockstep): the world runs slower than real time, and every camera keeps
@@ -302,12 +301,11 @@ pixi run sim world:=test_lot sim_speed:=3     # m/s, up to 5
 pixi run sim world:=test_lot sim_speed:=3 hud:=true
 ```
 
-Ravensim, RViz, navigation and the HUD window together. Give goals with RViz's 2D Goal Pose.
+Ravensim, the nav screen, navigation and the HUD window together. Give goals on the nav screen's map.
 
 | Argument | Opens |
 |---|---|
 | `hud:=true` | the HUD window (`aav_hud`, the same as `pixi run hud`) |
-| `foxglove:=true` | the Foxglove bridge on 127.0.0.1:8765: open Lichtblick, then `ws://localhost:8765` and a layout from `tools/foxglove/` ([Watch from a laptop](foxglove.md)) |
 | Tried, 15 Oct (Gazebo, Nav2) | the parking lot, sim speed 3, the HUD on: a 36 m goal reached |
 
 
@@ -360,7 +358,7 @@ its place. **It's on by default (15 Oct)** in the road and test_lot worlds:
 | Turn it off | `lidar:=false`: the simulated sensor leaves the URDF (the frame stays), and its bridge doesn't start |
 | On the Mac, alone (Gazebo, 15 Oct) | stable: 10.0 Hz, real-time factor 0.99, Gazebo at about 80% of one core with the camera and radar too. `sim-check` passes with it |
 | On the Mac, with YOLO too, the morning of 15 Oct | **flaky**: `sim-check --perception` failed 3 runs out of 3 with the lidar on (a stuck global EKF twice, a 2.5 s stall once). Without it, it passed (see [sim-check](#sim-check)) |
-| Why it was off | anything that shows the lidar (RViz, a check) pulls 9 MB/s of reliable clouds. Fast DDS's shared memory fails on the Mac (`open_and_lock_file failed`), so they go over loopback UDP, and with YOLO running, other processes start missing messages (one lost `/clock` for 2 minutes) |
+| Why it was off | anything that shows the lidar (a screen, a check) pulls 9 MB/s of reliable clouds. Fast DDS's shared memory fails on the Mac (`open_and_lock_file failed`), so they go over loopback UDP, and with YOLO running, other processes start missing messages (one lost `/clock` for 2 minutes) |
 | Now | on by default again: with the Mac quiet, everything together passed twice (below). If a run stalls, check for leftover simulators first (`ps aux \| grep simulator`), then try `lidar:=false` |
 
 #### The lidar in navigation (15 Oct)
@@ -416,7 +414,7 @@ pixi run sim world:=road lane:=true nav:=false start_y:=0.3  # lane keeping alon
 
 | Window | Shows |
 |---|---|
-| RViz (`rviz/road.rviz`) | the map and both costmaps, the plan, the car, the radar's points (magenta) and clusters, the stop zone (red), the sim's truth (grey arrows), the camera's picture, and the detector's boxes with `perception:=true` |
+| The developer window (`pixi run ravensim`) | the scene, the map and both costmaps, the plan, the car, the lidar's cubes, the radar, the stop zone, and the tabs (PLOTS, EVENTS, SENSORS...) |
 | rqt_graph: `pixi run graph` | every node and topic, as on the bench |
 
 ### On a Mac

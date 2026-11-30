@@ -143,7 +143,7 @@ Merged from the branch `wt/sim-full` on 15 Oct. Rates measured on Ben's Mac, on 
 
 | You want to | Run |
 |---|---|
-| See the simulated car | `pixi run sim` (Ravensim, no window: watch in RViz or Lichtblick) |
+| See the simulated car | `pixi run sim` (Ravensim, no window: watch with `pixi run ravensim`) |
 | See its sensor data | in another terminal: `pixi run tools/ros.sh ros2 topic hz /sensors/gps/fix` |
 | Look at one GPS message | `pixi run tools/ros.sh ros2 topic echo --once /sensors/gps/fix` |
 | Drive it | `pixi run keyboard --sim` |

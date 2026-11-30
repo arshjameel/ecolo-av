@@ -44,18 +44,19 @@ def test_a_rung_is_found_by_its_id_or_its_number():
 def test_a_rung_not_built_is_never_run_recorded_passed_or_failed(progress, capsys):
     rungs = ladder.load_rungs()
     unbuilt = [r for r in rungs if not ladder.built(r)]
-    assert [r['id'] for r in rungs if ladder.built(r)] == ['stands']
+    assert [r['id'] for r in rungs if ladder.built(r)] == [
+        'stands', 'speed', 'straight', 'navigate']
     assert all(not r['sim'] and not r['car'] and r['today'] for r in unbuilt)
-    for args in (['run', '2'], ['record', 'speed', 'pass'],
-                 ['record', 'speed', 'pass', '--override', 'because'],
-                 ['record', 'speed', 'fail', '--car']):
+    for args in (['run', '5'], ['record', 'painted', 'pass'],
+                 ['record', 'painted', 'pass', '--override', 'because'],
+                 ['record', 'painted', 'fail', '--car']):
         assert ladder.main(args) == 2
         assert 'not built yet' in capsys.readouterr().err
     assert ladder.load_progress() == []
     # Even a line written into the file by hand shows as "not built".
     progress.write_text(yaml.safe_dump({'results': [
-        {'rung': 'speed', 'place': 'sim', 'result': 'pass', 'when': '2026-11-23 10:00'}]}))
-    row = ladder.table(rungs, ladder.load_progress())[1]
+        {'rung': 'painted', 'place': 'sim', 'result': 'pass', 'when': '2026-11-23 10:00'}]}))
+    row = ladder.table(rungs, ladder.load_progress())[4]
     assert row['sim']['state'] == row['car']['state'] == 'not built'
     assert row['sim']['command'] == '' and row['built'] is False
 
@@ -97,7 +98,8 @@ def test_results_saved_under_the_old_rungs_names_are_read_forward(progress):
     results = ladder.load_progress()
     rows = ladder.table(ladder.load_rungs(), results)
     assert rows[0]['id'] == 'stands' and rows[0]['sim']['state'] == 'pass'
-    assert all(r['sim']['state'] == 'not built' for r in rows[1:])
+    assert all(r['sim']['state'] == 'not run' for r in rows[1:4])
+    assert all(r['sim']['state'] == 'not built' for r in rows[4:])
     checks = ladder.checks_table(ladder.load_checks(), results)
     assert [c['state'] for c in checks] == ['pass', 'pass', 'fail']
     note = ladder.old_results(results)
@@ -114,7 +116,12 @@ def test_a_pass_in_the_simulator_never_marks_the_car(progress):
     assert ladder.passed(results, 'stands', 'sim')
     assert not ladder.passed(results, 'stands', 'car')
     assert ladder.next_rung(rungs, results, 'car')['id'] == 'stands'
+    assert ladder.next_rung(rungs, results, 'sim')['id'] == 'speed'
+    for rung in ('speed', 'straight', 'navigate'):
+        ladder.record(rung, 'sim', 'pass')
+    results = ladder.load_progress()
     assert ladder.next_rung(rungs, results, 'sim') is None
+    assert ladder.next_rung(rungs, results, 'car')['id'] == 'stands'
 
 
 def test_a_car_rung_needs_its_own_simulator_run(progress):
@@ -176,7 +183,7 @@ def test_the_json_keeps_the_shape_the_window_reads(progress, capsys):
         want = json.load(f)
     assert ladder.main(['--json']) == 0
     got = json.loads(capsys.readouterr().out)
-    assert set(got) == set(want) == {'file', 'rungs', 'checks', 'note'}
+    assert set(got) == set(want) == {'file', 'rungs', 'checks', 'note', 'live'}
     assert [r['id'] for r in got['rungs']] == [r['id'] for r in want['rungs']]
     for mine, theirs in zip(got['rungs'], want['rungs']):
         assert mine == {**theirs, 'sim': mine['sim'], 'car': mine['car']}, \
@@ -244,7 +251,12 @@ def test_a_run_records_the_result_and_where_its_report_page_is(
 
     monkeypatch.setattr(ladder.subprocess, 'run', fake_run)
     monkeypatch.setattr(ladder, 'commit', lambda: 'abc1234')
+    placed = []
+    monkeypatch.setattr(ladder, 'place_in_sim',
+                        lambda rung, **kw: placed.append((rung['id'], kw)) or (True, 'ok'))
     assert ladder.main(['run', '1']) == 0
+    assert placed == [('stands', {'none_ok': True})], 'the car at its start first'
+
     kept = ladder.load_progress()[-1]
     page = str(folder / 'rung-1-report.html')
     assert kept['report'] == str(folder) and kept['report_file'] == page
@@ -277,7 +289,9 @@ def test_a_run_is_recorded_under_its_own_folder_not_one_started_over_it(tmp_path
 
 def fake_stands_run(folder, code=0):
     """Return a stand-in for rung 1's command: it writes a run's folder, as car-test does."""
-    def run(command):
+    def run(command, **_):
+        if command == ladder.CLEAR_ESTOP:
+            return 0
         folder.mkdir()
         (folder / 'report.yaml').write_text(yaml.safe_dump({
             'started': '2099-01-01 00:00:00', 'where': 'a test',
@@ -295,16 +309,35 @@ def test_all_runs_every_built_rung_and_writes_one_report(progress, tmp_path, mon
     folder = tmp_path / '2099-01-01-000000-stands-sim'
     asked = []
 
-    def run(command):
+    def run(command, on_line=None):
         asked.append(command)
-        return fake_stands_run(folder)(command)
+        if on_line:
+            on_line('=== Step 1: the preflight ===')
+        if command == rungs[0]['sim']:
+            return fake_stands_run(folder)(command)
+        if command == ladder.CLEAR_ESTOP:
+            return 0
+        return 5                # rung 2's run fails: it leaves no folder
 
     monkeypatch.setattr(ladder, 'run_waiting', run)
     monkeypatch.setattr(ladder, 'commit', lambda: 'abc1234')
-    assert ladder.main(['all', '--sim']) == 0
-    assert asked == [rungs[0]['sim']]          # only rung 1 is built today
+    # One simulator, already open; the car placed before each rung that runs.
+    monkeypatch.setattr(ladder, 'open_session_sim',
+                        lambda opened, picture=True: ('the open one (ROS domain 7)', ''))
+    placed = []
+    monkeypatch.setattr(ladder, 'place_in_sim',
+                        lambda rung, ready=0: placed.append(rung['id']) or (True, 'put'))
+    # The pretend stands run is its one step, the whole rung (its answer: PASS).
+    import ladder_report
+    monkeypatch.setattr(ladder_report, 'single_tests', lambda kind: [('estop', '5h', '')])
+    assert ladder.main(['all', '--sim']) == 1
+    assert placed == ['stands', 'speed']
+    # Bottom first: rung 1 passes, rung 2 runs and fails, so 3 and 4 above it are shut.
+    clear = ladder.CLEAR_ESTOP
+    assert asked == [rungs[0]['sim'], clear, rungs[1]['sim'], clear]
     kept = ladder.load_progress()
-    assert [(r['rung'], r['place'], r['result']) for r in kept] == [('stands', 'sim', 'pass')]
+    assert [(r['rung'], r['place'], r['result']) for r in kept] == [
+        ('stands', 'sim', 'pass'), ('speed', 'sim', 'fail')]
     out = capsys.readouterr().out
     assert 'NOT BUILT YET' in out
     page = out.strip().splitlines()[-1].split('Its report: ')[1]
@@ -312,10 +345,116 @@ def test_all_runs_every_built_rung_and_writes_one_report(progress, tmp_path, mon
     with open(os.path.join(os.path.dirname(page), 'ladder-all.yaml')) as f:
         session = yaml.safe_load(f)
     states = {x['id']: x['state'] for x in session['rungs']}
-    assert states['stands'] == 'pass'
+    assert states['stands'] == 'pass' and states['speed'] == 'fail'
+    assert states['straight'] == states['navigate'] == 'shut'
     assert all(states[r['id']] == 'not built yet' for r in rungs if not ladder.built(r))
     assert session['rungs'][0]['report_file'].endswith('rung-1-report.html')
+    assert session['rungs'][0]['verdict'] == 'PASS'
+    assert session['where'] == 'the open one (ROS domain 7)'
     assert 'rung-1-report.html' in open(page).read()
+    assert 'Where: the open one (ROS domain 7)' in out
+    # The live status, in the same folder: done, every rung's answer, the page.
+    live = ladder.live_status()
+    assert live['state'] == 'done' and live['report_file'] == page
+    assert [x['state'] for x in live['rungs']][:2] == ['pass', 'fail']
+
+
+def test_all_headless_starts_a_simulator_a_rung_and_places_nothing(progress, monkeypatch):
+    rungs = ladder.load_rungs()
+    asked = []
+    monkeypatch.setattr(ladder, 'run_waiting', lambda command, **_: asked.append(command) or 5)
+    monkeypatch.setattr(ladder, 'open_session_sim', lambda *a, **k: pytest.fail('opened'))
+    monkeypatch.setattr(ladder, 'place_in_sim', lambda *a, **k: pytest.fail('placed'))
+    assert ladder.main(['all', '--sim', '--headless']) == 1
+    assert asked[0] == rungs[0]['sim'].replace(' --attach', '')
+    assert all('--attach' not in a for a in asked)
+    assert ladder.live_status()['where'].endswith('(--headless)')
+
+
+def test_all_is_refused_beside_something_that_is_not_a_simulator(progress, monkeypatch,
+                                                                 capsys):
+    monkeypatch.setattr(ladder, 'open_session_sim',
+                        lambda opened, picture=True: ('', '/system/source says REAL'))
+    monkeypatch.setattr(ladder, 'run_waiting', lambda *a, **k: pytest.fail('it ran'))
+    assert ladder.main(['all', '--sim']) == 2
+    assert 'REFUSED: /system/source says REAL' in capsys.readouterr().err
+    assert ladder.live_status()['state'] == 'refused'
+    assert ladder.load_progress() == []
+
+
+def test_a_rung_whose_car_was_not_placed_does_not_run(progress):
+    rungs = ladder.load_rungs()
+    ran = []
+    lines = ladder.all_in_sim([dict(rungs[0])], run=lambda c, **_: 0,
+                              run_one=lambda rung, run: ran.append(rung) or (0, {}, ''),
+                              place=lambda rung: (False, 'the jacks: refused, it moves'))
+    assert ran == [] and lines[0]['state'] == 'not run'
+    assert 'not put at its start' in lines[0]['why'] and 'it moves' in lines[0]['why']
+
+
+def test_the_live_status_keeps_the_step_and_its_newest_lines(tmp_path):
+    clock = [0.0]
+    live = ladder.Live(str(tmp_path), clock=lambda: clock[0])
+    live.rung({'number': '2', 'id': 'speed', 'title': 'speed up'})
+    live.line('=== Step 1: speed up (4.1) ===')
+    for n in range(20):
+        live.line(f'line {n}')
+    clock[0] = 1.0
+    live.line('last')
+    with open(tmp_path / 'status.yaml') as f:
+        status = yaml.safe_load(f)
+    assert status['rung']['id'] == 'speed' and status['state'] == 'running'
+    assert status['step'] == 'Step 1: speed up (4.1)'
+    assert status['lines'][-1] == 'last' and len(status['lines']) == ladder.Live.LINES
+    assert not os.path.exists(tmp_path / 'status.yaml.new'), 'renamed into place'
+    live.line('=== Step 2: brake (4.3) ===')
+    assert live.state['lines'] == ['=== Step 2: brake (4.3) ==='], 'a new step, new lines'
+
+
+def test_a_session_whose_process_died_reads_lost(progress, tmp_path):
+    folder = tmp_path / '2099-01-01-000000-all-sim'
+    folder.mkdir()
+    (folder / 'status.yaml').write_text(yaml.safe_dump({'state': 'running',
+                                                        'pid': 999999999}))
+    assert ladder.live_status(str(tmp_path))['state'] == 'lost'
+    (folder / 'status.yaml').write_text(yaml.safe_dump({'state': 'running',
+                                                        'pid': os.getpid()}))
+    assert ladder.live_status(str(tmp_path))['state'] == 'running'
+    assert ladder.live_status(str(tmp_path / 'none')) is None
+
+
+def test_run_waiting_passes_each_line_on(capsys):
+    seen = []
+    assert ladder.run_waiting('echo one; echo "=== two ==="', on_line=seen.append) == 0
+    assert seen == ['one', '=== two ===']
+    assert 'one\n=== two ===\n' in capsys.readouterr().out
+
+
+def test_placing_reads_the_tools_json_and_a_missing_simulator_is_ok_only_alone(monkeypatch):
+    rung = ladder.load_rungs()[0]
+
+    def answer(code, said, world=''):
+        class Done:
+            stdout = 'noise\n' + json.dumps({'code': code, 'said': said, 'world': world})
+            stderr = ''
+        return lambda *a, **k: Done()
+
+    monkeypatch.setattr(ladder.subprocess, 'run', answer(0, ['the car put at (-180, 0)']))
+    assert ladder.place_in_sim(rung) == (True, 'the car put at (-180, 0)')
+    none = ['no simulator heard on this computer (nothing on /system/source)']
+    monkeypatch.setattr(ladder.subprocess, 'run', answer(2, none))
+    assert not ladder.place_in_sim(rung)[0]
+    assert ladder.place_in_sim(rung, none_ok=True)[0]
+    monkeypatch.setattr(ladder.subprocess, 'run', answer(2, ['/system/source says REAL']))
+    assert not ladder.place_in_sim(rung, none_ok=True)[0], 'a real car is never ok'
+    assert ladder.headless(rung)['sim'] == 'pixi run car-test --stands --sim --no-manual'
+
+
+def test_a_clean_exit_is_a_pass_only_when_the_answer_says_so():
+    assert ladder.result_of(0, '') == ladder.result_of(0, 'PASS') == 'pass'
+    for judged in ('FAIL', 'NOT FINISHED', 'ONE TEST ONLY'):
+        assert ladder.result_of(0, judged) == 'fail'
+    assert ladder.result_of(5, 'PASS') == ladder.result_of(1, '') == 'fail'
 
 
 def test_all_refuses_the_real_car_and_records_nothing(progress, capsys):
@@ -351,6 +490,25 @@ def test_all_skips_a_rung_shut_by_a_failed_one_below(progress, tmp_path):
     lines = ladder.all_in_sim(two, run=fake_stands_run(folder, code=1))
     assert [x['state'] for x in lines] == ['fail', 'shut']
     assert 'has not passed' in lines[1]['why']
+
+
+def test_all_releases_the_sim_estop_after_each_rung(progress):
+    """Rung 1 ends on the e-stop: the session clears it (sim only) before the next rung."""
+    rungs = ladder.load_rungs()
+    two = [dict(rungs[0]), dict(rungs[0], id='stands2', number='1b', needs=[])]
+    commands = []
+
+    def ran(rung, run):
+        commands.append(rung['id'])
+        return 0, {'result': 'pass'}, ''
+
+    def run(command, **_):
+        commands.append(command)
+        return 0
+
+    ladder.all_in_sim(two, run=run, run_one=ran)
+    assert commands == ['stands', ladder.CLEAR_ESTOP, 'stands2', ladder.CLEAR_ESTOP]
+    assert '--sim' in ladder.CLEAR_ESTOP
 
 
 def test_run_waiting_waits_for_the_command_after_ctrl_c(monkeypatch):

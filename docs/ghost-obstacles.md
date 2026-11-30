@@ -20,7 +20,7 @@ real car, with nothing real to hit. plan.md item S4, built 16 Oct.
  ghost_obstacle ──/safety/ghost/scan──┬──► local costmap: its own ghost_layer
    (aav_ghost)     (LaserScan, 10 Hz) └──► collision_monitor: its own ghost source
         │                                      │ stop zone
-        └──/safety/ghost/marker──► RViz        ▼
+        └──/safety/ghost/marker──► screens     ▼
                                           /drivers/nav/cmd_vel = 0
 ```
 

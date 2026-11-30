@@ -109,7 +109,7 @@ Each package's `PROVENANCE.md` says which repository and commit; `docs/older-cod
 
 | Source | Licence | Kind | Where we used it |
 |---|---|---|---|
-| **OpenStreetMap** contributors | ODbL | data | the campus world, its roads and buildings (`pixi run campus`) |
+| **OpenStreetMap** contributors | ODbL | data | the campus world, its roads, buildings and stop signs (`highway=stop`: the signs, the stop lines and `lanes.yaml`'s stops; `pixi run campus`) |
 | **OSRM**; **Valhalla** | BSD-2; MIT | runs | street routes (`aav_routes`) |
 | Contraction Hierarchies: R. Geisberger et al., WEA 2008 | paper | idea | how OSRM answers fast; noted for the route planner |
 | **Lanelet2** (F. Poggenhans et al., ITSC 2018) | BSD-3 | idea | the lane map's shape and its `.osm` format (lanelets, their left and right bounds, `traffic_sign` rules with a `ref_line` stop line); its routing graph's idea (a lanelet's followers, its neighbours over a dashed line, a lane change's cost); tried on RoboStack; our own Rust reader and router, `lanelet-map`, which the route level routes on with `lane_graph:=lanelet2` (TODO 175) |
@@ -128,6 +128,7 @@ Each has a TODO row to port its idea.
 |---|---|---|---|
 | **Smooth MPPI / KMPPI** (`pytorch_mppi`, UM ARM Lab) | MIT | idea | `mppi_lag`'s smooth sampling: the steering's noise drawn on its change and summed (`aav_mppi_lag` `optimizer.rs`, `mppi_lag_sampling:=smooth`, TODO 212) |
 | **Autoware's MPC lateral controller** (the Autoware Foundation) | Apache-2.0 | idea | a steering-rate cost and reverse for `mpc_lag_rs` (TODO 213) |
+| **Apollo's path bounds decider** (Baidu: each point's lateral bounds from the lane and the drivable area, for its piecewise-jerk path optimizer); **Autoware's path optimizer** (the Autoware Foundation: its model-predictive trajectory keeps the lateral offset inside the drivable area's left and right bounds, point by point) | Apache-2.0 | idea | the corridor in `mpc_lag_rs` (`aav_mpc_lag` `corridor.rs`, `mpc_lag_corridor:=true`, TODO 284): e_y's target clipped to the room to each lane line, per point of the horizon, not one ±tube. Ours is the simpler cost-free band from the lane map's painted lines; no code taken |
 | **Vector Pursuit** (`vector_pursuit_controller`, Black Coffee Robotics) | Apache-2.0 | idea | looked at as a follower yardstick |
 | **Apollo's piecewise-jerk path** (Baidu; Zhang et al., "Optimal Vehicle Path Planning Using Quadratic Optimization for Baidu Apollo Open Platform", IV 2020); Autoware's static obstacle avoidance | Apache-2.0; paper | idea | smooth lane corners in `lane.rs` (TODO 211); the jerk-limited pass, a QP along the lane (`aav_planner` `jerk_pass.rs`, `lane_pass_shape:=jerk`, TODO 214) |
 | **Patchwork++** (S. Lee et al., IROS 2022; URL-KAIST) | BSD-2-Clause | idea | finding the ground so a kerb stands out: `aav_voxels_rs` `patchwork.rs` (`ground:=patchwork`, TODO 215): its concentric zones, rings and sectors, the lowest-point seeds, a PCA plane a patch and its uprightness, elevation and flatness checks, rewritten in Rust. Read for the kerbs' step finder (`aav_voxels_rs` `steps.rs`, TODO 119): its lesson that the ground must be found locally, not one plane for all; we kept a simpler local rule (a point 0.10 m above another within 0.3 m), since its zones fit a pavement's top as ground too. No code taken |
@@ -175,7 +176,9 @@ not yet). The papers the guide names; the ones we built on are in the tables abo
 | Khronos Vulkan loader (`libvulkan-loader`, conda-forge) | Apache-2.0 | runs | finds lavapipe for our cameras with no GPU (`tools/software_gl.sh`) |
 | **raylib** | zlib | runs | the HUD, the map window, the debug screen |
 | egui | MIT / Apache-2.0 | runs | the developer window's panels |
-| Foxglove; Lichtblick | MPL-2.0 | runs | the cockpit layouts |
+| egui_plot | MIT / Apache-2.0 | runs | the developer window's PLOTS tab: speed and steering, the last 20 s |
+| Foxglove's and RViz's panels (plot, state transitions, diagnostics, the radar cloud, the robot model's frames) | MPL-2.0 (Foxglove), BSD-3-Clause (RViz) | idea | the developer window's PLOTS, EVENTS, DIAGNOSTICS and CAR tabs and its Radar layer (28 Nov): what those panels showed, drawn our own way; none of their code |
+| Foxglove; Lichtblick | MPL-2.0 | ran until 28 Nov; the idea | the cockpit layouts; their plots and timeline gave the developer window's PLOTS and EVENTS |
 | Catppuccin | MIT | data | the screens' Mocha and Latte themes |
 | *Initial D* (S. Shigeno) | - | idea | the red-and-black look of the screens; no art copied |
 | Tesla's driving display | - | idea | the "squiggly line" on the HUD and the developer window (Ben, 7 Nov) |
@@ -206,6 +209,7 @@ not yet). The papers the guide names; the ones we built on are in the tables abo
 | **chrony** (`chronyc tracking`) | GPL-2.0 | runs, a separate program | the recording kit's clock check on each car computer (TODO 249) |
 | **criterion** (Brook Heisler, Jorge Aparicio) | MIT / Apache-2.0 | benchmarks only | MPPI's tick, the planner's legs, the costmap's updates and an NDT match timed with statistics (`benches/`, TODO 203) |
 | **tracing**, **tracing-subscriber** (tokio-rs) | MIT | runs, only when built in | the MPPI tick's stages as spans, timed on stderr (`aav_mppi_lag` feature `trace`, TODO 196) |
+| **axum**, **tokio** (tokio-rs) | MIT | runs | the Orin's web page: its HTTP server (`aav_web`, aav_hud's `web-app`) |
 | **Tracy** (Bartosz Taudul), through **tracing-tracy** | BSD-3-Clause; MIT / Apache-2.0 | runs, only when built in | the same spans, live in the Tracy viewer (feature `tracy`) |
 | CPython's `math.hypot` (`vector_norm` in `Modules/mathmodule.c`, R. Hettinger) | PSF-2.0 | idea | `aav_ego_rs`'s `hypot`: the same algorithm, so the Rust ego gives the Python's last bit (TODO 185); `aav_safety_rs`'s `pyfmt::hypot`, so the Rust geofence's distances match `geofence.py`'s to the bit (batch 7) |
 | **RoboStack**; **Pixi** | BSD-3 | runs | ROS on Macs and any Linux, without admin rights |

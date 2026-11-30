@@ -166,8 +166,6 @@ PAGES = [
     ('languages.md', 'Languages', "Python and Rust: what goes where, and the C++ we don't write"),
     ('run.md', 'Run it', 'Mac or Linux: install, build, every command'),
     ('mac.md', 'Your Mac', 'Set up the Mac, join the car, drive and watch'),
-    ('foxglove.md', 'Watch from a laptop',
-     'Foxglove and Lichtblick: connect, the layouts, bandwidth'),
     ('simulation.md', 'Simulation', 'Ravensim, replay, CARLA; when nothing moves'),
     ('sim-and-car.md', 'Sim and the car', "What's simulated, what's real, and why"),
     ('full-simulation.md', 'Full simulation',

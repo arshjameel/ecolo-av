@@ -17,6 +17,21 @@ same ground ([design](designs/2026-11-05_one-window.md)). Its README is the refe
 over from RViz is in [RViz and ours](#rviz-and-ours). Since 25 Nov (wrap-up step 4) it is
 the **world view**, with the debug screen's pages: [what moved, and what is left](#the-debug-hud-into-the-world-view).
 
+**What Foxglove and RViz showed (Ben, 28 Nov: "Can we add in the extra features?"):** the
+developer window's corner has four more tabs, and its map a Radar layer. Listen only;
+pretend data fills them too.
+
+| Tab or layer | Shows | Was |
+|---|---|---|
+| PLOTS | speed (wheels, local EKF, command) and steering (command, measured), the last 20 s | Foxglove's plots |
+| EVENTS | each change of the watchdog lock, both muxes, the e-stop, behaviour, who drives; newest first, coloured | Foxglove's state timeline |
+| DIAGNOSTICS | every `/diagnostics` status: level, message, the watchdog's rate and longest gap | Foxglove's diagnostics panel |
+| CAR | the car's body and every sensor frame on `/tf_static`, from above and the side, against `vehicle.yaml` | `pixi run view` (RViz) |
+| Radar (map, key X) | the radar's points, and its clusters boxed | `radar_rviz:=true` (RViz) |
+
+`pixi run dev-window --page plots` (or `events`, `diagnostics`, `car`) starts on one.
+Pictures and the details: [the window's README](../ros/hud/aav_dev_window/README.md#plots-events-diagnostics-car-and-the-radar-28-nov).
+
 An easter egg hides in three of them: [the little robot](#the-little-robot-easter-egg).
 
 **Two screens for testing (Ben, 29 Oct evening):** "one screen just to test all the
@@ -300,7 +315,7 @@ navigation.
 | The map: free light, occupied dark, unknown grey; grid lines every round number of metres | `/map` (latched) |
 | The car: its outline to scale (`vehicle.yaml`), with an arrow; grey when its position is old | `/localization/odom/global` (map frame) |
 | The plan: a blue line | `/plan` |
-| The goal: a green dot | the plan's last point; RViz's `/goal_pose` until the planner plans for it |
+| The goal: a green dot | the plan's last point; a new `/goal_pose` until the planner plans for it |
 | TRIP | NO GOAL, DRIVING, ARRIVED (within 1 m), WAITING FOR A PLAN, NO NEW PLAN (the navigator stopped replanning: cancelled or failed), NO POSITION |
 | DISTANCE LEFT | along the plan, from the point nearest the car |
 | TIME LEFT, SPEED | distance / speed; km/h from the odometry |
@@ -438,7 +453,7 @@ pixi run map fullscreen:=true monitor:=HDMI-1   # full screen on that monitor
 | Part | What it does |
 |---|---|
 | `crates/map-core` | the maths, no ROS, no raylib: map to screen and back, zoom, the grid's pixels, the nearest point and the distance left, the trip's status, the debug page's cards (`debug`). `cargo test -p map-core` (in `tools/test.sh`) |
-| `crates/map-app` | the window and the node, built like the HUD's. `--demo`, `--screenshot FILE`, `--vehicle FILE` |
+| `crates/map-app` | the window and the node, built like the HUD's. `--demo`, `--screenshot FILE` (`--screenshot-after S`: the campus map needs about 10 s), `--vehicle FILE` |
 | `config/map.yaml` | every topic name, the limits: `stale_after`, `plan_stale_after` (3 s; 25 s, `plan_kept_for`, within `final_approach` 8 m of the plan's end, where the navigator keeps its path), `arrive_within` (1 m), and `street_map`, the street map's file |
 
 - The distance comes from `/plan` and the car, not from the navigator's action feedback: simpler,
@@ -573,7 +588,7 @@ bottom. A mouse click counts as a tap, so it works the same on a Mac.
 
 | | |
 |---|---|
-| Message | `geometry_msgs/PoseStamped` on `/goal_pose` (`goal_topic` in `config/map.yaml`), as RViz's "2D Goal Pose": `bt_navigator` starts a navigate_to_pose |
+| Message | `geometry_msgs/PoseStamped` on `/goal_pose` (`goal_topic` in `config/map.yaml`), as RViz's "2D Goal Pose" did: `bt_navigator` starts a navigate_to_pose |
 | Frame | the map frame (`map`), from the place's lat/lon by the same sums as navsat_transform (`earth.rs`) |
 | Facing | from the car toward the place |
 | Refused | outside the navigation map (`/map`) (**Outside the map: 3.8 km away**, from its edge), no `/map` yet, or no car position |
@@ -771,8 +786,8 @@ The pills (OK, STALE, WARN, LOST, E-STOP) are the same on both screens.
 
 Ben, 23 Nov: "Why did we keep seeing rviz with nav2 plugin pop up when testing cbf. Didn't
 we port all of this to rust? ... lets finish the port so we don't rely on something that
-pops up in a weird way like rviz does." Since 23 Nov nothing opens RViz unless you ask
-(TODO 276).
+pops up in a weird way like rviz does." Since 23 Nov nothing opened RViz unless you
+asked (TODO 276); on 28 Nov it went altogether (Ben: "Remove it", TODO 305).
 
 | His question | The answer, as checked in the code |
 |---|---|
@@ -784,13 +799,12 @@ pops up in a weird way like rviz does." Since 23 Nov nothing opens RViz unless y
 | Tool | It is for | It showed | Ours |
 |---|---|---|---|
 | Gazebo (went 16 Nov) | **the world: what is true** | the car, the ground, the walls, what the sensors would see | Ravensim (`ros/sim/aav_simulator`) |
-| RViz (opt-in since 23 Nov) | **the robot's view: what it believes** | the map, the costmaps, the plan, where the car thinks it is | the developer window, and its map alone: the navigation view |
+| RViz (removed 28 Nov) | **the robot's view: what it believes** | the map, the costmaps, the plan, where the car thinks it is | the developer window, and its map alone: the navigation view |
 
 ```bash
 pixi run nav-view              # the navigation view, pretend data (no ROS)
 pixi run nav-view --live       # beside a simulator on this computer: a click sends a goal (SIM only)
 pixi run nav-view --watch      # listens only, such as on the car's network: no publishers
-pixi run demo --rviz           # RViz too, only when asked; also rviz:=true, barrier-watch --rviz
 ```
 
 One code base: the navigation view is the developer window started with `--map-only`
@@ -827,9 +841,9 @@ tested).
 | Camera pictures | the HUD and the developer window's scene |
 | Publish Point (tool) | nothing listened to it |
 
-The `.rviz` files stay as the reference until our view has been used for a while. Not
-ported: `pixi run view` (the car's model with joint sliders) and `radar_rviz:=true`, both
-asked for by name; `pixi run rviz` still opens the stock viewer.
+The `.rviz` files, `pixi run rviz`, `pixi run view` and `radar_rviz:=true` went on 28 Nov
+(tag `save/rviz-foxglove-2026-11-28`). Their last two jobs are the developer window's
+CAR tab (the car and its sensor frames) and its Radar layer (key X).
 
 ### The three screens: `pixi run dry-run`
 
@@ -867,7 +881,7 @@ until step 5 makes its name an alias.
 | the sensor panel (key L) | SENSORS, WHERE AM I, PLAN |
 | each localizer's car in 3D and from above; AMCL's particles | key W; key A |
 | NDT's score, the health checks, the costmap cubes' road fit | WHERE AM I; WHAT IT SEES |
-| the costmap's cubes, the ground hidden, NDT's map, keys 1-4 | there already (V, G, N and M, SWAP) |
+| the costmap's cubes, the ground hidden, NDT's map, key 1 (keys 1-4 until 26 Nov) | there already (V, G, N and M, SWAP) |
 | the lidar's own cubes, kept and fading | not ported: the world view draws the car's cubes, never the raw cloud (Ben, 5 Nov) |
 | NDT's match as ellipses | not ported yet: its share on the map is a row |
 
@@ -907,8 +921,8 @@ The 3D view, in both layouts:
 | Panel, NDT: TRACKING / WAITING / LOST, score per point, ms per match; or "no NDT map at ...: make it with pixi run ndt-map drive" | `/localization/ndt/status` | - |
 | Keys, bottom left: each key and its layer's state (key H hides them) | - | - |
 
-It publishes nothing. Its one call: keys 1-4 ask aav_track's parameter service for
-another tracker, in the simulator only (the design's D3: never an actuator).
+It publishes nothing. Its one call: key 1 asks aav_track's parameter service for
+MPC (keys 2-4 did Stanley, LQR and MPC until 26 Nov), in the simulator only (the design's D3: never an actuator).
 
 ### How the cubes are placed
 
@@ -939,13 +953,13 @@ cloud (stamp t) --/tf_static--> base_link --EKF local's pose AT t--> odom --> 20
 | H | hide or show the key legend |
 | C | CHASE (behind the car) / FOLLOW (fixed angle) / FREE |
 | R | back to CHASE |
-| 1 2 3 4 | swap the trial tracker: pure pursuit, Stanley, LQR, MPC. **Sim only**: refused unless `/system/source` says SIM, and the track node refuses unless `live_swap` is on (`sim.launch.py`). The answer shows under TRACKER |
+| 1 | swap the trial tracker to MPC (2-4 did pure pursuit, Stanley and LQR until 26 Nov). **Sim only**: refused unless `/system/source` says SIM, and the track node refuses unless `live_swap` is on (`sim.launch.py`). The answer shows under TRACKER |
 | F11 | full screen |
 
 ### Run it
 
 ```bash
-pixi run demo --debug               # the simulated car, RViz, the HUD, the map window and the debug HUD
+pixi run demo --debug               # the simulated car, the nav screen, the HUD, the map window and the debug HUD
 pixi run debug-hud --demo          # pretend data: no ROS (a walled lot, a ray-cast lidar)
 pixi run build && pixi run debug-hud    # the node alone, beside a running sim
 ```
@@ -954,8 +968,8 @@ pixi run build && pixi run debug-hud    # the node alone, beside a running sim
 something to show; and `ndt:=true` too when `maps/ndt/test_lot.pcd` is there. No map yet:
 `pixi run ndt-map drive` once (about 6 min, headless; the map stays out of git). To swap a
 tracker live, start it with one of `aav_track`'s, forward only:
-`pixi run demo --debug tracker:=pure_pursuit reversing:=false`; then keys 1-4, or
-`ros2 param set /track tracker lqr` (sim only, both ways).
+`pixi run demo --debug tracker:=mpc_full reversing:=false`; then key 1 (MPC), or
+`ros2 param set /track tracker mpc_lag` (sim only, both ways).
 
 ### How it's built
 
@@ -1337,5 +1351,6 @@ pixi run get places      # into maps/places/ottawa.db
 | Checked | by its SHA-256, so a changed file is refused |
 | Data | from OpenStreetMap: © OpenStreetMap contributors, under the ODbL. The map window shows that credit |
 
-**Foxglove** works as the operator's screen too: `foxglove_bridge`, on port 8765, shows
-speed, the map, paths and costmaps ([Watch from a laptop](foxglove.md)).
+**Foxglove** was the operator's screen too until 28 Nov
+([as it was](history/foxglove-as-it-was.md)); `pixi run screens --car` and the Orin's web
+page do that now.

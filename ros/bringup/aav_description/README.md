@@ -13,7 +13,6 @@ through the Python helper `aav_description.vehicle`.
 | File | Starts |
 |---|---|
 | `description.launch.py [use_sim_time:=] [joint_state_publisher:=true]` | `robot_state_publisher` from the URDF; `joint_state_publisher`, which merges `/vehicle/joint_states` |
-| `view.launch.py` (`pixi run view`) | the model in RViz, with joint sliders |
 
 ### Topics
 
@@ -57,7 +56,7 @@ Many values are still `TODO measure` (docs/car_measurements.md).
 | `check_plan_smoothing(s)`, `with_plan_smoothing(cfg, s)`, `check_steer_gamma(g)` | `plan_smoothing:=` (`PLAN_SMOOTHINGS`: `nav2`, or `strong`'s smoother weights into GridBased's `smoother`); `mppi_lag_steer_gamma:=` as a number (TODO 168); `check_mppi_batch(b)`: `mppi_lag_batch:=` as a whole number (TODO 152) |
 | `check_planner_search(search, planner)`, `planner_params(tuned, v, costmap, search, nav2)` | our planner's search (`PLANNER_SEARCHES`, `planner_search:=`: `lattice` or `hybrid`, with `planner:=own` only); its settings: the tuned Lattice block, or with `hybrid` nav2.yaml's own Hybrid-A* block, the planning radius, the motion model and the global costmap's cells |
 | `check_tracker(name, reversing)`, `track_params(nav2, cfg, ego, max_speed, reversing=)` | a trial tracker's name, checked (`FORWARD_ONLY_TRACKERS`, refused with `reversing`: empty since 20 Nov, when `mpc_lag_rs` learnt to reverse, TODO 213); `max_reverse_speed` with `reversing` (TODO 174); `aav_track`'s parameters from nav2.yaml, vehicle.yaml and ego.yaml |
-| `mpc_lag_rs_params(nav2, cfg, ego, max_speed, reversing=)` | `aav_mpc_lag`'s (`tracker:=mpc_lag_rs`): `track_params` without the lookahead (`max_reverse_speed` with `reversing`, TODO 213), and vehicle.yaml's actuators as `actuators.<key>` (`MPPI_LAG_ACTUATORS`) |
+| `mpc_lag_rs_params(nav2, cfg, ego, max_speed, reversing=)` | `aav_mpc_lag`'s (`tracker:=mpc_lag_rs`): `track_params` (`max_reverse_speed` with `reversing`, TODO 213), and vehicle.yaml's actuators as `actuators.<key>` (`MPPI_LAG_ACTUATORS`) |
 | `mppi_lag_params(nav2, cfg, ego, max_speed, reversing, lane)` | `aav_mppi_lag`'s: nav2.yaml's MPPI block and checks, the costmap's outline, vehicle.yaml's actuators (`MPPI_LAG_ACTUATORS`), ego's ramps; with `reversing`, set up to reverse as `nav2_tuned` sets Nav2's MPPI; with `lane` (a lane map), `/world/road_ahead` (`ROAD_AHEAD_TOPIC`) and our `LaneCritic` (`LANE_CRITIC`) |
 | `check_speed_loop(name, tracker)`, `DEFAULT_SPEED_LOOP` | `speed_loop:=`, checked against `car_model.SPEED_LOOP_PROFILES` (spine-core's names); `PI_ONLY_TRACKERS` (`mpc_lag`, `mpc_lag_rs`) refuse `lqi`. `track_params`, `mpc_lag_rs_params`, `mppi_lag_params` and `behaviour_params` take `speed_loop=` (default `default`), so every model of the car assumes the loop the sim runs (TODO 163) |
 | `check_speed_loop_model(name, car_loop, tracker)` | `speed_loop_model:=` (sim, bench): the loop the models assume when it is not the car's; empty gives `car_loop` (TODO 163) |
@@ -67,8 +66,8 @@ Constants: `SELF_MARGIN`, `SENSOR_HALF_SIZE` (m), `STOP_ZONE_AHEAD`, `STOP_ZONE_
 `SEES_BEHIND`, `PLAN_TURN_MARGIN`, `GROUND_CLEARANCE`, `OVERHEAD_MARGIN` (m), and
 `VOXELS_IMPLS` (`python`: `aav_voxels`, `rust`: `aav_voxels_rs`) with `DEFAULT_VOXELS_IMPL = 'python'` and `check_voxels_impl(name)` (`voxels_impl:=`); the same for `EGO_IMPLS`, `BEHAVIOUR_IMPLS`, `WATCHDOG_IMPLS` and `LOCALIZATION_HEALTH_IMPLS` (`ego_impl:=`, `behaviour_impl:=`, `watchdog_impl:=`, `localization_health_impl:=`; their `DEFAULT_*_IMPL` is `rust`, on the car and in the simulator, since Ben, 16 Nov, and `rust` is the only value since the Python nodes went on 20 and 22 Nov, as for `LIDAR_IMPLS`, `THINGS_IMPLS`, `IO_MUX_IMPLS`, `STOP_SIGN_IMPLS`, `DRIVE_TO_POINT_IMPLS`, `ARM_WHEN_OPEN_IMPLS`; `LANE_FINDER_IMPLS` is `rust` or `learned`; `SIM_DEFAULT_EGO_IMPL`, `SIM_DEFAULT_BEHAVIOUR_IMPL`, `SIM_DEFAULT_LOCALIZATION_HEALTH_IMPL` equal them); `LIDAR_IMPLS` and `THINGS_IMPLS` (`lidar_impl:=`, `things_impl:=`; `rust`: `aav_lidar_rs`, `aav_things_rs`, the default on the car and in the simulator since 17 Nov); `IO_MUX_IMPLS` (`io_mux_impl:=`, both muxes together; `rust`: `aav_io_mux_rs`, the default on the car and in the simulator since Ben, 17 Nov) with `check_io_mux_impl(name)`; `CAMERA_STREAM_IMPLS` (`camera_stream_impl:=`; `rust`: `aav_camera_stream_rs`, the default since 18 Nov) with `check_camera_stream_impl(name)` and `camera_stream_runs(impl, detector, decoder)` (the Python one with a detector or `decoder:=opencv`);
 `CONTROLLERS = ('rpp', 'mppi')` with `DEFAULT_CONTROLLER = 'mppi'` (the car's, and the fallback of
-`sim.launch.py`'s `controller`); `TRACKERS = ('none', 'pure_pursuit', 'stanley', 'lqr',
-'mpc', 'mpc_full', 'mpc_lag', 'mppi_lag', 'mpc_lag_rs')` with `DEFAULT_TRACKER = 'none'` (`tracker:=`, `docs/trials.md`), kept apart from
+`sim.launch.py`'s `controller`); `TRACKERS = ('mpc', 'mpc_full', 'mpc_lag', 'mppi_lag', 'mpc_lag_rs')` with
+`DEFAULT_TRACKER = 'mppi_lag'` (pure pursuit, Stanley and LQR went on 26 Nov) (`tracker:=`, `docs/trials.md`), kept apart from
 `CONTROLLERS`; `PLANNERS = ('hybrid', 'lattice', 'smac2d', 'navfn', 'theta_star', 'diffusion', 'own')` with
 `DEFAULT_PLANNER = 'lattice'` and `FORWARD_ONLY_PLANNER = 'hybrid'` (`default_planner(reversing)` picks), `CAR_PLANNERS = ('hybrid', 'lattice')` (the ones that keep to
 the turning radius), `TRIAL_CAR_PLANNERS = ('diffusion',)` with `DIFFUSION_TRIAL_SPEED = 0.5`
@@ -140,7 +139,7 @@ Which lane the car drives in, so the road ahead's line is the lane's centre (W3,
 | Lane map | Where | Covers |
 |---|---|---|
 | the road world | `aav_sim_models` `worlds/road.lanes.yaml` (in git) | one lane, 3.5 m between the lines, either way |
-| the campus | `maps/campus/lanes.yaml` (made by `pixi run campus`, not in git) | 129 painted roads; a right lane each way on two-way roads |
+| the campus | `maps/campus/lanes.yaml` (made by `pixi run campus`, not in git) | 129 painted roads; a right lane each way on two-way roads; `stops`: OpenStreetMap's 85 stop lines (x, y, heading), for the behaviour planner's `map_stops` |
 
 Lanelet2 was tried first (14 Nov): its Python modules don't import on a Mac, so this format
 for now (`docs/decisions.md`).
@@ -166,8 +165,8 @@ the algorithms. `pixi run sim` passes `setup:=car`.
 
 | Item | What |
 |---|---|
-| `SETUPS`, `names()`, `switches(setup)` | `car`: `world:=road esp32:=true`, the virtual car; an unknown name is a ValueError |
-| `resolve(setup, given)` | each switch given by hand, else the set-up's, else `FALLBACK` (`world:=empty esp32:=false`, the launch file's old defaults). Not given is `CHOSEN` (empty): `sim.launch.py` declares `world` and `esp32` so |
+| `SETUPS`, `names()`, `switches(setup)` | `car`: `world:=campus esp32:=true perception:=true detector_impl:=rust`, the virtual car (`world:=road` until 26 Nov); an unknown name is a ValueError |
+| `resolve(setup, given)` | each switch given by hand, else the set-up's, else `FALLBACK` (`world:=empty esp32:=false perception:=false detector_impl:=python`, the launch file's old defaults). Not given is `CHOSEN` (empty): `sim.launch.py` declares `world` and `esp32` so |
 | `describe(setup, values)` | one line for the launch's log |
 
 ### `aav_description.adaptive_brake` (no ROS): a heavier car
@@ -213,7 +212,7 @@ and one link per sensor in `vehicle.yaml`. Gazebo's `aav.gazebo.xacro` and
 ## Side Effects
 
 - `vehicle.py` reads `config/vehicle.yaml` from disk.
-- The launch files start `robot_state_publisher`, `joint_state_publisher` and RViz.
+- The launch files start `robot_state_publisher` and `joint_state_publisher`.
 
 ## Verification
 
@@ -221,4 +220,4 @@ and one link per sensor in `vehicle.yaml`. Gazebo's `aav.gazebo.xacro` and
 pixi run build && colcon test --packages-select aav_description && colcon test-result --verbose
 ```
 
-`pixi run test` runs every package's tests. To see a change: `pixi run view`.
+`pixi run test` runs every package's tests. To see a change: the developer window's CAR tab (`pixi run dev-window --live` beside a sim).

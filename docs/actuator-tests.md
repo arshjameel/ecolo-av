@@ -48,7 +48,7 @@ stands the wheels spin slowly. In the simulator the car crawls in arcs, unless i
 ## In Ravensim
 
 ```bash
-pixi run sim world:=empty rviz:=false nav:=false sim_speed:=3              # terminal 1
+pixi run sim world:=empty nav:=false sim_speed:=3              # terminal 1
 pixi run actuator-test speed-up --sim                                      # terminal 2
 ```
 

@@ -46,3 +46,14 @@ amcl_particles: /localization/amcl/particles     # ParticleCloud, best effort, m
 health: /localization/health                     # String, 1 Hz: WHERE AM I, OK or WARN and each check
 voxels_status: /perception/voxels/status         # DiagnosticStatus: WHAT IT SEES, the road's fit, ms, cubes
 track_status: /drivers/nav/track/status          # DiagnosticStatus: PLAN, the tracker, how far off the path
+# What Foxglove's layouts and `pixi run view` showed (28 Nov): the PLOTS, EVENTS,
+# DIAGNOSTICS and CAR tabs and the map's Radar layer. All listened to; none is published.
+cmd_vel: /control/cmd_vel                        # TwistStamped: PLOTS, the speed asked for
+steering: /vehicle/steering                      # ActuatorState: PLOTS, steering command and measured
+watchdog_lock: /safety/sensor_watchdog/lock      # Bool: EVENTS, the watchdog's lock
+sensor_mux: /system/sensor_mux/state             # SourceCheck: EVENTS, ok or the first problem
+behaviour: /drivers/nav/behaviour/state          # DiagnosticStatus: EVENTS, behaviour's state and reason
+diagnostics: /diagnostics                        # DiagnosticArray: DIAGNOSTICS, every status
+radar_points: /sensors/radar/points              # PointCloud2, radar_link, best effort: the map's Radar layer (key X)
+radar_clusters: /perception/radar/clusters       # PointCloud2, radar_link: the clusters, each in its colour, boxed
+tf_static: /tf_static                            # TFMessage, latched: CAR, every sensor frame under base_link

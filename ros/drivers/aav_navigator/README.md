@@ -5,7 +5,7 @@ Our own navigator, in Rust: what Nav2's `bt_navigator`, our behaviour trees and
 navigator, sim and car, since Nav2 went on 17 Nov. The page: [docs/own-navigator.md](../../../docs/own-navigator.md).
 
 ```
-goal (RViz, the map window, street_router, language_drive, the tools)
+goal (the developer window, the map window, street_router, language_drive, the tools)
   -> navigator -> ComputePathToPose / ComputePathThroughPoses (our planner)
                -> FollowPath (mppi_lag, or a trial tracker)
                -> ClearEntireCostmap (ours), BackUp (the follower backing

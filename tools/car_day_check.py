@@ -16,7 +16,6 @@ Exit code: 0 when nothing is MISSING (reminders don't count), else 1.
 import argparse
 from dataclasses import dataclass
 import hashlib
-import json
 import os
 from pathlib import Path
 import re
@@ -40,8 +39,6 @@ MODELS = {
                                 'from it', 100_000_000),
     'models/yolo11n.pt': ('the YOLO fallback (detector:=yolo)', 1_000_000),
 }
-LAYOUT_DIR = 'tools/foxglove'
-LICHTBLICK_APPS = ('/Applications/Lichtblick.app', '~/Applications/Lichtblick.app')
 HOSTS = '~/aav-audit/hosts.txt'
 MY_CYCLONE = '~/.config/aav/cyclonedds.xml'          # tools/ros.sh reads it, if it's there
 CAR_CYCLONE = '~/.config/aav/cyclonedds-car.xml'     # the same, kept aside until the car
@@ -378,34 +375,6 @@ def check_secrets(root):
 
 # --- watching, the docs --------------------------------------------------------------
 
-def check_layouts(root):
-    sys.path.insert(0, str(root / 'tools'))
-    lines = []
-    try:
-        import layout_check
-        counts = []
-        for path in sorted((root / LAYOUT_DIR).glob('*.json')):
-            topics = layout_check.shown_topics(json.loads(path.read_text()))
-            counts.append(f'{path.stem} ({len(topics)} topics)')
-        if len(counts) < 4:
-            raise ValueError(f'{len(counts)} layouts')
-        lines.append(Line('OK', 'layouts', ', '.join(counts) + '; checked live at the '
-                          'car (session 8)'))
-    except (ImportError, ValueError, OSError) as err:
-        lines.append(Line('MISSING', 'layouts', f'tools/foxglove/: {err}',
-                          'git checkout tools/foxglove'))
-    apps = [a for a in LICHTBLICK_APPS if Path(a).expanduser().exists()]
-    if apps:
-        lines.append(Line('OK', 'Lichtblick', apps[0]))
-    elif sys.platform == 'darwin':
-        lines.append(Line('MISSING', 'Lichtblick', 'not in Applications',
-                          'github.com/lichtblick-suite/lichtblick, Releases: '
-                          'the mac-universal .dmg (docs/foxglove.md)'))
-    else:
-        lines.append(Line('REMIND', 'Lichtblick', 'install it (docs/foxglove.md)'))
-    return lines
-
-
 def docs_line(pdf_time, newest_page):
     """Is docs/html/aav-docs.pdf newer than every page? pdf_time None: no PDF."""
     if pdf_time is None:
@@ -530,7 +499,6 @@ def checks(root):
     lines.append(check_esp_tools(root, toolchains))
     lines += check_firmware(root)
     lines.append(check_secrets(root))
-    lines += check_layouts(root)
     lines.append(check_docs(root))
     lines += [check_cyclone(root), check_keychain(), check_ssh_key(),
               disk_line(shutil.disk_usage(root).free)]
