@@ -192,5 +192,90 @@ out). `log/straight-lot/`.
 | The default follower | **keep `mppi_lag`** | the steadiest from a standstill (0.05 m, 1.2 deg), the least steering, the smallest worst wander (0.79 m); smoothest on the lot |
 | Its weak spot | the recovery | it crossed the line by up to 2.5 m. `mpc_lag` recovers best (5.7 deg, 0.67 m) |
 | The safe MPC (`safe_mpc`, research, off by default) | not for the default | with nothing to keep off it rides like `mpc_lag_rs`, a little rougher (sway 0.253, recovery 19 deg) |
-| **The smallest fix** (proposed, not applied) | **the plan, not the follower**: when the car is near its last path, the navigator should keep that path's line (replan from the path, not from the car), so a follower's error is taken out, not kept | the ratchet above. A small change in `aav_navigator`'s `keep_path` (keep the line, re-join it, past `keep_path_age`), then this tour again |
+| **The smallest fix** (built the same evening as a switch, `replan_from:=path`: scored below) | **the plan, not the follower**: when the car is near its last path, the navigator should keep that path's line (replan from the path, not from the car), so a follower's error is taken out, not kept | the ratchet above. Scored below: it takes the ratchet out, but the wander stays: **not the default** |
 | Then | a lane map of the proving ground, once the lane join is a smooth S-bend (`vehicle.s_bend_length`), not 1 m in 2 m | with a map the plan's reference is the centre line; today's join is too sharp to use |
+
+## Keep the line (`replan_from:=path`), scored (29 Nov, evening)
+
+The fix above, as a switch: a replan for the same goal starts **on the old path, 2 m
+ahead of the car**, not at the car (`aav_navigator`'s README, "Keep the line"). The
+default stays `car`.
+
+```
+replan_from:=car (default)         replan_from:=path
+  old plan ─────────────             old plan ─────────────●━━━━━━━▶ new plan
+        car ● ━━━━━━━▶ new plan            car ●   ↑ 2 m on, on the old line
+```
+
+| | |
+|---|---|
+| Command | `pixi run measure controllers --domain 223 --tours straight --speed 3 --runs 3 --trackers mppi_lag mpc_lag_rs` (car), and `--trackers mppi_lag+keep mpc_lag_rs+keep` (path); `--tours lot obstacle --runs 2 --trackers mppi_lag+keep`; all `--plans` |
+| Where | Ben's MacBook, Ravensim headless, one simulator at a time, ROS domain 223, `quiet_machine.py` quiet before each; branch `keep-the-line` |
+| Fair | "before" is **the same build, the same evening** (`replan_from:=car`), not this morning's table |
+| Folders | `log/straight-car/`, `log/straight-keep-2/`, `log/lot-keep-2/`, `log/lot-keep-3/` (not in git) |
+
+### It does what it says
+
+Two thirds of the replans on the straight started on the old line (18 of 27 for
+`mppi_lag`, 19 of 27 for `mpc_lag_rs`; the rest from the car, by the fall-backs);
+with `car`, 1 of 27. The ratchet is gone: each new plan carries on the old line.
+
+### The straight, before (`car`) and after (`path`), 3 runs each
+
+Mean of the legs, then the worst. Smaller is better; **bold**: clearly better.
+
+| Score | mppi_lag: car | mppi_lag: path | mpc_lag_rs: car | mpc_lag_rs: path |
+|---|---:|---:|---:|---:|
+| Legs reached | 9/9 | 9/9 | 9/9 | 9/9 |
+| Wander after 10 m, RMS (m), legs 1-2 | 0.48 / 0.75 | 0.58 / 0.87 | 0.59 / 0.81 | **0.40 / 0.52** |
+| Wander after 10 m, worst (m), legs 1-2 | 0.96 / 1.36 | 1.39 / 2.42 | 1.04 / 1.34 | 1.09 / 1.34 |
+| Recovery: wander, RMS (m) | 0.56 / 0.75 | 0.75 / 0.87 | 0.65 / 0.81 | 0.76 / 0.83 |
+| Recovery: crossed to the other side (m) | 1.03 / 1.28 | **0.25 / 0.74** | 1.16 / 1.83 | 1.22 / 1.38 |
+| Sway, the whole tour (m/s²) | 0.188 | 0.199 | 0.237 | 0.287 |
+| Left-right changes per 100 m | 13.2 | 14.7 | 4.4 | 7.2 |
+| Start swing, first 5 m (m), legs 1-2 | 0.05 / 0.13 | 0.17 / 0.58 | 0.13 / 0.38 | 0.08 / 0.30 |
+
+The start swing is over before the first replan (10 s), so the switch can't change it:
+its spread (0.05 against 0.17) is how much one run differs from the next. Most of the
+other differences are that size too.
+
+### The lot and the box (`mppi_lag`, 2 runs each)
+
+| Score | lot: car | lot: path | box: car (morning) | box: path |
+|---|---:|---:|---:|---:|
+| Legs reached | 8/8 | 8/8 | 2/2 | 2/2 |
+| Sway (m/s²) | 0.027 | 0.026 | 0.031 | 0.026 |
+| Left-right changes per 100 m | 11.4 | 9.6 | 9.9 | 16.6 |
+| Off the path, mean / worst (m): the league's | 0.20 / 1.02 | 0.29 / 2.18 | 0.13 / 0.44 | 0.27 / 2.00 |
+| Off the path, mean / worst (m): with the old line | 0.19 / 1.02 | **0.17 / 0.64** | - | 0.17 / 0.42 |
+
+The league scores "off the path" against the newest `/plan` only. With `path` that plan
+starts 2 m ahead of the car (the old line before it is the navigator's, not on `/plan`),
+so its worst is about 2 m by construction. Counted with the old line the follower was
+given, it is as close as before or closer.
+
+**Found and fixed on the way:** in the first lot runs one left turn took 40 m for a 21 m
+leg: a plan from 2 m on had no room left to make the goal's heading, and looped. A plan
+from the old path more than 2 m longer than the old path's rest is now dropped, and the
+next one is from the car (`rejoin_max_detour`). After it: 8/8, no loop. Before it, one of
+two runs also lost the lot's last two legs (6/8: the car nosed up to a wall).
+
+### Why the wander stays
+
+The plans were recorded (`--plans`). With `path`, a plan sat at y = 0.08 m while the car
+drove from y = -0.1 to +1.1 m over 25 m, and the global EKF agreed with the truth
+(0.1-0.2 m). So:
+
+| What is left | Where |
+|---|---|
+| The follower drifts up to 1 m off a straight plan, and comes back slowly | `mppi_lag` at 3 m/s: its path critics are weak on a straight. A follower's job, not the plan's |
+| The plan's S-bend at the goal: a 0.1 m offset becomes a 1 m swerve in the last 10 m | the lattice's 16 headings (22.5 deg apart): it can't shift 0.1 m sideways gently. With `path`, the old line keeps the first plan's small offset to the end |
+| IsPathValid said "the kept path is blocked" on the empty straight (3 times a leg in one set) | the planner's check of the inscribed cells; worth a look on its own. Each one falls back to the car |
+
+### Recommendation
+
+| | Recommended | Why |
+|---|---|---|
+| `replan_from` | **keep `car` the default**; keep `path` as a challenger | it takes the ratchet out, but on the straight `mppi_lag` wandered no less (0.58 against 0.48 m RMS), only `mpc_lag_rs` clearly less (0.40 against 0.59). The lot and the box: no loss |
+| Next, for straight lines | the follower's own drift on a straight (`mppi_lag`'s path weights at 3 m/s), and the plan's S-bend at the goal | that is most of what is left |
+| Then try `path` again | once those are fixed: the old line is then worth keeping | |
