@@ -48,7 +48,7 @@ Many values are still `TODO measure` (docs/car_measurements.md).
 | `blind_behind(reversing, **sensors)`, `reverse_limit(v, reversing)` | may navigation back up, and how fast |
 | `nav2_rewrites(v, reversing)`, `nav2_tuned(...)` | navigation's settings (`nav2.yaml`, in Nav2's layout) from the car |
 | `plan_turning_radius(v)`, `s_bend_length(radius, offset)`, `final_approach(v)` | the planner's radius; the room ahead an S-bend needs; how near the goal the navigator keeps its path (TODO 17) |
-| `navigator_params(v, reversing, waypoints, replan_hz, replan_from)`, `check_replan_from(name)` | the navigator's settings; `replan_from:=` checked (`REPLAN_FROM`: `car`, the default, or `path`: keep the line, `REJOIN_AHEAD` 2 m, `REJOIN_MAX_GAP` 1.5 m) |
+| `navigator_params(v, reversing, waypoints, replan_hz, replan_from)`, `check_replan_from(name)` | the navigator's settings; `replan_from:=` checked (`REPLAN_FROM`: `car`, the default, or `path`: keep the line, `REJOIN_AHEAD` 2 m, `REJOIN_MAX_GAP` 1.5 m, `REJOIN_MAX_DETOUR` 2 m) |
 | `ego_params(cfg)`, `spine_params(v)` | ego's and `spine_bridge`'s parameters |
 | `check_planner(name, real, trial)`, `lattice_problems(meta, v, resolution)` | a planner's name, checked (only `CAR_PLANNERS` with `real`; with `trial`, car.launch.py's `diffusion_trial:=true`, `TRIAL_CAR_PLANNERS` only); what's wrong with a lattice primitives file for this car and map |
 | `diffusion_trial_speed(max_speed)` | the diffusion car trial's top speed: empty gives `DIFFUSION_TRIAL_SPEED` (0.5 m/s); above it is refused |

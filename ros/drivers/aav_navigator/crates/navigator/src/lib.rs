@@ -164,6 +164,9 @@ pub struct Settings {
     pub rejoin_ahead: f64,
     /// m: ... only while the car is within this of the old path; further: from the car.
     pub rejoin_max_gap: f64,
+    /// m: ... and a plan from the old path is used only if it is at most this much longer
+    /// than the old path's rest (no loop to keep the line); else from the car at once.
+    pub rejoin_max_detour: f64,
 }
 
 impl BackUp {
@@ -197,6 +200,7 @@ impl Default for Settings {
             replan_from: ReplanFrom::Car,
             rejoin_ahead: 2.0,
             rejoin_max_gap: 1.5,
+            rejoin_max_detour: 2.0,
         }
     }
 }

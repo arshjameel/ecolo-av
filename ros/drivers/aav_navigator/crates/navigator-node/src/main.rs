@@ -429,6 +429,7 @@ fn settings_from(spec: &Value) -> Result<Settings> {
         },
         rejoin_ahead: number("rejoin_ahead", d.rejoin_ahead)?,
         rejoin_max_gap: number("rejoin_max_gap", d.rejoin_max_gap)?,
+        rejoin_max_detour: number("rejoin_max_detour", d.rejoin_max_detour)?,
     })
 }
 

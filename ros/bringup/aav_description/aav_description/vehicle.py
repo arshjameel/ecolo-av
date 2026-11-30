@@ -337,6 +337,9 @@ REPLAN_FROM = ('car', 'path')
 DEFAULT_REPLAN_FROM = 'car'
 REJOIN_AHEAD = 2.0
 REJOIN_MAX_GAP = 1.5
+# m: a plan from the old path that is longer than the old path's rest by more than this
+# (a loop to make the goal's heading, from 2 m on) is dropped for one from the car.
+REJOIN_MAX_DETOUR = 2.0
 
 
 def check_replan_from(name):
@@ -908,7 +911,7 @@ def navigator_params(v, reversing, waypoints='pass_through', replan_hz=None,
     plan_timeout, twice nav2.yaml's max_planning_time (5 s); follow_timeout, the
     follower's silence, Nav2's bond_timeout (4 s); recovery_timeout, a costmap clear.
     replan_from: car (the default) or path, where a replan for the same goal starts
-    (check_replan_from; rejoin_ahead, rejoin_max_gap).
+    (check_replan_from; rejoin_ahead, rejoin_max_gap, rejoin_max_detour).
     """
     hz = REPLAN_HZ if replan_hz is None else float(replan_hz)
     if hz < 0.0:
@@ -921,7 +924,8 @@ def navigator_params(v, reversing, waypoints='pass_through', replan_hz=None,
            'replan_failures': 3, 'backup': None,
            'plan_timeout': 10.0, 'follow_timeout': 4.0, 'recovery_timeout': 5.0,
            'replan_from': check_replan_from(replan_from),
-           'rejoin_ahead': REJOIN_AHEAD, 'rejoin_max_gap': REJOIN_MAX_GAP}
+           'rejoin_ahead': REJOIN_AHEAD, 'rejoin_max_gap': REJOIN_MAX_GAP,
+           'rejoin_max_detour': REJOIN_MAX_DETOUR}
     if reversing:
         out['backup'] = {'distance': 1.0, 'speed': 0.5 * float(v['max_reverse_speed'])}
     return out

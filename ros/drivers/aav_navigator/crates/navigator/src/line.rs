@@ -49,6 +49,9 @@ pub struct Rejoin {
     pub lead: Vec<Pose>,
     /// m from the car to the old path.
     pub gap: f64,
+    /// m along the old path from beside the car to its end: a new path much longer than
+    /// this is a detour ([`detour`]).
+    pub left: f64,
 }
 
 /// The old path's start for a replan: the car's nearest point on `path` (on its segments,
@@ -89,7 +92,13 @@ pub fn rejoin(path: &[Pose], car: &Pose, ahead: f64, max_gap: f64) -> Result<Rej
             if lead.last().is_none_or(|p| p.distance(&start) > 1e-9) {
                 lead.push(start);
             }
-            return Ok(Rejoin { start, lead, gap });
+            let left = q.distance(&path[seg + 1]) + crate::path::length(&path[seg + 1..]);
+            return Ok(Rejoin {
+                start,
+                lead,
+                gap,
+                left,
+            });
         }
         left -= len;
         if len > 1e-9 {
@@ -97,6 +106,14 @@ pub fn rejoin(path: &[Pose], car: &Pose, ahead: f64, max_gap: f64) -> Result<Rej
         }
     }
     Err(NoRejoin::NearTheEnd)
+}
+
+/// m the joined path is longer than the old path's rest: a plan from 2 m on that must
+/// loop back to make the goal's heading (the lot's left turn, 29 Nov) is a detour; a
+/// plan from the car would not be.
+#[must_use]
+pub fn detour(joined: &[Pose], rejoin: &Rejoin) -> f64 {
+    crate::path::length(joined) - rejoin.left
 }
 
 /// The lead, then the new plan, as one path: the plan's first pose is dropped when it is
@@ -172,6 +189,13 @@ mod tests {
         assert_eq!(r.lead.last(), Some(&r.start));
         assert!(r.lead.windows(2).all(|w| w[1].x > w[0].x && w[1].y == 0.0));
         assert!((crate::path::length(&r.lead) - 2.0).abs() < 1e-9);
+        assert!((r.left - 14.8).abs() < 1e-9);
+        // The old line's rest again: no detour; a loop of 10 m more: 10 m.
+        let rest: Vec<Pose> = road().into_iter().filter(|p| p.x >= 7.2).collect();
+        assert!(detour(&join(&r.lead, &rest), &r).abs() < 1e-9);
+        let mut looped = rest.clone();
+        looped.extend([Pose::new(20.0, 5.0, 0.0), Pose::new(20.0, 0.0, 0.0)]);
+        assert!((detour(&join(&r.lead, &looped), &r) - 10.0).abs() < 1e-9);
     }
 
     #[test]

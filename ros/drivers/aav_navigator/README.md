@@ -52,10 +52,11 @@ car (today's default)            path (the challenger)
 | `replan_from` | `car` | `path`: a replan for the **same** goal starts on the old path (`use_start`), not at the car; the follower gets the old line from beside the car, then the new plan |
 | `rejoin_ahead` | 2.0 m | how far past the car's nearest point on the old path the new plan starts |
 | `rejoin_max_gap` | 1.5 m | further off the old path than this: from the car |
+| `rejoin_max_detour` | 2.0 m | a plan from the old path more than this longer than the old path's rest (a loop, from 2 m on, to make the goal's heading) is dropped: the old path is kept, and the next plan is from the car at once |
 
 From the car anyway: the first plan of a goal (or a waypoint), no car pose, the old path
 blocked (IsPathValid), the old path ending or reversing within 2 m, a through-pose the
-start would pass, or the planner refusing the start (then at once, from the car).
+start would pass, the planner refusing the start, or a detour (then at once, from the car).
 Launch: `navigation.launch.py`, `sim.launch.py`, `car.launch.py replan_from:=path`. Why
 and the scores: [league results 29 Nov, "Straight lines"](../../../docs/league-results-2026-11-29.md#straight-lines).
 

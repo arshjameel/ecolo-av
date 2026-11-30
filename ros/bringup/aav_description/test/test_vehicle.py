@@ -1139,7 +1139,8 @@ def test_the_navigator_replans_from_the_car_unless_asked_to_keep_the_line():
     p = vehicle.navigator_params(v, False)
     assert p['replan_from'] == 'car' == vehicle.DEFAULT_REPLAN_FROM
     p = vehicle.navigator_params(v, False, replan_from='path')
-    assert (p['replan_from'], p['rejoin_ahead'], p['rejoin_max_gap']) == ('path', 2.0, 1.5)
+    assert (p['replan_from'], p['rejoin_ahead'], p['rejoin_max_gap'],
+            p['rejoin_max_detour']) == ('path', 2.0, 1.5, 2.0)
     assert vehicle.check_replan_from('') == 'car'
     with pytest.raises(ValueError, match='car, path'):
         vehicle.check_replan_from('goal')

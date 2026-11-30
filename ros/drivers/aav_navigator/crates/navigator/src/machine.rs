@@ -54,9 +54,9 @@ struct Asked {
     at: f64,
     /// ComputePathThroughPoses (more than one pose), for its error codes.
     through: bool,
-    /// Planned from the old path (`replan_from:=path`): the old path's stretch from
-    /// beside the car to the start, put in front of the answer.
-    lead: Option<Vec<Pose>>,
+    /// Planned from the old path (`replan_from:=path`): where, and the old path's
+    /// stretch from beside the car to the start, put in front of the answer.
+    rejoin: Option<line::Rejoin>,
 }
 
 /// The follower's goal now.
@@ -324,7 +324,7 @@ impl Navigator {
             token,
             at: now,
             through: goals.len() > 1,
-            lead: rejoin.map(|r| r.lead),
+            rejoin,
         });
         a.last_plan = Some(now);
         vec![Command::Plan {
@@ -382,8 +382,18 @@ impl Navigator {
         };
         match answer {
             Ok(poses) => {
-                let poses = match &asked.lead {
-                    Some(lead) => line::join(lead, &poses),
+                let poses = match &asked.rejoin {
+                    Some(r) => {
+                        let joined = line::join(&r.lead, &poses);
+                        if line::detour(&joined, r) > self.settings.rejoin_max_detour {
+                            // Keeping the line costs a loop: keep the old path, and
+                            // plan from the car at once.
+                            a.rejoin_refused = true;
+                            a.last_plan = None;
+                            return Vec::new();
+                        }
+                        joined
+                    }
                     None => poses,
                 };
                 a.plan_retry_used = false;
@@ -400,7 +410,7 @@ impl Navigator {
                 a.following = Some(Following { token, heard });
                 vec![Command::Follow { token, path: poses }]
             }
-            Err(_) if asked.lead.is_some() => {
+            Err(_) if asked.rejoin.is_some() => {
                 // The start on the old path was refused (occupied, say): from the car at
                 // once, with the usual failure handling.
                 a.rejoin_refused = true;

@@ -113,6 +113,23 @@ fn a_refused_start_on_the_path_plans_from_the_car_at_once() {
 }
 
 #[test]
+fn a_plan_that_loops_to_keep_the_line_is_dropped_for_one_from_the_car() {
+    let mut nav = Navigator::new(keeping_the_line());
+    let (t, start) = plan_start(&drifted(&mut nav, 0.4));
+    assert!(start.is_some());
+    // From the start on the line, a loop of 6 m more than the old path's 22 m left.
+    let mut looped = along(10.0, 0.0);
+    looped.splice(
+        30..30,
+        [Pose::new(25.0, 3.0, 1.5), Pose::new(25.0, 0.0, -1.5)],
+    );
+    let out = nav.planned(t, Ok(looped), 10.6);
+    assert!(out.is_empty(), "the old path is kept: {out:?}");
+    let (_, start) = plan_start(&nav.tick(10.7, Some(&Pose::new(8.1, 0.4, 0.0))));
+    assert_eq!(start, None);
+}
+
+#[test]
 fn a_through_goal_already_passed_by_the_start_plans_from_the_car() {
     // Through two poses; the first 1.5 m past the car, inside the 2 m lead.
     let first = Pose::new(9.5, 0.0, 0.0);
