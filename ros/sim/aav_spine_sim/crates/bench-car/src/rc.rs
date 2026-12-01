@@ -370,16 +370,17 @@ mod tests {
             let mut rig = PadRig::new();
             rig.run(1.2, Some((&AXES_AT_REST, &NO_BUTTONS)));
             assert_eq!(rig.speed(), 0.0, "held for the first second");
-            // RC_ACCEL's 0.5 m/s² ramp to 1 m/s, and the speed loop behind it.
+            // The pad sends no drive mode (CH5 in its middle): Eco, 0.3 m/s² to 0.5 m/s,
+            // and the speed loop behind it.
             rig.run(4.0, Some((&PEDAL_UP, &NO_BUTTONS)));
-            assert!(rig.speed() > 0.8, "the pedal up drives: {}", rig.speed());
+            assert!(rig.speed() > 0.4, "the pedal up drives: {}", rig.speed());
             rig
         }
 
         #[test]
         fn the_left_stick_up_drives_once_the_hold_is_past() {
             let rig = driving();
-            assert!(rig.speed() < 1.1, "the RC's 1 m/s: {}", rig.speed());
+            assert!(rig.speed() < 0.6, "Eco's 0.5 m/s: {}", rig.speed());
         }
 
         #[test]
@@ -420,7 +421,7 @@ mod tests {
             assert!(rig.speed() < 0.05, "still held: {}", rig.speed());
             rig.run(0.5, Some((&AXES_AT_REST, &NO_BUTTONS)));
             rig.run(4.0, Some((&PEDAL_UP, &NO_BUTTONS)));
-            assert!(rig.speed() > 0.8, "drives again: {}", rig.speed());
+            assert!(rig.speed() > 0.4, "drives again: {}", rig.speed());
         }
     }
 }

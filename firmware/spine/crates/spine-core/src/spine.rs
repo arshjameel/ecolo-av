@@ -44,9 +44,9 @@
 //! restarts the car by itself.
 
 use crate::fsm::{
-    Authority, Confidence, Latch, Lifecycle, Motion, Overspeed, Pedal, RcHold, RcOwner, RightStick,
-    Safety, State, TestRequest, TestStage, RC_ACCEL, RC_BRAKE_MS, RC_STOPPED_MS, STANDSTILL_SPEED,
-    TEST_MAX_SPEED, TEST_MAX_THROTTLE,
+    Authority, Confidence, DriveMode, Latch, Lifecycle, Motion, Overspeed, Pedal, RcHold, RcOwner,
+    RightStick, Safety, State, TestRequest, TestStage, RC_BRAKE_MS, RC_STOPPED_MS,
+    STANDSTILL_SPEED, TEST_MAX_SPEED, TEST_MAX_THROTTLE,
 };
 use crate::limits::slew;
 use crate::protocol::{counter_step, DriveCmd, EstopCmd, Mode, VehicleFeedback, VehicleStatus};
@@ -303,6 +303,8 @@ pub struct RcInput {
     pub full: bool,
     /// The right stick, up and down.
     pub right: RightStick,
+    /// Eco or Sport (CH5): the left stick's speed and ramp.
+    pub drive: DriveMode,
 }
 
 impl Default for RcInput {
@@ -314,6 +316,7 @@ impl Default for RcInput {
             middle: true,
             full: false,
             right: RightStick::Centre,
+            drive: DriveMode::Eco,
         }
     }
 }
@@ -870,7 +873,8 @@ impl Spine {
                 RcDrive::Go(target) => (
                     target,
                     i.rc.map_or(0.0, |rc| rc.steering) * c.max_steering_angle,
-                    RC_ACCEL.min(c.max_accel),
+                    i.rc.map_or(DriveMode::Eco, |rc| rc.drive)
+                        .accel(c.max_accel),
                     c.max_steer_rate,
                 ),
                 RcDrive::Pedals { brake, reverse } => {
@@ -945,7 +949,7 @@ impl Spine {
     ///
     /// | The left stick | Car going the same way, or known stopped | Car going the other way |
     /// |---|---|---|
-    /// | Up or back | drive at `max_speed` (`max_reverse_speed` back), ramped at [`RC_ACCEL`] | throttle off; past 88 % the hard brake too. Then the new way, once stopped |
+    /// | Up or back | drive at the [`DriveMode`]'s speed (Eco 0.5 m/s, 0.3 back; Sport `max_speed`, `max_reverse_speed` back), ramped at its accel | throttle off; past 88 % the hard brake too. Then the new way, once stopped |
     /// | Middle | throttle off | throttle off |
     ///
     /// Stopped: under [`STANDSTILL_SPEED`] for [`RC_STOPPED_MS`], with a speed known.
@@ -1031,11 +1035,8 @@ impl Spine {
             Some(reverse) => {
                 self.hard_brake_since_ms = None;
                 self.rc_reverse = Some(reverse);
-                RcDrive::Go(if reverse {
-                    -c.max_reverse_speed
-                } else {
-                    c.max_speed
-                })
+                let speed = rc.drive.speed(reverse, c.max_speed, c.max_reverse_speed);
+                RcDrive::Go(if reverse { -speed } else { speed })
             }
         }
     }
@@ -1171,6 +1172,7 @@ mod tests {
     extern crate std;
 
     use super::*;
+    use crate::fsm::{ECO_ACCEL, ECO_REVERSE_SPEED, ECO_SPEED, SPORT_ACCEL};
 
     struct Car {
         spine: Spine,
@@ -1537,6 +1539,7 @@ mod tests {
             Pedal::Middle => 0.0,
             Pedal::Reverse => -0.5,
         };
+        // Sport: the full speeds these tests were written for; Eco has its own tests.
         RcInput {
             switch,
             throttle,
@@ -1544,6 +1547,7 @@ mod tests {
             middle: pedal == Pedal::Middle,
             full,
             right,
+            drive: DriveMode::Sport,
         }
     }
 
@@ -1736,6 +1740,7 @@ mod tests {
             throttle: -1.0,
             steering: 0.0,
             middle: false,
+            drive: DriveMode::Sport, // the cap is Sport's
             ..RcInput::default()
         };
         for _ in 0..300 {
@@ -2628,6 +2633,7 @@ mod tests {
             throttle: 1.0,
             steering: 0.0,
             middle: false,
+            drive: DriveMode::Sport, // the cap is Sport's
             ..RcInput::default()
         };
         let out = (0..300)
@@ -2924,17 +2930,83 @@ mod tests {
     }
 
     #[test]
-    fn the_rc_drives_at_its_fixed_speed_ramped_at_half_a_metre_per_second_squared() {
+    fn the_rc_drives_at_sports_speed_ramped_at_one_metre_per_second_squared() {
         let mut car = Car::new();
         car.clear_rc(RcSwitch::Direct);
-        // Just out of the middle: the same speed as at the end, ramped.
-        let out = rc_ticks(&mut car, rc_direct(Pedal::Forward, false), 0.0, 100);
+        // Just out of the middle: the same speed as at the end, ramped (10 ms ticks).
+        let out = rc_ticks(&mut car, rc_direct(Pedal::Forward, false), 0.0, 50);
         let sp = car.spine.speed_setpoint();
         assert!((sp - 0.5).abs() < 0.02, "{sp}");
         assert!(out.throttle > 0.0);
         rc_ticks(&mut car, rc_direct(Pedal::Forward, true), 0.0, 120);
         assert!((car.spine.speed_setpoint() - MAX_SPEED).abs() < 1e-6);
-        assert_eq!(RC_ACCEL, 0.5);
+        assert_eq!(SPORT_ACCEL, 1.0);
+    }
+
+    fn eco(rc: RcInput) -> RcInput {
+        RcInput {
+            drive: DriveMode::Eco,
+            ..rc
+        }
+    }
+
+    #[test]
+    fn eco_drives_at_half_speed_with_a_soft_ramp() {
+        let mut car = Car::new();
+        car.clear_rc(RcSwitch::Direct);
+        // 0.3 m/s² for 1 s: 0.3 m/s.
+        rc_ticks(&mut car, eco(rc_direct(Pedal::Forward, true)), 0.0, 100);
+        let sp = car.spine.speed_setpoint();
+        assert!((sp - 0.3).abs() < 0.02, "{sp}");
+        // Then it holds at ECO_SPEED, under the cap.
+        rc_ticks(&mut car, eco(rc_direct(Pedal::Forward, true)), 0.0, 300);
+        assert!((car.spine.speed_setpoint() - ECO_SPEED).abs() < 1e-6);
+        const { assert!(ECO_SPEED < MAX_SPEED && ECO_ACCEL < SPORT_ACCEL) };
+    }
+
+    #[test]
+    fn eco_reverses_at_its_own_speed() {
+        assert_eq!(
+            DriveMode::Eco.speed(true, MAX_SPEED, MAX_REVERSE_SPEED),
+            ECO_REVERSE_SPEED
+        );
+        assert_eq!(
+            DriveMode::Sport.speed(true, MAX_SPEED, MAX_REVERSE_SPEED),
+            MAX_REVERSE_SPEED
+        );
+        const { assert!(ECO_REVERSE_SPEED < MAX_REVERSE_SPEED) };
+    }
+
+    #[test]
+    fn neither_mode_passes_the_firmwares_caps() {
+        // A board with lower caps than the modes' own numbers: the caps win.
+        for mode in [DriveMode::Eco, DriveMode::Sport] {
+            assert!(mode.speed(false, 0.2, 0.1) <= 0.2);
+            assert!(mode.speed(true, 0.2, 0.1) <= 0.1);
+            assert!(mode.accel(0.2) <= 0.2);
+        }
+    }
+
+    #[test]
+    fn the_default_and_no_rc_mode_is_eco() {
+        assert_eq!(RcInput::default().drive, DriveMode::Eco);
+        assert_eq!(DriveMode::default(), DriveMode::Eco);
+    }
+
+    #[test]
+    fn sport_to_eco_while_driving_slows_by_the_ramp_not_a_jump() {
+        let mut car = Car::new();
+        car.clear_rc(RcSwitch::Direct);
+        rc_ticks(&mut car, rc_direct(Pedal::Forward, true), 0.0, 200);
+        assert!((car.spine.speed_setpoint() - MAX_SPEED).abs() < 1e-6);
+        // One tick in Eco: the target drops to 0.5, the setpoint follows the speed loop's
+        // own limits, never under 0.5.
+        rc_ticks(&mut car, eco(rc_direct(Pedal::Forward, true)), 0.0, 1);
+        let sp = car.spine.speed_setpoint();
+        assert!((ECO_SPEED..=MAX_SPEED).contains(&sp), "{sp}");
+        let out = rc_ticks(&mut car, eco(rc_direct(Pedal::Forward, true)), 0.0, 300);
+        assert!((car.spine.speed_setpoint() - ECO_SPEED).abs() < 1e-6);
+        assert_eq!(out.brake, 0.0);
     }
 
     #[test]

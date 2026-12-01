@@ -198,9 +198,58 @@ pub const RC_GIVE_MS: u32 = 500;
 /// forward and reverse (ms). Arsh, 21 Nov: "under 0.05 m/s for about 0.5s".
 pub const RC_STOPPED_MS: u32 = 500;
 
-/// How fast the RC's speed ramps up to its fixed speed (m/s^2): 0 to 1 m/s in 2 s
-/// (Arsh and Ben, 21 Nov). To be checked on a car day.
-pub const RC_ACCEL: f32 = 0.5;
+/// The RC's drive mode, from the transmitter's CH5 (SwB; Senura, agreed with Arsh, 1 Dec):
+/// how fast the left stick drives and how briskly it gets there. Braking and every stop
+/// are the same in both. Unknown, out of range or no CH5: [`DriveMode::Eco`], the gentle
+/// one.
+///
+/// | Mode | Forward | Back | Speeding up |
+/// |---|---|---|---|
+/// | `Eco` | [`ECO_SPEED`] (0.5 m/s) | [`ECO_REVERSE_SPEED`] (0.3 m/s) | [`ECO_ACCEL`] (0.3 m/s²) |
+/// | `Sport` | `max_speed` (1.0 m/s, the cap) | `max_reverse_speed` (0.5 m/s) | [`SPORT_ACCEL`] (1.0 m/s²) |
+///
+/// Neither goes past `max_speed` or `max_reverse_speed`, nor speeds up past `max_accel`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum DriveMode {
+    /// Gentle: half speed, a soft ramp. Also the failsafe's and the default.
+    #[default]
+    Eco,
+    /// Brisk: up to the firmware's caps.
+    Sport,
+}
+
+/// Eco's forward speed (m/s).
+pub const ECO_SPEED: f32 = 0.5;
+/// Eco's reverse speed (m/s).
+pub const ECO_REVERSE_SPEED: f32 = 0.3;
+/// Eco's ramp (m/s²): 0 to 0.5 m/s in about 1.7 s.
+pub const ECO_ACCEL: f32 = 0.3;
+/// Sport's ramp (m/s²): 0 to 1 m/s in 1 s.
+pub const SPORT_ACCEL: f32 = 1.0;
+
+impl DriveMode {
+    /// The speed the left stick asks for (m/s, positive), inside `max_speed` and
+    /// `max_reverse_speed`.
+    #[must_use]
+    pub fn speed(self, reverse: bool, max_speed: f32, max_reverse_speed: f32) -> f32 {
+        match (self, reverse) {
+            (DriveMode::Eco, false) => ECO_SPEED.min(max_speed),
+            (DriveMode::Eco, true) => ECO_REVERSE_SPEED.min(max_reverse_speed),
+            (DriveMode::Sport, false) => max_speed,
+            (DriveMode::Sport, true) => max_reverse_speed,
+        }
+    }
+
+    /// How fast the speed ramps up (m/s²), inside `max_accel`.
+    #[must_use]
+    pub fn accel(self, max_accel: f32) -> f32 {
+        match self {
+            DriveMode::Eco => ECO_ACCEL,
+            DriveMode::Sport => SPORT_ACCEL,
+        }
+        .min(max_accel)
+    }
+}
 
 /// The left stick (CH3, up and down), as a person means it: which way they want to go.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
