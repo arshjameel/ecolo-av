@@ -75,6 +75,13 @@ The real car. One launch file for every machine; a machine file picks the parts.
                            then watches gps_check and pose_check in gps's place, and the
                            geofence's fix is /localization/pose_check/fix, as in the sim.
                            docs/designs/2026-11-19_ndt-leads.md)
+      [legacy_port:=] [frame_version:=]
+                          (legacy_uart_bridge's serial port and frame for this machine, over
+                           legacy.yaml's (empty: the file's). For a Motor Pi whose wiring or
+                           ESP32 differs from the file: since 30 Nov the car's Motor Pi talks
+                           on UART5 (legacy_port:=/dev/ttyAMA1; GPIO14/15 are burnt) to the
+                           Rust firmware (frame_version:=2). Set in its ~/.config/aav/car.env
+                           (AAV_CAR_ARGS), which a kit update keeps; docs/car-setup.md)
       [adaptive_brake:=false]
                           (true: the adaptive brake (TODO 258, docs/stopping.md section 4)
                            in legacy_uart_bridge, after its pi speed loop and before the brake
@@ -780,9 +787,13 @@ def launch_setup(context):
                                'backend may')
         uart = False
     if uart or encoder:
+        # This car's port and frame (empty: legacy.yaml's), from the machine's own
+        # car.env: a fact about one Motor Pi's wiring, or the firmware on its ESP32.
         actions.append(include('aav_legacy', 'legacy.launch.py', uart=uart, encoder=encoder,
                                legacy_impl=impls['legacy_impl'], rc_impl=impls['rc_impl'],
-                               adaptive_brake=flag('adaptive_brake')))
+                               adaptive_brake=flag('adaptive_brake'),
+                               port=arg('legacy_port'),
+                               frame_version=arg('frame_version')))
     if on('mux'):
         # The boot self-test (TODO 255), next to the mux, as the watchdog: every sensor
         # at its rate (the watchdog's word), every actuator answering, every lock alive,
@@ -960,6 +971,14 @@ def generate_launch_description():
         DeclareLaunchArgument('bridge', default_value=bridges.DEFAULT,
                               description='spine_bridge in rust (aav_spine_bridge) or python '
                                           '(aav_spine), where the machine runs the spine'),
+        # One Motor Pi's own wiring and its ESP32's firmware, from its car.env (empty:
+        # legacy.yaml's). legacy.launch.py checks them.
+        DeclareLaunchArgument('legacy_port', default_value='',
+                              description="legacy_uart_bridge's serial port, such as "
+                                          '/dev/ttyAMA1 (empty: legacy.yaml\'s)'),
+        DeclareLaunchArgument('frame_version', default_value='',
+                              description="legacy_uart_bridge's frame: 1 (the 2025-26 C++), "
+                                          "2 or 3 (the Rust firmware) (empty: legacy.yaml's)"),
         # The adaptive brake on the car (TODO 258): off unless asked for.
         DeclareLaunchArgument('adaptive_brake', default_value='false',
                               description='true: the adaptive brake in legacy_uart_bridge, '
