@@ -975,7 +975,7 @@ def generate_launch_description():
         # legacy.yaml's). legacy.launch.py checks them.
         DeclareLaunchArgument('legacy_port', default_value='',
                               description="legacy_uart_bridge's serial port, such as "
-                                          '/dev/ttyAMA1 (empty: legacy.yaml\'s)'),
+                                          "/dev/ttyAMA1 (empty: legacy.yaml's)"),
         DeclareLaunchArgument('frame_version', default_value='',
                               description="legacy_uart_bridge's frame: 1 (the 2025-26 C++), "
                                           "2 or 3 (the Rust firmware) (empty: legacy.yaml's)"),
