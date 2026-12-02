@@ -142,6 +142,25 @@ which publish to the Orin (TODO 75). Its `aav-car.service` starts them at boot.
 **The first moves** (`machine:=motor_pi_alone`, the joystick on the Motor Pi): car day's
 [A9b](car-day.md#a9b-the-joystick-on-stands).
 
+### The car's Motor Pi, as it is since 30 Nov
+
+The Motor Pi (`ubuntu-cortex`, .145, Ubuntu 22.04) drives the Rust ESP32 with our stack at
+boot. Its own settings, which a kit update keeps:
+
+| What | Setting | Why |
+|---|---|---|
+| The serial port | **UART5**: `dtoverlay=uart5` in `/boot/firmware/config.txt` → `/dev/ttyAMA1` | its GPIO14/15 (pins 8, 10) are **burnt**, shorted together by a 5 V slip. Never use pins 8 and 10 again |
+| The wiring | Pi **32** (TX) → J34 **12** (ESP32 RX1); Pi **33** (RX) ← J34 **13** (ESP32 TX1); Pi **30** (GND) → J34 **30** | J34 is the carrier's lower MicroMod breakout (KiCad: `Carleton-AAV-Capstone/AAV_board`, J2 = the Pi socket) |
+| `~/.config/aav/car.env` | `AAV_MACHINE=motor_pi_alone`, `AAV_CAR_ARGS=max_speed:=0.3 legacy_port:=/dev/ttyAMA1 frame_version:=2` | its port, and the Rust firmware's frame; `legacy.yaml` stays as it is for the simulator |
+| WiFi power saving | off: `wifi-powersave-off.service` (`iw dev wlan0 set power_save off` at boot) | with it on, the Pi stopped answering on the network while it kept running (29 Nov) |
+| The RC (FS-i6X) | End points CH6 low side **80%** (T2 in [car day](car-day.md#the-rc-transmitter)) | at 100% CH6's computer position reads as a lost RC (`faults=0x0100`) |
+
+Not `gps:=false` in `AAV_CAR_ARGS`: without `stands:=true` the launch refuses it. The GPS
+comes from the localization Pi; with no fix the geofence holds programs, never a person.
+
+Check it: `fuser /dev/ttyAMA1` shows the bridge; on the ESP32's USB log, `frames=` climbs
+and, after the RC's give, `mode=Computer armed=true`.
+
 ## Step 6: the Orin, to JetPack 7.2
 
 A **reflash**, not an upgrade: `do-release-upgrade` must never run on a Jetson (the
@@ -192,7 +211,7 @@ script refuses). Everything on the Orin is wiped. **Day B, after the hardware le
 |---|---|
 | `car_setup.sh`'s dry run, every role, and its STOPs | [[works]] on a Mac (`tools/tests/test_car_setup.py`); on Linux: CI runs the same tests, not yet seen there |
 | `car_setup.sh --apply` on a car computer | No written result. Our kit went on the localization Pi by 11 Nov (its first install broke on `aav_hud`, fixed in PR #28), and the car drove on 13 Nov with that update; which steps ran there isn't recorded. Every other computer: [[untested]] |
-| `aav-car.service` at boot | [[untested]] |
-| `machine:=motor_pi_alone` | [[untested]] on the car; its launch is checked like every machine file |
+| `aav-car.service` at boot | [[works]] on the Motor Pi, 1 Dec: up by itself after a reboot, no restarts, the ESP32 in computer mode |
+| `machine:=motor_pi_alone` | [[works]] on the car on stands, 30 Nov-1 Dec: the joystick steers, brakes and drives through the Rust ESP32 |
 | `do-release-upgrade` on these Pis | [[untested]] |
 | Which computer is the Motor Pi (H1), CAM1-PI's address (C1), `.211`'s job | [[needs-you]]: the hardware lead |

@@ -331,6 +331,22 @@ left stick (CH3):   1000 ◄── forward ──┤ middle ±20 %: throttle off
 Not known yet: whether the left stick's low end really is forward (`throttle_reversed` in
 `ibus::RcMap`, Q7). The transmitter check: [Car day, the RC transmitter](car-day.md#the-rc-transmitter).
 
+**No creep below the start.** With no wheel speed (today's ESP32), the open loop turns a
+speed into throttle on a line that starts where the wheels start to turn, so it can't make
+the car crawl slower than that:
+
+| Speed asked for | Throttle sent (DAC code) |
+|---|---|
+| under 0.05 m/s (`stopped_speed`) | 0, and the hold brake |
+| 0.05 m/s and up | at least the start: 475 forward, 525 back. 0.06 m/s gets about the same as the least speed that moves the car |
+| 1.0 m/s forward, 0.5 back | 550, 554 |
+
+That's right for a motor controller that does nothing below its start, but it means small
+speeds aren't really small. Don't tune ego's low speeds, a creep or a slow stop against the
+open loop: they need a wheel speed on the board (`SpeedFeedback::Wheel`, the closed loop).
+The line applies to the RC and to speed commands (CAN's DRIVE_CMD). The Motor Pi's UART
+commands carry a throttle, not a speed: the spine passes it on as sent, under the cap.
+
 A person stopping any other way is ego's job, and an obstacle stop is navigation's (the stop zone) and ego's: not
 built yet. The wheel speed reaches the firmware only in frame version 4. Since 1 Dec the
 Motor Pi's bridge can send it (`frame_version: 4`, Rust firmware only; not on the car yet):
