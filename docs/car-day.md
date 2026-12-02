@@ -642,7 +642,9 @@ left stick:  pushed away ◄── forward ──┤ the middle ±20 %: throttle
              (it doesn't spring back; past 88 % the other way while moving: the hard brake too)
 CH6:         low = normal (the computer, once given) · high = manual
              (the team's FS-i6X has two positions: RC via ROS, the middle, can't be picked)
-SwC (CH5):   does nothing. The left stick sideways: nothing
+SwB (CH5):   up = Eco (0.5 m/s, gentle) · down = Sport (1.0 m/s, brisk). Since 1 Dec
+             (Functions setup → Aux. channels → Channel 5: SwB; failsafe CH5 = up)
+SwC:         does nothing (loose wiring). The left stick sideways: nothing
 ```
 
 **To stop and stay stopped, use the right stick.** The left stick held all the way back

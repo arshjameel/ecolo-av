@@ -35,7 +35,7 @@ the computer dead.
 | The right stick down (`RightStick::Stop`) | the hard brake while held; in normal mode the RC takes the car |
 | The right stick up, steering centred (`RightStick::Give`), for `RC_GIVE_MS` (0.5 s) | normal mode: the computer has the car (it still needs arming). Manual: nothing |
 | After the stop, any other stop, at power-up, after the mode switch moves | the RC holds the car braked at least `RC_BRAKE_MS` (1 s), until the left stick leaves the zone it was in (`RcHold`); in normal mode the RC has the car |
-| The left stick up or back (`Pedal`) | drive that way at `max_speed` (1.0 m/s) or `max_reverse_speed` (0.5), ramped at `RC_ACCEL` (0.5 m/s²) |
+| The left stick up or back (`Pedal`) | drive that way at the `DriveMode`'s speed (CH5): `Eco` 0.5 m/s (0.3 back) ramped at 0.3 m/s², the default; `Sport` `max_speed` (1.0 m/s) or `max_reverse_speed` (0.5) ramped at 1.0 m/s² |
 | The left stick in its middle | throttle off, no brake: the motor's own braking |
 | The left stick the other way while the car moves | throttle off; past 88 % (`RcInput::full`) the stop brake too. The new way once stopped: under `STANDSTILL_SPEED` for `RC_STOPPED_MS` (0.5 s); with no speed, the stop brake held `RC_BRAKE_MS` |
 | Normal mode, the left stick alone | never takes the car from the computer |
@@ -116,7 +116,7 @@ rules: on `SpeedFeedback::None` the throttle stays open loop. `0.5` is a guess, 
 | `fsm` | `Lifecycle`, `Safety`, `Authority`, `TestStage`, `Motion`, `Confidence`, `State` | the five regions above |
 | | `Overspeed`, `OVERSPEED_WINDOW_MS` | `Clear`, or `Slowing` since when; the 2 s it has |
 | | `Latch`, `TestRequest` (`allowed(confidence)`), `TEST_MAX_THROTTLE`, `TEST_MAX_SPEED`, `STANDSTILL_SPEED` | what Safety remembers; a test mode request, and whether this confidence lets it run; its limits |
-| | `RcOwner`, `RcHold`, `Pedal`, `RightStick`, `RC_BRAKE_MS`, `RC_GIVE_MS`, `RC_STOPPED_MS`, `RC_ACCEL` | the RC: who has the car in normal mode; the hold after a stop; the left stick's zones; the right stick; their times and the ramp |
+| | `RcOwner`, `RcHold`, `Pedal`, `RightStick`, `RC_BRAKE_MS`, `RC_GIVE_MS`, `RC_STOPPED_MS`, `DriveMode` (`ECO_SPEED`, `ECO_REVERSE_SPEED`, `ECO_ACCEL`, `SPORT_ACCEL`) | the RC: who has the car in normal mode; the hold after a stop; the left stick's zones; the right stick; their times; Eco or Sport, each mode's speeds and ramp |
 | | `Confidence::measures_speed()` | a wheel speed: the overspeed check and the test mode's speed exit work |
 | | `Incoming`, `Report` | what `decode_incoming` gives (`Estop`, `Drive`); what `decode_report` gives (`Feedback`, `Status`, `WheelSpeed`) |
 | | `FrameError` | `WrongLength`, `BadChecksum`, `UnknownId` |
