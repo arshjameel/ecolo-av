@@ -185,6 +185,7 @@ Each lands outside git, checksum pinned where the script says.
 | `topic_load.py` | the numbers behind `measure bandwidth` (no ROS) | - |
 | `stalls.py` | the numbers behind `measure timing` (no ROS) | - |
 | `drive_metrics.py` | the numbers behind `measure controllers` (no ROS) | - |
+| `frames_ready.py` | before `measure controllers` sends its first goal: `map -> odom -> base_link` and the local odometry heard and fresh, as a follower needs (no ROS) | - |
 | `straight_metrics.py` | the straight tour's numbers: the start swing, the steady wander, the steering's rate, the recovery from 1 m off (no ROS) | - |
 | `lane_score.py` | the numbers behind lane keeping (`measure lane` went with the lane followers, 19 Nov, TODO 264); run alone on `measure controllers`' `results.json`: did each run keep right, by the lane map (off centre, in the lane, over the left line and how often, past the kerb) | - |
 | `scorecard.py` | the numbers behind `score_drive.py` (no ROS) | - |

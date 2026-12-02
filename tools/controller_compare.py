@@ -160,6 +160,7 @@ from ackermann_msgs.msg import AckermannDriveStamped  # noqa: E402
 from action_msgs.msg import GoalStatus  # noqa: E402
 from diagnostic_msgs.msg import DiagnosticStatus  # noqa: E402
 import drive_metrics  # noqa: E402
+import frames_ready  # noqa: E402
 from geographic_msgs.msg import GeoPose  # noqa: E402
 from geometry_msgs.msg import PoseWithCovarianceStamped, TwistStamped  # noqa: E402
 from nav2_msgs.action import ComputePathToPose, FollowGPSWaypoints, NavigateToPose  # noqa: E402
@@ -173,6 +174,7 @@ from robot_localization.srv import FromLL  # noqa: E402
 from std_msgs.msg import Bool, String  # noqa: E402
 from std_srvs.srv import Trigger  # noqa: E402
 import straight_metrics  # noqa: E402
+from tf2_msgs.msg import TFMessage  # noqa: E402
 import yaml  # noqa: E402
 
 # The campus tours' geofence: a 600 m circle round lot P4, as docs/routes.md runs it. The
@@ -322,6 +324,7 @@ HELD_TIME = 20.0        # s (sim) the locks hold the car still before --gps-faul
 LEG_TIME = 60.0         # s for each leg, plus 4 s for every metre at the top speed
 TRACK_EVERY = 0.5       # s between the saved track's points
 SERIES_EVERY = 0.05     # s between --series' saved samples
+FRAMES_TIME = 60.0      # s (wall) for map -> odom -> base_link before the first goal
 REFUSED_TIME = 60.0     # s (wall) to keep asking a navigator that refuses the first goal
 # The test lot's drawing (tools/make_map.py made the map from it): the picture's background.
 MAP_SPEC = os.path.join(ROOT, 'ros', 'drivers', 'aav_navigation', 'maps',
@@ -465,8 +468,11 @@ class Recorder(Node):
                                  self.on_voxels, 10)
         self.create_subscription(Odometry, '/localization/kiss_icp/odom',
                                  lambda m: self.on_odometry(self.kiss, m), 10)
-        self.create_subscription(Odometry, '/localization/odom/local',
-                                 lambda m: self.on_odometry(self.local, m), 10)
+        self.create_subscription(Odometry, frames_ready.ODOMETRY, self.on_local, 10)
+        # What a follower needs before it takes a path in map (2 Dec: the first goal was
+        # refused, "no map -> odom yet").
+        self.frames = frames_ready.FramesHeard()
+        self.create_subscription(TFMessage, '/tf', self.on_tf, 50)
         self.create_subscription(DiagnosticStatus, '/localization/kiss_icp/status',
                                  self.on_kiss_status, 10)
         self.create_subscription(DiagnosticStatus, '/drivers/nav/track/status',
@@ -583,6 +589,14 @@ class Recorder(Node):
             p = msg.pose.pose.position
             samples.append((seconds(msg.header.stamp), p.x, p.y,
                             yaw_of(msg.pose.pose.orientation)))
+
+    def on_local(self, msg):
+        self.frames.odom(seconds(msg.header.stamp))
+        self.on_odometry(self.local, msg)
+
+    def on_tf(self, msg):
+        for t in msg.transforms:
+            self.frames.transform(t.header.frame_id, t.child_frame_id, seconds(t.header.stamp))
 
     def on_kiss_status(self, msg):
         if self.recording:
@@ -758,6 +772,17 @@ def plan_alone(rec, goal, lock_radius, client=None, name='/compute_path_to_pose'
         why = getattr(result, 'error_msg', '') or f'error {getattr(result, "error_code", "?")}'
         return out, [f'the planner alone found no path: {why}']
     return out, []
+
+
+def knows_where(rec):
+    """
+    Wait until the follower could take a path in map; return [] or what is missing.
+
+    At most FRAMES_TIME s, for map -> odom -> base_link and the local odometry, fresh.
+    """
+    if rec.spin_for(FRAMES_TIME, lambda: not rec.frames.missing(rec.now())):
+        return []
+    return rec.frames.missing(rec.now())
 
 
 def ready(rec):
@@ -1299,6 +1324,13 @@ def session(tour, follower, args, out_dir, body, used, run=1):
             if not (up and rec.spin_for(UP_TIME, server.server_is_ready)):
                 print(f'   it never came up: see {log_path}', flush=True)
                 return [(tour, name, label, None, ['never came up'], {'run': run})
+                        for name, *_ in tour_legs(tour, args)]
+            lost = knows_where(rec)
+            if lost:
+                print(f'   the car never knew where it was after {FRAMES_TIME:.0f} s: '
+                      f'{"; ".join(lost)}: no goal sent (see {log_path})', flush=True)
+                why = f'no map -> odom -> base_link in {FRAMES_TIME:.0f} s: {"; ".join(lost)}'
+                return [(tour, name, label, None, [why], {'run': run})
                         for name, *_ in tour_legs(tour, args)]
             rec.spin_for(SETTLE)
             for k, (bx, by) in enumerate(plan.get('boxes', [])):
