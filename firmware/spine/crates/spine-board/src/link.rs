@@ -791,6 +791,33 @@ mod tests {
     }
 
     #[test]
+    fn the_computer_and_the_rc_ask_the_same_throttle_for_the_same_speed() {
+        // The RC (and CAN's speed commands) go through the spine's open loop,
+        // open_loop_effort(speed); the computer through the Motor-Pi's open mode, which
+        // sends speed / full_throttle_speed in the frame. Both are efforts on one line, so
+        // the DAC gets the same code either way, forward and back, at every speed.
+        let full = 3.0; // legacy.yaml's full_throttle_speed and the board's, both TODO(Q4)
+        let cal = Calibration::TODAY;
+        for v in [0.1_f32, 0.3, 0.5, 0.75, 1.0, 2.0, 3.0] {
+            for reverse in [false, true] {
+                let rc = cal
+                    .throttle
+                    .code(spine_core::speed_loop::open_loop_effort(v, full), reverse);
+                let sent = if reverse { -v / full } else { v / full };
+                let cmd = receive(&mut link(), &frame(0.0, sent, 0.0))
+                    .direct_cmd
+                    .unwrap();
+                assert_eq!(cmd.reverse, reverse);
+                assert_eq!(targets(&cmd).2, rc, "{v} m/s, reverse {reverse}");
+                assert!(
+                    rc >= if reverse { 525 } else { 475 },
+                    "{v}: the wheels turn"
+                );
+            }
+        }
+    }
+
+    #[test]
     fn a_brake_frame_is_a_stop_and_keeps_the_direction() {
         let mut l = link();
         let cmd = receive(&mut l, &frame(0.0, -0.5, 0.0)).direct_cmd.unwrap();
