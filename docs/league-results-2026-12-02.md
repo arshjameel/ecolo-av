@@ -205,3 +205,45 @@ University (3 legs), both ways, with `--reversing`; results in
 | `path_lane_join`, `path_lanelet2`: one lot run each, all 4 legs failed in 0.1 s | `mppi_lag` had not yet heard `map -> odom` when the first goal came, 7.5 s after launch; the runner had, so its wait passed | the runner sends a goal again when it was refused for that, within 2 s, before the car moved: 2 s apart, at most 5 times (`frames_ready.refused_before_ready`) |
 | `pose_ndt_ekf` on the lot never came up | no NDT map of the test lot in that folder (`maps/ndt/test_lot.pcd` is made, not kept in git) | make it with `pixi run ndt-map drive` before scoring NDT on the lot |
 | `trajectory_jerk`: 1 University leg | the follower gave up (error 105, no progress) on "round the bend south" | one in three runs: watch it |
+
+## The new options scored (2 Dec, evening)
+
+The merged branch (`main`, `next-2dec`, the tiles reader, the smoothed MPC, Hybrid-A*'s
+time limit), 2 runs each, with `--reversing`; results in `~/aav-tests/2026-12-02-final/`.
+
+### The smoothed MPC (`mpc_smooth`, `mpc_calm`)
+
+| Follower | Legs | Sway lot | Sway Univ. | Jerk Univ. | Steering Univ. |
+|---|---|---|---|---|---|
+| `mpc_lag_rs` | 14/14 | 0.046 | 0.123 | 0.42 | 0.188 |
+| `mpc_smooth` | 14/14 | 0.040 | 0.093 | 2.19 | 0.133 |
+| `mpc_calm` | 14/14 | 0.038 | **0.050** | 0.44 | **0.082** |
+| `mppi_lag` (default) | 14/14 | **0.022** | 0.058 | 0.80 | 0.192 |
+
+- **`mpc_calm` takes 60 % of the MPC's sway off on University**, where it now sways less
+  than MPPI and works the steering less than half as much. On the lot MPPI is still calmer.
+- `mpc_smooth` alone helps less, and its jerk is high on University.
+
+### Hybrid-A* with the time limit (`lane_route:=false planner_search:=hybrid`)
+
+| Legs | Sway lot | Sway Univ. |
+|---|---|---|
+| 13/14 | 0.022 | 0.029 |
+
+The leg missed ("round the building", lot) was not the planner's: the sensor watchdog
+latched OVERSPEED (asked 0.01 m/s, did 0.52 for 2 s) and held the car until the follower
+gave up.
+
+### Lanelet2's lanes from the tiles (`lanes_from:=tiles`) against the OSM file
+
+| Lanes from | Legs | Sway campus | Sway Univ. | Off path max campus (m) | Time (s) |
+|---|---|---|---|---|---|
+| `osm` | 12/12 | 0.109 | 0.067 | 2.16 | 1045 |
+| `tiles` | 12/12 | 0.113 | 0.064 | 1.34 | 1108 |
+
+The same within one run's noise: the tiles reader drives as the whole file does.
+
+### The start-up retry
+
+No goal needed sending again in these runs (`sent again`: 0), so no run lost its legs
+at start-up.
