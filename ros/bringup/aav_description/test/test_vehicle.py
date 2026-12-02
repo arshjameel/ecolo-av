@@ -619,6 +619,11 @@ def test_behaviour_params_from_nav2_the_body_and_ego():
     assert p['half_width'] == pytest.approx(zone[0][1])
     assert p['front'] + p['stop_gap'] == pytest.approx(zone[0][0])
     assert p['max_deceleration'] == ego['max_deceleration'] and p['max_jerk'] == ego['max_jerk']
+    # The trajectory's limits (1 Dec): ego's, and the body's for the sideways one.
+    assert p['max_acceleration'] == ego['max_acceleration']
+    assert p['max_lateral_accel'] == ego['max_lateral_accel']
+    body = vehicle.ego_params(cfg)
+    assert all(p[k] == body[k] for k in ('track', 'cg_height', 'tyre_grip'))
 
 
 def test_mppi_lag_params_are_nav2s_mppi_and_the_cars_lag():

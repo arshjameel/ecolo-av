@@ -47,6 +47,12 @@
 //!                                      lane_map, the lane's centre and its edges; while
 //!                                      something moving holds the car, a moving stop at
 //!                                      0 m (the road ends at the car)
+//!             /world/trajectory        aav_interfaces/Trajectory (map; reliable, depth 1),
+//!                                      with trajectory true: with each road ahead and its
+//!                                      stamp, the line with a planned speed, acceleration
+//!                                      and time at each point (behaviour_core::trajectory,
+//!                                      the trajectories design's step 1); none until the
+//!                                      local odometry gives a speed
 //! Parameters  behaviour_node.py's, the same names and defaults (README). vehicle_yaml '':
 //!             aav_description's vehicle.yaml, found on AMENT_PREFIX_PATH. map_stops '':
 //!             a lanes.yaml whose `stops` (the map's stop lines, each with its way) are
@@ -66,6 +72,7 @@ use std::time::Duration;
 
 use anyhow::{bail, Context as _, Result};
 use behaviour_core::ego_core::car_model::{ActuatorConfig, SpeedLoopProfile};
+use behaviour_core::ego_core::dynamics::Body;
 use behaviour_core::ego_core::fmt_g;
 use behaviour_core::ego_core::frames::Transform;
 use behaviour_core::ego_core::stop_law::{StopCurve, INPUT_DELAY};
@@ -84,8 +91,9 @@ use behaviour_core::py_min;
 use behaviour_core::road::{build, capped, BuildOptions, Strip};
 use behaviour_core::stop_lines::{StopLineSettings, StopLines};
 use behaviour_core::tf::Buffer;
+use behaviour_core::trajectory::{self, Limits, Trajectory as Profile};
 use rclrs::*;
-use ros_env::aav_interfaces::msg::{RoadAhead, StopPoint, Things};
+use ros_env::aav_interfaces::msg::{RoadAhead, StopPoint, Things, Trajectory};
 use ros_env::action_msgs::msg::{GoalStatus, GoalStatusArray};
 use ros_env::builtin_interfaces::msg::Time;
 use ros_env::diagnostic_msgs::msg::{DiagnosticStatus, KeyValue};
@@ -180,6 +188,8 @@ struct BehaviourNode {
     said: HashSet<String>,
     pub_state: Publisher<DiagnosticStatus>,
     pub_road: Publisher<RoadAhead>,
+    /// With `trajectory`: the trajectory's publisher and the limits it keeps to.
+    trajectory: Option<(Publisher<Trajectory>, Limits)>,
     clock: Clock,
     logger: Logger,
 }
@@ -235,6 +245,18 @@ fn start(node: &Node) -> Result<Vec<Box<dyn Any>>> {
     let release_hold = d.number("release_hold", 1.0)?;
     let max_deceleration = d.number("max_deceleration", 2.0)?;
     let max_jerk = d.number("max_jerk", 2.0)?;
+    // The trajectory (1 Dec, a challenger, off): ego's other limits and the body's numbers
+    // for the sideways one (vehicle.behaviour_params passes ego.yaml's and vehicle.yaml's).
+    let trajectory_on = d.flag("trajectory", false)?;
+    let max_acceleration = d.number("max_acceleration", 1.0)?;
+    let b = Body::default();
+    let body = Body {
+        track: d.number("track", b.track)?,
+        cg_height: d.number("cg_height", b.cg_height)?,
+        tyre_grip: d.number("tyre_grip", b.tyre_grip)?,
+        max_lateral_accel: d.number("max_lateral_accel", b.max_lateral_accel)?,
+        ..b
+    };
     let vehicle_yaml = d.text("vehicle_yaml", "")?;
     let speed_loop = d.text("speed_loop", "default")?;
     let stop_distance = d.number("stop_distance_m", 4.7)?;
@@ -342,6 +364,27 @@ fn start(node: &Node) -> Result<Vec<Box<dyn Any>>> {
         Some(&profile.config()),
     )?;
     let logger = node.logger().clone();
+    let trajectory = if trajectory_on {
+        // The softer of ego's and the car model's: what the car can do and ego allows.
+        let limits = Limits::new(
+            max_acceleration.min(car.max_accel),
+            max_deceleration.min(car.max_brake),
+            body.lateral_limit(),
+        )?;
+        log_info!(
+            &logger,
+            "trajectory on /world/trajectory: {} m/s^2 up, {} m/s^2 down, {} m/s^2 sideways",
+            fmt_g(limits.max_acceleration()),
+            fmt_g(limits.max_deceleration()),
+            fmt_g(limits.max_lateral_accel())
+        );
+        Some((
+            node.create_publisher("/world/trajectory".keep_last(1).reliable())?,
+            limits,
+        ))
+    } else {
+        None
+    };
     let lanes = if lane_map.is_empty() {
         None
     } else {
@@ -434,6 +477,7 @@ fn start(node: &Node) -> Result<Vec<Box<dyn Any>>> {
         said: HashSet::new(),
         pub_state: node.create_publisher("/drivers/nav/behaviour/state")?,
         pub_road: node.create_publisher("/world/road_ahead")?,
+        trajectory,
         clock: node.get_clock(),
         logger,
     };
@@ -1018,7 +1062,15 @@ impl BehaviourNode {
             .copied()
             .zip(strip.y.iter().copied())
             .collect();
-        let msg = road_msg(&strip, self.header("map"));
+        let header = self.header("map");
+        // The trajectory, with the same stamp: once the odometry has given a speed.
+        if let (Some((publisher, limits)), Some(speed)) = (&self.trajectory, self.speed) {
+            let plan = trajectory::profile(&strip, speed, limits);
+            if let Err(e) = publisher.publish(trajectory_msg(&plan, header.clone())) {
+                log_error!(&self.logger, "trajectory: {e}");
+            }
+        }
+        let msg = road_msg(&strip, header);
         if let Err(e) = self.pub_road.publish(msg) {
             log_error!(&self.logger, "road_ahead: {e}");
         }
@@ -1113,5 +1165,22 @@ fn road_msg(strip: &Strip, header: Header) -> RoadAhead {
         end: strip.end as f32,
         state: strip.state.clone(),
         reason: strip.reason.clone(),
+    }
+}
+
+/// The message for a trajectory.
+fn trajectory_msg(plan: &Profile, header: Header) -> Trajectory {
+    let narrow = |v: &[f64]| v.iter().map(|&x| x as f32).collect::<Vec<f32>>();
+    Trajectory {
+        header,
+        spacing: plan.spacing as f32,
+        x: narrow(&plan.x),
+        y: narrow(&plan.y),
+        heading: narrow(&plan.heading),
+        speed: narrow(&plan.speed),
+        accel: narrow(&plan.accel),
+        time: narrow(&plan.time),
+        curvature: narrow(&plan.curvature),
+        source: "behaviour".into(),
     }
 }

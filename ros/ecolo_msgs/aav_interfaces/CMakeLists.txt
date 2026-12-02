@@ -22,6 +22,7 @@ rosidl_generate_interfaces(${PROJECT_NAME}
   "msg/UplinkHealth.msg"
   "msg/StopPoint.msg"
   "msg/RoadAhead.msg"
+  "msg/Trajectory.msg"
   "msg/ThingAhead.msg"
   "msg/Thing.msg"
   "msg/Things.msg"

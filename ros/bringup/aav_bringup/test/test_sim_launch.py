@@ -1071,6 +1071,13 @@ def test_goal_snap_reaches_navigation_off_by_default():
     assert included(started(SIM, goal_snap='line'))['navigation.launch.py']['goal_snap'] == 'line'
 
 
+def test_the_trajectory_reaches_navigation_off_by_default():
+    # 1 Dec: the trajectories design's step 1, a challenger.
+    assert included(started(SIM))['navigation.launch.py']['trajectory'] == 'false'
+    sent = included(started(SIM, trajectory='true'))
+    assert sent['navigation.launch.py']['trajectory'] == 'true'
+
+
 def test_the_joysticks_driver_is_stock_unless_asked():
     # 1 Dec: our Ackermann joystick driver is a challenger, passed on to teleop.launch.py.
     assert included(started(SIM, teleop='true'))['teleop.launch.py']['joy_teleop'] == 'stock'

@@ -9,6 +9,7 @@ Navigation as one more driver: goals in, /drivers/nav/cmd_vel (TwistStamped) out
       [diffusion_model:=] [diffusion_provider:=CPUExecutionProvider] [diffusion_record:=]
       [diffusion_python:=] [diffusion_smoothing:=gear] [diffusion_impl:=python]
       [plan_around:=true] [behaviour:=false] [behaviour_impl:=rust] [things:=false]
+      [trajectory:=false]
       [replan_hz:=1.0] [replan_from:=car] [goal_snap:=off] [tracker:=mppi_lag] [live_swap:=false]
       [map_correction:=slow] [speed_loop:=default]
       [amcl:=false] [amcl_impl:=rust] [amcl_x:=0.0] [amcl_y:=0.0] [amcl_yaw:=0.0]
@@ -41,6 +42,10 @@ lifecycle node: each respawns 1 s after it dies, and while one is down the car s
                     (/control/car_cmd_smoothed); the stop zone passes it
                     on as /drivers/nav/car_cmd. ego (car_command:=true) steers by it while
                     twist_mux passes its twin: no atan, the wheels turn at a standstill
+  trajectory:=true  (false; 1 Dec, the trajectories design's step 1, a challenger): with
+                    behaviour:=true, the behaviour planner also publishes /world/trajectory
+                    with each road ahead: its line with a planned speed, acceleration and
+                    time at each point. Nothing reads it yet (step 3: the followers)
   stop_hold         with the stop zone (aav_safety_rs): holds its stops until the zone
                     stays clear for 1 s, through twist_mux's stop_zone lock
   lidar_scan        with lidar:=true (aav_lidar_rs): the roof lidar's cloud ->
@@ -432,6 +437,8 @@ def nodes(context):
                          # The kerbs (TODO 219): one on the road ahead slows the car as
                          # an obstacle does, before the stop zone acts.
                          'kerbs': kerbs,
+                         # The trajectory (1 Dec, a challenger): /world/trajectory too.
+                         'trajectory': flag(context, 'trajectory'),
                          # Every navigator action: a goal running on any of them.
                          'goal_status_topics': [
                              vehicle.navigator_action(a) + '/_action/status'
@@ -1008,6 +1015,11 @@ def generate_launch_description():
                                           '(default, smooth, lqi, firm): the follower and '
                                           "the behaviour planner's models assume it "
                                           '(mpc_lag, mpc_lag_rs: not lqi)'),
+        DeclareLaunchArgument('trajectory', default_value='false',
+                              description='true, with behaviour: the behaviour planner '
+                                          'also publishes /world/trajectory (the road '
+                                          'ahead with a planned speed, acceleration and '
+                                          'time). A challenger, 1 Dec'),
         DeclareLaunchArgument('car_command', default_value='false',
                               description='true: the follower (mppi_lag or mpc_lag_rs) '
                                           'sends its steering angle beside each twist, '

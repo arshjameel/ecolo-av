@@ -2,7 +2,7 @@
 
 * **Author:** Ben (the questions), written up 30 Nov 2026
 * **Date:** 2026-11-30
-* **Status:** Being built, as challengers (1 Dec). Ben decided D1 (trajectories) and D3
+* **Status:** Being built, as challengers (1 Dec; the trajectory message, step 2, built). Ben decided D1 (trajectories) and D3
   (Ackermann all the way down, option C): "lets start building it". The rest of D1-D7 stay
   open for the team; each new message lands beside today's, off by default, and the
   contract changes (`docs/interfaces.yaml`) go to the team in the PR.
@@ -208,7 +208,7 @@ The list itself: `ros/bringup/aav_description/config/stacks.yaml`.
 |---|---|---|
 | 0 | the wheel speed down to the ESP32 (frame version 4, 3.3) | the bridges' tests; the car on the ground, Rust firmware only |
 | 1 | D6: the followers re-scored, 2 runs each, the `straight` and campus tours | `measure controllers` |
-| 2 | the trajectory message in `interfaces.yaml`, then behaviour writes it | the launch and contract tests |
+| 2 | the trajectory message in `interfaces.yaml`, then behaviour writes it | the launch and contract tests. **Built 1 Dec** as a challenger, off: `trajectory:=true`, below |
 | 3 | `mppi_lag` and `mpc_lag_rs` track it (a switch: `reference:=path\|trajectory`) | rung 4, the league |
 | 4 | the car command and ego reading it (a switch); the speed loop's feed-forward | rungs 2-3 (the overshoot), the bench. **First half built 1 Dec**: `car_command:=true`, below |
 | 5 | a space-time planner as a challenger | rung 7, `sim-check --moving` |
@@ -243,6 +243,29 @@ adapter, the people's drivers send a car command too, beside their twists.
 twist_mux still picks from the twists, so a person still outranks the computer.
 
 Not yet: the acceleration in it (the feed-forward, P2); a score in the league; the keyboard.
+
+**The trajectory** (`trajectory:=true`, with `behaviour`; sim, car and navigation launches;
+off by default): behaviour publishes `/world/trajectory` (`aav_interfaces/Trajectory`) beside
+each road ahead, with its stamp. Nothing reads it yet.
+
+```text
+ road ahead's limits ──┐
+ the curve: √(a_lat/|k|) ┼─► the lowest cap ─► forward pass  ─► backward pass  ─► speed, accel, time
+ the car's speed now ──┘                      (speed up at a)   (slow down at d)   at each point
+```
+
+| Choice | What we chose | Why |
+|---|---|---|
+| The method | the forward-backward pass (Autoware's jerk-free baseline; Lipp and Boyd's time-optimal profile) | known, simple, exact for acceleration limits; `behaviour-core` `trajectory.rs`, no ROS |
+| Past a stop | the arrays **end** at the first stop (where the speed reaches 0 and stays) | every time is finite; no +inf for a reader to trip on |
+| Direction | forward only (speed ≥ 0); a reversing car's starts at 0 m/s | the road ahead is forward only |
+| Curvature | the heading's change between neighbouring points, over their distance | the road ahead has none of its own |
+| Limits | each the softer of ego's (`ego.yaml`) and the car model's (`vehicle.yaml`); sideways, ego's own rule (comfort, half of slide and tip) | the same numbers ego holds the car to |
+| Too fast already | slows at the most braking, never a jump | the car can't do better; the guards still hold it |
+| Jerk | not limited yet | the baseline; ego's ramp softens the car |
+
+Still out of scope: the followers tracking it (step 3, `reference:=path|trajectory`), and
+planning in time around moving things (step 5).
 
 **The wheel speed to the ESP32**: UART frame version 4 from both bridges (`frame_version: 4`,
 the Rust firmware only; the car stays on 1). TODO 325.

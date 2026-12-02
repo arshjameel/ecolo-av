@@ -898,3 +898,11 @@ def test_goal_snap_reaches_navigation_off_by_default():
     assert included(started(CAR, machine='orin'))['navigation.launch.py']['goal_snap'] == 'off'
     sent = included(started(CAR, machine='orin', goal_snap='line'))
     assert sent['navigation.launch.py']['goal_snap'] == 'line'
+
+
+def test_the_trajectory_reaches_navigation_off_by_default():
+    # 1 Dec: the trajectories design's step 1, a challenger, untested on the car.
+    assert included(started(CAR, machine='orin'))['navigation.launch.py']['trajectory'] == \
+        'false'
+    sent = included(started(CAR, machine='orin', trajectory='true'))
+    assert sent['navigation.launch.py']['trajectory'] == 'true'
