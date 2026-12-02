@@ -12,7 +12,7 @@ use mppi_lag::lag::Actuators;
 use mppi_lag::{
     CarModel, Command, Critic, Driven, Edges, Ego, Follower, FollowerSettings, GlobalPath,
     IdealModel, Inversion, LagModel, Lane, LanePoint, Observation, Outcome, PathAngleMode, Pose,
-    Settings, Tick,
+    Settings, Tick, Trajectory, TrajectoryPoint,
 };
 
 const PERIOD: f64 = 0.05;
@@ -1207,4 +1207,98 @@ fn the_progress_check_fires_on_a_moving_path() {
     let run = drive_held(&forward_then_back(6.0, 3.6), 2.0, 1e-4);
     assert_eq!(run.outcome, Some(Outcome::Stuck), "{:.1} s", run.time);
     assert!(run.time < 20.0, "{:.1} s", run.time);
+}
+
+/// A trajectory along y = 0 from x = 0 to a stop at `stop` m, a point every 0.5 m: from
+/// rest at `accel`, `cruise` m/s at most, slowing at `accel` to 0 (the forward-backward
+/// pass, as behaviour's `trajectory.rs`).
+fn trajectory_to_a_stop(stop: f64, cruise: f64, accel: f64) -> Trajectory {
+    let n = (stop / 0.5).round() as usize;
+    let speeds: Vec<f64> = (0..=n)
+        .map(|i| {
+            let s = i as f64 * 0.5;
+            let up = (2.0 * accel * s).sqrt();
+            let down = (2.0 * accel * (stop - s).max(0.0)).sqrt();
+            cruise.min(up).min(down)
+        })
+        .collect();
+    let mut time = 0.0;
+    let mut points = Vec::new();
+    for (i, &v) in speeds.iter().enumerate() {
+        let next = speeds.get(i + 1).copied();
+        points.push(TrajectoryPoint {
+            x: i as f64 * 0.5,
+            y: 0.0,
+            speed: v,
+            accel: next.map_or(0.0, |w| (w * w - v * v) / (2.0 * 0.5)),
+            time,
+        });
+        if let Some(w) = next {
+            time += 2.0 * 0.5 / (v + w).max(1e-9);
+        }
+    }
+    Trajectory::new(points).expect("a trajectory")
+}
+
+/// Step 3 of the trajectories design (`reference:=trajectory`): on a 30 m straight with
+/// vx_max 2 m/s, a trajectory that cruises at 1 m/s and stops at 12 m. MPPI follows the
+/// path's line and the trajectory's speed: never far over 1 m/s, and it stands near 12 m.
+/// Without it, the path's flat 2 m/s carries the car past.
+#[test]
+fn a_trajectory_s_speed_is_tracked_to_its_stop() {
+    let traj = trajectory_to_a_stop(12.0, 1.0, 0.5);
+    let run = |with: bool| {
+        let truth = LagModel::default();
+        let ego = Ego::default();
+        let plant = Driven { ego, car: truth };
+        let (mppi, critics, follow) = set_up(Way::Forward, settings(2.0));
+        let mut follower = Follower::new(truth, ego, mppi, critics, follow, Vec::new());
+        let poses = path_through(|f| (30.0 * f, 0.0), 30.0);
+        let mut car = plant.at_rest(poses[0], 0.0);
+        follower.follow(GlobalPath::new(poses).expect("a path"), false);
+        let (mut command, mut t) = (Command::default(), 0.0);
+        let (mut fastest, mut furthest) = (0.0_f64, 0.0_f64);
+        while t < 25.0 {
+            let pose = plant.pose(&car);
+            follower.observe(&Observation {
+                pose,
+                speed: plant.speed(&car),
+                steering: Some(plant.steering(&car)),
+                throttle: Some(car.car.throttle),
+                brake: Some(car.car.brake),
+            });
+            let (dt, steps) = follower.horizon();
+            let foot = traj.foot(pose.x, pose.y);
+            follower.set_speed_reference(with.then(|| traj.reference(foot.time, dt, steps, 0.3)));
+            match follower.tick(t, None) {
+                Some(Tick::Drive(report)) => command = report.command,
+                Some(Tick::Done(_)) => command.speed = 0.0,
+                None => {}
+            }
+            for _ in 0..(PERIOD / PHYSICS).round() as usize {
+                plant.step(&mut car, command, PHYSICS);
+            }
+            t += PERIOD;
+            fastest = fastest.max(plant.speed(&car));
+            furthest = furthest.max(plant.pose(&car).x);
+        }
+        (fastest, furthest)
+    };
+    let (fastest, furthest) = run(true);
+    let (flat_fastest, flat_furthest) = run(false);
+    println!(
+        "trajectory: fastest {fastest:.2} m/s, stood at {furthest:.2} m; \
+         flat: {flat_fastest:.2} m/s, {flat_furthest:.2} m"
+    );
+    assert!(fastest < 1.15, "held to the planned 1 m/s: {fastest:.2}");
+    assert!(
+        (11.0..12.5).contains(&furthest),
+        "stood near the stop at 12 m: {furthest:.2}"
+    );
+    // Without: faster (ego's ramps and the 30 m path's own goal slow it below 2), and on
+    // past 12 m.
+    assert!(
+        flat_fastest > 1.2 && flat_furthest > 13.0,
+        "without: past it"
+    );
 }

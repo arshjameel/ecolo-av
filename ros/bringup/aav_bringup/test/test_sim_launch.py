@@ -1078,6 +1078,13 @@ def test_the_trajectory_reaches_navigation_off_by_default():
     assert sent['navigation.launch.py']['trajectory'] == 'true'
 
 
+def test_the_reference_reaches_navigation_the_path_by_default():
+    # 1 Dec: the trajectories design's step 3, a challenger.
+    assert included(started(SIM))['navigation.launch.py']['reference'] == 'path'
+    sent = included(started(SIM, trajectory='true', reference='trajectory'))
+    assert sent['navigation.launch.py']['reference'] == 'trajectory'
+
+
 def test_the_joysticks_driver_is_stock_unless_asked():
     # 1 Dec: our Ackermann joystick driver is a challenger, passed on to teleop.launch.py.
     assert included(started(SIM, teleop='true'))['teleop.launch.py']['joy_teleop'] == 'stock'

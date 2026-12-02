@@ -288,6 +288,9 @@ pub struct MpcLag {
     rules: Rules,
     /// The room each side along the path (none: the ±tube everywhere).
     corridor: Option<Corridor>,
+    /// m/s at the end of each tick of the horizon: the trajectory's planned speed
+    /// (`reference:=trajectory`); none: the cruise.
+    reference: Option<Vec<f64>>,
 }
 
 impl MpcLag {
@@ -369,6 +372,7 @@ impl MpcLag {
             barriers: Vec::new(),
             rules: Rules::new(stop),
             corridor: None,
+            reference: None,
         })
     }
 
@@ -470,6 +474,14 @@ impl MpcLag {
     /// into it, not into ±tube, wherever a lane is known. `None`: the ±tube everywhere.
     pub fn set_corridor(&mut self, corridor: Option<Corridor>) {
         self.corridor = corridor;
+    }
+
+    /// The speed to plan for at the end of each tick of the horizon (m/s, `horizon`
+    /// values a `period` apart: the trajectory's, step 3 of the trajectories design), in
+    /// the cruise's place. The bends' and the path end's limits still hold, and the
+    /// cruise stays the most; past its end, the cruise. `None`: the cruise, as always.
+    pub fn set_speed_reference(&mut self, reference: Option<Vec<f64>>) {
+        self.reference = reference;
     }
 
     /// The corridor held now.
@@ -893,9 +905,16 @@ impl MpcLag {
             .collect();
         let (grid, v_grid) =
             self.limits_ahead(path, x0[row::S], xs[n - 1][row::S] - x0[row::S] + 1.0);
+        // The trajectory's speed (step 3), where it is lower: tick k's state is at the end
+        // of tick k.
+        let reference = self.reference.as_deref().unwrap_or(&[]);
         let v_lim: Vec<f64> = xs
             .iter()
-            .map(|x| interp(x[row::S], &grid, &v_grid))
+            .enumerate()
+            .map(|(k, x)| {
+                let path = interp(x[row::S], &grid, &v_grid);
+                reference.get(k).map_or(path, |&r| path.min(r.max(0.0)))
+            })
             .collect();
         let q = [s.q[0], s.q[1], s.q[2], s.q_speed];
         let mut weights = vec![0.0; 4 * n];

@@ -9,7 +9,7 @@ Navigation as one more driver: goals in, /drivers/nav/cmd_vel (TwistStamped) out
       [diffusion_model:=] [diffusion_provider:=CPUExecutionProvider] [diffusion_record:=]
       [diffusion_python:=] [diffusion_smoothing:=gear] [diffusion_impl:=python]
       [plan_around:=true] [behaviour:=false] [behaviour_impl:=rust] [things:=false]
-      [trajectory:=false]
+      [trajectory:=false] [reference:=path]
       [replan_hz:=1.0] [replan_from:=car] [goal_snap:=off] [tracker:=mppi_lag] [live_swap:=false]
       [map_correction:=slow] [speed_loop:=default]
       [amcl:=false] [amcl_impl:=rust] [amcl_x:=0.0] [amcl_y:=0.0] [amcl_yaw:=0.0]
@@ -45,7 +45,14 @@ lifecycle node: each respawns 1 s after it dies, and while one is down the car s
   trajectory:=true  (false; 1 Dec, the trajectories design's step 1, a challenger): with
                     behaviour:=true, the behaviour planner also publishes /world/trajectory
                     with each road ahead: its line with a planned speed, acceleration and
-                    time at each point. Nothing reads it yet (step 3: the followers)
+                    time at each point
+  reference:=trajectory  (path; 1 Dec, the trajectories design's step 3, a challenger):
+                    the follower (mppi_lag, mpc_lag_rs) takes its speed from
+                    /world/trajectory's planned speed along its horizon, in the path's flat
+                    speed's place; the line it follows stays the path's. Needs
+                    trajectory:=true and behaviour:=true. A stale trajectory: the path's
+                    speed until a fresh one comes. With car_command:=true, the car command
+                    carries the trajectory's acceleration (ego ignores it until step 4)
   stop_hold         with the stop zone (aav_safety_rs): holds its stops until the zone
                     stays clear for 1 s, through twist_mux's stop_zone lock
   lidar_scan        with lidar:=true (aav_lidar_rs): the roof lidar's cloud ->
@@ -393,6 +400,13 @@ def nodes(context):
         LaunchConfiguration('car_command').perform(context), tracker)
     smoothed_car = '/control/car_cmd_smoothed' if stop_zone else '/drivers/nav/car_cmd'
     car_topic = {'car_topic': '/drivers/nav/follower/car_cmd' if car_command else ''}
+    # reference:=trajectory (1 Dec; the trajectories design, step 3): the follower's speed
+    # from /world/trajectory, which only the behaviour planner with trajectory:=true writes.
+    reference = vehicle.check_reference(
+        LaunchConfiguration('reference').perform(context), tracker,
+        flag(context, 'trajectory') and flag(context, 'behaviour'))
+    trajectory_topic = {'trajectory_topic': vehicle.TRAJECTORY_TOPIC
+                        if reference == 'trajectory' else ''}
     # planner:=diffusion: its node answers compute_path_to_pose and publishes /plan; our
     # planner plans beside it, its fallback.
     diffusion = planner == 'diffusion'
@@ -661,7 +675,8 @@ def nodes(context):
             parameters=[own, vehicle.mpc_lag_rs_params(nav2, cfg, ego, max_speed,
                                                        speed_loop, reversing=reversing),
                         {'use_sim_time': use_sim_time,
-                         'map_correction': slew['map_correction'], **extra, **car_topic}]))
+                         'map_correction': slew['map_correction'], **extra, **car_topic,
+                         **trajectory_topic}]))
     elif tracker == 'mpc_data':
         # aav_mpc_data (Rust): a data-driven MPC (DeePC). Outside the capstone's scope: Ben's
         # MASc research; only this switch starts it. The same speed and checks as the rest.
@@ -684,7 +699,7 @@ def nodes(context):
                                                      reversing, lane, speed_loop),
                         {'use_sim_time': use_sim_time,
                          'costmap_topic': vehicle.COSTMAP_RAW_TOPICS['own'], **slew,
-                         **car_topic}]))
+                         **car_topic, **trajectory_topic}]))
     else:
         own = FindPackageShare('aav_track').perform(context) + '/config/track.yaml'
         actions.append(Node(
@@ -1020,6 +1035,13 @@ def generate_launch_description():
                                           'also publishes /world/trajectory (the road '
                                           'ahead with a planned speed, acceleration and '
                                           'time). A challenger, 1 Dec'),
+        DeclareLaunchArgument('reference', default_value=vehicle.DEFAULT_REFERENCE,
+                              description='where the follower takes its speed from: path '
+                                          "(the default, the path's flat speed) or "
+                                          "trajectory (/world/trajectory's planned speed; "
+                                          'needs trajectory:=true, behaviour:=true and '
+                                          'tracker:= mppi_lag or mpc_lag_rs). A challenger, '
+                                          '1 Dec'),
         DeclareLaunchArgument('car_command', default_value='false',
                               description='true: the follower (mppi_lag or mpc_lag_rs) '
                                           'sends its steering angle beside each twist, '

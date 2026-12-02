@@ -26,6 +26,14 @@
 //!                                         State WAIT, reason moving (the behaviour holds
 //!                                         the car for something moving near): the
 //!                                         progress check waits
+//!             /world/trajectory           aav_interfaces/Trajectory (trajectory_topic; empty:
+//!                                         off; navigation.launch.py reference:=trajectory),
+//!                                         map: while fresh (road_ahead_timeout), its planned
+//!                                         speed from the car's foot on it is the speed
+//!                                         reference along the horizon in vx_max's place (the
+//!                                         line followed stays the path's), and its accel at
+//!                                         the foot goes in the car command. Stale or empty:
+//!                                         vx_max, as before (logged once on each change)
 //! Publishes   cmd_vel_nav                 geometry_msgs/TwistStamped, at rate_hz while a path
 //!                                         runs: (v, v tan(steer) / wheelbase), to Nav2's
 //!                                         velocity smoother, collision_monitor, then
@@ -33,7 +41,9 @@
 //!             car_topic ('' = none; navigation.launch.py car_command:=true: /drivers/nav/follower/car_cmd)
 //!                                         ackermann_msgs/AckermannDriveStamped, beside each
 //!                                         twist with its stamp: the speed and MPPI's own
-//!                                         steering angle, no atan needed (1 Dec)
+//!                                         steering angle, no atan needed (1 Dec); while it
+//!                                         tracks a trajectory, its acceleration at the foot
+//!                                         (else 0; ego ignores it until step 4)
 //!             drivers/nav/track/status    diagnostic_msgs/DiagnosticStatus, every tick: the
 //!                                         same keys as aav_track's, plus the model and MPPI's
 //!             drivers/nav/local_plan      nav_msgs/Path, odom, every tick: the poses MPPI's
@@ -70,11 +80,12 @@ use mppi_lag::{
     lag::Actuators,
     Arrival, Costmap, Edges, Ego, Follower, FollowerSettings, GlobalPath, IdealModel, Inversion,
     LagModel, Lane, LanePoint, MapCorrection, Observation, Outcome, PathAngleMode, Pose, Report,
-    Settings, SharedModel, SlewLimits, SpeedLoop, Tick,
+    Settings, SharedModel, SlewLimits, SpeedLoop, SpeedReference, Tick, Trajectory,
+    TrajectoryPoint,
 };
 use rclrs::*;
-use ros_env::aav_interfaces::msg::{ActuatorState, RoadAhead};
-use ros_env::ackermann_msgs::msg::AckermannDriveStamped;
+use ros_env::aav_interfaces::msg::{ActuatorState, RoadAhead, Trajectory as TrajectoryMsg};
+use ros_env::ackermann_msgs::msg::{AckermannDrive, AckermannDriveStamped};
 use ros_env::builtin_interfaces::msg::Time;
 use ros_env::diagnostic_msgs::msg::{DiagnosticStatus, KeyValue};
 use ros_env::geometry_msgs::msg::{
@@ -142,6 +153,9 @@ fn main() -> Result<()> {
         costmap_heard: Arrival::new(),
         road_ahead: None,
         lane_known: false,
+        trajectory: None,
+        tracking: false,
+        accel: 0.0,
         moving_hold: None,
         job: None,
         next_id: 0,
@@ -196,6 +210,16 @@ fn main() -> Result<()> {
         Some(worker.create_subscription(
             config.road_ahead_topic.as_str(),
             |s: &mut Core, msg: RoadAhead| s.on_road_ahead(&msg),
+        )?)
+    };
+    // The trajectory's speed (step 3; navigation.launch.py names the topic only with
+    // reference:=trajectory).
+    let _trajectory = if config.trajectory_topic.is_empty() {
+        None
+    } else {
+        Some(worker.create_subscription(
+            config.trajectory_topic.as_str(),
+            |s: &mut Core, msg: TrajectoryMsg| s.on_trajectory(&msg),
         )?)
     };
     let period = Duration::from_secs_f64(1.0 / config.rate_hz);
@@ -291,6 +315,12 @@ impl AnyFollower {
     fn set_lane(&mut self, lane: Option<Lane>) {
         each!(self, f => f.set_lane(lane))
     }
+    fn set_speed_reference(&mut self, speed: Option<SpeedReference>) {
+        each!(self, f => f.set_speed_reference(speed))
+    }
+    fn horizon(&self) -> (f64, usize) {
+        each!(self, f => f.horizon())
+    }
     fn held(&mut self) {
         each!(self, f => f.held())
     }
@@ -342,6 +372,13 @@ struct Core {
     road_ahead: Option<(Lane, String, f64)>,
     /// The last tick had a fresh lane (the status's `lane`).
     lane_known: bool,
+    /// The trajectory in its own frame (map), its frame, and when it arrived.
+    trajectory: Option<(Trajectory, String, f64)>,
+    /// The last tick tracked a fresh trajectory's speed (the status's `trajectory`).
+    tracking: bool,
+    /// m/s²: the trajectory's acceleration at the car's foot, for the car command (0
+    /// when not tracking one).
+    accel: f64,
     /// When the road ahead last said the behaviour holds the car for something moving
     /// (state WAIT, reason moving): the progress check waits meanwhile.
     moving_hold: Option<f64>,
@@ -458,6 +495,95 @@ impl Core {
         }
     }
 
+    /// The trajectory: keep it as it came; `None` if empty or not one (arrays of
+    /// different lengths, a number that isn't).
+    fn on_trajectory(&mut self, msg: &TrajectoryMsg) {
+        let n = msg.x.len();
+        let same = [&msg.y, &msg.speed, &msg.accel, &msg.time]
+            .iter()
+            .all(|a| a.len() == n);
+        let points = (0..n).map(|i| TrajectoryPoint {
+            x: f64::from(msg.x[i]),
+            y: f64::from(msg.y[i]),
+            speed: f64::from(msg.speed[i]),
+            accel: f64::from(msg.accel[i]),
+            time: f64::from(msg.time[i]),
+        });
+        let frame = msg.header.frame_id.trim_start_matches('/').to_string();
+        self.trajectory = if same {
+            Trajectory::new(points).map(|t| (t, frame, self.now()))
+        } else {
+            None
+        };
+    }
+
+    /// Odom's pose in map for things that came in map: the held one while a map path
+    /// runs (so they and the path move together), else the newest; `None` if unknown or
+    /// stale.
+    fn odom_in_map(&self, now: f64) -> Option<Pose> {
+        let (newest, stamp) = self.map_to_odom?;
+        if now - stamp > self.config.transform_tolerance + 1.0 {
+            return None;
+        }
+        Some(match (&self.job, self.correction.held()) {
+            (Some(job), Some(held)) if job.in_map && self.config.map_correction.on() => held,
+            _ => newest,
+        })
+    }
+
+    /// The speed reference along the horizon from a fresh trajectory, and its accel at
+    /// the car's foot; `None`: no fresh one, or the car can't be put in its frame.
+    fn speed_reference(&self, now: f64) -> Option<(SpeedReference, f64)> {
+        let (trajectory, frame, heard) = self.trajectory.as_ref()?;
+        if now - heard > self.config.road_ahead_timeout {
+            return None;
+        }
+        let (car, _, _) = self.odom?;
+        let car = if frame.is_empty() || *frame == self.config.odom_frame {
+            car
+        } else if *frame == self.config.map_frame {
+            into_map(&car, &self.odom_in_map(now)?)
+        } else {
+            log_warn!(
+                self.logger.throttle(Duration::from_secs(5)),
+                "the trajectory is in {frame}, not {} or {}: ignored",
+                self.config.map_frame,
+                self.config.odom_frame
+            );
+            return None;
+        };
+        let foot = trajectory.foot(car.x, car.y);
+        let (dt, steps) = self.follower.horizon();
+        let reference = trajectory.reference(foot.time, dt, steps, self.config.trajectory_lead);
+        Some((reference, foot.accel))
+    }
+
+    /// Hand the follower this tick's speed reference (or none), and say when tracking
+    /// starts or stops.
+    fn track_trajectory(&mut self, now: f64) {
+        if self.config.trajectory_topic.is_empty() {
+            return;
+        }
+        let found = self.speed_reference(now);
+        let tracking = found.is_some();
+        if tracking != self.tracking {
+            if tracking {
+                log_info!(&self.logger, "tracking the trajectory's speed");
+            } else {
+                log_warn!(
+                    &self.logger,
+                    "no fresh trajectory on {}: vx_max ({} m/s) as the speed reference",
+                    self.config.trajectory_topic,
+                    self.config.mppi.vx_max
+                );
+            }
+            self.tracking = tracking;
+        }
+        let (reference, accel) = found.map_or((None, 0.0), |(r, a)| (Some(r), a));
+        self.accel = accel;
+        self.follower.set_speed_reference(reference);
+    }
+
     /// The road ahead's lane in odom, if it is fresh and map -> odom is known.
     fn lane_in_odom(&self, now: f64) -> Option<Lane> {
         let (lane, frame, heard) = self.road_ahead.as_ref()?;
@@ -476,15 +602,8 @@ impl Core {
             );
             return None;
         }
-        let (newest, stamp) = self.map_to_odom?;
-        if now - stamp > self.config.transform_tolerance + 1.0 {
-            return None;
-        }
         // The held one while a map path runs, so the lane and the path move together.
-        let odom_in_map = match (&self.job, self.correction.held()) {
-            (Some(job), Some(held)) if job.in_map && self.config.map_correction.on() => held,
-            _ => newest,
-        };
+        let odom_in_map = self.odom_in_map(now)?;
         Some(lane.moved(|x, y| {
             let p = into_odom(&Pose::new(x, y, 0.0), &odom_in_map);
             (p.x, p.y)
@@ -577,13 +696,13 @@ impl Core {
         if self.job.as_ref().is_some_and(|j| j.id == id) {
             self.job = None;
             self.follower.stop();
-            self.publish(0.0, 0.0, None);
+            self.publish(0.0, 0.0, None, 0.0);
             self.set_lag_aware(false);
         }
     }
 
     fn finish(&mut self, finish: Finish, why: &str) {
-        self.publish(0.0, 0.0, None);
+        self.publish(0.0, 0.0, None, 0.0);
         self.follower.stop();
         self.set_lag_aware(false);
         if let Some(job) = self.job.take() {
@@ -651,6 +770,7 @@ impl Core {
             }
         }
         self.correct(now);
+        self.track_trajectory(now);
         let costmap = if self.config.use_costmap {
             self.costmap.as_ref()
         } else {
@@ -691,7 +811,13 @@ impl Core {
             }
             Some(Tick::Drive(report)) => {
                 let c = report.command;
-                self.publish(c.speed, c.yaw_rate(self.config.wheelbase), Some(c.steer));
+                let accel = self.accel;
+                self.publish(
+                    c.speed,
+                    c.yaw_rate(self.config.wheelbase),
+                    Some(c.steer),
+                    accel,
+                );
                 if let Some(job) = self.job.as_ref() {
                     let _ = job.feedback.publish(FollowPath_Feedback {
                         distance_to_goal: report.foot.left as f32,
@@ -761,8 +887,9 @@ impl Core {
     }
 
     /// The twist, and beside it (car_topic) the car command with the same stamp: `steer`
-    /// (rad), or the last one held for a stop.
-    fn publish(&mut self, v: f64, w: f64, steer: Option<f64>) {
+    /// (rad), or the last one held for a stop; `accel` (m/s², the trajectory's at the foot
+    /// while tracking one; else 0).
+    fn publish(&mut self, v: f64, w: f64, steer: Option<f64>, accel: f64) {
         let header = Header {
             stamp: self.stamp(),
             frame_id: "base_link".into(),
@@ -770,10 +897,15 @@ impl Core {
         if let Some(car) = &self.car {
             let steer = steer.filter(|s| s.is_finite()).unwrap_or(self.last_steer);
             self.last_steer = steer;
-            let mut msg = AckermannDriveStamped::default();
-            msg.header = header.clone();
-            msg.drive.speed = v as f32;
-            msg.drive.steering_angle = steer as f32;
+            let msg = AckermannDriveStamped {
+                header: header.clone(),
+                drive: AckermannDrive {
+                    speed: v as f32,
+                    steering_angle: steer as f32,
+                    acceleration: accel as f32,
+                    ..Default::default()
+                },
+            };
             if let Err(e) = car.publish(msg) {
                 log_error!(&self.logger, "car command: {e}");
             }
@@ -827,6 +959,7 @@ impl Core {
             ("best_cost", format!("{:.4}", r.plan.best_cost)),
             ("collided_share", format!("{:.3}", r.plan.collided)),
             ("lane", self.lane_known.to_string()),
+            ("trajectory", self.tracking.to_string()),
             ("map_gap_m", format!("{:.3}", self.map_gap())),
         ];
         let msg = DiagnosticStatus {
@@ -879,8 +1012,14 @@ struct Config {
     use_costmap: bool,
     /// The road ahead (aav_interfaces/RoadAhead), for LaneCritic; empty: not read.
     road_ahead_topic: String,
-    /// s: a road ahead older than this is dropped (it comes at 10 Hz).
+    /// s: a road ahead older than this is dropped (it comes at 10 Hz); a trajectory too.
     road_ahead_timeout: f64,
+    /// The trajectory (aav_interfaces/Trajectory), its speed the reference; empty: not
+    /// read (vx_max, as Nav2's).
+    trajectory_topic: String,
+    /// s: each step's command may ask the speed planned this much later (the lags it
+    /// leads).
+    trajectory_lead: f64,
     /// s: a costmap older than this stops the car and fails the path (Nav2's
     /// costmap_update_timeout, plus the local costmap's publish period).
     costmap_timeout: f64,
@@ -1288,6 +1427,8 @@ impl Config {
             use_costmap: d.flag("use_costmap", true)?,
             road_ahead_topic: d.text("road_ahead_topic", "")?,
             road_ahead_timeout: d.number("road_ahead_timeout", 0.5)?,
+            trajectory_topic: d.text("trajectory_topic", "")?,
+            trajectory_lead: d.number("trajectory_lead", 0.3)?.max(0.0),
             costmap_timeout: d.number("costmap_timeout", 0.8)?,
             wheelbase,
             max_steering_angle,

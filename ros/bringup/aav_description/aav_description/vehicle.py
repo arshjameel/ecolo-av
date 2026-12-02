@@ -1822,6 +1822,41 @@ def check_car_command(value, tracker=None):
     return on
 
 
+# reference:= (1 Dec, the trajectories design's step 3): where the follower takes its
+# speed from. path (the default): the path's flat speed (vx_max, the cruise) and the road
+# ahead downstream, as before; trajectory: /world/trajectory's planned speed, a challenger.
+# The line followed is the path's either way.
+REFERENCES = ('path', 'trajectory')
+DEFAULT_REFERENCE = 'path'
+# The followers that read /world/trajectory (trajectory_topic).
+REFERENCE_TRACKERS = ('mppi_lag', 'mpc_lag_rs')
+TRAJECTORY_TOPIC = '/world/trajectory'
+
+
+def check_reference(value, tracker=None, trajectory=None):
+    """
+    Return reference:= checked: 'path' (empty too: the default) or 'trajectory'.
+
+    With a tracker, trajectory is refused for one that doesn't read it; with `trajectory`
+    (whether the behaviour planner publishes /world/trajectory: trajectory:=true and
+    behaviour:=true), it is refused when nothing would publish it: the follower would
+    quietly keep the path's speed.
+    """
+    text = str(value).strip().lower() or DEFAULT_REFERENCE
+    if text not in REFERENCES:
+        raise ValueError(f'reference:={value}: path or trajectory')
+    if text == 'trajectory':
+        if tracker is not None and tracker not in REFERENCE_TRACKERS:
+            raise ValueError(f'reference:=trajectory needs tracker:= one of '
+                             f'{", ".join(REFERENCE_TRACKERS)} (not {tracker}): only they '
+                             f'read {TRAJECTORY_TOPIC}')
+        if trajectory is not None and not trajectory:
+            raise ValueError('reference:=trajectory needs trajectory:=true and '
+                             f'behaviour:=true: the behaviour planner publishes '
+                             f'{TRAJECTORY_TOPIC}')
+    return text
+
+
 def check_mpc_lag_corridor(value):
     """Return mpc_lag_corridor:= as a bool: 'true' or 'false' (empty too: off)."""
     text = str(value).strip().lower()

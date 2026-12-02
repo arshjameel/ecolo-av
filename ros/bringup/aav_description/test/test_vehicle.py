@@ -1303,3 +1303,20 @@ def test_the_joystick_drivers_parameters_are_the_yamls_and_the_cars():
     assert 'something_else' not in got   # only what the Rust node declares
     with pytest.raises(ValueError, match='one teleop_twist_joy_node'):
         vehicle.joy_teleop_params({'/**/joy_node': {'ros__parameters': {}}}, cfg)
+
+
+def test_the_reference_is_the_path_by_default_and_the_trajectory_needs_its_writer():
+    # 1 Dec (docs/designs/2026-11-30_trajectories.md, step 3): a challenger, off.
+    assert vehicle.check_reference('') == 'path'
+    assert vehicle.check_reference(' Path ') == 'path'
+    assert vehicle.check_reference('trajectory') == 'trajectory'
+    for tracker in vehicle.REFERENCE_TRACKERS:
+        assert vehicle.check_reference('trajectory', tracker, True) == 'trajectory'
+    # The path needs nothing: any tracker, with or without a trajectory.
+    assert vehicle.check_reference('path', 'mpc_lag', False) == 'path'
+    with pytest.raises(ValueError, match='needs tracker'):
+        vehicle.check_reference('trajectory', 'mpc_lag', True)
+    with pytest.raises(ValueError, match='needs trajectory:=true and behaviour:=true'):
+        vehicle.check_reference('trajectory', 'mppi_lag', False)
+    with pytest.raises(ValueError, match='path or trajectory'):
+        vehicle.check_reference('speed')

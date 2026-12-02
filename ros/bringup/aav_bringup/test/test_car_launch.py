@@ -906,3 +906,11 @@ def test_the_trajectory_reaches_navigation_off_by_default():
         'false'
     sent = included(started(CAR, machine='orin', trajectory='true'))
     assert sent['navigation.launch.py']['trajectory'] == 'true'
+
+
+def test_the_reference_reaches_navigation_the_path_by_default():
+    # 1 Dec: the trajectories design's step 3, a challenger, untested on the car.
+    assert included(started(CAR, machine='orin'))['navigation.launch.py']['reference'] == \
+        'path'
+    sent = included(started(CAR, machine='orin', trajectory='true', reference='trajectory'))
+    assert sent['navigation.launch.py']['reference'] == 'trajectory'

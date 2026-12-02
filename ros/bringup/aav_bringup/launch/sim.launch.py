@@ -295,8 +295,11 @@ bench's argument names:
                       (navigation.launch.py, ego.launch.py)
   trajectory:=true    a challenger (1 Dec), with behaviour: the behaviour planner also
                       publishes /world/trajectory, the road ahead with a planned speed,
-                      acceleration and time at each point; nothing reads it yet
-                      (navigation.launch.py)
+                      acceleration and time at each point (navigation.launch.py)
+  reference:=trajectory  a challenger (1 Dec), with trajectory:=true and behaviour: the
+                      follower (mppi_lag, mpc_lag_rs) takes its speed from the trajectory,
+                      the line it follows stays the path's; path, the default: the path's
+                      flat speed (navigation.launch.py)
   map_correction:=slow  the default since 29 Nov (Ben: the straight-line wander cut 3 to 4
                       times): the follower's held map -> odom, moved toward the newest slowly
                       (TODO 186); newest: each new path by the newest map -> odom
@@ -864,6 +867,7 @@ def launch_setup(context):
                                car_command=str(vehicle.check_car_command(
                                    arg('car_command'))).lower(),
                                trajectory=str(arg('trajectory').lower() == 'true').lower(),
+                               reference=vehicle.check_reference(arg('reference')),
                                map_correction=arg('map_correction'),
                                behaviour=str(flag['behaviour']).lower(),
                                behaviour_impl=vehicle.check_behaviour_impl(
@@ -1566,6 +1570,12 @@ def generate_launch_description():
                               description='true, with behaviour: /world/trajectory too, the '
                                           'road ahead with a planned speed, acceleration '
                                           'and time (a challenger, 1 Dec)'),
+        DeclareLaunchArgument('reference', default_value=vehicle.DEFAULT_REFERENCE,
+                              description="the follower's speed: path (the default) or "
+                                          'trajectory (a challenger, 1 Dec: '
+                                          "/world/trajectory's planned speed; needs "
+                                          'trajectory:=true, behaviour and mppi_lag or '
+                                          'mpc_lag_rs)'),
         DeclareLaunchArgument('goal_snap', default_value=vehicle.DEFAULT_GOAL_SNAP,
                               description="the planner's goal: off, the asked goal (the "
                                           'default); line, a goal less than one cell beside '

@@ -876,3 +876,25 @@ def test_the_car_command_travels_beside_the_twist_only_when_asked():
         nav_nodes(tracker='mpc_lag', car_command='true')
     with pytest.raises(ValueError, match='car_command:='):
         nav_nodes(car_command='yes')
+
+
+def test_the_follower_tracks_the_trajectory_s_speed_only_when_asked():
+    # 1 Dec (the trajectories design, step 3): the path's speed by default.
+    off = nav_nodes(tracker='mppi_lag', behaviour='true', trajectory='true')
+    assert given(off['mppi_lag'])['trajectory_topic'] == ''
+    on = nav_nodes(tracker='mppi_lag', behaviour='true', trajectory='true',
+                   reference='trajectory')
+    assert given(on['mppi_lag'])['trajectory_topic'] == '/world/trajectory'
+    rs = nav_nodes(tracker='mpc_lag_rs', behaviour='true', trajectory='true',
+                   reference='trajectory')
+    assert given(rs['mpc_lag_rs'])['trajectory_topic'] == '/world/trajectory'
+    # Nothing would write it, or the follower can't read it: refused.
+    with pytest.raises(ValueError, match='needs trajectory:=true and behaviour:=true'):
+        nav_nodes(tracker='mppi_lag', behaviour='true', reference='trajectory')
+    with pytest.raises(ValueError, match='needs trajectory:=true and behaviour:=true'):
+        nav_nodes(tracker='mppi_lag', trajectory='true', reference='trajectory')
+    with pytest.raises(ValueError, match='reference:=trajectory needs tracker'):
+        nav_nodes(tracker='mpc_lag', behaviour='true', trajectory='true',
+                  reference='trajectory')
+    with pytest.raises(ValueError, match='path or trajectory'):
+        nav_nodes(reference='speed')

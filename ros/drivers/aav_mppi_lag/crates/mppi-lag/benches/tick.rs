@@ -80,6 +80,7 @@ fn tick(c: &mut Criterion) {
                 footprint: &FOOTPRINT,
                 tracking_unknown: false,
                 lane: with_lane.then_some(&lane),
+                speed: None,
             };
             let name = if with_lane { "lane" } else { "no lane" };
             group.bench_with_input(BenchmarkId::new(name, batch), &scene, |b, scene| {

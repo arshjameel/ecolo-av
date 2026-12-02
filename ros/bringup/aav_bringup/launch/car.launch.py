@@ -24,7 +24,9 @@ The real car. One launch file for every machine; a machine file picks the parts.
                            steering angle beside each twist, ego steers by it; the RC's
                            too, rc_driver's car_command, Rust only)
       [trajectory:=false] (true: a challenger, 1 Dec, untested on the car: with the
-                           behaviour planner, /world/trajectory too; nothing reads it yet)
+                           behaviour planner, /world/trajectory too)
+      [reference:=path]   (trajectory: a challenger, 1 Dec, untested on the car: the
+                           follower's speed from /world/trajectory; needs trajectory:=true)
       [joy_teleop:=stock]  (ackermann: a challenger, 1 Dec, untested on the car: our
                            joystick driver, aav_joy_teleop_rs, the stick the wheels' angle,
                            and its car command; teleop.launch.py)
@@ -773,6 +775,7 @@ def launch_setup(context):
                                car_command=str(vehicle.check_car_command(
                                    arg('car_command'))).lower(),
                                trajectory=str(arg('trajectory').lower() == 'true').lower(),
+                               reference=vehicle.check_reference(arg('reference')),
                                reversing=reversing))
         # What this run uses, in words, for the cockpit's Algorithms table (aav_run_info).
         # The car has no trial localizers and no trial trackers: mppi_lag, the champion.
@@ -1004,6 +1007,11 @@ def generate_launch_description():
                                           '/world/trajectory too, the road ahead with a '
                                           'planned speed, acceleration and time (a '
                                           'challenger, 1 Dec, untested on the car)'),
+        DeclareLaunchArgument('reference', default_value=vehicle.DEFAULT_REFERENCE,
+                              description="the follower's speed: path (the default) or "
+                                          "trajectory (/world/trajectory's planned speed; "
+                                          'needs trajectory:=true; a challenger, 1 Dec, '
+                                          'untested on the car)'),
         DeclareLaunchArgument('joy_teleop', default_value=vehicle.DEFAULT_JOY_TELEOP,
                               description="the joystick's driver: stock (teleop_twist_joy, "
                                           'the default) or ackermann (aav_joy_teleop_rs: the '
