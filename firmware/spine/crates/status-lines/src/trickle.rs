@@ -129,6 +129,25 @@ impl<const SLOTS: usize, const N: usize> Trickle<SLOTS, N> {
         Some(&self.slots[head].buf[start..end])
     }
 
+    /// Hand `write` at most `max` bytes, in order: the rest of the line being sent, then
+    /// the next lines, as many as fit. A line that doesn't fit goes on next time from
+    /// where it stopped, so the bytes `write` sees, tick after tick, are the lines whole
+    /// and in order. Returns the bytes handed out.
+    pub fn drain(&mut self, max: usize, mut write: impl FnMut(&[u8])) -> usize {
+        let mut left = max;
+        while let Some(chunk) = self.next_chunk(left) {
+            left -= chunk.len();
+            write(chunk);
+        }
+        max - left
+    }
+
+    /// Part of a line has gone out and the rest waits: nothing else may go out first.
+    #[must_use]
+    pub fn in_line(&self) -> bool {
+        self.sent > 0
+    }
+
     /// How many lines wait, the one being sent included.
     #[must_use]
     pub fn len(&self) -> usize {
@@ -234,6 +253,22 @@ mod tests {
         let long = "x".repeat(64);
         assert_eq!(t.push_text(&long), Err(Dropped));
         assert_eq!((t.dropped(), t.is_empty()), (1, true));
+    }
+
+    #[test]
+    fn drain_packs_whole_lines_up_to_its_budget_and_goes_on_next_time() {
+        let mut t: Trickle<4, 32> = Trickle::new();
+        for line in ["aaaa", "bbbbbbbbbb", "cc"] {
+            t.push_text(&line).unwrap();
+        }
+        let mut out = Vec::new();
+        assert_eq!(t.drain(8, |c| out.extend_from_slice(c)), 8);
+        assert_eq!(out, b"aaaa\nbbb");
+        assert!(t.in_line());
+        assert_eq!(t.drain(100, |c| out.extend_from_slice(c)), 11);
+        assert_eq!(out, b"aaaa\nbbbbbbbbbb\ncc\n");
+        assert!(!t.in_line() && t.is_empty());
+        assert_eq!(t.drain(100, |_| unreachable!()), 0);
     }
 
     #[test]
