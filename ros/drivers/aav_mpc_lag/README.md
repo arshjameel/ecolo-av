@@ -73,6 +73,46 @@ oscillate so much."
 Tested: `closed_loop.rs` `in_the_tube_it_holds_its_line_and_outside_it_comes_back` (0.15 m
 off: it keeps its line and steers less; 1 m off: back inside 0.25 m, at 1 and 3 m/s).
 
+### Calm (2 Dec; challengers, off by default)
+
+The league (2 Dec): the MPC sways about twice `mppi_lag`, and it is not its model. It
+follows every small bend of the planner's path, one best answer a tick. Two answers:
+
+```text
+   raw      ──┐  ┌──────┐     ┌───      each step of a lattice cell: steering
+              └──┘      └─────┘
+   smooth   ──╮__╭──────╮_____╭───      the path averaged over ±2 m first
+```
+
+| Option | What | Switch |
+|---|---|---|
+| The smoothed line (`smooth.rs`, `Reference`) | each point of the path the mean of its neighbours within ±2 m (a point every 0.1 m, triangle weights; the window shrinks near the ends, so they stay put). A straight line stays straight; a bend of radius R moves in about window² / (12 R) | `mpc_lag_reference:=smooth` (node: `mpc_lag.reference`, `mpc_lag.smooth_window` 2.0 m) |
+| The sideways jerk (`tracker.rs`, `lateral_jerk`) | a cost on (v² / L · the wheels' change a tick / dt)² along the plan | `mpc_lag_lateral_jerk:=0.03` (node: `mpc_lag.lateral_jerk`; 0 = off) |
+
+Neither is in `config/mpc_lag_rs.yaml`: the node's file would win over the launch's.
+
+On the pretend car (`closed_loop.rs`, `a_smoothed_line_and_the_jerk_cost_ride_calmer`;
+`-- --nocapture` prints it, `CALM_SWEEP=1` the other windows and weights). Sway (m/s²,
+the league's definition) · left-right changes /100 m · worst off the **raw** path (m):
+
+| Path, 2 m/s | raw | smooth | smooth + jerk 0.03 |
+|---|---|---|---|
+| a lattice's staircase | 0.175 · 38 · 0.12 | 0.070 · 18 · 0.05 | **0.055** · 18 · 0.05 |
+| a bend with a ±0.05 m wiggle | 0.193 · 52 · 0.07 | 0.059 · 6 · 0.10 | **0.048** · 0 · 0.11 |
+| a clean 8 m bend | 0.073 · 0 · 0.01 | 0.054 · 0 · 0.06 | 0.046 · 0 · 0.07 |
+| the U-turn (3.6 m bends) | 0.323 · 7 · 0.10 | 0.274 · 5 · 0.13 | 0.241 · 5 · 0.20 |
+
+| Tried | Found |
+|---|---|
+| Windows 0.5, 1, 1.5, 2, 3 m | under 1 m barely helps (a 0.1 m step still steers); 3 m cuts the U-turn's bends by 0.22 m. **2 m** |
+| The jerk cost alone, 0.001 to 0.1 | it scales with v⁴: little at 1 m/s; at 2 m/s 0.03 takes the staircase to 0.088. Best on top of the smoothing |
+| The cost on the sideways push itself (v²κ) | not tried: it is `q`'s wheels − r term again, scaled by v², and it fights a real bend |
+
+```sh
+pixi run measure controllers --trackers mpc_lag_rs mpc_smooth mpc_calm mppi_lag \
+  --tours lot university --reversing --runs 2 --launch <the league's base>
+```
+
 ### The corridor (Ben, 26 Nov; a challenger, off by default)
 
 Ben: "maybe instead of a line we use two lines and the car just needs to stay between
@@ -210,6 +250,7 @@ lookahead, and vehicle.yaml's actuators; nothing copied):
 | `map_correction` | the launch's switch (never in the yaml) |
 | `max_reverse_speed` | vehicle.yaml's with `reversing:=true`, else 0 (forward only) |
 | `trajectory_topic` | the launch's `reference:=trajectory`: `/world/trajectory`; else empty (off) |
+| `mpc_lag.reference`, `mpc_lag.lateral_jerk` | the launch's `mpc_lag_reference:=` (raw or smooth) and `mpc_lag_lateral_jerk:=`, only when asked; never in the yaml (Calm, above). `mpc_lag.smooth_window`: 2.0 m, the node's own |
 | `mpc_lag.speed_loop` | the spine's speed loop profile the car runs: the sim's `speed_loop:=` (`default`, `smooth`, `firm`; `lqi` is refused at launch); never in the yaml (TODO 163) |
 
 From `config/mpc_lag_rs.yaml`: `lateral_accel`, `odom_timeout`, the map correction's rates,
@@ -228,6 +269,7 @@ Python's defaults). `aav_navigation`'s `test_launch_params.py` checks they match
 | `gears.rs` | `Gears`: the path cut at its cusps, which stretch the car is on; `mirror` | `gears.py` |
 | `barrier.rs` | `Circle`, `Rules`: keep-out circles and their rule (a trial) | none |
 | `corridor.rs` | `Corridor`, `Lanes`: the room each side to the lane's lines (a trial) | none |
+| `smooth.rs` | `Reference`: the path smoothed before the MPC follows it (a trial) | none |
 | `geared.rs` | `Geared`: the MPC forward and back, a stretch at a time | `track_node.py`'s gears |
 
 ## Invariants
@@ -266,6 +308,7 @@ pixi run python3 ros/drivers/aav_mpc_lag/crates/mpc-lag/gen_vectors.py   # after
 | `qp.rs` | hand answers: free, a box, an equality, a coupling row; the warm start (the same 400 and 50 iterations as `qp.py`); bad problems |
 | `path.rs`, `model.rs`, `tracker.rs` | the foot past the ends, a circle's curvature; the motor's rate, the brake never reversing, the drift on a bend; `interp`, `D'D`, the queues |
 | `gears.rs`, `geared.rs` | the cut at each cusp, the mirror, when the next stretch is taken (and not while rolling); a reversing path refused forward only; backwards within the reverse limit; a forward path gives `MpcLag`'s own commands |
+| `smooth.rs`, `tests/closed_loop.rs` (calm) | a straight line stays straight, its ends put; a cell's step becomes a slope; a bend moves in under 0.06 m; raw is the path itself, a bad window refused; on the pretend car: raw, smooth and smooth + jerk on a staircase, a wiggly bend, a clean bend and the U-turn at 1 and 2 m/s (half the sway or less where the path wiggles, never more anywhere, within 0.12 m of the raw path, 0.22 m on the U-turn); a negative jerk weight refused |
 | `corridor.rs`, `tests/closed_loop.rs` (corridor) | the room on a straight, lopsided and too-narrow lane, none known (the tube), shrinking to the goal, the lane map through a frame; on the pretend car: held inside, back from outside, the same commands with no lane |
 | `barrier.rs`, `tests/barrier.rs` | H's sign and slope, the reach, the bend held, the room to stop, the rule's induction; on the pretend car: through the object without barriers and never touching with (3 objects, 1 and 3 m/s, with 0.2 s of dead time), round it at speed and back on the path, stopped short when slow and head on, a smaller gamma turning sooner, the stop rule alone, a far object changing nothing, bad rules refused |
 | `tests/closed_loop.rs` | a pretend car (ego's ramps, the shared car model at 100 Hz): straight at 1 and 3 m/s, no speed overshoot, a 1 m offset, an 8 m bend, the U-turn at 2 m/s with vehicle.yaml's lags (0.10 m) and doubled (0.18 m), the stop at the end, the dead-time queues, the tick time, bad numbers. Forward and back (a pretend ego both ways): 8 m straight back (under 0.05 m off), 6 m on, a stop at the cusp (0.02 m short, 0.03 m/s), back round a 5 m bend (0.007 m off); forward, back, forward (each gear changed within 0.11 m of its cusp, standing). A trajectory's speed (step 3, `mppi-lag`'s `trajectory.rs`): 1 m/s held on a 3 m/s cruise, 0 asked before the trajectory's stop at 12 m and held |

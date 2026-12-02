@@ -9,7 +9,8 @@ use car_model::{ActuatorConfig, CarState, Command as CarCommand, SpeedLoop, Spee
 use mpc_lag::corridor::Lines;
 use mpc_lag::model::lags_scaled;
 use mpc_lag::{
-    wrap, Corridor, CuspRules, Geared, Keep, Limits, MpcLag, Observed, Path, Settings, TrackError,
+    wrap, Corridor, CuspRules, Geared, Keep, Limits, MpcLag, Observed, Path, Reference, Settings,
+    TrackError,
 };
 use mppi_lag::{Trajectory, TrajectoryPoint};
 
@@ -603,6 +604,20 @@ fn it_refuses_bad_numbers() {
         }),
         Some(TrackError::Setting("latency"))
     );
+    assert_eq!(
+        bad(Settings {
+            lateral_jerk: -0.1,
+            ..Settings::default()
+        }),
+        Some(TrackError::Setting("lateral_jerk"))
+    );
+    assert_eq!(
+        bad(Settings {
+            reference: Reference::Smooth { window: 0.0 },
+            ..Settings::default()
+        }),
+        Some(TrackError::Setting("reference"))
+    );
     assert!(matches!(
         bad(Settings {
             speed_loop: SpeedLoopProfile::Lqi,
@@ -787,5 +802,250 @@ fn it_goes_forward_back_and_forward_again() {
     for (&(x, _, v), cusp) in run.changes.iter().zip([4.0, 1.0]) {
         println!("cusp at {cusp} m: changed at {x:.2} m, {v:.3} m/s");
         assert!((x - cusp).abs() < 0.3 && v.abs() <= 0.05, "at {x}, {v} m/s");
+    }
+}
+
+// --- Comfort: a calmer line and the sideways jerk (2 Dec) ---------------------------------
+//
+// The league's sway (tools/drive_metrics.py `sway()`): the sideways push (speed x turn rate)
+// on the true track thinned to 0.1 s, less its 4 s moving average, RMS; and the left-right
+// changes of the turn rate (beyond 0.03 rad/s) per 100 m.
+
+/// `[(t, value)]`'s moving average, `width` s wide, full windows only (drive_metrics.smooth).
+fn moving_average(series: &[(f64, f64)], width: f64) -> Vec<(f64, f64)> {
+    let (Some(first), Some(last)) = (series.first(), series.last()) else {
+        return Vec::new();
+    };
+    let half = width / 2.0 + 1e-9;
+    series
+        .iter()
+        .filter(|(t, _)| t - half >= first.0 - 2e-9 && t + half <= last.0 + 2e-9)
+        .map(|&(t, _)| {
+            let window: Vec<_> = series
+                .iter()
+                .filter(|(u, _)| (u - t).abs() <= half)
+                .collect();
+            let n = window.len() as f64;
+            (
+                window.iter().map(|w| w.0).sum::<f64>() / n,
+                window.iter().map(|w| w.1).sum::<f64>() / n,
+            )
+        })
+        .collect()
+}
+
+/// The value of `[(t, value)]` at `t`, read between its two nearest samples.
+fn value_at(series: &[(f64, f64)], t: f64) -> f64 {
+    let i = series.partition_point(|s| s.0 < t);
+    if i == 0 {
+        return series[0].1;
+    }
+    if i == series.len() {
+        return series[i - 1].1;
+    }
+    let (a, b) = (series[i - 1], series[i]);
+    a.1 + (b.1 - a.1) * (t - a.0) / (b.0 - a.0)
+}
+
+/// How a drive rode: the league's numbers, on the pretend car's true track.
+#[derive(Debug, Clone, Copy)]
+struct Ride {
+    /// m/s², RMS.
+    sway: f64,
+    /// Left-right changes per 100 m.
+    flips: f64,
+    /// m off the (raw) path at worst.
+    worst: f64,
+}
+
+impl Run {
+    fn ride(&self) -> Ride {
+        let mut thinned: Vec<&[f64; 8]> = Vec::new();
+        for r in &self.rows {
+            if thinned.last().is_none_or(|l| r[0] - l[0] >= 0.1 - 1e-9) {
+                thinned.push(r);
+            }
+        }
+        let (mut push, mut turning) = (Vec::new(), Vec::new());
+        for w in thinned.windows(2) {
+            let (a, b) = (w[0], w[1]);
+            let dt = b[0] - a[0];
+            let rate = wrap(b[3] - a[3]) / dt;
+            turning.push(rate);
+            push.push((b[0], (b[1] - a[1]).hypot(b[2] - a[2]) / dt * rate));
+        }
+        let means = moving_average(&push, 4.0);
+        let sway = (means
+            .iter()
+            .map(|&(t, m)| (value_at(&push, t) - m).powi(2))
+            .sum::<f64>()
+            / means.len() as f64)
+            .sqrt();
+        let metres: f64 = self
+            .rows
+            .windows(2)
+            .map(|w| (w[1][1] - w[0][1]).hypot(w[1][2] - w[0][2]))
+            .sum();
+        let signs: Vec<bool> = turning
+            .iter()
+            .filter(|r| r.abs() >= 0.03)
+            .map(|&r| r > 0.0)
+            .collect();
+        let flips = signs.windows(2).filter(|w| w[0] != w[1]).count() as f64;
+        Ride {
+            sway,
+            flips: 100.0 * flips / metres,
+            worst: self.worst_cross(),
+        }
+    }
+}
+
+/// Poses through `pts`, each heading toward the next (the last: from the one before).
+fn with_headings(pts: &[(f64, f64)]) -> Vec<(f64, f64, f64)> {
+    pts.iter()
+        .enumerate()
+        .map(|(i, &(x, y))| {
+            let (a, b) = match pts.get(i + 1) {
+                Some(&b) => ((x, y), b),
+                None => (pts[i - 1], (x, y)),
+            };
+            (x, y, (b.1 - a.1).atan2(b.0 - a.0))
+        })
+        .collect()
+}
+
+/// A lattice's staircase on a straight road: 40 m, a step of a 0.1 m cell sideways (over
+/// 0.3 m) every 2-4 m, left and right unevenly; a point every 0.05 m.
+fn staircase() -> Vec<(f64, f64, f64)> {
+    let steps = [
+        (4.0, 0.1),
+        (7.0, -0.1),
+        (9.0, -0.1),
+        (13.0, 0.1),
+        (16.0, 0.1),
+        (18.0, -0.1),
+        (22.0, 0.1),
+        (25.0, -0.1),
+        (27.0, -0.1),
+        (31.0, 0.1),
+        (34.0, 0.1),
+    ];
+    let pts: Vec<(f64, f64)> = (0..=800)
+        .map(|i| {
+            let x = i as f64 * 0.05;
+            let y = steps
+                .iter()
+                .map(|&(at, dy)| dy * ((x - at) / 0.3).clamp(0.0, 1.0))
+                .sum();
+            (x, y)
+        })
+        .collect();
+    with_headings(&pts)
+}
+
+/// A real bend: 10 m on, a quarter turn left of 8 m, 15 m on; with a lattice's wiggle on
+/// it, ±`wiggle` m sideways, a zigzag 2.5 m long (0: the clean bend).
+fn bend(wiggle: f64) -> Vec<(f64, f64, f64)> {
+    let r = 8.0;
+    let quarter = PI / 2.0 * r;
+    let n = ((25.0 + quarter) / 0.05) as usize;
+    let pts: Vec<(f64, f64)> = (0..=n)
+        .map(|i| {
+            let d = i as f64 * 0.05;
+            let (x, y, h) = if d < 10.0 {
+                (d, 0.0, 0.0)
+            } else if d < 10.0 + quarter {
+                let a = (d - 10.0) / r;
+                (10.0 + r * a.sin(), r - r * a.cos(), a)
+            } else {
+                (10.0 + r, r + d - 10.0 - quarter, PI / 2.0)
+            };
+            let phase = (d / 2.5).fract();
+            let off = wiggle * (4.0 * (phase - 0.5).abs() - 1.0);
+            (x - off * h.sin(), y + off * h.cos())
+        })
+        .collect();
+    with_headings(&pts)
+}
+
+fn calm(cruise: f64, reference: Reference, lateral_jerk: f64) -> MpcLag {
+    let settings = Settings {
+        cruise,
+        reference,
+        lateral_jerk,
+        ..Settings::default()
+    };
+    MpcLag::new(LIMITS, ActuatorConfig::default(), settings).expect("a tracker")
+}
+
+/// The smoothed line's window and the jerk weight the switches use (`mpc_lag_reference:=smooth`,
+/// `mpc_lag_lateral_jerk:=0.03`).
+const SMOOTH: Reference = Reference::Smooth { window: 2.0 };
+const JERK: f64 = 0.03;
+
+/// Raw, smooth, smooth + jerk on a lattice's staircase, a wiggly bend, a clean bend and
+/// the U-turn, at 1 and 2 m/s; printed (`-- --nocapture`). `CALM_SWEEP=1` adds the other
+/// windows and weights tried. The numbers are in the README.
+#[test]
+fn a_smoothed_line_and_the_jerk_cost_ride_calmer() {
+    let mut options: Vec<(String, Reference, f64)> = vec![
+        ("raw".to_owned(), Reference::Raw, 0.0),
+        ("smooth".to_owned(), SMOOTH, 0.0),
+        ("smooth+jerk".to_owned(), SMOOTH, JERK),
+    ];
+    if std::env::var("CALM_SWEEP").is_ok() {
+        for w in [0.5, 1.0, 1.5, 3.0] {
+            options.push((format!("smooth {w}"), Reference::Smooth { window: w }, 0.0));
+        }
+        for j in [0.001, 0.003, 0.01, 0.03, 0.1] {
+            options.push((format!("jerk {j}"), Reference::Raw, j));
+        }
+        for j in [0.01, 0.1] {
+            options.push((format!("smooth+jerk {j}"), SMOOTH, j));
+        }
+    }
+    let paths = [
+        ("staircase", staircase()),
+        ("wiggly bend", bend(0.05)),
+        ("clean bend", bend(0.0)),
+        ("u-turn", uturn()),
+    ];
+    for cruise in [1.0, 2.0] {
+        for (name, poses) in &paths {
+            let rides: Vec<Ride> = options
+                .iter()
+                .map(|(label, reference, jerk)| {
+                    let run = follow(calm(cruise, *reference, *jerk), poses, (0.0, 0.0, 0.0), 1.0);
+                    let r = run.ride();
+                    println!(
+                        "{name:11} {cruise} m/s {label:15} sway {:.3} m/s², {:4.1} left-right /100 m, {:.3} m off at worst",
+                        r.sway, r.flips, r.worst
+                    );
+                    assert!(run.reached, "{name} {label} at {cruise} m/s");
+                    run.check_limits(cruise);
+                    r
+                })
+                .collect();
+            let (raw, smooth, both) = (rides[0], rides[1], rides[2]);
+            // The small bends no longer steer: half the sway or less, fewer swings.
+            if name.starts_with("staircase") || name.starts_with("wiggly") {
+                assert!(
+                    smooth.sway < 0.5 * raw.sway,
+                    "{name}: {smooth:?} against {raw:?}"
+                );
+                assert!(smooth.flips <= raw.flips);
+                assert!(both.sway <= smooth.sway + 1e-3, "{name}: {both:?}");
+            }
+            // Never calmer by leaving the path: within 0.12 m (the U-turn's tight 3.6 m
+            // bends cut most: 0.15, and 0.22 with the jerk cost at 2 m/s).
+            let (near, near_both) = if *name == "u-turn" {
+                (0.15, 0.22)
+            } else {
+                (0.12, 0.12)
+            };
+            assert!(smooth.worst < near, "{name}: {smooth:?}");
+            assert!(both.worst < near_both, "{name}: {both:?}");
+            assert!(smooth.sway <= raw.sway && both.sway <= raw.sway, "{name}");
+        }
     }
 }

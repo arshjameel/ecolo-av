@@ -130,3 +130,27 @@ both followers' models assume.
 
 `lag_0.7`'s University runs lost legs to the start-up race fixed this afternoon
 (`frames_ready.py`), not to the MPC. No default changed: `r_rate` stays 1.0 until the next try.
+
+### Follow-up: smooth what it follows (2 Dec, evening, branch `mpc-smooth`)
+
+Both next tries built, off by default, and measured on the crate's pretend car
+(`closed_loop.rs`, `a_smoothed_line_and_the_jerk_cost_ride_calmer`): the league's sway on the
+car's true track, the left-right changes, and the worst distance from the **raw** path.
+
+| Path (2 m/s) | raw | smooth (±2 m) | smooth + jerk 0.03 |
+|---|---|---|---|
+| a lattice's staircase (0.1 m steps) | 0.175 · 38 · 0.12 m | 0.070 · 18 · 0.05 m | **0.055** · 18 · 0.05 m |
+| a bend with a ±0.05 m wiggle | 0.193 · 52 · 0.07 m | 0.059 · 6 · 0.10 m | **0.048** · 0 · 0.11 m |
+| a clean 8 m bend | 0.073 · 0 · 0.01 m | 0.054 · 0 · 0.06 m | 0.046 · 0 · 0.07 m |
+| the U-turn (3.6 m bends) | 0.323 · 7 · 0.10 m | 0.274 · 5 · 0.13 m | 0.241 · 5 · 0.20 m |
+
+Each cell: sway (m/s²) · left-right changes /100 m · worst off the path. At 1 m/s the
+staircase goes 0.070 to 0.013. The jerk cost alone (no smoothing) helps less: 0.175 to 0.088
+on the staircase at 0.03. Not yet scored in Ravensim (`$BASE`: this page's base, the
+switches in "How it ran"):
+
+```sh
+pixi run measure controllers --trackers mpc_lag_rs mpc_smooth mpc_calm mppi_lag \
+  --tours lot university --reversing --runs 2 --launch $BASE
+```
+

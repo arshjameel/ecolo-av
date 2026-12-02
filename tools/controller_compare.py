@@ -1137,6 +1137,11 @@ def straight_line(tour, leg_index):
 # research, off by default; mpc_barriers:= needs ghost:=true, and with no ghost placed the
 # barriers have nothing to keep off: what it costs on a plain road).
 TRACKER_VARIANTS = {'safe_mpc': ('mpc_lag_rs', ['ghost:=true', 'mpc_barriers:=true'])}
+# mpc_lag_rs calmer (2 Dec, challengers): mpc_smooth follows the path smoothed over +-2 m;
+# mpc_calm adds the cost on the sideways jerk (aav_mpc_lag's README, "Calm").
+TRACKER_VARIANTS['mpc_smooth'] = ('mpc_lag_rs', ['mpc_lag_reference:=smooth'])
+TRACKER_VARIANTS['mpc_calm'] = ('mpc_lag_rs', ['mpc_lag_reference:=smooth',
+                                               'mpc_lag_lateral_jerk:=0.03'])
 # <tracker>+keep: the same follower with the navigator keeping the line
 # (replan_from:=path, 29 Nov): a replan starts on the old path, not at the car.
 TRACKER_VARIANTS.update({f'{t}+keep': (t, ['replan_from:=path']) for t in vehicle.TRACKERS})

@@ -82,6 +82,10 @@ Switches:
   mppi_lag_batch:=1000        mppi_lag's samples a tick (empty: 2000; TODO 152)
   mppi_lag_sampling:=smooth   mppi_lag samples the steering's change (TODO 212)
   mpc_lag_tube:=0             mpc_lag_rs's tube off (empty: 0.3 m, tuned 21 Nov)
+  mpc_lag_reference:=smooth   mpc_lag_rs follows the path smoothed over +-2 m (a
+                              challenger, 2 Dec; empty: raw, the path as it comes)
+  mpc_lag_lateral_jerk:=0.03  mpc_lag_rs's cost on the sideways jerk (a challenger, 2 Dec;
+                              empty: 0, off)
   mpc_lag_corridor:=true      mpc_lag_rs keeps between its lane's two lines (a challenger,
                               off by default): the room from the lane map (lane_route:=,
                               else lane_costs:=, else lane_map:=); the tube elsewhere
@@ -660,6 +664,15 @@ def nodes(context):
         tube = LaunchConfiguration('mpc_lag_tube').perform(context).strip()
         extra = {'mpc_lag.tube': vehicle.check_mpc_lag_tube(tube) if tube
                  else vehicle.MPC_LAG_TUBE}
+        # Calm (2 Dec, challengers, off by default): the path smoothed before the MPC
+        # follows it; a cost on the sideways jerk. Not in the node's yaml: it would win.
+        reference = vehicle.check_mpc_lag_reference(
+            LaunchConfiguration('mpc_lag_reference').perform(context))
+        if reference != vehicle.DEFAULT_MPC_LAG_REFERENCE:
+            extra['mpc_lag.reference'] = reference
+        jerk = LaunchConfiguration('mpc_lag_lateral_jerk').perform(context).strip()
+        if jerk:
+            extra['mpc_lag.lateral_jerk'] = vehicle.check_mpc_lag_lateral_jerk(jerk)
         # Barriers (outside the capstone's scope: Ben's MASc research; off by default): the
         # plan may only creep up to the ghost's keep-out circle, and goes round it where
         # it can.
@@ -925,6 +938,14 @@ def generate_launch_description():
                               description='with tracker:=mpc_lag_rs: true, it keeps between '
                                           "its lane's two lines (the lane map's; a "
                                           'challenger, Ben 26 Nov); false: the tube only'),
+        DeclareLaunchArgument('mpc_lag_reference', default_value='',
+                              description='with tracker:=mpc_lag_rs: raw (empty too: the '
+                                          'path as it comes) or smooth (averaged over +-2 m '
+                                          'first; a challenger, 2 Dec)'),
+        DeclareLaunchArgument('mpc_lag_lateral_jerk', default_value='',
+                              description='with tracker:=mpc_lag_rs: the weight of its cost '
+                                          'on the sideways jerk, 0 to 1; empty: 0, off (a '
+                                          'challenger, 2 Dec)'),
         DeclareLaunchArgument('mpc_lag_tube', default_value='',
                               description='with tracker:=mpc_lag_rs: m each side of the '
                                           'path where being off it costs nothing; empty: '

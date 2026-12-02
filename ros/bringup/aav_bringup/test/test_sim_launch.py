@@ -201,6 +201,15 @@ def test_ours_plans_the_lanes_centre_where_the_world_has_a_lane_map():
     assert lanes_from(world='road', lane_graph='lanelet2', lanes_from='tiles') == 'tiles'
     with pytest.raises(ValueError, match='needs lane_graph:=lanelet2'):
         lanes_from(world='road', lane_graph='lanes_yaml', lanes_from='tiles')
+    # 2 Dec, challengers: mpc_lag_rs's calm switches reach navigation; empty unless asked.
+    def nav(**args):
+        return included(started(SIM, **args))['navigation.launch.py']
+    plain = nav(world='road', tracker='mpc_lag_rs')
+    assert plain['mpc_lag_reference'] == plain['mpc_lag_lateral_jerk'] == ''
+    calm = nav(world='road', tracker='mpc_lag_rs', mpc_lag_reference='smooth',
+               mpc_lag_lateral_jerk='0.03')
+    assert calm['mpc_lag_reference'] == 'smooth'
+    assert calm['mpc_lag_lateral_jerk'] == '0.03'
 
 
 def test_the_global_costmap_is_made_of_chunks_only_where_there_are_chunks(tmp_path):
