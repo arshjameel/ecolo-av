@@ -332,8 +332,17 @@ Not known yet: whether the left stick's low end really is forward (`throttle_rev
 `ibus::RcMap`, Q7). The transmitter check: [Car day, the RC transmitter](car-day.md#the-rc-transmitter).
 
 A person stopping any other way is ego's job, and an obstacle stop is navigation's (the stop zone) and ego's: not
-built yet. The wheel speed reaches the firmware only once the Motor Pi sends frame
-version 4: until then the two speed rules stay off.
+built yet. The wheel speed reaches the firmware only in frame version 4. Since 1 Dec the
+Motor Pi's bridge can send it (`frame_version: 4`, Rust firmware only; not on the car yet):
+
+| | |
+|---|---|
+| The speed | `/vehicle/odom`, the front wheel sensors through the Orin; NaN when older than 0.3 s |
+| On stands | the front wheels don't turn: it reads 0, so the overspeed rule can't be tested there (TODO 49b) |
+| The delay | the hop adds ~20-40 ms: fine for a safety check, not for control |
+| If it stops | 300 ms after a known speed goes unknown, the ESP32 latches a stop |
+
+Until then (`frame_version` 1 to 3) the two speed rules stay off.
 
 **The proposed done test.** The proposal's needs the bench rig and the CAN link. The rig
 (T3.7) isn't being built, and the ESP32 stays on the Motor Pi's UART:

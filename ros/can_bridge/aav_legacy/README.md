@@ -64,15 +64,42 @@ and limits (`brake.*`) come from `vehicle.yaml` through `legacy.launch.py`.
 |---|---|---|---|
 | 1 (the C++, no timeout) | false (the default) | **true** | people (joy, RC, keyboard) and the actuator tests (60) only |
 | 1 | true: **supervised stand only**, wheels off the ground | false | everyone |
-| 2 or 3 (the Rust, brakes after 100 ms) | either | false | everyone |
+| 2, 3 or 4 (the Rust, brakes after 100 ms) | either | false | everyone |
 
 twist_mux's `no_timeout` lock (priority 60, timeout 0) reads it. It holds every input
 below 60: scripted, replay, point, Nav2, AI. Timeout 0, so where no legacy bridge runs
 it never locks.
 
+### The wheel speed to the ESP32 (`frame_version: 4`, 1 Dec)
+
+Ben, 1 Dec: "the orin can publish to the esp32 when it gets speed data. Not ideal but
+better than nothing". Version 4 is version 3 and the car's wheel speed, so the Rust
+firmware runs its two speed rules (it has no wheel sensor of its own).
+
+```text
+front wheel sensors ─CAN─> Orin (/vehicle/odom) ─ROS─> Motor Pi bridge ─UART v4─> ESP32
+```
+
+| | |
+|---|---|
+| What goes in | `/vehicle/odom`'s `twist.linear.x` (m/s, + forward) |
+| When it is unknown (NaN) | never heard, or older than `speed_loop.odom_timeout` (0.3 s) |
+| What the firmware does | past 1.25 m/s (0.75 back): throttle off, brake; a known speed then silent for 300 ms: a hard stop, latched |
+| Which firmware | the Rust one only. The C++ on the car today reads only version 1 |
+| Not on the car yet | the default stays `frame_version: 1` |
+
+| Caveat | So |
+|---|---|
+| The speed is the front wheels' | on stands they don't turn: it reads 0, and the overspeed rule can't be tested there (TODO 49b) |
+| The hop (CAN, the Orin, ROS, the Pi) adds ~20-40 ms | fine for a safety check, not for control |
+| `/vehicle/odom` stops (the Orin, the wheel sensors, the network) | the ESP32 latches a stop 300 ms after the speed goes unknown |
+
+`/control/car/link_frame` reports version 4 frames as `version: 4`; it has no field for the
+speed itself.
+
 ### Finding the steering actuator's ends and centre (1 Nov)
 
-`frame_version: 3` carries the hardware panel's calibration request to the Rust firmware:
+`frame_version: 3` (or 4) carries the hardware panel's calibration request to the Rust firmware:
 the steering actuator **limp** (its motor off, a person turns the wheels) or a **jog**
 target in counts. The uplink sends back each Jrk's position in raw counts. The procedure
 and its fill-in sheet: `docs/actuator-tests.md`.
@@ -80,7 +107,7 @@ and its fill-in sheet: `docs/actuator-tests.md`.
 | The bridge passes the request on only when | |
 |---|---|
 | `steering_calibration` is `stands` or `bench` (default `none`) | the hardware lead's say-so |
-| `frame_version: 3`, `uplink: true`, an uplink frame within `uplink_timeout` | |
+| `frame_version: 3` or `4`, `uplink: true`, an uplink frame within `uplink_timeout` | |
 | no e-stop; ego asks for no speed; the wheel speed (if fresh) under 0.05 m/s | |
 | the panel asked within 0.5 s | it asks at 10 Hz while its person holds |
 
@@ -112,7 +139,7 @@ ros2 run aav_legacy steering_limits --left 3420 --centre 1890 --right 480 --left
 | sub | `/control/car/actuator_cmd` | ackermann_msgs/AckermannDriveStamped |
 | sub | `/control/car/heartbeat` | aav_interfaces/Heartbeat |
 | sub | `/safety/estop` | std_msgs/Bool |
-| sub, `speed_loop.mode: pi` only | `/vehicle/odom` | nav_msgs/Odometry: the wheel speed it closes on |
+| sub, `speed_loop.mode: pi` or `frame_version: 4` only | `/vehicle/odom` | nav_msgs/Odometry: the wheel speed it closes on, and sends to the ESP32 in version 4 |
 | pub | `/system/source` (latched, REAL) | aav_interfaces/DataSource |
 | pub | `/safety/legacy_uart_bridge/lock` (latched, and again at 5 Hz) | std_msgs/Bool |
 | pub | `/control/car/link_frame` (`link_frame_rate_hz`, default 10; every frame version) | aav_interfaces/LinkFrame: what really went out, decoded from the bytes written; `written` and `write_errors` count every frame |
@@ -134,7 +161,7 @@ ros2 run aav_legacy steering_limits --left 3420 --centre 1890 --right 480 --left
 |---|---|---|---|
 | bridge | `port`, `baud` | `/dev/ttyAMA0`, 115200 | |
 | bridge | `rate_hz`, `cmd_timeout` | 50.0, 0.3 | Hz, s |
-| bridge | `frame_version` | 1 today (C++ firmware); 2 for the Rust firmware; 3 adds the steering calibration | |
+| bridge | `frame_version` | 1 today (C++ firmware); 2 for the Rust firmware; 3 adds the steering calibration; 4 adds the wheel speed | |
 | bridge | `steering_calibration` | `none`; `stands` or `bench` only with the hardware lead | |
 | bridge | `allow_programs_without_timeout` | false; true only on a supervised stand | |
 | bridge | `uplink`, `uplink_timeout` | false, 0.2 | s |
@@ -174,7 +201,7 @@ too (`docs/languages.md`, "Launch overrides"; `aav_bringup`'s `test_rust_overrid
 
 The same node names, topics, parameters and frames: `aav_legacy_rs`'s vectors check every
 frame byte for byte. The chain tests (`test_heartbeat_chain.py`, `test_uplink_chain.py`,
-`test_no_timeout_lock.py`, `test_steering_calibration_chain.py`) run each test with both
+`test_no_timeout_lock.py`, `test_steering_calibration_chain.py`, `test_wheel_speed_chain.py`) run each test with both
 (`test/conftest.py`'s `impl`); the heartbeat chain's Rust run uses the Rust muxes too.
 
 ### Modules
@@ -182,7 +209,7 @@ frame byte for byte. The chain tests (`test_heartbeat_chain.py`, `test_uplink_ch
 | Module | ROS? | Holds |
 |---|---|---|
 | `legacy_uart_bridge.py`, `encoder_udp.py` | yes | the nodes (the bridge's Rust twin, the default: `aav_legacy_rs`) |
-| `legacy_protocol.py` | no | the frames: `pack_frame` (v1, 13 bytes), `pack_frame_v2` (17 bytes), `pack_frame_v3` (20 bytes), `unpack_uplink` (35 or 40 bytes), `UplinkParser`, `to_legacy`, `from_pedals`, `stop_command`, `EncoderSpeed` |
+| `legacy_protocol.py` | no | the frames: `pack_frame` (v1, 13 bytes), `pack_frame_v2` (17 bytes), `pack_frame_v3` (20 bytes), `pack_frame_v4` (24 bytes), `unpack_uplink` (35 or 40 bytes), `UplinkParser`, `to_legacy`, `from_pedals`, `stop_command`, `EncoderSpeed` |
 | `uart_relay.py` | no | `Relay`: what to write each tick; `programs_locked`: the no-timeout lock |
 | `speed_control.py` | no | `SpeedControl`: feed-forward from ego's speed profile plus PI on the wheel speed, out as throttle or brake; the smooth stop |
 | `uplink_reader.py` | no | `UplinkReader`, `status_fields`, `steering_state`, `throttle_state`, `brake_state`, `rc_fields`, `raw_fields`, `calibration_line`, `health_fields` |
@@ -196,7 +223,7 @@ frame byte for byte. The chain tests (`test_heartbeat_chain.py`, `test_uplink_ch
 - A stale command (`cmd_timeout`) or an e-stop sends brake frames: throttle 0, brake full.
 - The bridge only relays the Orin's heartbeat counter, never makes one up. The Rust
   ESP32 firmware brakes when it hasn't changed for 100 ms.
-- Version 2 and 3 frames and the uplink use CRC-8/SAE-J1850, as `aav.dbc`. Both sides check
+- Version 2, 3 and 4 frames and the uplink use CRC-8/SAE-J1850, as `aav.dbc`. Both sides check
   `firmware/spine/crates/legacy-link/vectors.json`.
 - With `frame_version: 1` and no override, the lock says true: no program drives
   through firmware with no command timeout. It is sent again at 5 Hz, as twist_mux's

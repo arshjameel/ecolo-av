@@ -113,8 +113,8 @@ fn the_relay_writes_the_same_bytes() {
     let m = mapping(&v["mapping"]);
     let mut frames = 0;
     for run in v["relay_runs"].as_array().expect("runs") {
-        let version =
-            FrameVersion::try_from(run["version"].as_i64().expect("version")).expect("1, 2 or 3");
+        let version = FrameVersion::try_from(run["version"].as_i64().expect("version"))
+            .expect("1, 2, 3 or 4");
         let calibration: CalWhere = run["calibration"]
             .as_str()
             .expect("where")

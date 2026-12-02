@@ -14,11 +14,13 @@ Subscribes  control/car/actuator_cmd  ackermann_msgs/AckermannDriveStamped: ego'
                               person on the hardware panel asks for the steering
                               actuator limp or jogged (10 Hz while held; dropped after
                               0.5 s). Passed on only as uart_relay's rules allow:
-                              steering_calibration stands or bench, frame_version 3, a
+                              steering_calibration stands or bench, frame_version 3 or 4, a
                               fresh uplink, no e-stop, ego not driving, the car still
-            vehicle/odom      nav_msgs/Odometry, only with speed_loop.mode pi: the wheel speed
-                              the loop closes on (twist.linear.x). Older than
-                              speed_loop.odom_timeout: feed-forward alone
+            vehicle/odom      nav_msgs/Odometry, only with speed_loop.mode pi or frame_version
+                              4: the wheel speed (twist.linear.x) the loop closes on, and
+                              version 4 sends on to the ESP32. Older than
+                              speed_loop.odom_timeout: feed-forward alone, and unknown (NaN)
+                              in the frame
 Publishes   system/source     aav_interfaces/DataSource, latched: the actuators are REAL
             safety/legacy_uart_bridge/lock  std_msgs/Bool, latched and again at 5 Hz:
                               true with frame_version 1 (no firmware timeout), so
@@ -49,6 +51,9 @@ Reads       uplink frames on the same serial port (uplink_reader, legacy_protoco
             uplink true. Off by default: GPIO17 to the Pi's RX is the hardware lead's to
             confirm, and the firmware needs --features uplink
 Writes      frames at rate_hz on the serial port (uart_relay, legacy_protocol):
+            frame_version 4   24 bytes: version 3, and the wheel speed from vehicle/odom
+                              (NaN when stale), for the Rust firmware's overspeed and
+                              lost-speed rules (1 Dec)
             frame_version 3   20 bytes: version 2, and the steering calibration's mode
                               (limp, jog to a target): for the Rust firmware of 1 Nov on
             frame_version 2   17 bytes, with the Orin's counter, armed and e-stop flags and
@@ -156,9 +161,14 @@ class LegacyUartBridge(Node):
                 f'steering_calibration {calibration}: the hardware panel may make the steering '
                 'actuator limp or jog it. Only with the hardware lead, the car on stands or '
                 'the ESP32 on the bench')
-        if loop:
+        if loop or version == 4:
             self.create_subscription(Odometry, 'vehicle/odom', self.on_odom, 10)
+        if loop:
             self.get_logger().info(f'speed_loop.mode pi: closed on /vehicle/odom, {loop.cfg}')
+        if version == 4:
+            self.get_logger().info(
+                'frame_version 4: sending the wheel speed from /vehicle/odom to the ESP32 '
+                f'(unknown when older than {odom_timeout} s)')
         self.link = LinkReport(self.declare_parameter('link_frame_rate_hz', 10.0).value)
         self.link_pub = self.create_publisher(LinkFrame, 'control/car/link_frame', 10)
         self.serial = None

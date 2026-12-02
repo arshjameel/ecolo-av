@@ -15,7 +15,8 @@ from __future__ import annotations
 from typing import Optional
 
 from aav_legacy.legacy_protocol import (CAL_MODE_OFF, FRAME_LEN, FRAME_V2_LEN, FRAME_V3_LEN,
-                                        unpack_frame, unpack_frame_v2, unpack_frame_v3)
+                                        FRAME_V4_LEN, unpack_frame, unpack_frame_v2,
+                                        unpack_frame_v3, unpack_frame_v4)
 
 UINT32 = 0xFFFFFFFF
 
@@ -24,7 +25,7 @@ def frame_fields(frame: bytes) -> dict:
     """
     Return aav_interfaces/LinkFrame's frame fields for one written frame.
 
-    The length says the version (13, 17, 20 bytes): version 1 has no header to read. Version
+    The length says the version (13, 17, 20, 24 bytes): version 1 has no header to read. Version
     1 has no counter and no flags, so they are 0 and false. Raises ValueError if the bytes
     aren't a good frame.
     """
@@ -40,6 +41,12 @@ def frame_fields(frame: bytes) -> dict:
         f = unpack_frame_v3(frame)
         steering, speed, accel = f.steering, f.speed, f.accel
         fields.update(version=3, counter=f.counter, armed=f.armed, estop=f.estop,
+                      cal_mode=f.cal_mode, jog_target=f.jog_target)
+    elif len(frame) == FRAME_V4_LEN:
+        # LinkFrame has no wheel speed field: the speed itself isn't reported here.
+        f = unpack_frame_v4(frame)
+        steering, speed, accel = f.steering, f.speed, f.accel
+        fields.update(version=4, counter=f.counter, armed=f.armed, estop=f.estop,
                       cal_mode=f.cal_mode, jog_target=f.jog_target)
     else:
         raise ValueError(f'a frame of {len(frame)} bytes: no version has that length')

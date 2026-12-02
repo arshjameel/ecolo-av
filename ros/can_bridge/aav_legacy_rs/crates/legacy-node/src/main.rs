@@ -8,7 +8,9 @@
 //!             drivers/buttons/steering_calibration  aav_interfaces/SteeringCalibration
 //!                               (uplink only): the panel's limp or jog, passed on only as
 //!                               the relay's rules allow
-//!             vehicle/odom      nav_msgs/Odometry, only with speed_loop.mode pi
+//!             vehicle/odom      nav_msgs/Odometry, only with speed_loop.mode pi or
+//!                               frame_version 4: the wheel speed the pi loop closes on, and
+//!                               version 4 sends on to the ESP32 (NaN when stale)
 //! Publishes   system/source     aav_interfaces/DataSource, latched: the actuators REAL (or SIM)
 //!             safety/legacy_uart_bridge/lock  std_msgs/Bool, latched and again at 5 Hz:
 //!                               true with frame_version 1 (no firmware timeout)
@@ -21,8 +23,9 @@
 //!             vehicle/steering_actuator/raw, vehicle/brake_actuator/raw  aav_interfaces/ActuatorRaw
 //!             vehicle/steering_actuator/calibration  std_msgs/String: on each change, 2 Hz
 //!             vehicle/esp32/uplink_health  aav_interfaces/UplinkHealth, 1 Hz
-//! Writes      frames at rate_hz on the serial port: frame_version 1 (13 bytes), 2 (17) or
-//!             3 (20), packed by the firmware's own legacy-link
+//! Writes      frames at rate_hz on the serial port: frame_version 1 (13 bytes), 2 (17),
+//!             3 (20) or 4 (24: version 3 and the wheel speed), packed by the firmware's
+//!             own legacy-link
 //! Reads       uplink frames on the same port, with uplink true
 //! Parameters  every one of the Python's (aav_legacy's config/legacy.yaml); adaptive_brake
 //!             (false; true needs speed_loop.mode pi), adaptive_brake.* (the car model) and
@@ -197,6 +200,13 @@ fn start(node: &Node) -> Result<(Arc<Mutex<Bridge>>, Keep)> {
             l.cfg
         );
     }
+    if version == FrameVersion::V4 {
+        log_info!(
+            &logger,
+            "frame_version 4: sending the wheel speed from /vehicle/odom to the ESP32 \
+             (unknown when older than {odom_timeout} s)"
+        );
+    }
     let settings = RelaySettings {
         mapping,
         cmd_timeout,
@@ -284,7 +294,7 @@ fn start(node: &Node) -> Result<(Arc<Mutex<Bridge>>, Keep)> {
             }
         },
     )?));
-    if pi {
+    if pi || version == FrameVersion::V4 {
         let b = Arc::clone(&bridge);
         keep.push(Box::new(node.create_subscription(
             "vehicle/odom",

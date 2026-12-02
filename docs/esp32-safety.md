@@ -139,8 +139,9 @@ lost RC is a hard stop there as well: [the rules](firmware.md#the-rc-transmitter
 | E-stop flag (`/safety/estop`) | the next frame, whatever its counter | brake full | yes | a new counter with the flag clear, then stop, drive |
 
 !!! note "The speed rules are off on the car"
-    The wheel speed comes only in version 4 frames, and the Motor Pi doesn't send them
-    yet. So no overspeed check and no lost-speed stop on the ESP32. The only limit is the
+    The wheel speed comes only in version 4 frames. The Motor Pi's bridge can send them
+    since 1 Dec (`frame_version: 4`, the front wheels' speed from `/vehicle/odom`), but the
+    car stays on version 1 until the Rust firmware is on it. So no overspeed check and no lost-speed stop on the ESP32. The only limit is the
     open-loop throttle cap: the throttle the open loop gives at `max_speed`, from 475
     (where the wheels start, Arsh, 27 Nov) a third of the way to 700, so 550 of 1023;
     `full_throttle_speed` (3.0) is a guess (Q4).
@@ -276,7 +277,7 @@ joystick is for stands only.
 | 2 | ✅ **Fixed 7 Nov, by the same change:** the board starts with its e-stop input on, so after power-up or a reset RC direct waits for the stick at zero and the gear on brake | Arsh to review | done |
 | 3 | What does the receiver send when the transmitter is off (its failsafe, Q7)? If it keeps sending, the ESP32 never sees a lost RC | hardware lead | test bench check 11; set the failsafe to throttle zero and gear on brake |
 | 4 | The transmitter off on Computer can't stop the car | Ben | the Kar-Tech stop is the stop; never count on the transmitter |
-| 5 | No wheel speed to the ESP32, so no overspeed check | Arsh | send version 4 frames once a rear-wheel speed exists (TODO 49b); keep `max_speed:=0.3` until then |
+| 5 | No wheel speed to the ESP32, so no overspeed check | Arsh | the bridge can send version 4 frames since 1 Dec (the front wheels' speed, TODO 325); a rear-wheel speed is still TODO 49b; keep `max_speed:=0.3` until the Rust firmware runs version 4 on the car |
 | 6 | `IDLE_BRAKE`: 1.0 (held) or 0.0 (released) | Ben | keep 1.0 until the e-stop input is wired (Q6) |
 | 7 | What the Kar-Tech and the red button cut, and what the brake does with no power (S1, S2) | hardware lead | press each on stands, write it down |
 | 8 | Two output muxes at once (Orin and Pi, or a laptop) both drive, and their counters mix, so the heartbeat never freezes | Ben | warn when a second publisher appears on `/control/car/heartbeat` |

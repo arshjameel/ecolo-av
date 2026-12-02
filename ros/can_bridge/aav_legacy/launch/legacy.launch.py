@@ -90,8 +90,8 @@ def nodes(context):
         overrides['port'] = port
     frame = context.launch_configurations.get('frame_version', '').strip()
     if frame:
-        if frame not in ('1', '2', '3'):
-            raise ValueError(f'frame_version:={frame}: use 1, 2 or 3 (legacy.yaml)')
+        if frame not in ('1', '2', '3', '4'):
+            raise ValueError(f'frame_version:={frame}: use 1, 2, 3 or 4 (legacy.yaml)')
         overrides['frame_version'] = int(frame)
     legacy = vehicle.check_legacy_impl(context.launch_configurations.get(
         'legacy_impl', vehicle.DEFAULT_LEGACY_IMPL))
@@ -135,7 +135,7 @@ def generate_launch_description():
         DeclareLaunchArgument('port', default_value='',
                               description="the bridge's serial port (empty: legacy.yaml's)"),
         DeclareLaunchArgument('frame_version', default_value='',
-                              description="1, 2 or 3: the bridge's frame (empty: "
+                              description="1, 2, 3 or 4: the bridge's frame (empty: "
                                           "legacy.yaml's)"),
         DeclareLaunchArgument('adaptive_brake', default_value='false',
                               description='true: the adaptive brake after the pi speed loop '

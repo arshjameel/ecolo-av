@@ -25,12 +25,18 @@ firmware checks the same again, and more (legacy-link's SteerCal).
   | Refused when | Why |
   |---|---|
   | `steering_calibration` is none (the default) | stands or bench, with the hardware lead |
-  | the frame version isn't 3 | only the Rust firmware knows the mode |
+  | the frame version isn't 3 or 4 | only the Rust firmware knows the mode |
   | no fresh uplink frame | the counts come back on it: nothing to calibrate with |
   | the e-stop is on | it stops everything |
   | ego asks for speed (a fresh command at or above stop_speed) | someone is driving |
   | the wheel speed (/vehicle/odom, when fresh) is 0.05 m/s or more | the car is moving |
   | the request is older than 0.5 s | the panel stopped asking: its person let go, or it died |
+
+Version 4 (1 Dec) is version 3 and the car's wheel speed (/vehicle/odom, the Orin's front
+wheel sensors), so the Rust ESP32 gets its overspeed and lost-speed rules. The speed goes in
+when it is no older than odom_timeout; otherwise, or never heard, it goes as unknown (NaN).
+The firmware latches a stop 300 ms after a known speed stops coming, so a silent
+/vehicle/odom stops the car. The calibration works as in version 3, the speed beside it.
 
 `programs_locked` decides the no-timeout lock (/safety/legacy_uart_bridge/lock): with
 version 1 the firmware has no command timeout, so twist_mux holds every program below the
@@ -43,16 +49,20 @@ from typing import Optional, Tuple, TYPE_CHECKING
 
 from aav_legacy.legacy_protocol import (CAL_MODE_JOG, CAL_MODE_LIMP, CAL_MODE_OFF,
                                         from_pedals, LegacyMapping, pack_frame, pack_frame_v2,
-                                        pack_frame_v3, stop_command, to_legacy)
+                                        pack_frame_v3, pack_frame_v4, stop_command,
+                                        to_legacy)
 from aav_legacy.speed_control import Pedals, SpeedControl
 
 if TYPE_CHECKING:   # the bridge passes one in; the relay only calls it
     from aav_description.adaptive_brake import AdaptiveBrake, BrakeOut
 
-VERSIONS = (1, 2, 3)
+VERSIONS = (1, 2, 3, 4)
+VERSIONS_TEXT = 'use 1 (the C++ firmware), 2, 3 or 4'
 # Which frame versions go to a firmware that brakes by itself when the frames or the
-# Orin's counter stop: 2 and 3 (the Rust firmware, 100 ms). Version 1 is the 2025-26 C++.
-WITH_TIMEOUT = (2, 3)
+# Orin's counter stop: 2, 3 and 4 (the Rust firmware, 100 ms). 1 is the 2025-26 C++.
+WITH_TIMEOUT = (2, 3, 4)
+# Which carry the steering calibration (the Rust firmware of 1 Nov on).
+WITH_CALIBRATION = (3, 4)
 # Where the steering calibration may run: never (the default), or with the hardware
 # lead's say-so on the stands (wheels off the ground) or the bench (the ESP32 on a desk).
 CAL_WHERE = ('none', 'stands', 'bench')   # 'none', not 'off': YAML reads off as false
@@ -73,7 +83,7 @@ def programs_locked(version: int, allow_programs_without_timeout: bool = False) 
     supervised stand (wheels off the ground) only.
     """
     if version not in VERSIONS:
-        raise ValueError(f'frame_version {version}: use 1 (the C++ firmware), 2 or 3')
+        raise ValueError(f'frame_version {version}: {VERSIONS_TEXT}')
     return version not in WITH_TIMEOUT and not allow_programs_without_timeout
 
 
@@ -85,7 +95,7 @@ class Relay:
                  calibration: str = 'none',
                  adaptive_brake: Optional['AdaptiveBrake'] = None):
         if version not in VERSIONS:
-            raise ValueError(f'frame_version {version}: use 1 (the C++ firmware), 2 or 3')
+            raise ValueError(f'frame_version {version}: {VERSIONS_TEXT}')
         if calibration not in CAL_WHERE:
             raise ValueError(f'steering_calibration {calibration!r}: use none, stands or bench')
         self.cal_where = calibration
@@ -153,8 +163,9 @@ class Relay:
         if self.cal_where == 'none':
             return ('steering_calibration is none: stands or bench only, set by the '
                     'hardware lead')
-        if self.version != 3:
-            return f'frame_version {self.version}: the calibration needs 3 (the Rust firmware)'
+        if self.version not in WITH_CALIBRATION:
+            return (f'frame_version {self.version}: the calibration needs 3 or 4 '
+                    '(the Rust firmware)')
         if self.uplink_at is None or now - self.uplink_at > self.uplink_timeout:
             return 'no uplink from the ESP32: nothing to read the position with'
         if self.estop:
@@ -180,6 +191,10 @@ class Relay:
             self.forget_loop()
             mode, target, _ = self.cal_request
             values = stop_command(self.mapping, self.last_steering)
+            if self.version == 4:
+                return pack_frame_v4(*values, counter=self.counter, armed=False,
+                                     estop=self.estop, cal_mode=mode, jog_target=target,
+                                     wheel_speed=self.sent_speed(now))
             return pack_frame_v3(*values, counter=self.counter, armed=False,
                                  estop=self.estop, cal_mode=mode, jog_target=target)
         armed = self.fresh(now) and not self.estop
@@ -189,7 +204,13 @@ class Relay:
         else:
             self.forget_loop()
             values = stop_command(self.mapping, self.last_steering)
-        return self.pack(values, armed)
+        return self.pack(values, armed, self.sent_speed(now))
+
+    def sent_speed(self, now: float) -> Optional[float]:
+        """Return the wheel speed a version 4 frame carries: if fresh, else None (NaN)."""
+        if self.measured is not None and now - self.measured[1] <= self.odom_timeout:
+            return self.measured[0]
+        return None
 
     def forget_loop(self) -> None:
         """Forget the loop, and this stop's adaptive brake: a stop the loop didn't make."""
@@ -219,12 +240,16 @@ class Relay:
         return from_pedals(steering, self.pedals.throttle, brake, self.mapping)
 
     def stop_frame(self) -> bytes:
-        """Return a stale-stop frame, for leaving the car braked."""
+        """Return a stale-stop frame, for leaving the car braked (version 4: speed unknown)."""
         return self.pack(stop_command(self.mapping, self.last_steering), armed=False)
 
-    def pack(self, values: Tuple[float, float, float], armed: bool) -> bytes:
+    def pack(self, values: Tuple[float, float, float], armed: bool,
+             wheel_speed: Optional[float] = None) -> bytes:
         if self.version == 1:
             return pack_frame(*values)
         if self.version == 3:
             return pack_frame_v3(*values, counter=self.counter, armed=armed, estop=self.estop)
+        if self.version == 4:
+            return pack_frame_v4(*values, counter=self.counter, armed=armed, estop=self.estop,
+                                 wheel_speed=wheel_speed)
         return pack_frame_v2(*values, counter=self.counter, armed=armed, estop=self.estop)
