@@ -1087,8 +1087,15 @@ fn refresh_pictures(ctx: &egui::Context, state: &mut EditorUi) {
     let version = state.version;
     let stale = |p: &Option<Picture>| p.as_ref().is_none_or(|p| p.version != version);
     if stale(&state.points_picture) {
-        state.points_picture =
-            HeightImage::new(state.editor.kept_points(), POINT_CELL).map(|image| {
+        // No wider than the screen's biggest texture (2048 before the GPU says more):
+        // bigger cells over a map as wide as 49 of the campus's chunks.
+        let max_side = ctx.input(|i| i.max_texture_side).max(2);
+        let (lo, hi) = state.editor.source().grid.bounds();
+        let span = (hi.x - lo.x).max(hi.y - lo.y) * 1.1;
+        let cell = POINT_CELL.max(span / (max_side - 1) as f64);
+        state.points_picture = HeightImage::new(state.editor.kept_points(), cell)
+            .filter(|image| image.width <= max_side && image.height <= max_side)
+            .map(|image| {
                 let colour = egui::ColorImage::from_rgba_unmultiplied(
                     [image.width, image.height],
                     &image.rgba(),
