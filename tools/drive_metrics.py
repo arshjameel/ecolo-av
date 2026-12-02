@@ -606,6 +606,7 @@ def summary(leg):
         'steer_clipped': clipped(leg['steering'], leg.get('wanted', [])),
         'sway_mps2': sway(truth)[0],
         'sway_flips_per_100m': sway(truth)[1],
+        **ride(truth),
         'stops': stops(truth),
         'reversals': reversals(truth),
         'reversed_m': reversed_distance(truth),
@@ -733,6 +734,10 @@ COLUMNS = [
     ('steer_clipped', 'Steering commands ego had to clip (its rate or full lock)', '{:.1%}'),
     ('sway_mps2', 'Sway: the sideways swing a passenger feels (m/s^2 RMS)', '{:.3f}'),
     ('sway_flips_per_100m', 'Sway: left-right changes per 100 m', '{:.1f}'),
+    ('accel_rms_mps2', 'Comfort: speeding up and slowing down (m/s^2 RMS)', '{:.3f}'),
+    ('accel_peak_mps2', 'Comfort: the hardest speeding up or slowing (m/s^2)', '{:.2f}'),
+    ('jerk_rms_mps3', 'Comfort: jerk, the lurch (m/s^3 RMS)', '{:.2f}'),
+    ('lateral_peak_mps2', 'Comfort: the hardest sideways push in a turn (m/s^2)', '{:.2f}'),
     ('swing_m', 'Wiggle: side to side about its own track (m RMS)', '{:.3f}'),
     ('swing_max_m', 'Wiggle: side to side, worst (m)', '{:.2f}'),
     ('flips_hz_steering', "Wiggle: ego's steering changed side (a second)", '{:.2f}'),
@@ -857,6 +862,11 @@ COMFORT = [
     ('legs', 'Legs reached', '{}'),
     ('sway_mps2', 'Sway (m/s^2)', '{:.3f}'),
     ('sway_flips_per_100m', 'Left-right changes per 100 m', '{:.1f}'),
+    ('accel_rms_mps2', 'Speed changes (m/s^2 RMS)', '{:.3f}'),
+    ('accel_peak_mps2', 'Hardest speed change (m/s^2)', '{:.2f}'),
+    ('jerk_rms_mps3', 'Jerk (m/s^3 RMS)', '{:.2f}'),
+    ('lateral_peak_mps2', 'Hardest push in a turn (m/s^2)', '{:.2f}'),
+    ('steering_rms', 'Steering work (rad/s RMS)', '{:.3f}'),
     ('off_path_mean_m', 'Off the path, mean (m)', '{:.2f}'),
     ('off_path_max_m', 'Off the path, worst (m)', '{:.2f}'),
     ('speed_mps', 'Mean speed (m/s)', '{:.2f}'),
@@ -877,8 +887,23 @@ def comfort(rows):
         return sum(r[key] * r['driven_m'] for r in done) / metres
 
     seconds = sum(r['time_s'] for r in done)
+
+    def worst(key):
+        values = [r[key] for r in done if not math.isnan(r.get(key, math.nan))]
+        return max(values) if values else math.nan
+
+    def weighted(key):
+        rows_ = [r for r in done if not math.isnan(r.get(key, math.nan))]
+        m = sum(r['driven_m'] for r in rows_)
+        return sum(r[key] * r['driven_m'] for r in rows_) / m if m else math.nan
+
     return {**out, 'sway_mps2': mean('sway_mps2'),
             'sway_flips_per_100m': mean('sway_flips_per_100m'),
+            'accel_rms_mps2': weighted('accel_rms_mps2'),
+            'accel_peak_mps2': worst('accel_peak_mps2'),
+            'jerk_rms_mps3': weighted('jerk_rms_mps3'),
+            'lateral_peak_mps2': worst('lateral_peak_mps2'),
+            'steering_rms': weighted('steering_rms'),
             'off_path_mean_m': mean('off_path_mean_m'),
             'off_path_max_m': max(r['off_path_max_m'] for r in done),
             'speed_mps': metres / seconds if seconds > 0.0 else math.nan, 'time_s': seconds}
@@ -1296,6 +1321,40 @@ def sway(truth, step=SWAY_STEP, width=WEAVE_WIDTH, deadband=SWAY_DEADBAND):
     if math.isnan(swings) or metres < 1.0:
         return math.nan, math.nan
     return swings, 100.0 * sign_flips(turning, deadband) / metres
+
+
+RIDE_STEP = 0.2   # s: the true track's spacing for speed, acceleration and jerk
+
+
+def ride(truth, step=RIDE_STEP):
+    """
+    Return the ride's comfort (Ben, 1 Dec: "the less acceleration the better"), from the true track.
+
+    A dict: accel_rms_mps2 and accel_peak_mps2 (along the road, speeding up or slowing
+    down), jerk_rms_mps3 (how suddenly that changes: the lurch), lateral_peak_mps2 (the
+    sideways push in a turn, speed x turn rate). The track thinned to `step` s, so the
+    simulator's small steps don't count as jerk. NaN each if the track is too short.
+    """
+    points = thin(truth, step)
+    v, lateral = [], []
+    for a, b in zip(points, points[1:]):
+        dt = b[0] - a[0]
+        if dt <= 0.0:
+            continue
+        along = ((b[1] - a[1]) * math.cos(b[3]) + (b[2] - a[2]) * math.sin(b[3])) / dt
+        v.append((b[0], along))
+        lateral.append(abs(along * angle_diff(b[3], a[3]) / dt))
+    acc = [(b[0], (b[1] - a[1]) / (b[0] - a[0])) for a, b in zip(v, v[1:]) if b[0] > a[0]]
+    jerk = [(b[1] - a[1]) / (b[0] - a[0]) for a, b in zip(acc, acc[1:]) if b[0] > a[0]]
+    nan = math.nan
+
+    def rms(xs):
+        return math.sqrt(sum(x * x for x in xs) / len(xs)) if xs else nan
+
+    return {'accel_rms_mps2': rms([a for _, a in acc]),
+            'accel_peak_mps2': max((abs(a) for _, a in acc), default=nan),
+            'jerk_rms_mps3': rms(jerk),
+            'lateral_peak_mps2': max(lateral, default=nan)}
 
 
 def sign_flips(series, deadband=TURN_DEADBAND):
