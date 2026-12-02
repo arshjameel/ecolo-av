@@ -21,9 +21,10 @@ pub mod watchdog;
 
 pub use effort::Effort;
 pub use fsm::{
-    Authority, Confidence, Lifecycle, Motion, Overspeed, Pedal, RcHold, RcOwner, RightStick,
-    Safety, State, TestRequest, TestStage, OVERSPEED_WINDOW_MS, RC_ACCEL, RC_BRAKE_MS, RC_GIVE_MS,
-    RC_STOPPED_MS, STANDSTILL_SPEED, TEST_MAX_SPEED, TEST_MAX_THROTTLE,
+    Authority, Confidence, DriveMode, Lifecycle, Motion, Overspeed, Pedal, RcHold, RcOwner,
+    RightStick, Safety, State, TestRequest, TestStage, ECO_ACCEL, ECO_REVERSE_SPEED, ECO_SPEED,
+    OVERSPEED_WINDOW_MS, RC_BRAKE_MS, RC_GIVE_MS, RC_STOPPED_MS, SPORT_ACCEL, STANDSTILL_SPEED,
+    TEST_MAX_SPEED, TEST_MAX_THROTTLE,
 };
 pub use spine::{
     faults, DirectCmd, EstopSteering, Inputs, Outputs, RcInput, RcSwitch, SpeedFeedback,

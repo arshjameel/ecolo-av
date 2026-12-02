@@ -318,7 +318,7 @@ left stick (CH3):   1000 ◄── forward ──┤ middle ±20 %: throttle off
 
 | Rule | The spine |
 |---|---|
-| The left stick up or back | drive that way at a fixed speed (1.0 m/s, 0.5 back), ramped at 0.5 m/s² (`RC_ACCEL`). With no wheel speed (today's ESP32), the throttle starts where the wheels start to turn, 475 of 1023 forward and 525 back, and rises to 550 (554 back); 700 is the cap (Arsh, 27 Nov) |
+| The left stick up or back | drive that way at the drive mode's speed (CH5, SwB, since 1 Dec): **Eco** (up, the default) 0.5 m/s (0.3 back), ramped at 0.3 m/s²; **Sport** (down) 1.0 m/s (0.5 back), ramped at 1.0 m/s² (`DriveMode`). With no wheel speed (today's ESP32), the throttle starts where the wheels start to turn, 475 of 1023 forward and 525 back, and rises to 550 (554 back); 700 is the cap (Arsh, 27 Nov) |
 | The left stick in its middle | throttle off, no brake: the car slows as the motor controller decides ([braking with the motor](#braking-with-the-motor-regen-not-used)) |
 | The left stick the other way, the car still moving | throttle off; past 88 % the hard brake too. The new way once stopped: under 0.05 m/s for 0.5 s, or with no speed (today's ESP32), the hard brake held 1 s |
 | The right stick down | the hard brake while held, the steering stick still steering. In normal mode the RC takes the car |
@@ -326,7 +326,8 @@ left stick (CH3):   1000 ◄── forward ──┤ middle ±20 %: throttle off
 | Normal: the right stick up, steering within ±15 %, held 0.5 s (`RC_GIVE_MS`) | the computer has the car (it still needs arming) |
 | Normal: the left stick alone | never takes the car from the computer |
 | A stick out of range (CH2, CH3 or CH4) | the right stick's stop |
-| The left stick sideways, SwC (CH5) | nothing |
+| SwB on CH5 | the drive mode: up Eco, down Sport; out of range or none: Eco. Braking and every stop are the same in both |
+| The left stick sideways, SwC | nothing |
 
 Not known yet: whether the left stick's low end really is forward (`throttle_reversed` in
 `ibus::RcMap`, Q7). The transmitter check: [Car day, the RC transmitter](car-day.md#the-rc-transmitter).

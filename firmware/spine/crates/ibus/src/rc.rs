@@ -10,7 +10,7 @@
 //! | 2 | CH3 | the left stick, up and down: forward, the middle, reverse |
 //! | 3 | CH4 | the right stick, sideways: steering |
 //! | 1 | CH2 | the right stick, up and down: the stop, and giving the car back |
-//! | 4 | CH5 | (SwC) not read: its wiring is loose (Arsh, 21 Nov) |
+//! | 4 | CH5 | the drive mode (SwB since 1 Dec; SwC's wiring is loose): up Eco, down Sport |
 //!
 //! **The left stick (Arsh and Ben, 21 Nov).** The FS-i6X's left stick does not spring back
 //! to the middle, so where it rests is a choice the driver made:
@@ -53,9 +53,15 @@
 //! | 2000 (high) | manual (`RcSwitch::Direct`) | manual (above 1700) |
 //!
 //! A two-position switch on CH6 never reads the middle, so it works the same with both.
+//!
+//! **The drive mode (CH5, SwB; Senura, agreed with Arsh, 1 Dec).** Up (about 1000) is
+//! `DriveMode::Eco`, down (about 2000) `DriveMode::Sport`: above
+//! [`RcMap::sport_above`] (1500). Anything else, a CH5 out of range, or none, is Eco, and
+//! so is the receiver's failsafe for CH5 (set to the up position on the transmitter). On
+//! the FS-i6X: Functions setup, Aux. channels, Channel 5: SwB.
 
 use crate::frame::Channels;
-use spine_core::{RcInput, RcSwitch, RightStick};
+use spine_core::{DriveMode, RcInput, RcSwitch, RightStick};
 
 /// Which channel does what, and where the switches change over.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -68,6 +74,10 @@ pub struct RcMap {
     pub steering: usize,
     /// The right stick's up and down channel: the stop (down) and giving the car back (up).
     pub stop_stick: usize,
+    /// The drive mode's channel (Eco or Sport); `None`: always Eco.
+    pub drive_mode: Option<usize>,
+    /// Sport while the drive mode's channel reads above this (µs); Eco otherwise.
+    pub sport_above: u16,
     /// A channel is usable only strictly between these (the C++: 100 and 2200).
     pub valid_above: u16,
     /// The top of the usable range (µs).
@@ -117,6 +127,8 @@ impl RcMap {
         throttle: 2,
         steering: 3,
         stop_stick: 1,
+        drive_mode: Some(4),
+        sport_above: 1500,
         valid_above: 100,
         valid_below: 2200,
         lost_below: 1050,
@@ -170,6 +182,10 @@ impl RcMap {
             return None;
         }
         let switch = self.switch(mode);
+        let drive = match self.drive_mode.and_then(usable) {
+            Some(v) if v > self.sport_above => DriveMode::Sport,
+            _ => DriveMode::Eco,
+        };
         let (Some(throttle), Some(steering), Some(stop_stick)) = (
             usable(self.throttle),
             usable(self.steering),
@@ -178,6 +194,7 @@ impl RcMap {
             return Some(RcInput {
                 switch,
                 right: RightStick::Stop,
+                drive,
                 ..RcInput::default()
             });
         };
@@ -189,6 +206,7 @@ impl RcMap {
             middle,
             full,
             right: self.right_stick(stop_stick, steering),
+            drive,
         })
     }
 
@@ -388,14 +406,45 @@ mod tests {
     }
 
     #[test]
-    fn the_gear_switch_is_not_read() {
-        // SwC (CH5) anywhere, even out of range, changes nothing.
-        for gear in [0, 1000, 1500, 2000, 3000] {
+    fn ch5_is_the_drive_mode_up_eco_down_sport() {
+        for (value, mode) in [
+            (1000, DriveMode::Eco),
+            (1500, DriveMode::Eco),
+            (1501, DriveMode::Sport),
+            (2000, DriveMode::Sport),
+        ] {
             let mut c = ch(MANUAL, 1200, 1500);
-            c.0[4] = gear;
+            c.0[4] = value;
             let r = rc(c).unwrap();
-            assert!(close(r.throttle, 0.5) && !r.middle, "{gear}");
+            assert_eq!(r.drive, mode, "{value}");
+            // It changes nothing else: the sticks read as before.
+            assert!(close(r.throttle, 0.5) && !r.middle, "{value}");
         }
+    }
+
+    #[test]
+    fn ch5_out_of_range_or_unmapped_is_eco() {
+        for bad in [0, 100, 2200, 3000] {
+            let mut c = ch(MANUAL, 1200, 1500);
+            c.0[4] = bad;
+            assert_eq!(rc(c).unwrap().drive, DriveMode::Eco, "{bad}");
+        }
+        let mut c = ch(MANUAL, 1200, 1500);
+        c.0[4] = 2000;
+        let no_ch5 = RcMap {
+            drive_mode: None,
+            ..RcMap::TODAY
+        };
+        assert_eq!(no_ch5.rc_input(&c).unwrap().drive, DriveMode::Eco);
+    }
+
+    #[test]
+    fn a_bad_stick_keeps_the_drive_mode_but_stops() {
+        let mut c = ch(MANUAL, 1200, 1500);
+        c.0[4] = 2000;
+        c.0[2] = 3000; // the left stick out of range
+        let r = rc(c).unwrap();
+        assert_eq!((r.right, r.drive), (RightStick::Stop, DriveMode::Sport));
     }
 
     #[test]
