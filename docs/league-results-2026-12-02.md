@@ -1,0 +1,94 @@
+# League scores, 2 Dec: every algorithm, with comfort
+
+Ben, 2 Dec: "lets test the rest. lets include testing the ladder and all the algorithms."
+Ben, 1 Dec, on comfort: "Sway is the most important. That makes you stick to your stomack".
+
+Scores, not gates (Ben, 19 Nov). **No default was changed.**
+
+## How it ran
+
+| | |
+|---|---|
+| Branch | `next-2dec`: #63, the comfort scores, the smooth lane join, the Lanelet2 fix, the map tiles, the trajectory's jerk limit |
+| Base | `stack:=ours`: `mppi_lag` calm, lane route, behaviour and things, kerbs, the costmap in chunks |
+| How | one level's option swapped at a time, as on 16 Nov |
+| Tours | `lot` (4 legs, reversing allowed) and `university` (3 legs, lane map) |
+| Runs | **one each**: a difference under about 20 % may be noise |
+| Where | Ben's MacBook, Ravensim headless, ROS domain 122, overnight 2 Dec |
+| Results | `~/aav-tests/2026-12-02-next/league/<option>/` (not in git) |
+| Full test | 2,288 tests, 0 failures (7 skipped) |
+| Ladder | `pixi run ladder all --sim`: every built rung passed |
+
+## The comfort columns
+
+| Column | What you feel |
+|---|---|
+| **Sway** (m/s², RMS) | the side-to-side rocking: the most important |
+| Jerk (m/s³, RMS) | the lurch. **Noisy with one run**: one lurch moves it a lot (the base 1.75, the whole costmap 0.29, same driving) |
+| Speed changes (m/s², RMS) | pushed back into the seat, or forward |
+| Push in a turn (m/s², worst) | sliding sideways |
+| Steering (rad/s, RMS) | how busy the wheel is |
+
+## Every option
+
+`_2`: run again after the first try hit a start-up race (below).
+
+| Option | Legs | Sway lot | Sway Univ. | Jerk | Speed changes | Push in a turn | Steering | Off path, worst (m) | Time (s) |
+|---|---|---|---|---|---|---|---|---|---|
+| **ours (the base)** | 7/7 | 0.021 | 0.057 | 1.75 | 0.235 | 1.50 | 0.219 | 1.05 | 344 |
+| pose: `ndt_ekf` | 3/3 | - | **0.043** | 0.31 | 0.267 | 1.27 | 0.181 | 0.67 | 185 |
+| pose: `kiss_ekf` | 0/0 | - | - | - | - | - | - | - | - |
+| pose: `ekf_lane` | 3/3 | - | 0.057 | 1.42 | 0.268 | 1.38 | 0.188 | 0.86 | 186 |
+| pose: `kinematic_ekf` | 7/7 | 0.020 | 0.062 | 1.77 | 0.233 | 1.45 | 0.217 | 0.71 | 344 |
+| costmap: whole | 7/7 | 0.023 | 0.057 | 0.29 | 0.222 | 1.30 | 0.219 | 0.79 | 344 |
+| costmap: all chunks | 7/7 | 0.021 | 0.058 | 0.26 | 0.214 | 1.35 | 0.220 | 0.90 | 342 |
+| path: lattice strong (_2) | 7/7 | 0.025 | 0.079 | 1.77 | 0.229 | 1.10 | 0.225 | 0.92 | 349 |
+| path: lattice smooth | 7/7 | 0.021 | 0.114 | 0.27 | 0.223 | 1.15 | 0.236 | 1.08 | 376 |
+| path: Hybrid-A* | 6/7 | **0.019** | **0.032** | 0.63 | 0.207 | **0.71** | 0.217 | 1.32 | 264 |
+| path: diffusion | 7/7 | 0.020 | 0.081 | 0.26 | 0.219 | 1.09 | 0.226 | 1.08 | 344 |
+| path: Lanelet2 (fixed) | 6/7 | 0.023 | 0.100 | 0.40 | 0.243 | 1.61 | 0.247 | 2.07 | 286 |
+| path: lane jerk | 7/7 | 0.023 | 0.055 | 0.66 | 0.226 | 1.17 | 0.220 | 0.91 | 343 |
+| path: smooth lane join | 7/7 | 0.024 | 0.063 | 1.48 | 0.227 | 1.30 | 0.217 | 1.17 | 345 |
+| path: goal snap (_2) | 7/7 | 0.024 | 0.063 | 0.26 | 0.213 | 1.39 | 0.219 | 0.80 | 342 |
+| steer: MPPI smooth (_2) | 4/7 | **0.010** | - | 0.28 | 0.132 | 0.19 | 0.168 | 1.48 | 200 |
+| steer: `mpc_lag_rs` | 7/7 | 0.044 | 0.138 | 2.87 | 0.250 | 1.02 | 0.226 | **0.47** | 348 |
+| steer: `mpc_lag` (Python) | 7/7 | 0.049 | 0.190 | 0.30 | 0.220 | 1.30 | 0.273 | 0.53 | 360 |
+| steer: `safe_mpc` (**research**) | 7/7 | 0.044 | 0.128 | 2.69 | 0.254 | 0.93 | 0.224 | 1.12 | 346 |
+| steer: `mpc_data` (**research**, forward only) | 4/7 | 0.052 | - | 0.97 | 0.155 | 0.37 | 0.375 | 1.06 | 188 |
+| lanes: lane costs (_2) | 7/7 | 0.022 | 0.064 | 0.27 | 0.225 | 1.36 | 0.221 | 1.84 | 343 |
+| behaviour: off | 7/7 | 0.021 | 0.059 | 0.57 | 0.197 | 1.28 | 0.214 | 0.81 | 332 |
+| behaviour: per kind | 7/7 | 0.025 | 0.056 | 0.25 | 0.222 | 1.18 | 0.219 | 0.76 | 346 |
+| kerbs: off | 7/7 | 0.020 | 0.065 | 0.32 | 0.235 | 0.99 | 0.224 | 1.83 | 347 |
+| kerbs: Patchwork++ | 7/7 | 0.021 | 0.070 | 0.31 | 0.224 | 1.63 | 0.221 | 0.81 | 353 |
+| trajectory (`mppi_lag`) | 7/7 | 0.022 | 0.056 | 1.55 | 0.190 | 0.87 | 0.234 | 1.95 | 359 |
+| trajectory (`mpc_lag_rs`) | 7/7 | 0.044 | 0.119 | 0.32 | 0.219 | 1.04 | 0.206 | 0.50 | 357 |
+| **trajectory + jerk limit** (`mppi_lag`) | 7/7 | 0.021 | **0.048** | 0.30 | **0.143** | 1.31 | 0.240 | 0.97 | 531 |
+| trajectory + jerk limit (`mpc_lag_rs`) | 7/7 | 0.054 | 0.102 | 2.13 | 0.213 | 1.00 | 0.207 | 0.46 | 368 |
+| car command | 7/7 | 0.023 | 0.059 | 0.43 | 0.225 | 1.33 | 0.223 | 0.90 | 343 |
+
+## What it says
+
+| Finding | Evidence | Next |
+|---|---|---|
+| **The trajectory + jerk limit is the calmest full run** | every leg; University sway 0.048 (base 0.057); speed changes 0.143, the lowest of any option that reached every leg | it takes twice as long on the long University legs (157 s against 73 s; 150 against 82): find why the speed stays low, then score with `--runs 3` |
+| `mppi_lag` stays the calmest follower | every MPC sways 2-3 times more (lot 0.044-0.049 against 0.021) | keep `mppi_lag` |
+| `safe_mpc` (research) rides like `mpc_lag_rs` | sway 0.128 against 0.138 on University | research, off |
+| `ndt_ekf` calmer where there is a lidar map | University sway 0.043, the steering quietest (0.181) | the lot has no lidar map: a drive to map it |
+| Hybrid-A* the calmest planner, but missed one leg | sway 0.019 / 0.032; "round the bend south" ran out of time | its time limit on long legs |
+| MPPI smooth fails on University | twice: 0.9 m off the path on the first leg, then "the car doesn't fit at the start" | keep it off |
+| The Lanelet2 fix reaches 6 of 7, sways more on University | 0.100 against 0.057; one leg aborted by the follower | look at the tighter joins (4.5 m) the rebase left |
+| The smooth lane join: no gain yet | sway 0.063 against 0.057 | check the planner really used it (its status), then tune |
+| The costmap options, behaviour per kind, kerbs, goal snap, car command | within the noise of the base | no change |
+
+## What went wrong in the run
+
+| What | Why | Done |
+|---|---|---|
+| Lattice strong and lane costs: the lot's 4 legs refused in 0 s | a start-up race: goals sent before `map -> odom` existed ("FollowPath refused: no map -> odom yet") | run again (`_2`): every leg |
+| Goal snap: lost the first University leg, then every leg after | the car ended wedged ("the car doesn't fit at the start") | run again: every leg |
+| `ndt_ekf`, `ekf_lane`: University only | the lot has no lidar map | - |
+| `kiss_ekf`: nothing ran | it needs the `kiss` environment | - |
+| `mpc_data`: refused with `--reversing` | it drives forward only | run forward only |
+
+The start-up race is the test runner's: `controller_compare.py` should wait for `map -> odom`
+before the first goal.

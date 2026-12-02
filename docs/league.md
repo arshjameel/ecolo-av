@@ -43,6 +43,8 @@ Stanley, LQR and pure pursuit (the trial trackers): removed 26 Nov (Ben), tag `s
 
 ## The latest scores
 
+**2 Dec, every algorithm with comfort** (sway first), one swap at a time inside `stack:=ours`: [the league's scores, 2 Dec](league-results-2026-12-02.md). No champion changed; the trajectory with its jerk limit rode the calmest.
+
 **16 Nov, every level scored** inside `stack:=ours`, then the best combination against it on
 all four tours: [the league's scores, 16 Nov](league-results-2026-11-16.md); stage 2: [20 Nov](league-results-2026-11-20.md). No champion
 changed; `pose:=ndt_ekf` is the closest challenger (TODO 210). Nav2's last yardstick scores

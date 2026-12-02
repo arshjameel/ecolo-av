@@ -144,6 +144,8 @@ PAGES = [
      'Stage 2: the challengers, the planners, diffusion from Rust, lanes, NDT'),
     ('league-results-2026-11-29.md', 'League scores, 29 Nov',
      'The path followers on the lot, the box and the campus; keep mppi_lag'),
+    ('league-results-2026-12-02.md', 'League scores, 2 Dec',
+     'Every algorithm, one swap at a time, with comfort; the trajectory and its jerk limit'),
     ('weak-points-2026-11-30.md', 'Weak points, 30 Nov',
      'Every area scored once in Ravensim: the five weakest links, ranked, and what to fix next'),
     ('algorithms-2026-12-01.md', 'Every algorithm, 1 Dec',
