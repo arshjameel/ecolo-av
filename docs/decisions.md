@@ -278,12 +278,6 @@ The whole story, to explain to someone else: [What we decided, 18-19 Nov](decisi
 |---|---|---|
 | **RViz and Foxglove removed** (TODO 305): no `.rviz` layout, `pixi run rviz`, `pixi run view`, `rviz:=`, `radar_rviz:=`, `foxglove:=`, `foxglove.launch.py` or layouts; `foxglove_bridge` out of the environment (RViz stays installed as a stock reference). Their plots, timeline, radar and car-frames views go into the developer window | Ben, asked whether our replacements were all good: "Remove it" (RViz), "Remove it ... Can we add in the extra features?" (Foxglove). Our own screens did their job live on the virtual car that day | Ben |
 | **PR #52 approved and `virtualcar` to main as one pull request** | the full test was green; the team reviews it there | Ben |
-## Decided on 1 December
-
-| Decision | Why | By |
-|---|---|---|
-| **One chunked map format with every layer** ([Map tiles](map-tiles.md), RavenTiles version 2). Each 64 m chunk carries its costmap, NDT points, lanes, stop lines and static objects; `chunks.yaml` gets a `version` and a `layers` list, and names the whole road graph. Lanes are Lanelet2 `.osm`, every lanelet touching the chunk written whole, joined back by id; stops and objects are small YAML. Old folders load unchanged. Built straight away, no design round. No node reads the new layers yet | "we need to create a route format that includes, costmaps, ndt, rodes, lane marking, static ojects, etc all together that is chuncked and loaded as we go". Whole lanelets: our `lanelet-map` reads a chunk with no new code, and any Lanelet2 tool opens it | Ben |
-
 ## Proposed in November: Ben's to decide
 
 Designs, **nothing of them built**.
@@ -394,3 +388,8 @@ From tonight's audits and the Mac work. They're small, but someone has to say ye
 | What | Why |
 |---|---|
 | **A held car backs up and looks** (TODO 319): the navigator's back up is long enough for the lidar to see the spot again (4.86 m, was 1 m), and a kept kerb the lidar sees through is forgotten; a real kerb stays. The sim and the car | Ben, 30 Nov: "Back up and look", over "forget after a time" (a real kerb would then be driven into) and "ask a person" (later, if needed). `sim-check --kerb` 0 to 2 of 2. Not yet on the car |
+## Decided on 1 December
+
+| Decision | Why | By |
+|---|---|---|
+| **One chunked map format with every layer** ([Map tiles](map-tiles.md), RavenTiles version 2). Each 64 m chunk carries its costmap, NDT points, lanes, stop lines and static objects; `chunks.yaml` gets a `version` and a `layers` list, and names the whole road graph. Lanes are Lanelet2 `.osm`, every lanelet touching the chunk written whole, joined back by id; stops and objects are small YAML. Old folders load unchanged. Built straight away, no design round. No node reads the new layers yet | "we need to create a route format that includes, costmaps, ndt, rodes, lane marking, static ojects, etc all together that is chuncked and loaded as we go". Whole lanelets: our `lanelet-map` reads a chunk with no new code, and any Lanelet2 tool opens it | Ben |
