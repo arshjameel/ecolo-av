@@ -66,12 +66,14 @@ def mapping_cases():
 
 
 def speed_runs():
-    """Run the pi loop alone: ego's speed profile, a lagging car, a stop, silences."""
+    """Run the pi loop alone: ego's speed profile, a lagging car, a stop, silences; on stands."""
     runs = []
     rng = random.Random(7)
-    for smooth in (0.3, 0.0):
+    for smooth, stands in ((0.3, False), (0.0, False), (0.3, True)):
         cfg = SpeedControlConfig(smooth_stop_speed=smooth)
         loop = SpeedControl(cfg)
+        loop.set_on_stands(stands)
+        gain = cfg.stands_gain if stands else 1.0
         car, steps = 0.0, []
         for i in range(600):
             t = i * 0.02
@@ -81,11 +83,11 @@ def speed_runs():
             dt = 0.02 + rng.uniform(-0.004, 0.004)
             measured = None if 2.0 < t < 2.4 else car + rng.uniform(-0.01, 0.01)
             p = loop.update(target, measured, dt)
-            car = max(0.0, car + (p.throttle * cfg.max_accel - p.brake * cfg.max_brake
+            car = max(0.0, car + ((p.throttle * cfg.max_accel - p.brake * cfg.max_brake) * gain
                                   - cfg.drag * car) * dt)
             steps.append({'target': target, 'measured': measured, 'dt': dt,
                           'out': [p.throttle, p.brake, p.accel, p.feedforward, p.integral]})
-        runs.append({'config': vars(cfg), 'steps': steps})
+        runs.append({'config': vars(cfg), 'on_stands': stands, 'steps': steps})
     return runs
 
 

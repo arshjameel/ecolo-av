@@ -145,9 +145,17 @@ Metal) on the camera's JPEG pictures, which suit WiFi. At home, the bench plays 
 
 ## Watch without ROS: a browser
 
-The Orin serves a web page that only reads: `http://<the Orin's IP>:8780`
+The Orin serves a web page: `http://<the Orin's IP>:8780`
 (`pixi run bash tools/net_map.sh` finds the IP). It shows the car's state, every topic
 against the contract, and the ESP32's page. On the virtual car: `http://localhost:8780`.
+
+| Tab | Does | On the car |
+|---|---|---|
+| Car, Hops, ROS | only reads | always |
+| **Drive** (29 Nov, D1) | the hardware panel's buttons, through ROS's buttons slot (twist_mux 45): SPEED + / −, ◀ ▶, CENTRE, STOP, GO held, E-STOP | **off**: on only with `drive:=true`, once the team says so. On in the simulator |
+
+Until 29 Nov the page only read. Now its Drive tab can send, but only with its launch switch
+on, only from the page itself, and its speed buttons only on SIM and BENCH.
 
 Foxglove and Lichtblick did this until 28 Nov
 ([as they were](history/foxglove-as-it-was.md)); the developer window

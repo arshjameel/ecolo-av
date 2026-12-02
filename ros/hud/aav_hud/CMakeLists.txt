@@ -29,6 +29,14 @@ add_custom_target(cargo_build_web ALL
   VERBATIM)
 install(PROGRAMS ${CARGO_TARGET_DIR}/release/aav_web DESTINATION lib/${PROJECT_NAME})
 
+# AAV_WEB_ONLY: only the web page (the Orin, which runs no screens: tools/car_install.sh
+# builds aav_hud this way unless --all or --screens).
+option(AAV_WEB_ONLY "Build only aav_web, not the raylib screens" OFF)
+if(AAV_WEB_ONLY)
+  ament_package()
+  return()
+endif()
+
 # raylib draws through GLFW, which needs X11 and OpenGL's headers on Linux. A machine
 # without them (a headless server, CI) still builds the rest of the workspace: the HUD is
 # skipped there, with a warning that says what to install.

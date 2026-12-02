@@ -1,12 +1,15 @@
-//! `aav_web`: the Orin's web page, **read only** (docs/designs/2026-11-27_web-screens.md).
+//! `aav_web`: the Orin's web page (docs/designs/2026-11-27_web-screens.md): read only, and
+//! with `--drive` (D1, Ben 29 Nov) a Drive tab that sends the hardware panel's buttons
+//! through ROS's buttons slot, as `hw_panel` does.
 //!
-//! One page, three tabs, for any browser on the car's network:
+//! One page, four tabs, for any browser on the car's network:
 //!
 //! | Tab | Shows |
 //! |---|---|
 //! | Car | each sensor and actuator: OK, STALE or NEVER, its rate, its numbers |
 //! | Hops | what ROS asked (ego, the mux), what CORTEX wrote, what the ESP32 got: 60 s graphs, each hop's verdict, the counts that prove the wire |
 //! | ROS | every topic against `docs/interfaces.yaml` for a profile: LIVE, MISSING, WRONG TYPE, QUIET, NOT IN CONTRACT |
+//! | Drive | SPEED + / −, ◀ ▶, CENTRE, STOP, GO held, E-STOP: panel-core's buttons and gate ([`drive`]); only with `--drive`, and speed only on SIM and BENCH |
 //!
 //! Node `web` (topic names as `hw_panel`'s, from `--config` or its parameters):
 //!
@@ -15,8 +18,9 @@
 //! | sub | `hw_panel`'s subscriptions (aav_hud README): `/vehicle/status`, the actuators, the sensors, `/system/source`, `/safety/estop`, `/control/cmd_vel`, `/ego/actuator_cmd`, `/control/car/actuator_cmd`, `/control/car/link_frame`, `/vehicle/esp32/uplink_health`... |
 //! | reads | the graph once a second: topics, types, publishers |
 //! | reads | `--esp32 ws://HOST:PORT/ws`: the ESP32's status lines, straight from the board |
-//! | pub | **nothing** (only rclrs's own `/rosout` and `/parameter_events`) |
-//! | serves | HTTP on `--bind`:`--port` (127.0.0.1:8780): `/` the page, `/api/snapshot` the JSON. GET only |
+//! | pub | without `--drive`: **nothing** (only rclrs's own `/rosout` and `/parameter_events`) |
+//! | pub | with `--drive`: `buttons_topic` `/drivers/buttons/cmd_vel` (`TwistStamped`, twist_mux slot 45; only while GO is held, then 0.5 s of zeros, 10 a second) and `estop_topic` `/safety/estop` (only `true`, five times) |
+//! | serves | HTTP on `--bind`:`--port` (127.0.0.1:8780): `/` the page, `/api/snapshot` the JSON; with `--drive`, `POST /api/drive?do=<name>` (`speed_up`, `speed_down`, `left`, `right`, `centre`, `stop`, `go`, `up`, `estop`), from this page's own origin only |
 //!
 //! The logic is in `contract` and `snapshot` (no ROS); the news is panel-feed's.
 
@@ -24,6 +28,7 @@
 #![cfg_attr(not(feature = "ros"), allow(dead_code))]
 
 mod contract;
+mod drive;
 mod snapshot;
 
 use std::{
@@ -31,14 +36,29 @@ use std::{
     path::PathBuf,
     sync::{
         atomic::{AtomicBool, Ordering},
-        Arc, RwLock,
+        mpsc, Arc, Mutex, RwLock,
     },
+    time::Instant,
 };
 
 use anyhow::{bail, Context as _, Result};
 
-/// The page: plain HTML and JS, no library, nothing from the internet (the car is offline).
+/// The page: plain HTML and JS, no library, nothing from the internet (the car is offline),
+/// before [`page`] puts the shared look in.
 const PAGE: &str = include_str!("../web/index.html");
+/// The AAV pages' one stylesheet, raven and header script, shared with the ESP32's page.
+const AAV_CSS: &str =
+    include_str!("../../../../../../firmware/spine/boards/esp32-umod/web/aav.css");
+const RAVEN: &str =
+    include_str!("../../../../../../firmware/spine/boards/esp32-umod/web/raven.svg");
+const AAV_JS: &str = include_str!("../../../../../../firmware/spine/boards/esp32-umod/web/aav.js");
+
+/// The page as served: the shared look in its three places.
+fn page() -> String {
+    PAGE.replacen("/*AAV_CSS*/", AAV_CSS, 1)
+        .replacen("<!--AAV_RAVEN-->", RAVEN.trim_end(), 1)
+        .replacen("/*AAV_JS*/", AAV_JS, 1)
+}
 /// The contract built in: `--contract` reads another.
 const CONTRACT: &str = include_str!("../../../../../../docs/interfaces.yaml");
 
@@ -51,6 +71,8 @@ struct Options {
     contract: Option<PathBuf>,
     config: Option<PathBuf>,
     esp32: Option<String>,
+    /// `--drive`: the Drive tab sends (off by default; the launch's `drive:=`).
+    drive: bool,
     /// `--expected PROFILE`: print the topics the profile needs live, and stop.
     expected: bool,
 }
@@ -64,6 +86,7 @@ impl Options {
             contract: None,
             config: None,
             esp32: None,
+            drive: false,
             expected: false,
         };
         let mut it = args.iter().skip(1);
@@ -83,6 +106,7 @@ impl Options {
                     o.expected = true;
                 }
                 "--esp32" => o.esp32 = Some(value()?.clone()).filter(|u| !u.is_empty()),
+                "--drive" => o.drive = true,
                 "-h" | "--help" => {
                     println!("{}", HELP);
                     std::process::exit(0);
@@ -98,8 +122,10 @@ impl Options {
 }
 
 const HELP: &str = "aav_web [--bind 127.0.0.1] [--port 8780] [--profile car|virtual|sim|...] \
-[--contract docs/interfaces.yaml] [--config hw_panel.yaml] [--esp32 ws://HOST:PORT/ws] [--ros-args ...]
+[--contract docs/interfaces.yaml] [--config hw_panel.yaml] [--esp32 ws://HOST:PORT/ws] [--drive] [--ros-args ...]
 Read only: serves the page and /api/snapshot; publishes nothing.
+--drive: the Drive tab sends the hardware panel's buttons (/drivers/buttons/cmd_vel, twist_mux 45)
+and its E-STOP; speed only on SIM and BENCH. Off by default: never on the car unless asked.
 aav_web --expected PROFILE: the topics the profile needs live, one a line (as check_graph.py).";
 
 /// The latest snapshot, as JSON, for every request.
@@ -122,38 +148,117 @@ fn main() -> Result<()> {
     }
     let latest: Latest = Arc::new(RwLock::new(Arc::new("{}".to_owned())));
     let stop = Arc::new(AtomicBool::new(false));
+    let (inputs_tx, inputs) = mpsc::channel();
     let feed = feed::start(
         args,
         &opts,
         contract,
         Arc::clone(&latest),
         Arc::clone(&stop),
+        inputs,
     )?;
     let addr: SocketAddr = format!("{}:{}", opts.bind, opts.port)
         .parse()
         .context("--bind and --port")?;
-    let served = serve(addr, latest, Arc::clone(&stop));
+    let drive = opts.drive.then_some(Mutex::new(inputs_tx));
+    let served = serve(addr, latest, Arc::clone(&stop), drive);
     stop.store(true, Ordering::SeqCst);
     let _ = feed.join();
     served
 }
 
+/// What the page's Drive tab hands the feed thread: an input and when it came.
+type DriveInputs = mpsc::Sender<(drive::Input, Instant)>;
+
+/// Whether a write comes from this page itself: an `Origin`, when sent, must be
+/// `http://` and this request's own `Host` (another web site can't drive the car).
+fn same_origin(host: Option<&str>, origin: Option<&str>) -> bool {
+    match (host, origin) {
+        (Some(host), Some(origin)) => origin.strip_prefix("http://") == Some(host),
+        (Some(_), None) => true,
+        (None, _) => false,
+    }
+}
+
+/// `POST /api/drive?do=<name>`: one Drive input, or why not.
+fn drive_reply(
+    drive: Option<&Mutex<DriveInputs>>,
+    query: Option<&str>,
+    host: Option<&str>,
+    origin: Option<&str>,
+) -> (u16, &'static str) {
+    let Some(tx) = drive else {
+        return (
+            403,
+            "the Drive tab is off: aav_web --drive (drive:=true) turns it on",
+        );
+    };
+    if !same_origin(host, origin) {
+        return (403, "the Drive tab works only from its own page");
+    }
+    let input = query
+        .into_iter()
+        .flat_map(|q| q.split('&'))
+        .find_map(|pair| pair.strip_prefix("do="))
+        .and_then(drive::Input::from_name);
+    let Some(input) = input else {
+        return (
+            400,
+            "do: speed_up, speed_down, left, right, centre, stop, go, up or estop",
+        );
+    };
+    let sent = tx
+        .lock()
+        .map(|tx| tx.send((input, Instant::now())).is_ok())
+        .unwrap_or(false);
+    if sent {
+        (200, "{\"ok\":true}")
+    } else {
+        (503, "the feed has stopped")
+    }
+}
+
 /// The web server, until `stop`.
-fn serve(addr: SocketAddr, latest: Latest, stop: Arc<AtomicBool>) -> Result<()> {
+fn serve(
+    addr: SocketAddr,
+    latest: Latest,
+    stop: Arc<AtomicBool>,
+    drive: Option<Mutex<DriveInputs>>,
+) -> Result<()> {
     use axum::{
-        http::{header, StatusCode},
+        http::{header, HeaderMap, StatusCode, Uri},
         response::{Html, IntoResponse},
-        routing::get,
+        routing::{get, post},
         Router,
     };
     let runtime = tokio::runtime::Builder::new_multi_thread()
         .worker_threads(2)
         .enable_all()
         .build()?;
+    let drive_on = drive.is_some();
     runtime.block_on(async move {
-        // GET only: there is no route that takes anything.
+        let html: Arc<str> = page().into();
+        let drive = Arc::new(drive);
+        // GET only, but for the Drive tab's one POST (refused without --drive).
         let app = Router::new()
-            .route("/", get(|| async { Html(PAGE) }))
+            .route("/", get(move || async move { Html(html.to_string()) }))
+            .route(
+                "/api/drive",
+                post(move |uri: Uri, headers: HeaderMap| {
+                    let drive = Arc::clone(&drive);
+                    async move {
+                        let h = |name| headers.get(name).and_then(|v| v.to_str().ok());
+                        let (code, text) = drive_reply(
+                            drive.as_ref().as_ref(),
+                            uri.query(),
+                            h(header::HOST),
+                            h(header::ORIGIN),
+                        );
+                        let code = StatusCode::from_u16(code).unwrap_or(StatusCode::FORBIDDEN);
+                        (code, [(header::CACHE_CONTROL, "no-store")], text)
+                    }
+                }),
+            )
             .route(
                 "/api/snapshot",
                 get(move || {
@@ -177,7 +282,14 @@ fn serve(addr: SocketAddr, latest: Latest, stop: Arc<AtomicBool>) -> Result<()> 
         let listener = tokio::net::TcpListener::bind(addr)
             .await
             .with_context(|| format!("listening on {addr}"))?;
-        println!("aav_web: http://{addr}/ (read only)");
+        println!(
+            "aav_web: http://{addr}/ ({})",
+            if drive_on {
+                "the Drive tab sends: --drive"
+            } else {
+                "read only"
+            }
+        );
         axum::serve(listener, app)
             .with_graceful_shutdown(async move {
                 while !stop.load(Ordering::SeqCst) {
@@ -204,11 +316,16 @@ mod feed {
     };
 
     use anyhow::{Context as _, Result};
-    use panel_core::{config::PanelConfig, state::PanelState};
+    use panel_core::{
+        config::PanelConfig,
+        state::{PanelState, Update},
+        vehicle::Vehicle,
+    };
     use panel_feed::{esp32::Esp32Reader, ros::RosSource, source::DataSource as _};
 
     use crate::{
         contract::{Contract, Seen},
+        drive::{self, WebDrive},
         snapshot::{self, Ros},
         Latest, Options,
     };
@@ -225,6 +342,7 @@ mod feed {
         contract: Contract,
         latest: Latest,
         stop: Arc<AtomicBool>,
+        inputs: std::sync::mpsc::Receiver<(drive::Input, Instant)>,
     ) -> Result<JoinHandle<()>> {
         let mut config = match &opts.config {
             Some(path) => PanelConfig::from_yaml(
@@ -235,7 +353,16 @@ mod feed {
         if let Some(url) = &opts.esp32 {
             config.esp32_url = url.clone();
         }
-        let (mut ros, config) = RosSource::listen(args, config, "web")?;
+        // Read only, or (--drive) a listener that also sends the buttons and the E-STOP.
+        let (mut ros, config) = if opts.drive {
+            println!(
+                "aav_web: the Drive tab is ON (--drive): /drivers/buttons/cmd_vel, /safety/estop"
+            );
+            RosSource::listen_and_drive(args, config, "web")?
+        } else {
+            RosSource::listen(args, config, "web")?
+        };
+        let mut drive = WebDrive::new(opts.drive, &config, &Vehicle::default());
         let mut esp32 = match config.esp32().context("esp32_url")? {
             Some(url) => {
                 println!("aav_web: reading the ESP32's status lines from {url} (read only)");
@@ -253,7 +380,28 @@ mod feed {
             while !stop.load(Ordering::SeqCst) && !ros.has_stopped() {
                 let now = Instant::now();
                 for update in ros.drain(now) {
+                    if let Update::Mux(c) = &update {
+                        drive.observe_mux(*c, now);
+                    }
                     state.apply(update, now);
+                }
+                for (input, at) in inputs.try_iter() {
+                    drive.input(input, at);
+                }
+                if drive.is_enabled() {
+                    let seen = drive::Seen {
+                        kind: state.kind(),
+                        estop: state.estop_on(),
+                        steer: state.seen_steer(now),
+                        speed: state.seen_speed(now),
+                        no_timeout_lock: state.no_timeout_lock,
+                    };
+                    let command = drive.step(&seen, now);
+                    if drive.take_estop() {
+                        ros.press_estop();
+                    }
+                    // Sent only while this loop runs (hud-core's heartbeat, 10 a second).
+                    ros.frame_drawn(command, None);
                 }
                 if let Some(e) = esp32.as_mut() {
                     for update in e.drain() {
@@ -272,7 +420,10 @@ mod feed {
                             .collect()
                     });
                     let ros_tab = Ros::judge(&contract, &profile, seen.as_deref());
-                    let snap = snapshot::build(&state, ros_tab, now);
+                    let snap = snapshot::WithDrive {
+                        snapshot: snapshot::build(&state, ros_tab, now),
+                        drive: drive.view(),
+                    };
                     if let Ok(json) = serde_json::to_string(&snap) {
                         if let Ok(mut l) = latest.write() {
                             *l = Arc::new(json);
@@ -296,7 +447,7 @@ mod feed {
 
     use anyhow::{bail, Result};
 
-    use crate::{contract::Contract, Latest, Options};
+    use crate::{contract::Contract, drive::Input, Latest, Options};
 
     pub fn start(
         _args: Vec<String>,
@@ -304,6 +455,7 @@ mod feed {
         _contract: Contract,
         _latest: Latest,
         _stop: Arc<AtomicBool>,
+        _inputs: std::sync::mpsc::Receiver<(Input, std::time::Instant)>,
     ) -> Result<JoinHandle<()>> {
         bail!("aav_web was built without ROS (--no-default-features): only its tests run")
     }
@@ -344,15 +496,58 @@ mod tests {
     }
 
     #[test]
-    fn the_page_asks_only_for_the_snapshot() {
-        // Read only: the page never sends anything but GETs of its own two paths.
-        assert!(PAGE.contains("/api/snapshot"));
-        for verb in ["POST", "DELETE", "method:", "WebSocket", "XMLHttpRequest"] {
-            assert!(!PAGE.contains(verb), "the page has {verb}");
+    fn the_page_reads_the_snapshot_and_writes_only_the_drive_tab() {
+        let page = page();
+        assert!(page.contains("/api/snapshot"));
+        // Its one write: the Drive tab's POST to /api/drive.
+        assert_eq!(page.matches("method: \"POST\"").count(), 1);
+        assert!(page.contains("\"/api/drive?do=\""));
+        for verb in ["DELETE", "PUT", "WebSocket", "XMLHttpRequest"] {
+            assert!(!page.contains(verb), "the page has {verb}");
         }
         assert!(
-            !PAGE.contains("http://") && !PAGE.contains("https://"),
+            !page.contains("http://") && !page.contains("https://"),
             "the page loads from the internet"
+        );
+        for marker in ["/*AAV_CSS*/", "<!--AAV_RAVEN-->", "/*AAV_JS*/"] {
+            assert!(!page.contains(marker), "{marker} left in");
+        }
+        assert!(page.contains("#E91C24") && page.contains("class=\"raven\""));
+    }
+
+    #[test]
+    fn drive_is_off_by_default_and_from_its_own_page_only() {
+        assert!(!Options::parse(&args(&[])).expect("ok").drive);
+        assert!(Options::parse(&args(&["--drive"])).expect("ok").drive);
+        let host = Some("127.0.0.1:8780");
+        let (code, why) = drive_reply(None, Some("do=go"), host, None);
+        assert_eq!(code, 403, "{why}");
+        let (tx, rx) = mpsc::channel();
+        let on = Mutex::new(tx);
+        assert_eq!(drive_reply(Some(&on), Some("do=go"), host, None).0, 200);
+        assert_eq!(
+            drive_reply(
+                Some(&on),
+                Some("do=speed_up"),
+                host,
+                Some("http://127.0.0.1:8780")
+            )
+            .0,
+            200
+        );
+        assert_eq!(
+            drive_reply(Some(&on), Some("do=go"), host, Some("http://evil.example")).0,
+            403
+        );
+        assert_eq!(drive_reply(Some(&on), Some("do=fly"), host, None).0, 400);
+        assert_eq!(drive_reply(Some(&on), None, None, None).0, 403, "no Host");
+        let got: Vec<drive::Input> = rx.try_iter().map(|(i, _)| i).collect();
+        assert_eq!(
+            got,
+            [
+                drive::Input::Go,
+                drive::Input::Press(panel_core::buttons::Press::SpeedUp)
+            ]
         );
     }
 

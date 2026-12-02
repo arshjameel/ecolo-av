@@ -114,6 +114,19 @@ docs/league-results-2026-11-16.md).
                                             (WAIT(moving)), the car keep clear and reach
                                             its goal after. --movers-only skips the road
                                             world's run)
+    pixi run sim-check --people           (29 Nov, rung 7: the stop for people. Three
+                                            runs: a parked box beside the lane (never
+                                            stopped for), a walker on the sidewalk walking
+                                            along (no false stop), a walker crossing ahead
+                                            (kept clear of); and the things' tracks against
+                                            the truth. --people-out FILE writes each run's
+                                            samples (tools/people_measures.py reads them);
+                                            --people-only skips the road world's run;
+                                            --attach: in the simulator already open on
+                                            this ROS domain (AAV_SIM_DOMAIN), the car put
+                                            at rung 7's start before each case, by
+                                            tools/sim_place.py: the proving ground's
+                                            crosswalk, tools/rung_things.py --attach)
     pixi run sim-check --with name:=value  (any sim.launch.py argument on every session,
                                             repeatable: an A/B of one setting)
     pixi run -e ml sim-check --thing-names (TODO 192: the detector names the lidar's
@@ -2602,7 +2615,9 @@ CAMERA_TOPICS = tuple(f'/sensors/camera/{c}/{t}' for c in ('front_left', 'front_
 CAMERAS = True        # --no-cameras: none drawn (Ravensim on a computer with no GPU)
 
 
-EVERY_RUN = []   # launch arguments every session adds: --speed-loop's, --simulator's
+# Launch arguments every session adds: plain pictures and no season, the same whatever
+# the date (29 Nov); then --speed-loop's, --simulator's.
+EVERY_RUN = ['graphics:=simple', 'season:=none']
 SIMULATOR = None      # --simulator ravensim (the only one); sim.launch.py's default (main)
 # What runs: sim.launch.py's default stack (ours, stacks.DEFAULT), or --stack's, with any
 # --navigator, --costmap, --planner or --tracker on top (main works it out again).
@@ -2909,8 +2924,14 @@ def check_movers(probe, movers=MOVERS, goal=26.0):
         seen = behaviour_seen(probe, since)
         reached = done.done() and done.result().status == 4
         held = 'WAIT(moving)' in seen
+        # With the stop for people (29 Nov; people:=false turns it off) an unnamed mover is
+        # a person: a person stop is its hold, and one walking along the roadside out of
+        # reach of the car's path holds nothing (no false stop).
+        people = 'people:=false' not in EVERY_RUN
+        held = held or (people and any(w.endswith('(person)') for w in seen))
+        must_hold = not (people and name.startswith('person'))
         clear = min(gaps) if gaps else float('nan')
-        result(f'mover: {name}', reached and held and not clear <= 0.3,
+        result(f'mover: {name}', reached and (held or not must_hold) and not clear <= 0.3,
                f'{"reached" if reached else "did not reach"} the goal; '
                f'{"held" if held else "never held"} for it; {clear:.2f} m clear ahead of '
                f'the moving car; states {" > ".join(seen) or "none heard"}')
@@ -3006,6 +3027,171 @@ def check_moving_thing(probe, ahead=20.0, side=4.0, walk=0.8, goal=35.0, near=15
            f'walker ahead of the moving car ({touched:.2f} m in all, the car at '
            f'{at:.2f} m/s then); states '
            f'{" > ".join(seen) or "none heard"}')
+
+
+# Rung 7 (29 Nov): the things around the car, and the stop for people. Each case: its
+# model, where it starts against the car (m ahead of the bumper, m to the left), its speed
+# (m/s along the car's way, to the left; the crossing's starts when the car comes), the
+# goal (m on).
+PEOPLE = {
+    'box': (OBSTACLE, 15.0, -3.5, 0.0, 0.0, 30.0),
+    'parallel': (POST, 22.0, -4.0, -1.2, 0.0, 30.0),
+    'crossing': (POST, 20.0, -4.0, 0.0, 1.0, 35.0),
+}
+PEOPLE_RUNS = []     # each case's samples (tools/people_measures.py's shape), --people-out
+
+
+def things_in_world(probe, things, odom):
+    """Return the things (odom) in the truth's frame, by the car's odom and true poses."""
+    p = odom.pose.pose
+    ox, oy, oh = p.position.x, p.position.y, yaw_of(odom)
+    tx, ty = probe.xy(probe.truth)
+    th = yaw_of(probe.truth)
+
+    def world(x, y):
+        dx, dy = x - ox, y - oy
+        ax = dx * math.cos(oh) + dy * math.sin(oh)
+        ay = -dx * math.sin(oh) + dy * math.cos(oh)
+        return (tx + ax * math.cos(th) - ay * math.sin(th),
+                ty + ax * math.sin(th) + ay * math.cos(th))
+
+    out = []
+    for t in things.things:
+        wx, wy = world(t.x, t.y)
+        ahead = [[round(a.t, 3), *[round(v, 3) for v in world(a.x, a.y)], round(a.sigma, 3)]
+                 for a in getattr(t, 'ahead', [])]
+        out.append([t.id, t.kind, round(wx, 3), round(wy, 3), ahead])
+    return out
+
+
+def spawn_now(probe, model, name, x, y, yaw, wait=10.0):
+    """As place_model, through this node's own client, so its moment is known (rung 7)."""
+    from simulation_interfaces.srv import SpawnEntity
+    client = probe.create_client(SpawnEntity, '/vehicle/sim/spawn_entity')
+    try:
+        if not client.wait_for_service(timeout_sec=wait):
+            return False
+        r = SpawnEntity.Request()
+        r.name, r.uri = name, model
+        r.initial_pose.pose.position.x, r.initial_pose.pose.position.y = x, y
+        r.initial_pose.pose.orientation.z = math.sin(yaw / 2.0)
+        r.initial_pose.pose.orientation.w = math.cos(yaw / 2.0)
+        future = client.call_async(r)
+        probe.spin_for(wait, future.done)
+        return future.done() and future.result() is not None and \
+            future.result().result.result == 1
+    finally:
+        probe.destroy_client(client)
+
+
+def walk_now(probe, name, x, y, yaw, vx, vy, wait=10.0):
+    """
+    Walk a model as walk_model does, through this node's own client.
+
+    The answer comes in milliseconds, not the second `ros2 service call` takes, so
+    the truth's walk is timed (rung 7).
+    """
+    from simulation_interfaces.srv import SetEntityState
+    client = probe.create_client(SetEntityState, '/vehicle/sim/set_entity_state')
+    try:
+        if not client.wait_for_service(timeout_sec=wait):
+            return False
+        r = SetEntityState.Request()
+        r.entity = name
+        r.state.header.frame_id = 'map'
+        r.state.pose.position.x, r.state.pose.position.y = x, y
+        r.state.pose.orientation.z = math.sin(yaw / 2.0)
+        r.state.pose.orientation.w = math.cos(yaw / 2.0)
+        r.state.twist.linear.x, r.state.twist.linear.y = vx, vy
+        future = client.call_async(r)
+        probe.spin_for(wait, future.done)
+        return future.done() and future.result() is not None and \
+            future.result().result.result == 1
+    finally:
+        probe.destroy_client(client)
+
+
+def check_people(probe, case):
+    """
+    Rung 7's case `case` (PEOPLE): place it, drive to a goal past it, record, judge.
+
+    The car's truth, the behaviour's states and /world/things (in the truth's frame) go
+    into PEOPLE_RUNS; tools/people_measures.judge gives the verdict.
+    """
+    import people_measures as pm
+    from aav_interfaces.msg import Things
+    model, ahead, side, along_v, side_v, goal = PEOPLE[case]
+    body = vehicle.load()['vehicle']['body']
+    front = body['length'] - body['rear_overhang']
+    probe.spin_for(30.0, lambda: abs(probe.speed()) < STILL)
+    x0, y0 = probe.xy(probe.truth)
+    h = yaw_of(probe.truth)
+    c, s = math.cos(h), math.sin(h)
+    px, py = x0 + (front + ahead) * c - side * s, y0 + (front + ahead) * s + side * c
+    vx, vy = along_v * c - side_v * s, along_v * s + side_v * c
+    name = f'people_{case}'
+    record = {'case': case, 'start': [px, py], 'velocity': [vx, vy], 'placed': None,
+              'size': 1.0 if model == OBSTACLE else 0.5, 'front': front,
+              'width': body['width'], 'goal': [x0 + goal * c, y0 + goal * s],
+              'reached': False, 'track': [], 'things': [], 'states': []}
+    newest = {}
+
+    def on_things(m):
+        if 'odom' in newest and probe.truth is not None:
+            record['things'].append([probe.now(), things_in_world(probe, m, newest['odom'])])
+
+    # Listening first, so "found" is the things' own delay, not this node's discovery.
+    subs = [probe.create_subscription(Odometry, '/localization/odom/local',
+                                      lambda m: newest.update(odom=m), 10),
+            probe.create_subscription(Things, '/world/things', on_things, 10)]
+    probe.spin_for(30.0, lambda: len(record['things']) >= 5)
+    began = probe.now()
+    if not spawn_now(probe, model, name, px, py, h):
+        for sub in subs:
+            probe.destroy_subscription(sub)
+        result(f'people: {case}', False, 'could not place it')
+        return
+    record['placed'] = 0.5 * (began + probe.now())
+    record['walks'] = record['placed']
+    since = probe.now()
+    start = len(probe.track)
+    try:
+        probe.spin_for(2.0)     # seen standing first: found, and its place known
+        done = probe.go_to(*record['goal'], h)
+        if done is None:
+            result(f'people: {case}', False, 'no navigator, or it refused the goal')
+            return
+        if case == 'crossing':
+            # As --moving: they step out so that, at the car's speed then, they reach the
+            # lane as the car does (3 to 15 m out).
+            def bumper_near():
+                x, y = probe.xy(probe.truth)
+                lead = min(15.0, max(3.0, abs(probe.speed()) * abs(side) / side_v))
+                return (x - x0) * c + (y - y0) * s + front >= front + ahead - lead
+            probe.spin_for(120.0, lambda: bumper_near() or done.done())
+        record['walks'] = probe.now()
+        moves = along_v != 0.0 or side_v != 0.0
+        if moves:
+            began = probe.now()
+            if not walk_now(probe, name, px, py, h, vx, vy):
+                result(f'people: {case}', False, 'the simulator would not move it')
+                return
+            # The truth's walk began between the call and its answer (milliseconds).
+            record['walks'] = 0.5 * (began + probe.now())
+        probe.spin_for(240.0, done.done)
+        if not done.done():
+            probe.goal.cancel_goal_async()
+        record['reached'] = done.done() and done.result().status == 4
+    finally:
+        for sub in subs:
+            probe.destroy_subscription(sub)
+        remove_model(name)
+    record['track'] = [list(r) for r in probe.track[start:]]
+    record['states'] = [list(r) for r in probe.behaviour if r[0] >= since]
+    PEOPLE_RUNS.append(record)
+    verdict = pm.judge(record)
+    result(f'people: {case}', verdict.passed,
+           verdict.words + f"; states {' > '.join(verdict.states) or 'none heard'}")
 
 
 def check_thing_names(probe, near=1.5):
@@ -3127,6 +3313,56 @@ def check_behaviour(probe, sign=False):
     seen = behaviour_seen(probe, since)
     result('behaviour: goal', 'APPROACH(goal)' in seen,
            f'lowest cap {lowest_cap(probe, since)}; states {" > ".join(seen)}')
+
+
+def place_for(rung):
+    """--attach: put the open simulator's car at a rung's start (tools/sim_place.py)."""
+    done = subprocess.run([sys.executable, os.path.join(ROOT, 'tools', 'sim_place.py'),
+                           '--sim', '--json', '--rung', rung], cwd=ROOT,
+                          capture_output=True, text=True)
+    for line in reversed(done.stdout.splitlines()):
+        try:
+            answer = json.loads(line)
+        except ValueError:
+            continue
+        return answer.get('code') == 0, '; '.join(answer.get('said', []))
+    tail = (done.stderr or done.stdout).strip().splitlines()
+    return False, f"tools/sim_place.py said nothing: {tail[-1] if tail else ''}"
+
+
+def attached(checks, label):
+    """
+    Run the checks in the simulator already open on this ROS domain (--attach).
+
+    Nothing is started or stopped: the person watching it keeps it. Its contract is not
+    checked (its switches are the dry run's, not one of check_graph's profiles).
+    """
+    print(f'Using the simulator open on ROS domain {os.environ["ROS_DOMAIN_ID"]} '
+          f'({label}; this computer only)...', flush=True)
+    rclpy.init()
+    probe = Probe()
+    try:
+        up = probe.spin_for(60.0, lambda: probe.truth is not None and probe.glob is not None)
+        nav_up = up and probe.spin_for(60.0, probe.nav.server_is_ready)
+        result(f'start-up ({label})', nav_up,
+               'the open simulator: its truth, the global EKF and the navigator answer'
+               if nav_up else 'the open simulator: no truth, global EKF or navigator in 60 s')
+        if nav_up:
+            for check in checks:
+                check(probe)
+    finally:
+        probe.destroy_node()
+        rclpy.try_shutdown()
+
+
+def check_people_here(probe, case, rung='things'):
+    """--attach: the car back at rung 7's start (the crosswalk's), then the case."""
+    ok, words = place_for(rung)
+    if not ok:
+        result(f'people: {case}', False, f'the car was not put at its start: {words}')
+        return
+    probe.spin_for(3.0)      # the truth and the EKF after the move
+    check_people(probe, case)
 
 
 def session(launch_args, checks, log_path, label='', ignore=(), radar=True, spine=False,
@@ -3349,7 +3585,7 @@ def main():
             '--stop-point-only', '--loaded-stop-only', '--behaviour-only',
             '--things-only', '--behaviour-things-only', '--legs-only', '--movers-only',
             '--three-point-only', '--blocked-street-only', '--moving-only', '--low-box-only',
-            '--thing-names-only',
+            '--thing-names-only', '--people-only',
             '--actuator-faults-only', '--kerb-only'} & set(args):
         # With --obstacle the planner is blind to the box, so the stop zone must stop the car.
         session([f'perception:={str(perception).lower()}', f'lidar:={str(lidar).lower()}']
@@ -3496,6 +3732,24 @@ def main():
             session(['behaviour:=true', 'things:=true', 'lidar:=true'],
                     [lambda probe, m=mover: check_movers(probe, [m])], logs[-1],
                     f'mover: {mover[0]}')
+    if {'--people', '--people-only'} & set(args):
+        # Rung 7 (29 Nov): one run a case, as the movers (the road world's fence is near
+        # past 60 m). The behaviour reads the things; the stop for people is on (people).
+        stem, ext = os.path.splitext(log)
+        if '--attach' in args:
+            # The open simulator (the proving ground's crosswalk): one probe, each case
+            # from the same start.
+            attached([lambda probe, k=case: check_people_here(probe, k) for case in PEOPLE],
+                     'people')
+        for case in () if '--attach' in args else PEOPLE:
+            logs.append(f'{stem}-people-{case}{ext}')
+            session(['behaviour:=true', 'things:=true', 'lidar:=true'],
+                    [lambda probe, k=case: check_people(probe, k)], logs[-1],
+                    f'people: {case}')
+        if '--people-out' in args:
+            at = args.index('--people-out')
+            with open(args[at + 1], 'w') as f:
+                json.dump(PEOPLE_RUNS, f)
     if {'--thing-names', '--thing-names-only'} & set(args):
         # Its own run: the detector names the lidar's things (TODO 192; needs -e ml).
         stem, ext = os.path.splitext(log)

@@ -9,8 +9,8 @@ Navigation as one more driver: goals in, /drivers/nav/cmd_vel (TwistStamped) out
       [diffusion_model:=] [diffusion_provider:=CPUExecutionProvider] [diffusion_record:=]
       [diffusion_python:=] [diffusion_smoothing:=gear] [diffusion_impl:=python]
       [plan_around:=true] [behaviour:=false] [behaviour_impl:=rust] [things:=false]
-      [replan_hz:=1.0] [tracker:=mppi_lag] [live_swap:=false]
-      [map_correction:=newest] [speed_loop:=default]
+      [replan_hz:=1.0] [replan_from:=car] [goal_snap:=off] [tracker:=mppi_lag] [live_swap:=false]
+      [map_correction:=slow] [speed_loop:=default]
       [amcl:=false] [amcl_impl:=rust] [amcl_x:=0.0] [amcl_y:=0.0] [amcl_yaw:=0.0]
       [amcl_map:=]
       [use_sim_time:=false] [autostart:=true]
@@ -57,6 +57,8 @@ Switches:
                           another follower serves follow_path (aav_track's; mpc_lag_rs:
                           aav_mpc_lag). Each reverses with reversing:=true (TODO 174,
                           213)
+  tracker:=mpc_data       aav_mpc_data's data-driven MPC (DeePC; research: off by
+                          default, outside the capstone's scope); forward only
   mppi_lag_steer_gamma:=0.05  mppi_lag's steering control cost (TODO 168)
   mppi_lag_batch:=1000        mppi_lag's samples a tick (empty: 2000; TODO 152)
   mppi_lag_sampling:=smooth   mppi_lag samples the steering's change (TODO 212)
@@ -85,6 +87,8 @@ Switches:
                           ring by ring, the costmap on them (TODO 215, a challenger)
   kerbs:=true             (with lidar:=true) the Rust voxels node's step finder: the local
                           costmap's kerb_layer and the stop zone's steps source (TODO 119)
+  people:=false           with behaviour and things: no stop for people (a person's
+                          reachable circle, 29 Nov); the 10 m moving hold for them instead
   behaviour:=true         the behaviour planner (aav_behaviour_rs):
                           the states and a speed cap, in /world/road_ahead's limits; lane_map:=
                           a lanes.yaml for the road ahead's line; map_stops:= a lanes.yaml
@@ -97,6 +101,14 @@ Switches:
                           /world/things; things_background*, things_names: theirs
                           (the Python node went on 20 Nov)
   replan_hz:=0            the navigator plans a to-pose goal once (a test: TODO 149)
+  replan_from:=path       a challenger (29 Nov): a replan for the same goal starts on the
+                          old path 2 m ahead of the car, not at the car, so the follower
+                          is pulled back to the line; from the car when it is over 1.5 m
+                          off, the path is blocked, or the start is refused. car: Nav2's way
+  goal_snap:=line         a challenger (29 Nov): our planner plans a goal less than one
+                          cell beside the car's line to the point on that line, so the
+                          lattice doesn't swerve near it (aav_planner's snap.rs). The
+                          navigator still judges arrival against the asked goal
 
 Obstacles, from where the sensors are:
   radar:=true             the local costmap's obstacle layer reads /sensors/radar/points
@@ -400,6 +412,9 @@ def nodes(context):
                          # The things: wait only for what moves, a parked thing is the
                          # planner's to go round (behaviour.py moving_ahead).
                          'things': things,
+                         # With things, the stop for people (29 Nov): a person who could
+                         # reach the car's path before it stops (Mobileye RSS's set).
+                         'people': flag(context, 'people'),
                          # The kerbs (TODO 219): one on the road ahead slows the car as
                          # an obstacle does, before the stop zone acts.
                          'kerbs': kerbs,
@@ -506,7 +521,9 @@ def nodes(context):
     # aav_planner (Rust): Nav2's lattice ported, from the same tuned Lattice block (or
     # Hybrid-A*, planner_search:=hybrid, from nav2.yaml's own Hybrid-A* block), the car's
     # outline and the global costmap's inflation. Not a lifecycle node.
-    settings = vehicle.planner_params(tuned, v, 'own', search, nav2)
+    settings = vehicle.planner_params(
+        tuned, v, 'own', search, nav2,
+        goal_snap=vehicle.check_goal_snap(LaunchConfiguration('goal_snap').perform(context)))
     if lane_route:
         settings['lanes'] = lane_map.planner_block(
             lane_route, LaunchConfiguration('lane_graph').perform(context))
@@ -536,12 +553,14 @@ def nodes(context):
     navsat = (FindPackageShare('aav_localization').perform(context) +
               '/config/navsat.yaml')
     replan_hz = float(LaunchConfiguration('replan_hz').perform(context) or vehicle.REPLAN_HZ)
+    replan_from = vehicle.check_replan_from(LaunchConfiguration('replan_from').perform(context))
     actions.append(Node(
         package='aav_navigator', executable='navigator', name='navigator',
         output='screen', respawn=True, respawn_delay=RESPAWN_DELAY,
         parameters=[{
             'settings': json.dumps(vehicle.navigator_params(v, reversing,
-                                                            replan_hz=replan_hz)),
+                                                            replan_hz=replan_hz,
+                                                            replan_from=replan_from)),
             'planner_action': ('/compute_path_to_pose' if diffusion
                                else vehicle.OWN_PLANNER_ACTION),
             'planner_through_action': vehicle.OWN_PLANNER_THROUGH_ACTION,
@@ -617,6 +636,16 @@ def nodes(context):
                                                        speed_loop, reversing=reversing),
                         {'use_sim_time': use_sim_time,
                          'map_correction': slew['map_correction'], **extra}]))
+    elif tracker == 'mpc_data':
+        # aav_mpc_data (Rust): a data-driven MPC (DeePC). Outside the capstone's scope: Ben's
+        # MASc research; only this switch starts it. The same speed and checks as the rest.
+        own = FindPackageShare('aav_mpc_data').perform(context) + '/config/mpc_data.yaml'
+        actions.append(Node(
+            package='aav_mpc_data', executable='mpc_data', name='mpc_data', namespace='/',
+            output='screen', respawn=True, respawn_delay=RESPAWN_DELAY,
+            parameters=[own, vehicle.mpc_data_params(nav2, cfg, ego, max_speed),
+                        {'use_sim_time': use_sim_time,
+                         'map_correction': slew['map_correction']}]))
     elif tracker == 'mppi_lag':
         # aav_mppi_lag (Rust): Nav2's MPPI with the actuators' lag in its model. nav2.yaml's
         # MPPI block and checks, vehicle.yaml's actuators, ego.yaml's ramps; our local
@@ -875,6 +904,16 @@ def generate_launch_description():
                               description=('how often the navigator plans a to-pose goal '
                                            "again (Hz; Nav2's trees' 1.0); 0: once a goal, a "
                                            'test (the wiggle, TODO 149)')),
+        DeclareLaunchArgument('replan_from', default_value=vehicle.DEFAULT_REPLAN_FROM,
+                              description=('where a replan for the same goal starts: car '
+                                           "(Nav2's trees); path, a challenger: on the old "
+                                           'path 2 m ahead, so the follower is pulled back '
+                                           'to the line (29 Nov)')),
+        DeclareLaunchArgument('goal_snap', default_value=vehicle.DEFAULT_GOAL_SNAP,
+                              description=('our planner: off, the asked goal (the default); '
+                                           'line, a challenger: a goal less than one cell '
+                                           "beside the car's line planned to the line (29 "
+                                           'Nov)')),
         DeclareLaunchArgument('behaviour', default_value='false',
                               description='true: aav_behaviour_rs, the behaviour states and a '
                                           'speed cap on Nav2 (a trial, docs/stopping.md)'),
@@ -923,6 +962,11 @@ def generate_launch_description():
                               description='with costmap_chunks: true, the local costmap'
                                           "'s static layer from the chunks round the car "
                                           'too, not /map (TODO 175)'),
+        DeclareLaunchArgument('people', default_value='true',
+                              description='with behaviour and things: the stop for people, a '
+                                          "person's reachable circle against the car's path "
+                                          'before it can stop (docs/stopping.md); false: the '
+                                          '10 m hold for them, as before 29 Nov'),
         DeclareLaunchArgument('things', default_value='false',
                               description='true (with lidar:=true): aav_things_rs, the cubes as '
                                           'tracked things on /world/things (voxels runs too)'),
@@ -946,14 +990,16 @@ def generate_launch_description():
                                           '(mpc_lag, mpc_lag_rs: not lqi)'),
         DeclareLaunchArgument('tracker', default_value=vehicle.DEFAULT_TRACKER,
                               description='the path follower (mppi_lag: aav_mppi_lag, the '
-                                          'default; mpc_lag_rs: aav_mpc_lag; the rest '
+                                          'default; mpc_lag_rs: aav_mpc_lag; mpc_data: '
+                                          'aav_mpc_data, research, off by default; the rest '
                                           "aav_track's): " +
                                           ', '.join(vehicle.TRACKERS) +
                                           '. docs/trials.md'),
-        DeclareLaunchArgument('map_correction', default_value='newest',
-                              description='with a tracker: newest, each new path by the '
-                                          'newest map -> odom; slow (a challenger, TODO '
-                                          '186), the held map -> odom slewed toward it'),
+        DeclareLaunchArgument('map_correction', default_value='slow',
+                              description='with a tracker: slow (the default since 29 Nov, '
+                                          'Ben: it cut the straight-line wander 3 to 4 '
+                                          'times), the held map -> odom slewed toward the '
+                                          'newest; newest, each new path by the newest'),
         DeclareLaunchArgument('live_swap', default_value='false',
                               description='true (sim.launch.py sets it): the tracker can be '
                                           'changed while it runs, `ros2 param set /track '

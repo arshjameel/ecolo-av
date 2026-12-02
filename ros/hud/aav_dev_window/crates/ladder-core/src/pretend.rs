@@ -12,28 +12,33 @@ const LADDER: &str = include_str!("../tests/ladder.json");
 /// A real run of rung 1 in Ravensim (23 Nov), kept as the tool printed it.
 const STANDS: &str = include_str!("../tests/session-stands.json");
 
-/// A pretend `ladder all --sim` session, rung 2 running in the one simulator (the shape
-/// `tools/ladder.py` writes in `<session>/status.yaml`).
-const LIVE: &str = r#"{"session": "~/aav-tests/2026-11-28-220000-all-sim",
-    "state": "running", "started": "2026-11-28 22:00:00",
+/// A pretend `ladder all --sim` session, rung 3 running its second step, `hold`, in the
+/// one simulator, the computer quiet (the shape `tools/ladder.py` writes in
+/// `<session>/status.yaml`).
+const LIVE: &str = r#"{"session": "~/aav-tests/2026-11-29-220000-all-sim",
+    "state": "running", "started": "2026-11-29 22:00:00", "seconds": 260.0,
     "where": "the simulator this session opened (ROS domain 147, its picture on screen): every rung in it",
-    "rung": {"number": "2", "id": "speed", "title": "On the ground: speed up, slow down"},
-    "step": "Step 2: brake (4.3)",
-    "lines": ["=== Step 2: brake (4.3) ===", "brake from 3.0 m/s ...",
-              "stopped in 2.41 m, 1.62 s"],
+    "rung": {"number": "3", "id": "straight", "title": "A straight line: speed up, hold, slow down"},
+    "step": "Step 2: hold (4.27)",
+    "lines": ["=== Step 2: hold (4.27) ===", "hold 1.0 m/s for 30 s ...",
+              "12 s: 0.98 m/s, 0.04 m off the line"],
+    "load": {"now": 3.1, "peak": 4.2, "limit": 16.0, "cores": 16, "others": [], "busy": false},
+    "load_peak": 4.2,
     "rungs": [
       {"number": "1", "id": "stands", "title": "On stands: accelerate, brake, turn",
        "state": "pass", "seconds": 214.0, "verdict": "PASS",
-       "placed": "already at the start (0.0 m, 0 deg off): not moved"},
+       "placed": "already at the start (0.0 m, 0 deg off): not moved", "load_peak": 3.8},
       {"number": "2", "id": "speed", "title": "On the ground: speed up, slow down",
-       "state": "not run", "placed": "the car put at (-180, 0), heading 0 deg, standing still"},
+       "state": "pass", "seconds": 96.0, "verdict": "PASS", "load_peak": 4.2,
+       "placed": "the car put at (-180, 0), heading 0 deg, standing still"},
       {"number": "3", "id": "straight", "title": "A straight line: speed up, hold, slow down",
-       "state": "not run"},
+       "state": "not run", "placed": "the car put at (-180, 0), heading 0 deg, standing still"},
       {"number": "4", "id": "navigate", "title": "Navigate, an empty costmap",
        "state": "not run"}]}"#;
 
-/// The pretend ladder: the real rungs and checks; rung 1's simulator side made a pass,
-/// so the car's side is open and not run. (The JSON is compiled in, and a test reads it:
+/// The pretend ladder: the real rungs and checks; rungs 1 and 2 passed in the simulator,
+/// rung 3 running, and rung 7 failed on a busy computer (amber: run it again), so every
+/// mark shows. (The JSON is compiled in, and a test reads it:
 /// an empty ladder would mean a broken build, not a broken computer.)
 #[must_use]
 pub fn ladder() -> Ladder {
@@ -52,6 +57,25 @@ pub fn ladder() -> Ladder {
         stands.sim.commit = "69aa3122".into();
         stands.sim.report = "~/aav-tests/2026-11-23-180055-stands-sim".into();
         stands.car.blocked_by.clear();
+    }
+    if let Some(speed) = ladder.rungs.iter_mut().find(|r| r.id == "speed") {
+        speed.sim.state = State::Pass;
+        speed.sim.when = "2026-11-29 22:05".into();
+        speed.sim.blocked_by.clear();
+        speed.sim.load_peak = Some(4.2);
+    }
+    if let Some(straight) = ladder.rungs.iter_mut().find(|r| r.id == "straight") {
+        straight.sim.blocked_by.clear();
+    }
+    if let Some(things) = ladder.rungs.iter_mut().find(|r| r.id == "things") {
+        things.sim.state = State::Fail;
+        things.sim.when = "2026-11-29 14:40".into();
+        things.sim.under_load = true;
+        things.sim.load_peak = Some(25.0);
+        things.sim.load_note = "FAIL (under load: peak 25.0): the computer was busy: run it \
+                                again on a quiet computer (the load peaked at 25.0, over 16 \
+                                (16 cores))"
+            .into();
     }
     ladder
 }
@@ -75,10 +99,10 @@ mod tests {
         let ladder = ladder();
         assert_eq!(ladder.rungs.len(), 10);
         assert_eq!(ladder.checks.len(), 3);
-        // Rung 1 passed: it opens on rung 2, the next to run.
+        // Rungs 1 and 2 passed: it opens on rung 3, the next to run (and running).
         assert_eq!(
             ladder.first_not_passed().map(|r| r.id.as_str()),
-            Some("speed")
+            Some("straight")
         );
     }
 
@@ -114,7 +138,7 @@ mod tests {
             RunButton::Ready(_)
         ));
         assert!(matches!(
-            run_button(&ladder.rungs[4], None),
+            run_button(&ladder.rungs[5], None),
             RunButton::Off(WhyNot::NotBuilt { .. })
         ));
     }

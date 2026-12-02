@@ -82,6 +82,10 @@ Each package's `PROVENANCE.md` says which repository and commit; `docs/older-cod
 | **Ultralytics YOLO** | AGPL-3.0 | runs | the earlier detector, compared and kept as an option |
 | **DBSCAN**: M. Ester et al., KDD 1996 | paper | idea, ported | the radar's clusters (`aav_radar_clusters`) |
 | **AB3DMOT**: X. Weng, J. Wang, D. Held, K. Kitani, "3D Multi-Object Tracking: A Baseline and New Evaluation Metrics", IROS 2020 | paper | idea | the things' tracker: a constant-velocity Kalman filter per thing, greedy association (`aav_things_rs`, and its Rust twin `aav_things_rs`) |
+| **Responsibility-Sensitive Safety (RSS)**: S. Shalev-Shwartz, S. Shammah, A. Shashua (Mobileye), "On a Formal Model of Safe and Scalable Self-driving Cars", arXiv:1708.06374, 2017 | paper | idea | the stop for people: a person's reachable circle (their top speed, any way) against the car's path until it could stop, and its proper response, slowing to the fastest safe speed (`aav_behaviour_rs` `people.rs`, 29 Nov) |
+| A. Hreljac, "Preferred and energetically optimal gait transition speeds in human locomotion", Medicine and Science in Sports and Exercise 25(10), 1993 | paper | data | a walker's top speed for the stop for people: people break into a run at about 2 m/s, so 2.5 m/s covers anyone walking (`people_walker`) |
+| R. Knoblauch, M. Pietrucha, M. Nitzburg, "Field Studies of Pedestrian Walking Speed and Start-Up Time", Transportation Research Record 1538, 1996 | paper | data | walking speeds at crossings (means of about 1.2-1.5 m/s): well under our 2.5 m/s (`people_walker`) |
+| EU Regulation 168/2013 (two- and three-wheel vehicles; an e-bike's motor stops helping at 25 km/h) | law, public | data | a cyclist's top speed for the stop for people, 7 m/s (`people_cyclist`) |
 | **NumPy**'s pairwise summation (`loops_utils.h.src`) | BSD-3 | ported (the algorithm) | `things-core`'s `pairwise_sum`, so a radar cluster's mean is numpy's to the last bit (`aav_things_rs`) |
 | **nalgebra** | Apache-2.0 | runs | the things' 4 × 4 Kalman matrices (`things-core`), NDT's (`ndt-core`); the Rust lane finder's least-squares fit (`lane-core`) |
 | OpenCV | Apache-2.0 | runs; ported (the formulas) | lane finding (the Python `aav_lane_finder`); its `projectPoints` lens model and its fixed-point bilinear `remap` rewritten in Rust for `aav_lane_finder_rs` (`lane-core`), so the bird's-eye view has OpenCV's grey levels exactly |
@@ -165,16 +169,32 @@ not yet). The papers the guide names; the ones we built on are in the tables abo
 |---|---|---|---|
 | A. M. Ali, C. Shen, H. A. Hashim, "A linear MPC with control barrier functions for differential drive robots", IET Control Theory & Applications, 2024 | paper (open access) | idea | the barrier's rule in `aav_mpc_lag`'s plan (`barrier.rs`); our model differs, and its proofs don't carry over as they are |
 
+## The data-driven MPC (29 Nov)
+
+Outside the capstone's scope (Ben's MASc research, off by default): `aav_mpc_data`.
+
+| Source | Licence | Kind | Where we used it |
+|---|---|---|---|
+| J. C. Willems, P. Rapisarda, I. Markovsky, B. L. M. De Moor, "A note on persistency of excitation", Systems & Control Letters, 2005 | paper | idea | the fundamental lemma: recorded windows stand in for a model, and the rank check (`data-mpc` `data.rs`) |
+| J. Coulson, J. Lygeros, F. Dörfler, "Data-Enabled Predictive Control: In the Shallows of the DeePC", ECC 2019 ([arXiv:1811.05890](https://arxiv.org/abs/1811.05890)) | paper | idea | the DeePC QP with `lambda_g` and the slack `sigma_y`; exciting the data (`deepc.rs`, `tracker.rs`) |
+| J. Berberich, J. Köhler, M. A. Müller, F. Allgöwer, "Data-driven model predictive control with stability and robustness guarantees", IEEE Trans. Automatic Control, 2021 | paper | idea | the squared forms of both regularisations (`deepc.rs`); its guarantees are not claimed (no terminal constraint, the car isn't linear) |
+| H. J. van Waarde, C. De Persis, M. K. Camlibel, P. Tesi, "Willems' fundamental lemma for state-space systems and its extension to multiple datasets", IEEE Control Systems Letters, 2020 | paper | idea | Hankel windows from several stretches of data, never across a gap (`data.rs`) |
+| **Clarabel** (P. Goulart, Y. Chen; Oxford) | Apache-2.0 | runs | the DeePC QP's solver (the crate); our ADMM didn't converge on it (`aav_mpc_data` README) |
+
 ## Simulators and screens
 
 | Source | Licence | Kind | Where we used it |
 |---|---|---|---|
-| **Gazebo** (Open Robotics) | Apache-2.0 | ran (until 16 Nov), idea | the first simulator, deleted 16 Nov ([as it was](history/gazebo-as-it-was.md)); its source stays in `vendor/gazebo/` to read; its world files (SDF) and sensor models are what ours copies the numbers from |
+| **Gazebo** (Open Robotics) | Apache-2.0 | ran (until 16 Nov), idea | the first simulator, deleted 16 Nov ([as it was](history/gazebo-as-it-was.md)); its source stays in `vendor/gazebo/` to read; its world files (SDF) and sensor models are what ours copies the numbers from; its visuals' `visibility_flags` against a sensor's mask is the idea behind Ravensim's eye-only shapes (rung 5's painted cars, 29 Nov) |
 | CARLA | MIT | runs | `pixi run carla-car` |
 | **Bevy** | MIT / Apache-2.0 | runs | our simulator's cameras, the developer window |
+| **bevy_grass** (GEMI, [github.com/GEMI/bevy-grass](https://github.com/GEMI/bevy-grass), 0.20.6, from crates.io) | MIT | runs | the grass blades in Ravensim's pretty pictures (TODO 280), and Christmas's frosted grass (its `FROSTED_MEADOW` preset): a dependency of `aav_sim_cameras`, not copied. Its snow-covered field gave Ben the Christmas idea (29 Nov) |
+| Howard Hinnant's `days_from_civil` / `civil_from_days` | public domain | idea | the UTC date for `season:=auto` (`camera-core` `season.rs`) |
 | **Mesa** (llvmpipe, lavapipe), from conda-forge | MIT | runs | drawing with no GPU (`tools/software_gl.sh`): Gazebo's cameras through OpenGL (until 16 Nov), Ravensim's through Vulkan (lavapipe, 15 Nov) |
 | Khronos Vulkan loader (`libvulkan-loader`, conda-forge) | Apache-2.0 | runs | finds lavapipe for our cameras with no GPU (`tools/software_gl.sh`) |
 | **raylib** | zlib | runs | the HUD, the map window, the debug screen |
+| **Pillow** and its default font (Aileron, by Sora Sagano: CC0), from conda-forge | MIT-CMU (HPND); CC0 | runs | the proving ground's sign and number boards (`tools/proving_ground.py`) |
+| Test tracks and proving grounds (Mcity, the stations of a driving test) | - | idea | the proving ground: one road with a station per test, marked distances beside it (`tools/proving_ground.py`) |
 | egui | MIT / Apache-2.0 | runs | the developer window's panels |
 | egui_plot | MIT / Apache-2.0 | runs | the developer window's PLOTS tab: speed and steering, the last 20 s |
 | Foxglove's and RViz's panels (plot, state transitions, diagnostics, the radar cloud, the robot model's frames) | MPL-2.0 (Foxglove), BSD-3-Clause (RViz) | idea | the developer window's PLOTS, EVENTS, DIAGNOSTICS and CAR tabs and its Radar layer (28 Nov): what those panels showed, drawn our own way; none of their code |
@@ -182,6 +202,8 @@ not yet). The papers the guide names; the ones we built on are in the tables abo
 | Catppuccin | MIT | data | the screens' Mocha and Latte themes |
 | *Initial D* (S. Shigeno) | - | idea | the red-and-black look of the screens; no art copied |
 | Tesla's driving display | - | idea | the "squiggly line" on the HUD and the developer window (Ben, 7 Nov) |
+| Carleton University's brand guide ([logo guide, 2023](https://carleton.ca/brand/wp-content/uploads/sites/155/22-307-Carleton-Logo-Guide-2023.pdf)) | - (the university's) | idea | the web pages' look (29 Nov): Carleton red #E91C24, black and white (`firmware/spine/boards/esp32-umod/web/aav.css`). Only the colours: no logo, no font; the raven beside "AAV" is our own drawing (D2), and University Communications is to be asked about the official marks |
+| RFC 6455 (the WebSocket protocol) | IETF standard | idea | the ESP32 page's drive socket: the browser's masked frames read back (`virtual-esp32` `ws.rs`), written from the RFC, its section 5.7 example a test |
 
 ## The safety filter
 

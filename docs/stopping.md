@@ -81,6 +81,7 @@ a lock or the navigator's goal check makes every final stop.
 | An obstacle in the lane | lidar: nearest point ahead − bumper − stop zone | collision_monitor, then the `stop_zone` lock |
 | A kerb on the road ahead (`kerbs:=true`, TODO 219) | along the road ahead to the kerb − bumper − stop zone (an `obstacle` stop) | the stop zone (its `steps` source), then the `stop_zone` lock |
 | A moving thing (`things:=true`) | to the thing, in the lane now **or walking into it** before the car gets there (below) | the `stop_zone` lock |
+| A person who could reach the path (`things:=true`, `people`, 29 Nov) | the stopping distance of the fastest safe speed, or short of them (below) | none needed: the road ahead's end, or the stop zone's lock |
 | The fence | along the plan to where the geofence would say NEAR | the geofence's lock |
 | The goal | along the plan to its end | the navigator's goal check |
 
@@ -139,7 +140,11 @@ stop."
   | the lot's thin posts, a low patch of grass | 1.5-11 m/s | 1-1.4 s | 3 holds in 7 runs at 1 s, none at 1.5 s; the posts gone since the tracker's gates (17 Nov, TODO 222): 0 holds in 3 lot tours |
   | a person, a car really moving | 0.8-3 m/s | 9-42 s | held, every time |
 - **Known limit:** a person walking beside the car the same way, within 10 m, holds it
-  as long as they walk. That is the rule as asked.
+  as long as they walk. That is the rule as asked. Since 29 Nov the stop for people
+  (below) takes over for them: they slow the car only while they could reach its path.
+
+Since 29 Nov, with the stop for people (below) on, this 10 m hold is for named vehicles
+only; for people the rule below takes its place.
 
 `behaviour.py` `moving_near`, `Nearby`, `MovingFor`; Rust `paths::moving_near`,
 `MovingFor`. `mppi_lag` waits too: while the road ahead says WAIT (moving) its progress
@@ -159,6 +164,91 @@ check starts again, so a long hold is not "no progress" (it failed the path afte
 Every miss was the computer, not the rule: two simulators at a load of 15-20, the
 odometry or the costmap late ("no costmap yet", the sensor watchdog's lock), the goal
 aborted. Each held every time.
+
+### The stop for people: could they reach the path? (29 Nov)
+
+Ben, 29 Nov: "for people we need to create a max distance they can travel assuming they
+don't speed up to get hit by a car and use cbf to make sure we stop." The team's form is
+a **reachable set**, the idea in Mobileye's RSS (Shalev-Shwartz, Shammah, Shashua, 2017,
+[arXiv:1708.06374](https://arxiv.org/abs/1708.06374)): assume the worst a person can do,
+and keep the car's own stop clear of it. (The CBF form is Ben's research, off by default.)
+
+```text
+   T = reaction + v / braking            how long the car needs to stop from v
+   D = v · reaction + v² / (2 braking)   and how far
+
+   r = r0 + v_top · T                    how far a person can get by then, any way
+
+        ┌──car──┐════ the swept path: the front bumper .. + D, ± half the car ════►
+        └───────┘              ╲
+                                ( r )  ← a person
+   the circle meets the swept path  →  slow to the fastest speed where it doesn't
+                                       (stop short of them if even 0.3 m/s is too fast)
+```
+
+| Who counts | When | Top speed `v_top` |
+|---|---|---|
+| a walker | the camera says `person`, **or** nobody named it and it moves (`MovingFor`: 0.3 m/s for 1.5 s) | **2.5 m/s** (`people_walker`) |
+| a cyclist | the camera says `bicycle` | **7 m/s** (`people_cyclist`) |
+| nobody | a named car, a stop sign, a parked box | - |
+
+| Number | Value | Why |
+|---|---|---|
+| a walker's top speed | 2.5 m/s | past where people break into a run, about 2 m/s (Hreljac 1993), and well past walking speeds at crossings, means of about 1.2-1.5 m/s (Knoblauch et al. 1996): anyone walking, or starting to jog |
+| a cyclist's top speed | 7 m/s | 25 km/h: where an e-bike's motor must stop helping (EU Regulation 168/2013) |
+| reaction | 0.5 s (`people_reaction`) | the lidar's sweep (0.1 s), the things' tick (0.1 s), the behaviour and ego, the brake's lag (0.2 s, `vehicle.yaml`) |
+| braking | 2.0 m/s² | the softer of `vehicle.yaml`'s `max_brake` (3.0) and ego's `max_deceleration` (2.0): ego never brakes harder (`people_braking`, 0 = this) |
+| r0 | half the thing's longer side + its position sigma | where it is now, and the tracker's doubt |
+| the horizon's speed | the car's, at least the floor (0.3 m/s) | standing, the car is about to set off |
+
+What it gives (the car's half width 0.5 m + 0.2 m margin):
+
+| Car's speed | T | D | A walker's circle | A walker this far from the path is never a stop |
+|---|---|---|---|---|
+| 0.3 m/s (standing) | 0.65 s | 0.17 m | 1.9 m + r0 | about 2.6 m |
+| 1 m/s | 1.0 s | 0.75 m | 2.5 m + r0 | about 3.2 m |
+| 2 m/s | 1.5 s | 2.0 m | 3.75 m + r0 | about 4.5 m |
+| 3 m/s | 2.0 s | 3.75 m | 5.0 m + r0 | about 5.7 m |
+
+- **It slows, it rarely stops** (RSS's "proper response"). Slower, T and the circle
+  shrink, so the node finds the fastest speed at which nobody could reach the path (a
+  bisection, `people::safe_speed`) and puts a `person` stop at that speed's stopping
+  distance (the stopping law's S(v)): its cap is that speed. A person on the sidewalk
+  4 m away is passed slower, not stopped for. Only when even the floor (0.3 m/s) is too
+  fast is the stop placed `person_gap` (0.5 m) short of where the circle meets the path:
+  someone stepping in the way is stopped for.
+- **Held on release**, as an obstacle is: once nobody is in reach it stays `release_hold`
+  (1 s) before the cap rises, so no stop-go-stop.
+- **Only ahead of the bumper.** Someone beside or behind the car can't be hit by it
+  driving forward. Not yet for reversing.
+- **The worst case, not the likely one.** The things' prediction (`ahead`, below) is not
+  used here.
+- The 10 m moving hold (above) is then for named vehicles only; what walks onto the road
+  ahead still holds the car (`moving_within`).
+- **Off:** `people:=false` (`sim.launch.py`, `navigation.launch.py`): the 10 m hold for
+  everyone, as before.
+
+The state says it: `APPROACH: person`, and the road ahead has a `person` stop.
+Rust: `behaviour-core`'s `people.rs` (`meets`, `Reach`, `Who`), with its tests.
+
+**The things' prediction** (`aav_things_rs`'s `ahead.rs`): each thing on `/world/things`
+carries `ahead`, where it will be 0.5, 1, 2 and 3 s on: its constant-velocity Kalman filter
+run on with no new sightings, so the doubt (`sigma`) grows with time. For the screens and
+rung 7's answer.
+
+**In our simulator, before and after** (29 Nov, Ben's MacBook, ROS domain 147,
+`pixi run sim-check --movers-only --moving-only --no-cameras`, the car's 1 m/s; before:
+`--with people:=false`, the 10 m hold for everyone):
+
+| Case | Before: held | Clear ahead | After | Clear ahead |
+|---|---|---|---|---|
+| an oncoming car, 3 m left (unnamed, so a person) | WAIT(moving) 11.4 s | 3.30 m | APPROACH(person) 3.4 s, slowed to 0.94 m/s, never stood | 2.15 m |
+| a person along the roadside, 5 m right | WAIT(moving) **20.2 s** | 6.29 m | **never held**: out of reach at 1 m/s | 4.10 m |
+| cross traffic, 22 m ahead | WAIT(moving) 2.0 s | 18.95 m | WAIT(moving) 1.3 s (onto the road ahead) | 19.35 m |
+| a person crossing ahead (`--moving`) | WAIT(moving) 17.3 s | 1.19 m | WAIT(moving) 5.3 s, then APPROACH(person) 3.2 s | 1.13 m |
+
+All 8 passed. Rung 7 (2 m/s) scores the same rule:
+[proving it, rung 7](proving-it.md#rung-7-things-around-the-car-moving-ones-too).
 
 ### The cap
 

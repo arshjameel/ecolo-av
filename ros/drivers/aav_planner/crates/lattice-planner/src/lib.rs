@@ -29,6 +29,7 @@ pub mod pass;
 pub mod scenes;
 pub mod search;
 pub mod smoother;
+pub mod snap;
 pub mod spec;
 pub mod steps;
 
@@ -42,6 +43,7 @@ pub use curves::CurveKind;
 pub use lattice::{Lattice, LatticeError};
 pub use search::Expansion;
 pub use smoother::SmootherSettings;
+pub use snap::GoalSnap;
 pub use spec::planner_from_json;
 
 use heuristic::DistanceTable;
@@ -113,6 +115,10 @@ pub struct Settings {
     pub smooth_path: bool,
     /// The smoother's settings.
     pub smoother: SmootherSettings,
+    /// Ours (`goal_snap:=`, 29 Nov): a goal just beside the start's line is planned to the
+    /// point on it, and the lattice's curve estimate measures from the goal's cell
+    /// ([`snap`]). Off: Nav2's way.
+    pub goal_snap: GoalSnap,
 }
 
 impl Default for Settings {
@@ -139,6 +145,7 @@ impl Default for Settings {
             lookup_table_size: 20.0,
             smooth_path: true,
             smoother: SmootherSettings::default(),
+            goal_snap: GoalSnap::Off,
         }
     }
 }
@@ -452,8 +459,80 @@ impl Planner {
         }
     }
 
-    /// Plan from `start` to `goal` (world poses on `grid`'s frame). `cancelled` is asked
-    /// now and then; true stops the search.
+    /// With `goal_snap: Line`, the snap for a plan from `start` to `goal`
+    /// ([`snap::snapped`]), if the car fits at its goal; else None.
+    fn snap(
+        &self,
+        grid: &Grid,
+        start: &Pose,
+        goal: &Pose,
+    ) -> Result<Option<snap::Snap>, PlanError> {
+        if self.settings.goal_snap == GoalSnap::Off {
+            return Ok(None);
+        }
+        let tables = self.tables(grid)?;
+        let lattice = &tables.lattice;
+        match snap::snapped(start, goal, lattice.resolution, &lattice.headings) {
+            Some(s) if self.fits(grid, &s.goal)? => Ok(Some(s)),
+            _ => Ok(None),
+        }
+    }
+
+    /// The goal a plan from `start` to `goal` aims at: with `goal_snap: Line`, the point on
+    /// the start's line beside a goal less than one cell off it ([`snap::snapped`]), if the
+    /// car fits there; else `goal` itself.
+    ///
+    /// # Errors
+    ///
+    /// [`PlanError::WrongResolution`] if the lattice's cells aren't the grid's.
+    pub fn aim(&self, grid: &Grid, start: &Pose, goal: &Pose) -> Result<Pose, PlanError> {
+        Ok(self.snap(grid, start, goal)?.map_or(*goal, |s| s.goal))
+    }
+
+    /// The straight line of a snap that faces the start's own bin, a pose every cell, if
+    /// the car fits all the way and no cell under it costs more than an analytic finish
+    /// may cross (`analytic_expansion_max_cost`); else None. The search can't always find
+    /// it: its straight moves step a whole number of cells, so they may hop over the
+    /// goal's cell, and the finish nearest it wins, an S (29 Nov).
+    fn straight(
+        &self,
+        grid: &Grid,
+        start: &Pose,
+        s: &snap::Snap,
+    ) -> Result<Option<Plan>, PlanError> {
+        let began = Instant::now();
+        let tables = self.tables(grid)?;
+        let (dx, dy) = (s.goal.x - start.x, s.goal.y - start.y);
+        let steps = (dx.hypot(dy) / grid.resolution).ceil().max(1.0) as usize;
+        let mut poses = Vec::with_capacity(steps + 1);
+        for i in 0..=steps {
+            let t = i as f64 / steps as f64;
+            let yaw = if i == steps { s.goal.yaw } else { s.line };
+            let p = Pose::new(start.x + t * dx, start.y + t * dy, yaw);
+            let (cx, cy) = (
+                (p.x - grid.origin_x) / grid.resolution,
+                (p.y - grid.origin_y) / grid.resolution,
+            );
+            match tables.checker.fit(grid, cx, cy, yaw) {
+                collision::Fit::Free(c)
+                    if f64::from(c) <= self.settings.analytic_expansion_max_cost => {}
+                _ => return Ok(None),
+            }
+            poses.push(p);
+        }
+        let total_time = began.elapsed().as_secs_f64();
+        Ok(Some(Plan {
+            raw: poses.clone(),
+            poses,
+            iterations: 0,
+            search_time: total_time,
+            total_time,
+        }))
+    }
+
+    /// Plan from `start` to `goal` (world poses on `grid`'s frame), to the goal [`Planner::aim`]
+    /// gives (`goal` itself unless `goal_snap` is on; then a straight line when one will
+    /// do). `cancelled` is asked now and then; true stops the search.
     ///
     /// # Errors
     ///
@@ -465,7 +544,70 @@ impl Planner {
         goal: &Pose,
         cancelled: &dyn Fn() -> bool,
     ) -> Result<Plan, PlanError> {
+        self.plan_aimed(grid, start, goal, cancelled)
+            .map(|(plan, _)| plan)
+    }
+
+    /// [`Planner::plan`], and the goal it aimed at.
+    fn plan_aimed(
+        &self,
+        grid: &Grid,
+        start: &Pose,
+        goal: &Pose,
+        cancelled: &dyn Fn() -> bool,
+    ) -> Result<(Plan, Pose), PlanError> {
+        let Some(s) = self.snap(grid, start, goal)? else {
+            return self
+                .plan_exact(grid, start, goal, cancelled)
+                .map(|p| (p, *goal));
+        };
+        if s.straight {
+            if let Some(plan) = self.straight(grid, start, &s)? {
+                return Ok((plan, s.goal));
+            }
+        }
+        self.search(grid, start, &s.goal, cancelled, true)
+            .map(|p| (p, s.goal))
+    }
+
+    /// Plan from `start` to exactly `goal`, never snapped: for a goal that must be met, such
+    /// as the lane-centre planner's join onto its lane line. `cancelled` as [`Planner::plan`].
+    ///
+    /// # Errors
+    ///
+    /// [`PlanError`]: why there is no path.
+    pub fn plan_exact(
+        &self,
+        grid: &Grid,
+        start: &Pose,
+        goal: &Pose,
+        cancelled: &dyn Fn() -> bool,
+    ) -> Result<Plan, PlanError> {
+        self.search(grid, start, goal, cancelled, false)
+    }
+
+    /// The search from `start` to exactly `goal`. `snapped`: the goal is a snap's, so the
+    /// lattice's estimate measures from its cell (`search.rs`); every other plan keeps
+    /// Nav2's estimate, so only a snapped plan changes.
+    fn search(
+        &self,
+        grid: &Grid,
+        start: &Pose,
+        goal: &Pose,
+        cancelled: &dyn Fn() -> bool,
+        snapped: bool,
+    ) -> Result<Plan, PlanError> {
         let began = Instant::now();
+        let unsnapped;
+        let settings = if snapped || self.settings.goal_snap == GoalSnap::Off {
+            &self.settings
+        } else {
+            unsnapped = Settings {
+                goal_snap: GoalSnap::Off,
+                ..self.settings.clone()
+            };
+            &unsnapped
+        };
         let tables = self.tables(grid)?;
         let to_cells = |p: &Pose| {
             (
@@ -497,7 +639,7 @@ impl Planner {
         }
         let search = Search {
             lattice: &tables.lattice,
-            settings: &self.settings,
+            settings,
             checker: &tables.checker,
             distances: &tables.distances,
             kind: self.kind,
@@ -574,8 +716,9 @@ impl Planner {
         };
         let mut from = *start;
         for (leg, goal) in goals.iter().enumerate() {
-            let plan = self
-                .plan(grid, &from, goal, cancelled)
+            // The next leg starts where this one ends: the snapped goal, if it was.
+            let (plan, aim) = self
+                .plan_aimed(grid, &from, goal, cancelled)
                 .map_err(|e| (leg, e))?;
             // Each leg after the first starts where the last one ended: drop the repeat.
             let skip = usize::from(leg > 0);
@@ -584,7 +727,7 @@ impl Planner {
             whole.iterations += plan.iterations;
             whole.search_time += plan.search_time;
             whole.total_time += plan.total_time;
-            from = *goal;
+            from = aim;
         }
         Ok(whole)
     }

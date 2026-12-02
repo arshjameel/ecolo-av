@@ -31,6 +31,7 @@ parts:
                         # sent; actuators:=can, the CAN spine drives (docs/can-plan.md)
   legacy_uart: false    # runs on motor_pi, which is wired to the ESP32
   legacy_encoder: false # the 2025-26 Pico sent only to the Motor Pi: see motor_pi.yaml
+  web: true             # the Orin's web page, read only: http://<the Orin>:8780 (TODO 310)
   ndt: true             # NDT on the lot's lidar map, only with car ndt:=true ndt_map:= (TODO 261):
                         # here, where the lidar's packets go
 

@@ -69,6 +69,7 @@ reads. The global clear stays Nav2's under Nav2's navigator; our navigator
 - **Not ported:** Nav2's 3D voxel layer, range sensors, filters. `nav2.yaml` uses none.
 - **One addition (15 Nov): the radar's view clears.** See below.
 - **A challenger (15 Nov): the lanes layer** (`lane_costs:=true`), off by default. See below.
+- **One more (29 Nov): the painted layer**, off until a test paints. See below.
 
 ## The radar forgets what has gone (15 Nov, TODO 193)
 
@@ -200,6 +201,24 @@ lane map's roads: one function, `lanes::across`, prices both.
 | The costs | `lanes.rs`'s ramp: 0 at the lane's centre, 80 at its lines, 150 over the centre line, 200 at the kerb and 1 m past it. Added to the inflation, at most 252: **never a wall**. Cars and people stay walls (the obstacle layers) |
 | Code | `crates/costmap/src/camera_lanes.rs` (no ROS, 8 tests); `layered.rs` (`set_camera_lanes`, `see_lanes`; the map and camera grids merged per cell, the map first); the node's `on_lanes`; `lane_map.lanes_block` |
 | Scores | not yet: stage 2 scores it on the same roads as the lane followers ([their numbers](history/lane-followers.md)) |
+
+## The painted layer (29 Nov, rung 5)
+
+Costs a person drew by hand, in the map frame: what rung 5 of the test ladder drives
+round ([Proving it](proving-it.md#rung-5-navigate-a-hand-painted-obstacle)). Not sensed.
+
+| A painted cell | In the costmap |
+|---|---|
+| 0, 255 | nothing |
+| 1 to 252 | a soft cost **added** after the inflation, at most 252 (the lanes layer's rule); the global costmap only |
+| 253, 254 | lethal, before the inflation (inflated as an obstacle); both costmaps |
+
+| Part | What |
+|---|---|
+| Turn it on | nothing to turn on: it is **off until something paints**. `/drivers/nav/costmap/painted` (`nav2_msgs/Costmap`, map frame, reliable, transient local); nobody publishes it but `tools/rung_painted.py`, for its run |
+| Take it away | an empty grid (0 x 0). A recovery's clear keeps it: it is not a sensor's mark |
+| Did it land? | the status' `painted`: its corners and its lethal and soft cells, or `none` |
+| Code | `crates/costmap/src/painted.rs` (no ROS, 6 tests); `layered.rs` (`set_painted`; a rolling window finds it through map -> odom; 2 tests: inflated, added, kept through a clear, an area update the same as a whole one, taken away); the node's `on_painted` |
 
 ## Threads and bounds (14 Nov)
 

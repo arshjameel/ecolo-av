@@ -373,7 +373,9 @@ def test_from_pedals_throttle_is_the_speed_number_and_never_with_the_brake():
     from aav_legacy.legacy_protocol import from_pedals
     m = LegacyMapping()
     assert from_pedals(0.0, 0.4, 0.0, m)[1:] == (0.4, 0.0)
-    assert from_pedals(0.0, 0.02, 0.0, m)[1:] == (0.0, 0.0)   # the firmware would ignore it
+    # The firmware would ignore 0.02: a creep instead (TODO 285)
+    assert from_pedals(0.0, 0.02, 0.0, m)[1:] == (pytest.approx(0.031), 0.0)
+    assert from_pedals(0.0, 0.0, 0.0, m)[1:] == (0.0, 0.0)
     assert from_pedals(0.0, 0.4, 0.2, m)[1] == 0.0             # a brake wins
 
 

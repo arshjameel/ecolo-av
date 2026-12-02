@@ -3,45 +3,24 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>spine: bench</title>
+<title>AAV · ESP32 bench</title>
 <!-- The ESP32's bench page (virtual_esp32 now, the real board later): the hardware panel's
      features, done by bench-core and the spine's own test mode. Plain HTML and JS, nothing
-     from the internet. GO moves the car only while it is held: its heartbeat every 50 ms,
-     and 100 ms without one is a stop. The page's own heartbeat every 250 ms: a second
-     without it (a closed tab) takes the car out of the test mode.
+     from the internet. GO moves the car only while it is held: its heartbeat every 50 ms
+     over the drive socket (/drive), and 100 ms without one is a stop. The page's own
+     heartbeat every 250 ms on the same socket: closed, or a second without it (a closed
+     tab), takes the car out of the test mode. The look is the AAV pages' own (web/).
      The writes work only from this computer, and only in the simulator. -->
-<style>
-:root{--bg:#f9f9f7;--fg:#0b0b0b;--muted:#5f5e57;--line:#8884;--s1:#2a78d6;--s2:#eb6834;--surface:#fcfcfb}
-@media (prefers-color-scheme:dark){:root{--bg:#0d0d0d;--fg:#f0efec;--muted:#c3c2b7;--s1:#3987e5;--s2:#d95926;--surface:#1a1a19}}
-body{margin:0;font:15px system-ui,-apple-system,"Segoe UI",sans-serif;background:var(--bg);color:var(--fg)}
-main{padding:12px;max-width:960px}
-h1{font-size:18px;margin:0 0 8px}
-nav button.on{font-weight:700;border-width:2px}
-button{font:inherit;padding:10px 16px;margin:4px;border-radius:8px;border:1px solid var(--line);background:#8881;color:inherit;touch-action:none;user-select:none;-webkit-user-select:none}
-button.held{background:var(--s1);color:#fff}
-button.go{min-width:150px;min-height:64px;font-weight:700}
-button.stop,button.estop{background:#b42318;color:#fff}
-button.estop{min-height:64px;font-weight:700}
-.card{border:1px solid var(--line);border-radius:8px;padding:8px 12px;margin:10px 0}
-.big{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px}
-.big div{border:1px solid var(--line);border-radius:8px;padding:6px 10px}
-.big b{display:block;font-size:26px;font-variant-numeric:tabular-nums}
-.big small{color:var(--muted)}
-kbd{font:12px ui-monospace,Menlo,monospace;border:1px solid var(--line);border-radius:4px;padding:0 4px}
-#state,pre{font:13px ui-monospace,Menlo,monospace;white-space:pre-wrap}
-table{border-collapse:collapse}td,th{padding:3px 10px;border-bottom:1px solid var(--line);text-align:right}
-canvas{width:100%;height:200px;display:block;background:var(--surface);border-radius:6px}
-.legend span{margin-right:14px}.legend i{display:inline-block;width:18px;height:0;border-top:2px solid;vertical-align:middle;margin-right:4px}
-.warn{color:#b45309;font-weight:600}
-.pass{color:#1a7f37;font-weight:700}.fail{color:#b42318;font-weight:700}
-input{font:inherit;padding:8px;width:7em}
+<style>/*AAV_CSS*/
+nav small{align-self:center;margin-left:auto}
+#state{font:13px ui-monospace,Menlo,monospace;white-space:pre-wrap}
 </style>
 </head>
 <body>
+<header class="bar"><a class="brand" href="/"><!--AAV_RAVEN-->AAV <small>ESP32 bench</small></a><span class="st" id="h-car">CAR ?</span><span class="st" id="h-estop">E-STOP ?</span><span class="st" id="h-link">LINK ?</span><button class="st" id="h-sun" title="High contrast, for sunlight">SUN</button></header>
+<nav class="tabs"><button data-tab="drive" class="on">Drive</button><button data-tab="cal">Calibration</button><button data-tab="graphs">Graphs</button><button data-tab="measure">Measure</button><button data-tab="tests">Tests</button> <small><kbd>Tab</kbd> next page</small></nav>
 <main>
-<h1>Spine bench <a href="/">(status)</a></h1>
 <div id="banner" class="warn"></div>
-<nav><button data-tab="drive" class="on">Drive</button><button data-tab="cal">Calibration</button><button data-tab="graphs">Graphs</button><button data-tab="measure">Measure</button><button data-tab="tests">Tests</button> <small><kbd>Tab</kbd> next page</small></nav>
 
 <section id="drive" class="card">
   <div class="big">
@@ -50,6 +29,7 @@ input{font:inherit;padding:8px;width:7em}
     <div><small>sent to the spine</small><b id="d-sent" style="font-size:18px">-</b></div>
   </div>
   <p id="d-why" class="warn"></p>
+  <p id="d-link" class="warn"></p>
   <div>
     <button data-press="speed_down">SPEED − <kbd>↓</kbd></button>
     <button data-press="speed_up">SPEED + <kbd>↑</kbd></button>
@@ -109,6 +89,8 @@ input{font:inherit;padding:8px;width:7em}
   <canvas id="g-speed" width="900" height="200"></canvas>
   <p><b>Steering</b> (rad, + left) <span id="g-steer-now"></span></p>
   <canvas id="g-steer" width="900" height="200"></canvas>
+  <p><b>Brake</b> (0 released to 1 full) <span id="g-brake-now"></span></p>
+  <canvas id="g-brake" width="900" height="200"></canvas>
 </section>
 
 <section id="measure" class="card" hidden>
@@ -137,6 +119,7 @@ input{font:inherit;padding:8px;width:7em}
 
 <div class="card"><div id="state">waiting for the board</div></div>
 </main>
+<script>/*AAV_JS*/</script>
 <script>
 "use strict";
 const $ = id => document.getElementById(id);
@@ -147,29 +130,49 @@ const pct = x => (x === null || x === undefined) ? "-" : Math.round(Number(x) * 
 const tabs = ["drive", "cal", "graphs", "measure", "tests"];
 let tab = "drive", s = null;
 
-// GO: held while the pointer or Space is down. Its heartbeat every 50 ms.
+// The drive socket (D3): GO's heartbeat ("go", every 50 ms while held), "up", and the
+// page's heartbeat ("alive", every 250 ms) on one WebSocket. The board holds 100 ms after
+// the last "go"; the socket closed, or a second quiet, takes the car out of the test mode
+// and forgets the asked speed. Opened again when needed.
+let sock = null;
+function link() {
+  if (sock && sock.readyState <= 1) return sock;
+  sock = new WebSocket("ws://" + location.host + "/drive");
+  sock.onclose = () => { if (goTimer) { $("d-link").textContent = "The drive link closed: the car holds. Press GO again."; stopGo(); } };
+  return sock;
+}
+const say = text => { const w = link(); if (w.readyState === 1) w.send(text); };
+
+// GO: held while the pointer or Space is down.
 let goTimer = null;
 function startGo() {
   if (goTimer) return;
   $("go").classList.add("held");
-  post("/go");
-  goTimer = setInterval(() => post("/go"), 50);
+  say("go");
+  goTimer = setInterval(() => say("go"), 50);
 }
 function stopGo() {
   if (!goTimer) return;
   clearInterval(goTimer); goTimer = null;
   $("go").classList.remove("held");
-  post("/go/stop");
+  say("up");
 }
 const go = $("go");
 go.addEventListener("pointerdown", e => { e.preventDefault(); go.setPointerCapture(e.pointerId); startGo(); });
 for (const ev of ["pointerup", "pointercancel", "lostpointercapture"]) go.addEventListener(ev, stopGo);
 window.addEventListener("blur", stopGo);
 document.addEventListener("visibilitychange", () => { if (document.hidden) stopGo(); });
-window.addEventListener("pagehide", () => fetch("/leave", {method: "POST", keepalive: true}));
+window.addEventListener("pagehide", () => { if (sock) sock.close(); });
 
 // The page's heartbeat, on the tabs that move things.
-setInterval(() => { if ((tab === "drive" || tab === "cal") && !document.hidden) post("/alive"); }, 250);
+setInterval(() => {
+  const here = (tab === "drive" || tab === "cal") && !document.hidden;
+  if (here) say("alive");
+  const open = sock && sock.readyState === 1;
+  if (open) $("d-link").textContent = "";
+  else if (here) $("d-link").textContent = "Connecting the drive link: GO waits for it.";
+}, 250);
+link();
 
 const press = name => post("/press?button=" + name);
 const cal = name => post("/cal?press=" + name);
@@ -209,8 +212,11 @@ document.addEventListener("keyup", e => { if (e.key === " ") stopGo(); });
 // The board's state, five times a second.
 async function state() {
   const n = await fetch("/bench.json").then(r => r.json()).catch(() => null);
-  if (!n) { $("banner").textContent = "No answer from the board: the car holds on its own."; stopGo(); return; }
+  if (!n) { $("banner").textContent = "No answer from the board: the car holds on its own."; aav.st("h-link", "NO BOARD", "stop"); stopGo(); return; }
   s = n;
+  aav.st("h-car", s.writes ? "SIM" : "CAR", s.writes ? "ok" : "wait");
+  aav.st("h-estop", s.estop || s.drive.estop ? "E-STOP ON" : "E-STOP OFF", s.estop || s.drive.estop ? "stop" : "ok");
+  aav.st("h-link", "BOARD OK", "ok");
   $("banner").textContent = s.writes ? "" : "Read only: not on the simulator's clock.";
   const d = s.drive, m = s.measured;
   $("d-speed").textContent = `${fmt(d.asked_speed, 2)} / ${fmt(m.speed, 2)}`;
@@ -284,7 +290,7 @@ function save() {
 }
 
 // Graphs: the board's ring, read from the newest point the page has.
-const live = {t: [], speed_asked: [], speed: [], steer_asked: [], steer: []};
+const live = {t: [], speed_asked: [], speed: [], steer_asked: [], steer: [], brake_asked: [], brake: []};
 let since = null, frozen = false, hover = null;
 function freeze() { frozen = !frozen; $("freeze").classList.toggle("held", frozen); }
 $("freeze").onclick = freeze;
@@ -295,7 +301,7 @@ async function pull() {
   // The board restarted (its clock went back): start again.
   if (since !== null && p.t_ms[0] < since - 60000) for (const k in live) live[k].length = 0;
   live.t.push(...p.t_ms);
-  for (const k of ["speed_asked", "speed", "steer_asked", "steer"]) live[k].push(...p[k]);
+  for (const k of ["speed_asked", "speed", "steer_asked", "steer", "brake_asked", "brake"]) live[k].push(...p[k]);
   since = p.t_ms[p.t_ms.length - 1];
   const keep = live.t.findIndex(t => t >= since - 30000);
   if (keep > 0) for (const k in live) live[k].splice(0, keep);
@@ -338,7 +344,7 @@ function chart(canvas, asked, got, nowSpan, unit) {
   nowSpan.textContent = `${hover && hover.canvas === canvas ? ((live.t[i] - t1) / 1000).toFixed(1) + " s: " : "now: "}` +
     `asked ${fmt(asked[i], 2)}, measured ${fmt(got[i], 2)} ${unit}`;
 }
-for (const c of [$("g-speed"), $("g-steer")]) {
+for (const c of [$("g-speed"), $("g-steer"), $("g-brake")]) {
   c.addEventListener("pointermove", e => { hover = {canvas: c, x: e.offsetX}; });
   c.addEventListener("pointerleave", () => { hover = null; });
 }
@@ -346,6 +352,7 @@ function draw() {
   if (tab !== "graphs" || frozen) return;
   chart($("g-speed"), live.speed_asked, live.speed, $("g-speed-now"), "m/s");
   chart($("g-steer"), live.steer_asked, live.steer, $("g-steer-now"), "rad");
+  chart($("g-brake"), live.brake_asked, live.brake, $("g-brake-now"), "");
 }
 
 // Tests: hold RUN.

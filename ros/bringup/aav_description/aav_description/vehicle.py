@@ -237,6 +237,22 @@ def ego_params(cfg):
     }
 
 
+def speed_loop_model(cfg):
+    """
+    Return the bridge's pi loop's car model from vehicle.yaml (the whole file).
+
+    The car's push and brake and its drag (actuators:), and on stands how many times faster
+    the free wheels answer: mass / free_wheel_mass (speed_loop.stands_gain; TODO 285).
+    """
+    v, act = cfg['vehicle'], cfg['actuators']
+    free = float(v['free_wheel_mass'])
+    if not free > 0.0:
+        raise ValueError(f'vehicle.yaml free_wheel_mass {free}: above 0 kg')
+    model = {f'speed_loop.{k}': float(act[k]) for k in ('max_accel', 'max_brake', 'drag')}
+    model['speed_loop.stands_gain'] = float(v['mass']) / free
+    return model
+
+
 def centre_of_mass(v, front, rear, front_lifted=None, lift=None):
     """
     Return the centre of mass from the scales: (x ahead of the rear axle, height), m.
@@ -313,6 +329,43 @@ def final_approach(v):
 REPLAN_HZ = 1.0
 REPLAN_ONCE_HZ = 1e-4
 
+# Where the navigator's replan for the same goal starts (replan_from:=, 29 Nov): car, from
+# the car (Nav2's trees, the default); path, from the old path 2 m ahead of the car
+# (REJOIN_AHEAD), while the car is within REJOIN_MAX_GAP of it, so a follower's error is
+# taken out, not kept (docs/league-results-2026-11-29.md, "Straight lines").
+REPLAN_FROM = ('car', 'path')
+DEFAULT_REPLAN_FROM = 'car'
+REJOIN_AHEAD = 2.0
+REJOIN_MAX_GAP = 1.5
+# m: a plan from the old path that is longer than the old path's rest by more than this
+# (a loop to make the goal's heading, from 2 m on) is dropped for one from the car.
+REJOIN_MAX_DETOUR = 2.0
+
+
+def check_replan_from(name):
+    """Return replan_from:= checked: car or path; empty gives DEFAULT_REPLAN_FROM."""
+    name = (name or DEFAULT_REPLAN_FROM).strip().lower()
+    if name not in REPLAN_FROM:
+        raise ValueError(f'replan_from:={name}: one of {", ".join(REPLAN_FROM)}')
+    return name
+
+
+# The planner's goal snap (goal_snap:=, 29 Nov): off, the asked goal (Nav2's way, the
+# default); line, a challenger: a goal ahead, facing the car's way and less than one cell
+# beside the car's line is planned to the point on that line, so the lattice doesn't
+# swerve near it (aav_planner's snap.rs; docs/league-results-2026-11-29.md, "The goal
+# snap"). The navigator still judges arrival against the asked goal.
+GOAL_SNAPS = ('off', 'line')
+DEFAULT_GOAL_SNAP = 'off'
+
+
+def check_goal_snap(name):
+    """Return goal_snap:= checked: off or line; empty gives DEFAULT_GOAL_SNAP."""
+    name = (name or DEFAULT_GOAL_SNAP).strip().lower()
+    if name not in GOAL_SNAPS:
+        raise ValueError(f'goal_snap:={name}: one of {", ".join(GOAL_SNAPS)}')
+    return name
+
 
 # The follower's tuning block in nav2.yaml (controller_server's FollowPath): mppi, Nav2's
 # MPPI block, which mppi_lag and the trackers read. Nav2's controller_server, and with it
@@ -332,14 +385,17 @@ TUNED_CONTROLLERS = ('rpp', 'mppi')
 # (Rust): aav_track's mpc_lag ported, a challenger beside it (TODO 132, 199). The rest are
 # aav_track's (Python). 'none' (Nav2's controller_server) went with Nav2; pure_pursuit,
 # stanley and lqr on 26 Nov (Ben: "aren't used really at all"; git tag
-# save/trackers-stanley-lqr-pp-2026-11-26).
-TRACKERS = ('mpc', 'mpc_full', 'mpc_lag', 'mppi_lag', 'mpc_lag_rs')
+# save/trackers-stanley-lqr-pp-2026-11-26). mpc_data is aav_mpc_data's node (Rust): a
+# data-driven MPC (DeePC), outside the capstone's scope (Ben's MASc research), never a
+# default: only tracker:=mpc_data starts it.
+TRACKERS = ('mpc', 'mpc_full', 'mpc_lag', 'mppi_lag', 'mpc_lag_rs', 'mpc_data')
 DEFAULT_TRACKER = 'mppi_lag'
 # The trackers that drive forwards only: refused with reversing:=true. None since 20 Nov:
 # mppi_lag reverses as Nav2's MPPI does (Ben, 14 Nov: "The car can reverse"); aav_track's
 # since 19 Nov (TODO 174: each backwards stretch mirrored, aav_track gears.py); mpc_lag_rs
-# since 20 Nov (TODO 213, the same, in aav_mpc_lag's gears.rs). Kept for a challenger.
-FORWARD_ONLY_TRACKERS = ()
+# since 20 Nov (TODO 213, the same, in aav_mpc_lag's gears.rs). mpc_data (research) drives
+# forward only.
+FORWARD_ONLY_TRACKERS = ('mpc_data',)
 
 
 def check_tracker(tracker, reversing=False):
@@ -857,7 +913,8 @@ def navigator_action(action):
     return '/' + action
 
 
-def navigator_params(v, reversing, waypoints='pass_through', replan_hz=None):
+def navigator_params(v, reversing, waypoints='pass_through', replan_hz=None,
+                     replan_from=DEFAULT_REPLAN_FROM):
     """
     Return aav_navigator's settings (navigator:=own) as a dict, for its JSON parameter.
 
@@ -870,6 +927,8 @@ def navigator_params(v, reversing, waypoints='pass_through', replan_hz=None):
     (Nav2's waypoint_follower). The time limits, so a server that dies mid-goal fails it:
     plan_timeout, twice nav2.yaml's max_planning_time (5 s); follow_timeout, the
     follower's silence, Nav2's bond_timeout (4 s); recovery_timeout, a costmap clear.
+    replan_from: car (the default) or path, where a replan for the same goal starts
+    (check_replan_from; rejoin_ahead, rejoin_max_gap, rejoin_max_detour).
     """
     hz = REPLAN_HZ if replan_hz is None else float(replan_hz)
     if hz < 0.0:
@@ -880,7 +939,10 @@ def navigator_params(v, reversing, waypoints='pass_through', replan_hz=None):
            'path_max_age': 20.0, 'keep_path_age': 10.0, 'retries': 6, 'wait': 5.0,
            'pass_radius': 1.0, 'on_path': 2.0, 'waypoints': waypoints, 'stop_on_failure': False,
            'replan_failures': 3, 'backup': None,
-           'plan_timeout': 10.0, 'follow_timeout': 4.0, 'recovery_timeout': 5.0}
+           'plan_timeout': 10.0, 'follow_timeout': 4.0, 'recovery_timeout': 5.0,
+           'replan_from': check_replan_from(replan_from),
+           'rejoin_ahead': REJOIN_AHEAD, 'rejoin_max_gap': REJOIN_MAX_GAP,
+           'rejoin_max_detour': REJOIN_MAX_DETOUR}
     if reversing:
         out['backup'] = {'distance': 1.0, 'speed': 0.5 * float(v['max_reverse_speed'])}
     return out
@@ -1127,6 +1189,25 @@ def mpc_lag_rs_params(nav2, cfg, ego=None, max_speed=None, speed_loop=DEFAULT_SP
     return params
 
 
+# The keys of track_params that aav_mpc_data's node (mpc_data) declares.
+MPC_DATA_KEYS = ('odom_topic', 'cruise_speed', 'acceleration', 'deceleration',
+                 'transform_tolerance', 'xy_goal_tolerance', 'yaw_goal_tolerance',
+                 'progress_radius', 'progress_angle', 'progress_time', 'wheelbase',
+                 'max_steering_angle', 'max_steering_rate', 'stamped')
+
+
+def mpc_data_params(nav2, cfg, ego=None, max_speed=None):
+    """
+    Return aav_mpc_data's parameters (tracker:=mpc_data): track_params' MPC_DATA_KEYS.
+
+    Outside the capstone's scope (Ben's MASc research; off by default). The same speed,
+    ramps, checks and steering limits as the other followers get, so they race on the
+    same terms; the data-driven MPC's own settings are in its config/mpc_data.yaml.
+    """
+    params = track_params(nav2, cfg, ego, max_speed)
+    return {key: params[key] for key in MPC_DATA_KEYS}
+
+
 # nav2.yaml's MPPI settings it takes under the same name, and their types.
 MPPI_LAG_SAME = {'time_steps': int, 'model_dt': float, 'batch_size': int,
                  'iteration_count': int, 'temperature': float, 'gamma': float,
@@ -1271,7 +1352,8 @@ OWN_HYBRID_KEYS = ('angle_quantization_bins', 'allow_primitive_interpolation',
                    'downsample_obstacle_heuristic')
 
 
-def planner_params(tuned, v, costmap='own', search='lattice', nav2=None):
+def planner_params(tuned, v, costmap='own', search='lattice', nav2=None,
+                   goal_snap=DEFAULT_GOAL_SNAP):
     """
     Return aav_planner's settings (planner:=own) as a dict, from the tuned nav2.yaml.
 
@@ -1283,9 +1365,11 @@ def planner_params(tuned, v, costmap='own', search='lattice', nav2=None):
     block (`nav2`, the file as loaded: nav2_tuned keeps only the lattice's), as
     nav2_rewrites writes it for planner:=hybrid: the planning radius
     (plan_turning_radius), and REEDS_SHEPP when the lattice may reverse, else DUBIN; and
-    the global costmap's cells, which its moves are made for.
+    the global costmap's cells, which its moves are made for. goal_snap (GOAL_SNAPS): off,
+    or line, the goal snap (check_goal_snap).
     """
     search = check_planner_search(search)
+    goal_snap = check_goal_snap(goal_snap)
     block = tuned['planner_server']['ros__parameters']['GridBased']
     gc = tuned['global_costmap']['global_costmap']['ros__parameters']
     if search == 'hybrid':
@@ -1300,6 +1384,7 @@ def planner_params(tuned, v, costmap='own', search='lattice', nav2=None):
         out['resolution'] = float(gc.get('resolution', 0.05))
     else:
         out = {k: block[k] for k in OWN_PLANNER_KEYS if k in block}
+    out['goal_snap'] = goal_snap
     out['footprint'] = footprint_points(v)
     out['footprint_padding'] = float(gc.get('footprint_padding', 0.01))
     out['costmap_timeout'] = costmap_timeout(tuned['planner_server']['ros__parameters'], gc)

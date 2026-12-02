@@ -14,6 +14,12 @@ The real car. One launch file for every machine; a machine file picks the parts.
                            Rust, our primitives), forward or reversing: the only one on the
                            car since Nav2 went (17 Nov). diffusion (the model draws, the
                            guard checks, ours behind it) only with diffusion_trial)
+      [replan_from:=car]  (path: a challenger, 29 Nov, untested on the car: the navigator's
+                           replan for the same goal starts on the old path 2 m ahead of the
+                           car, so the follower is pulled back to the line; car: from the
+                           car, Nav2's way)
+      [goal_snap:=off]    (line: a challenger, 29 Nov, untested on the car: the planner plans
+                           a goal less than one cell beside the car's line to the line)
       [diffusion_trial:=false]
                           (true: the diffusion planner's car trial, planner:=diffusion
                            only. ego, the follower and the geofence are held to max_speed, which
@@ -132,6 +138,9 @@ Parts and what they start:
                   the dash Pi (machines/dash.yaml). They only listen. At boot the dash
                   starts them by aav-hud.service and aav-map.service (tools/screens),
                   which pick each one's monitor: never both ways at once
+  web             the Orin's web page (aav_hud's aav_web, read only), on port 8780 of every
+                  address (web_bind:=), for laptops on the car's network: http://<the Orin>:8780.
+                  Built on the Orin without the screens (car_install.sh: AAV_WEB_ONLY)
   camera_stream   the front cameras' H.264 streams from the camera Pi's MediaMTX (RTSP,
                   port 8554): one camera_stream_<camera> node each (aav_camera_stream),
                   which decodes, undistorts and runs its own detector ->
@@ -198,7 +207,7 @@ PARTS = ('description', 'mux', 'ego', 'teleop', 'scripted', 'drive_to_point', 'i
          'radar', 'lidar', 'battery', 'camera', 'camera_stream', 'detector', 'stop_signs',
          'radar_clusters',
          'camera_obstacles', 'lane', 'localization', 'navigation', 'spine', 'legacy_uart',
-         'legacy_encoder', 'ndt', 'hud', 'map')
+         'legacy_encoder', 'ndt', 'hud', 'map', 'web')
 # What a machine file holds: the parts, the detector's settings and the camera streams'.
 SECTIONS = ('parts', 'detector', 'camera_stream', 'geofence')
 # Each model format: what runs it, besides PyTorch and Ultralytics, and how to make it.
@@ -648,6 +657,14 @@ def launch_setup(context):
             else:
                 actions += skipped(screen, 'aav_hud is not built here '
                                            '(car_install.sh --screens builds it)')
+    if on('web'):
+        if installed('aav_hud'):
+            actions.append(include('aav_hud', 'web.launch.py', bind=arg('web_bind'),
+                                   port='8780', profile='car', esp32='',
+                                   use_sim_time='false'))
+        else:
+            actions += skipped('web', 'aav_hud is not built here '
+                                      '(car_install.sh builds its web page)')
     if on('camera'):
         if installed('usb_cam'):
             actions.append(include('aav_sensors', 'cameras.launch.py',
@@ -747,6 +764,8 @@ def launch_setup(context):
                                navigator=vehicle.DEFAULT_NAVIGATOR,
                                smoother=vehicle.DEFAULT_SMOOTHER,
                                costmap=vehicle.DEFAULT_COSTMAP,
+                               replan_from=vehicle.check_replan_from(arg('replan_from')),
+                               goal_snap=vehicle.check_goal_snap(arg('goal_snap')),
                                reversing=reversing))
         # What this run uses, in words, for the cockpit's Algorithms table (aav_run_info).
         # The car has no trial localizers and no trial trackers: mppi_lag, the champion.
@@ -933,6 +952,9 @@ def generate_launch_description():
                                           'geofence opens its lock (no fence), and says so '
                                           'loudly. Needed with gps:=false'),
         # The safety drivers rely on the HUD (PLAN T9.8): no heartbeat, no navigation.
+        DeclareLaunchArgument('web_bind', default_value='0.0.0.0',
+                              description="the web part's address: 0.0.0.0, every laptop on "
+                                          'the car network; 127.0.0.1, this computer only'),
         DeclareLaunchArgument('watch_hud', default_value='true',
                               description='true: the sensor watchdog stops navigation and the AI '
                                           "slot while the HUD's /hud/heartbeat is missing; "
@@ -963,6 +985,15 @@ def generate_launch_description():
                               description='true: the car may back up, at 0.5 m/s at most, '
                                           'where the lidar watches behind; false: forward '
                                           'only'),
+        DeclareLaunchArgument('replan_from', default_value=vehicle.DEFAULT_REPLAN_FROM,
+                              description='where the navigator replans the same goal from: '
+                                          'car (the default) or path (keep the line, a '
+                                          'challenger, untested on the car)'),
+        DeclareLaunchArgument('goal_snap', default_value=vehicle.DEFAULT_GOAL_SNAP,
+                              description="the planner's goal: off (the default) or line (a "
+                                          "goal less than one cell beside the car's line "
+                                          'planned to the line, a challenger, untested on '
+                                          'the car)'),
         DeclareLaunchArgument('planner', default_value='',
                               description=', '.join(vehicle.CAR_PLANNERS) + ': the '
                                           'planner on the car; empty: own (ours, the only '

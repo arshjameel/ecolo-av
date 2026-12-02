@@ -79,9 +79,9 @@ def nodes(context):
     config = PathJoinSubstitution([FindPackageShare('aav_legacy'), 'config', 'legacy.yaml'])
     car = vehicle.load()
     v = car['vehicle']
-    # The speed loop's car model (speed_loop.mode: pi): vehicle.yaml's actuators:.
-    model = {f'speed_loop.{k}': float(car['actuators'][k])
-             for k in ('max_accel', 'max_brake', 'drag')}
+    # The speed loop's car model (speed_loop.mode: pi): vehicle.yaml's actuators:, and the
+    # free wheels' on stands (speed_loop.stands_gain = mass / free_wheel_mass).
+    model = vehicle.speed_loop_model(car)
     use_sim_time = {'use_sim_time': LaunchConfiguration('use_sim_time')}
     # One run's port and frame, over legacy.yaml's (empty: keep the file's).
     overrides = {}

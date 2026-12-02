@@ -302,16 +302,17 @@ def test_bad_trackers_and_reversing_trackers_are_refused():
 
 def test_map_correction_newest_turns_the_followers_slew_off():
     # TODO 186: a switch of its own (a rate set here would lose to the node's own file).
+    # slow is the default since 29 Nov (Ben: the straight-line wander cut 3 to 4 times).
     for tracker, name in (('mppi_lag', 'mppi_lag'), ('mpc', 'track')):
         p = given(nav_nodes(tracker=tracker)[name])
-        assert p['map_correction'] is False and 'map_correction_speed' not in p
-        p = given(nav_nodes(tracker=tracker, map_correction='slow')[name])
         assert p['map_correction'] is True
+        p = given(nav_nodes(tracker=tracker, map_correction='newest')[name])
+        assert p['map_correction'] is False and 'map_correction_speed' not in p
     with pytest.raises(ValueError, match='slow or newest'):
         nav_nodes(tracker='mpc', map_correction='fast')
-    # The sim's stack picks it (15 Nov, TODO 168): ours slow, best newest; by hand wins.
+    # The sim's stack picks it (15 Nov, TODO 168): slow for both since 29 Nov; by hand wins.
     assert sent_to_navigation(SIM)['map_correction'] == 'slow'
-    assert sent_to_navigation(SIM, stack='best')['map_correction'] == 'newest'
+    assert sent_to_navigation(SIM, stack='best')['map_correction'] == 'slow'
     assert sent_to_navigation(SIM, map_correction='newest')['map_correction'] == 'newest'
     assert sent_to_navigation(SIM, stack='best',
                               map_correction='slow')['map_correction'] == 'slow'
@@ -430,6 +431,15 @@ def test_the_steering_gamma_and_the_strong_smoother_reach_their_nodes():
     assert s['smoother'] == vehicle.PLAN_SMOOTHINGS['strong']
     with pytest.raises(ValueError, match='plan_smoothing'):
         nav_nodes(planner='own', plan_smoothing='soft')
+
+
+def test_goal_snap_reaches_our_planner_off_by_default():
+    s = json.loads(given(nav_nodes(planner='own')['planner'])['settings'])
+    assert s['goal_snap'] == 'off'
+    s = json.loads(given(nav_nodes(planner='own', goal_snap='line')['planner'])['settings'])
+    assert s['goal_snap'] == 'line'
+    with pytest.raises(ValueError, match='goal_snap:='):
+        nav_nodes(planner='own', goal_snap='lane')
 
 
 def test_the_behaviour_planner_slows_for_the_kerbs_with_kerbs_on():
@@ -579,6 +589,11 @@ def test_our_navigator_serves_nav2s_action_names():
     assert s['replan_period'] == pytest.approx(1.0)
     once = json.loads(given(nav_nodes(replan_hz='0')['navigator'])['settings'])
     assert once['replan_period'] == pytest.approx(1.0 / vehicle.REPLAN_ONCE_HZ)
+    assert s['replan_from'] == 'car'
+    kept = json.loads(given(nav_nodes(replan_from='path')['navigator'])['settings'])
+    assert kept['replan_from'] == 'path'
+    with pytest.raises(ValueError, match='replan_from:='):
+        nav_nodes(replan_from='goal')
     with pytest.raises(ValueError, match='navigator:='):
         nav_nodes(navigator='nav2')
     # Nav2's names: no goal sender knows the navigator changed.

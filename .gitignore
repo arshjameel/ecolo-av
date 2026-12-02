@@ -29,6 +29,8 @@ compile_commands.json
 *.obj
 # ...but the worlds' meshes are Wavefront OBJ files: text, made by tools/make_stop_sign.py
 !ros/sim/aav_sim_models/models/**/*.obj
+# and the proving ground's, made by tools/proving_ground.py (in git: Ravensim reads them)
+!ros/sim/aav_sim_models/worlds/**/*.obj
 
 # Firmware: PlatformIO, Arduino and Pico SDK build folders, and what they make
 .pio/

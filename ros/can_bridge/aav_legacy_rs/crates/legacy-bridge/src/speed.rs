@@ -11,6 +11,12 @@
 //! The PI's reference is ego's speed delayed by `response_lag`. The smooth stop follows
 //! the design of Autoware's `pid_longitudinal_controller` (Apache-2.0; our own code). The
 //! numbers and every rule are the Python's: `tests/vectors.rs` checks them tick by tick.
+//!
+//! On stands ([`Stance::OnStands`], said by a person: `actuator-test --stands`) the motor
+//! and the brake move only the free wheels, so the same throttle spins them up
+//! `stands_gain` times faster (vehicle.yaml `mass / free_wheel_mass`). The model the loop
+//! inverts is then the free wheels', not the car's: without it the feed-forward alone asks
+//! for 9 times the push it means, and the wheels shoot past the speed (TODO 285).
 
 use crate::{py_max, py_min};
 
@@ -55,6 +61,19 @@ pub struct SpeedConfig {
     pub max_brake: f64,
     /// 1/s: m/s lost per second per m/s, coasting.
     pub drag: f64,
+    /// On stands, the throttle and brake move the free wheels this many times faster than
+    /// the car (vehicle.yaml `mass / free_wheel_mass`; the free-wheel mass is a GUESS).
+    pub stands_gain: f64,
+}
+
+/// Where the wheels are: what the model the loop inverts is.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Stance {
+    /// On the ground: the motor moves the car (`max_accel`, `max_brake`).
+    #[default]
+    OnGround,
+    /// On stands: the motor moves only the free wheels (`stands_gain` times faster).
+    OnStands,
 }
 
 impl Default for SpeedConfig {
@@ -79,6 +98,7 @@ impl Default for SpeedConfig {
             max_accel: 1.5,
             max_brake: 3.0,
             drag: 0.1,
+            stands_gain: 181.0 / 20.0,
         }
     }
 }
@@ -86,7 +106,7 @@ impl Default for SpeedConfig {
 impl SpeedConfig {
     /// Every field's parameter name (after `speed_loop.`) and default, in the Python's order.
     #[must_use]
-    pub fn fields() -> [(&'static str, f64); 19] {
+    pub fn fields() -> [(&'static str, f64); 20] {
         let d = SpeedConfig::default();
         [
             ("kp", d.kp),
@@ -108,6 +128,7 @@ impl SpeedConfig {
             ("max_accel", d.max_accel),
             ("max_brake", d.max_brake),
             ("drag", d.drag),
+            ("stands_gain", d.stands_gain),
         ]
     }
 
@@ -137,6 +158,7 @@ impl SpeedConfig {
             "max_accel" => &mut self.max_accel,
             "max_brake" => &mut self.max_brake,
             "drag" => &mut self.drag,
+            "stands_gain" => &mut self.stands_gain,
             _ => return Err(UnknownField),
         };
         *field = value;
@@ -193,6 +215,7 @@ fn clamp(x: f64, low: f64, high: f64) -> f64 {
 pub struct SpeedControl {
     /// The gains and the model.
     pub cfg: SpeedConfig,
+    stance: Stance,
     integral: f64,
     feedforward: f64,
     last_target: Option<f64>,
@@ -210,6 +233,7 @@ impl SpeedControl {
     pub fn new(cfg: SpeedConfig) -> Self {
         SpeedControl {
             cfg,
+            stance: Stance::OnGround,
             integral: 0.0,
             feedforward: 0.0,
             last_target: None,
@@ -222,9 +246,27 @@ impl SpeedControl {
         }
     }
 
-    /// Forgets the past: on a stale command, an e-stop, or a new drive.
+    /// Forgets the past: on a stale command, an e-stop, or a new drive. The stance stays.
     pub fn reset(&mut self) {
-        *self = SpeedControl::new(self.cfg);
+        *self = SpeedControl {
+            stance: self.stance,
+            ..SpeedControl::new(self.cfg)
+        };
+    }
+
+    /// Where the wheels are now.
+    #[must_use]
+    pub fn stance(&self) -> Stance {
+        self.stance
+    }
+
+    /// The wheels went on stands or came down: the other model from now on. The past was
+    /// learnt against the old one, so it is forgotten.
+    pub fn set_stance(&mut self, stance: Stance) {
+        if stance != self.stance {
+            self.stance = stance;
+            self.reset();
+        }
     }
 
     /// This tick's pedals: `target` is ego's speed (m/s), `measured` the wheel speed (None
@@ -376,12 +418,16 @@ impl SpeedControl {
     /// Inverts the model: the throttle or brake that gives `accel` at `speed`.
     fn pedals(&self, accel: f64, speed: f64) -> (f64, f64) {
         let c = self.cfg;
+        let gain = match self.stance {
+            Stance::OnGround => 1.0,
+            Stance::OnStands => c.stands_gain,
+        };
         // Coasting already slows the car by drag × speed: the pedals make up the rest.
         let push = accel + c.drag * speed;
         if push > c.dead_band {
-            (clamp(push / c.max_accel, 0.0, 1.0), 0.0)
+            (clamp(push / (c.max_accel * gain), 0.0, 1.0), 0.0)
         } else if push < -c.dead_band {
-            (0.0, clamp(-push / c.max_brake, 0.0, 1.0))
+            (0.0, clamp(-push / (c.max_brake * gain), 0.0, 1.0))
         } else {
             (0.0, 0.0)
         }
@@ -406,5 +452,38 @@ mod tests {
         }
         assert_eq!(c.drag, 9.0);
         assert_eq!(c.set("nope", 1.0), Err(UnknownField));
+    }
+
+    /// The same ask, from rest: the throttle on the ground and on stands.
+    fn first_throttle(stance: Stance) -> f64 {
+        let mut s = SpeedControl::new(SpeedConfig::default());
+        s.set_stance(stance);
+        s.update(0.3, Some(0.0), 0.02).expect("a step");
+        s.update(0.32, Some(0.0), 0.02).expect("a step").throttle
+    }
+
+    #[test]
+    fn on_stands_the_free_wheels_get_a_fraction_of_the_throttle() {
+        let ground = first_throttle(Stance::OnGround);
+        let stands = first_throttle(Stance::OnStands);
+        assert!(ground > 0.0);
+        let gain = SpeedConfig::default().stands_gain;
+        assert!((stands * gain - ground).abs() < 1e-12, "{ground} {stands}");
+    }
+
+    #[test]
+    fn the_stance_survives_a_reset_and_a_change_forgets_the_past() {
+        let mut s = SpeedControl::new(SpeedConfig::default());
+        assert_eq!(s.stance(), Stance::OnGround);
+        s.set_stance(Stance::OnStands);
+        s.reset();
+        assert_eq!(s.stance(), Stance::OnStands);
+        for _ in 0..50 {
+            s.update(0.3, Some(0.25), 0.02).expect("a step");
+        }
+        assert!(s.update(0.3, Some(0.25), 0.02).expect("a step").integral > 0.0);
+        s.set_stance(Stance::OnGround);
+        let p = s.update(0.3, Some(0.25), 0.02).expect("a step");
+        assert!(p.integral < 0.01, "{p:?}");
     }
 }

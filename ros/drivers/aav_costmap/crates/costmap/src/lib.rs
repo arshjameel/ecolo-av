@@ -10,6 +10,7 @@
 //! | [`inflation`] | `InflationLayer`: the cost falling away from each lethal cell |
 //! | [`lanes`] | none: ours, the roads as a soft cost, lowest at the right lane's centre |
 //! | [`camera_lanes`] | none: ours, the same costs from the camera's fitted lines (TODO 264) |
+//! | [`painted`] | none: ours, costs a person drew by hand in the map frame (rung 5) |
 //! | [`chunked`] | none: ours, the global costmap from map chunks (TODO 175) |
 //! | [`layered`] | `LayeredCostmap`: the layers in order, into one grid |
 //! | [`age`] | `isCurrent` and `transform_tolerance`: how old an input is, poses by stamp |
@@ -31,6 +32,7 @@ pub mod inflation;
 pub mod lanes;
 pub mod layered;
 pub mod obstacle;
+pub mod painted;
 pub mod static_layer;
 pub mod transform;
 
@@ -42,5 +44,6 @@ pub use inflation::Inflation;
 pub use lanes::{LaneError, Lanes, Ramp, Road, Way};
 pub use layered::{Changed, Costmap, Moved, Settings};
 pub use obstacle::{Observation, ObstacleLayer, Source};
+pub use painted::Painted;
 pub use static_layer::StaticMap;
 pub use transform::{Pose2, Transform3};

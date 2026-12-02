@@ -19,7 +19,7 @@ use crate::collision::{Checker, Fit};
 use crate::curves::{shortest, CurveKind};
 use crate::heuristic::{DistanceTable, Obstacles};
 use crate::lattice::{Lattice, Primitive};
-use crate::{cusps, PlanError, Pose, Settings};
+use crate::{cusps, GoalSnap, PlanError, Pose, Settings};
 
 /// One node: a cell and heading the search reached.
 #[derive(Debug, Clone)]
@@ -293,8 +293,18 @@ impl Search<'_> {
             Expansion::Lattice => (cx as f64, cy as f64, h),
             Expansion::Hybrid { .. } => (node.x, node.y, h),
         };
+        // Nav2's lattice measures from the node's cell corner to the goal's exact point,
+        // rounded: a goal past half a cell across its row reads as one row over, and the
+        // straight run to it loses to an S (`snap`'s page). goal_snap:=line measures from
+        // the goal's cell corner too, so both ends are cells (`Planner` sets it for a snapped goal only).
+        let goal = match (self.expansion, self.settings.goal_snap) {
+            (Expansion::Lattice, GoalSnap::Line) => {
+                (st.goal.0.floor(), st.goal.1.floor(), st.goal.2)
+            }
+            _ => st.goal,
+        };
         let obstacles = st.obstacles.get(st.grid, cx, cy);
-        let curve = self.distances.get(at, st.goal, obstacles);
+        let curve = self.distances.get(at, goal, obstacles);
         let estimate = obstacles.max(curve);
         if estimate < st.best.0 {
             st.best = (estimate, id);

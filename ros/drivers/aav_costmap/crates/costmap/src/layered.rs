@@ -25,6 +25,7 @@ use crate::grid::{self, Bounds, Grid};
 use crate::inflation::Inflation;
 use crate::lanes::{self, Lanes, NO_ROAD};
 use crate::obstacle::{Observation, ObstacleLayer};
+use crate::painted::Painted;
 use crate::static_layer::StaticMap;
 use crate::transform::Pose2;
 
@@ -71,6 +72,9 @@ pub struct Costmap {
     chunks: Option<Chunked>,
     /// The cells a moved window must work out again, in the next update.
     redo: Option<Vec<Bounds>>,
+    /// The hand-painted costs (rung 5): its lethal cells before the inflation, its soft
+    /// ones after it (a fixed costmap only); None: nothing painted.
+    painted: Option<Painted>,
 }
 
 /// The camera's lanes, their grid (the master's cells, [`NO_ROAD`] where nothing is
@@ -154,6 +158,7 @@ impl Costmap {
             lanes_touched: None,
             chunks: None,
             redo: None,
+            painted: None,
         };
         c.resize_layers();
         c
@@ -451,6 +456,21 @@ impl Costmap {
         self.whole = true;
     }
 
+    /// A painting in, or out (None). Every cell is worked out again at the next update. A
+    /// clear keeps it: it is not a sensor's mark.
+    pub fn set_painted(&mut self, painted: Option<Painted>) {
+        if self.painted != painted {
+            self.painted = painted;
+            self.whole = true;
+        }
+    }
+
+    /// The painting, if one is in.
+    #[must_use]
+    pub fn painted(&self) -> Option<&Painted> {
+        self.painted.as_ref()
+    }
+
     /// Has it a map (or needs none)?
     #[must_use]
     pub fn ready(&self) -> bool {
@@ -564,6 +584,15 @@ impl Costmap {
                 self.master.data.copy_from_slice(&map.grid.data);
             }
         }
+        // The painting is in map: a rolling window finds it through map -> odom.
+        let map_from = if self.settings.rolling {
+            map_from_frame.copied()
+        } else {
+            Some(Pose2::IDENTITY)
+        };
+        if let (Some(p), Some(t)) = (&self.painted, map_from) {
+            p.mark_lethal(&mut self.master, &t);
+        }
         for layer in &self.layers {
             layer.combine_into(&mut self.master);
         }
@@ -572,6 +601,9 @@ impl Costmap {
         }
         if let Some(costs) = self.lane_costs(None) {
             lanes::combine(&mut self.master.data, &costs);
+        }
+        if let Some(p) = self.painted.as_ref().filter(|_| !self.settings.rolling) {
+            p.add_soft(&mut self.master, &Pose2::IDENTITY);
         }
     }
 
@@ -624,6 +656,9 @@ impl Costmap {
             Some(map) => part.data.copy_from_slice(&map.grid.crop(read).data),
             None => part.data.fill(default(&self.settings)),
         }
+        if let Some(p) = &self.painted {
+            p.mark_lethal(&mut part, &Pose2::IDENTITY);
+        }
         for layer in &self.layers {
             layer.combine_area(&mut part, read);
         }
@@ -632,6 +667,9 @@ impl Costmap {
         }
         if let Some(costs) = self.lane_costs(Some(read)) {
             lanes::combine(&mut part.data, &costs);
+        }
+        if let Some(p) = &self.painted {
+            p.add_soft(&mut part, &Pose2::IDENTITY);
         }
         (part, read)
     }
@@ -1014,5 +1052,87 @@ mod tests {
         let mut whole = c.clone();
         whole.compose_whole(None);
         assert_eq!(c.grid(), whole.grid());
+    }
+
+    #[test]
+    fn a_painting_is_inflated_added_kept_through_a_clear_and_taken_away() {
+        use crate::cost::{INSCRIBED, LETHAL};
+        let mut c = global(false);
+        c.update(&Pose2::IDENTITY, None, &[]);
+        let cost = |c: &Costmap, x: f64, y: f64| c.grid().cost_at(x, y, 0);
+        let before = cost(&c, 5.5, 5.5);
+        // A painted car (lethal) at x 0..4, y 0..2; a soft 100 at x 5..7, y 4..6.
+        let (w, h) = (60usize, 48usize);
+        let costs: Vec<u8> = (0..w * h)
+            .map(|i| {
+                let (x, y) = (i % w, i / w);
+                if (20..36).contains(&x) && (20..28).contains(&y) {
+                    LETHAL
+                } else if (40..48).contains(&x) && (36..44).contains(&y) {
+                    100
+                } else {
+                    0
+                }
+            })
+            .collect();
+        let painted = Painted::from_costs((-5.0, -5.0), 0.25, w, h, costs).expect("painted");
+        c.set_painted(Some(painted));
+        assert_eq!(c.update(&Pose2::IDENTITY, None, &[]), Changed::All);
+        assert_eq!(cost(&c, 2.0, 1.0), LETHAL, "the car");
+        let near = cost(&c, 2.0, 2.6);
+        assert!(
+            near > 0 && near < INSCRIBED + 1,
+            "inflated round it: {near}"
+        );
+        assert_eq!(cost(&c, 5.5, 5.5), before.saturating_add(100).min(252));
+        // A recovery's clear keeps the painting; an area update agrees with a whole one.
+        c.clear();
+        c.update(&Pose2::IDENTITY, None, &[]);
+        assert_eq!(cost(&c, 2.0, 1.0), LETHAL, "kept through a clear");
+        let pose = Pose2::new(-10.0, 1.0, 0.0);
+        let obs = seen(&pose, true);
+        c.update(&pose, None, &[vec![vec![&obs]]]);
+        let mut whole = c.clone();
+        whole.compose_whole(None);
+        assert_eq!(c.grid(), whole.grid());
+        // Taken away: the cells as before.
+        c.set_painted(None);
+        c.update(&pose, None, &[vec![vec![&obs]]]);
+        assert_eq!(cost(&c, 2.0, 1.0), 0);
+        assert_eq!(cost(&c, 5.5, 5.5), before);
+    }
+
+    #[test]
+    fn a_rolling_window_marks_the_painted_lethal_cells_only() {
+        use crate::cost::LETHAL;
+        let settings = Settings {
+            rolling: true,
+            width: 10.0,
+            height: 10.0,
+            resolution: 0.1,
+            track_unknown: false,
+            footprint: footprint::padded(
+                &[(1.8, 0.5), (1.8, -0.5), (-0.2, -0.5), (-0.2, 0.5)],
+                0.05,
+            ),
+            inflation: None,
+            static_layer: true,
+        };
+        let mut c = Costmap::new(settings, Vec::new());
+        // In map: lethal at x 3..4, y 0..1; soft 100 at x 4..5. odom is map 1 m east.
+        let p = Painted::from_costs((3.0, 0.0), 1.0, 2, 1, vec![LETHAL, 100]).expect("painted");
+        c.set_painted(Some(p));
+        let map_from_odom = Pose2::new(1.0, 0.0, 0.0);
+        c.update(&Pose2::IDENTITY, Some(&map_from_odom), &[]);
+        assert_eq!(
+            c.grid().cost_at(2.5, 0.5, 9),
+            LETHAL,
+            "map's x 3.5 is odom's 2.5"
+        );
+        assert_eq!(
+            c.grid().cost_at(3.5, 0.5, 9),
+            0,
+            "soft costs are the planner's only"
+        );
     }
 }

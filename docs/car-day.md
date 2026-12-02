@@ -1014,7 +1014,7 @@ Foxglove and Lichtblick went on 28 Nov ([as they were](history/foxglove-as-it-wa
 |---|---|---|---|
 | 1 | Join the car's network; `pixi run doctor` | every line OK | [Macs](mac.md) |
 | 2 | `pixi run screens --car` | the world view and the map, live, WATCH ONLY | no topics: the domain or the multicast ([Friday](history/friday-2026-10-16.md)) |
-| 3 | A browser: `http://192.168.1.140:8780` (the Orin's page) | CAR all OK, ROS live against the contract | not on the car yet: `car.launch.py` has no `web` part (TODO 310); on the virtual car, `http://localhost:8780` |
+| 3 | A browser: `http://192.168.1.140:8780` (the Orin's page) | CAR all OK, ROS live against the contract | `web: true` in `orin.yaml` starts it (TODO 310); not running: was `car_install.sh` run since 29 Nov (it builds the web page)? On the virtual car, `http://localhost:8780` |
 
 **Stop point:** the car seen live on a laptop.
 

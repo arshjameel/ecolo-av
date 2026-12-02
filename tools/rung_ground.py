@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-The answers of rungs 2, 3 and 4 of the test ladder: verdict, graphs, numbers. No ROS.
+The answers of rungs 2 to 5 and 7 of the test ladder: verdict, graphs, numbers. No ROS.
 
     build(rung_id, folder, steps, sim, points)   the answer's verdict and graphs, in the
                                                  shape tools/rung_answer.py gives rung 1's
@@ -16,6 +16,14 @@ The answers of rungs 2, 3 and 4 of the test ladder: verdict, graphs, numbers. No
   rung 4, navigate   tools/rung_navigate.py --sim: one goal through the whole stack.
                      Graphs: the path driven over the plan (metres from the start);
                      metres off the plan over time
+  rung 5, painted    tools/rung_painted.py --sim: one goal down the hand-painted road
+                     (tools/painted.py). Graphs: the path driven over the plan from
+                     above, on the painted cells; the room to the nearest painted thing
+                     along the road
+  rung 7, things     tools/rung_things.py --sim: a parked box, a walker along the
+                     sidewalk, a walker crossing (tools/people_measures.py). Graphs, one a
+                     case: the car's speed past it, under the behaviour's cap; with each
+                     the things' track against the truth and the place 1 s on
 
 The numbers are tools/rung_measures.py's; the pass marks are fixed there, before any run.
 A number a run's files do not hold is "not measured", with what is missing. The car's side
@@ -30,12 +38,15 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, 'tools'))
 
+import painted as pt  # noqa: E402
+import people_measures as pm  # noqa: E402
 import rung_answer as ra  # noqa: E402
 import rung_measures as rm  # noqa: E402
 
 # The steps a whole run of each rung has, by name.
 EXPECTED = {'speed': ('speed-up', 'brake'), 'straight': ('hold', 'straight'),
-            'navigate': ('navigate',)}
+            'navigate': ('navigate',), 'painted': ('painted',),
+            'things': ('box', 'parallel', 'crossing')}
 MODEL_WORDS = 'the car model, from vehicle.yaml (dashed line)'
 PLAN_WORDS = 'the plan (dashed line)'
 DRIVEN_WORDS = 'driven (solid line)'
@@ -336,7 +347,162 @@ def navigate_answer(folder, steps, points):
     return done('PASS' if nav.passed else 'FAIL', words), graphs
 
 
-BUILDERS = {'speed': speed_answer, 'straight': straight_answer, 'navigate': navigate_answer}
+# --- rung 5 ------------------------------------------------------------------------------
+
+LETHAL_FILL, SOFT_FILL = '#c9a3a3', '#f6dcc8'
+
+
+def painted_shapes(p):
+    """Return the painted road as graph shapes: the dear left half, the kerbs, the cars."""
+    x0, x1 = p.stretch
+    inner, outer = p.kerb
+
+    def box(xa, xb, ya, yb, fill):
+        return {'points': [[xa, ya], [xb, ya], [xb, yb], [xa, yb]], 'fill': fill}
+    out = [box(x0, x1, 0.0, inner, SOFT_FILL)]
+    out += [box(x0, x1, sign * inner, sign * outer, LETHAL_FILL) for sign in (1.0, -1.0)]
+    out += [{'points': [list(c) for c in car.corners], 'fill': LETHAL_FILL} for car in p.cars]
+    return out
+
+
+def painted_path_graph(p, poses, plans, v, points):
+    g = graph('path', 'The path driven over the plan, on the painted road',
+              'Does it go round what we drew, and keep right?',
+              'east (m, map)', 'north (m, map)', 'm', asked_words=PLAN_WORDS,
+              measured_words=DRIVEN_WORDS)
+    g['shapes'] = painted_shapes(p)
+    plan = next((q for _, q in plans if len(q) >= 2), [])
+    if len(poses) < 2 or not plan:
+        g['missing'] = f'{ra.NOT_MEASURED}: ' + (v.why or 'no plan came')
+        return g
+    lines(g, [q[1] for q in poses], [q[1] for q in plan], [q[2] for q in poses], points,
+          asked_t=[q[0] for q in plan])
+    g['columns'] = ['', 'measured', 'allowed']
+    g['rows'] = [['plans made while it drove', str(len(plans)), ''],
+                 ['left of the centre line, outside the passing zone',
+                  f'{100 * v.left_share:.0f} % of {v.outside:.0f} m'
+                  if rm.finite(v.left_share) else ra.NOT_MEASURED,
+                  f'{100 * pt.LEFT_SHARE:g} % at most'],
+                 ['stops on the way', str(len(v.stops)), 'none'],
+                 ['driven', num(v.driven, 'm', 1), ''],
+                 ['stopped from the goal', num(v.end_off, 'm'), 'shown']]
+    g['notes'] = ['Shaded: what was painted. Dark: lethal (the kerbs, the two parked cars); '
+                  'light: the dearer left half. Across the road is drawn wider than along '
+                  'it.',
+                  "Drawn: the first plan, and where the car really was (the simulator's "
+                  'truth, base_link: the rear axle).']
+    g['judged'] = v.words
+    return g
+
+
+def room_graph(p, v, points):
+    g = graph('room', 'The room to the nearest painted thing, along the road',
+              'Does it keep clear of what we drew?', 'east (m, map)',
+              'room to the nearest painted car or kerb (m)', 'm',
+              asked_words=f'the least: {pt.CLEAR:g} m (dashed line)',
+              measured_words="the body's room (solid line)")
+    if not v.least:
+        g['missing'] = f'{ra.NOT_MEASURED}: ' + (v.why or 'no track')
+        return g
+    lines(g, v.along, [pt.CLEAR] * len(v.along), v.least, points)
+    g['columns'] = ['', 'nearest', 'allowed']
+    g['rows'] = [[name, num(m, 'm'), f'{pt.CLEAR:g} m at least']
+                 for name, m in sorted(v.nearest.items(), key=lambda kv: kv[1])]
+    g['notes'] = ["The car's body (vehicle.yaml: 2.0 x 1.0 m, base_link 0.2 m in from the "
+                  'rear) at each pose of the truth, to each painted car (4.4 x 1.8 m) and '
+                  'kerb line; 0 is touching.']
+    g['judged'] = (f"{'at least' if v.clear else 'UNDER'} {pt.CLEAR:g} m all the way"
+                   if v.nearest else '')
+    return g
+
+
+def painted_answer(folder, steps, points):
+    p = pt.load()
+    try:
+        poses, plans, reached = pt.read(folder)
+    except (OSError, ValueError):
+        poses, plans, reached = [], [], False
+    v = pt.judge(p, poses, reached)
+    graphs = [painted_path_graph(p, poses, plans, v, points), room_graph(p, v, points)]
+    ran = [s for s in steps if s['step'] == 'painted' and s['status'] in ('PASS', 'FAIL')]
+    if not ran:
+        said = '; '.join(s.get('detail', '') for s in steps) or 'the run has no step'
+        return done('NOT FINISHED', f'the drive did not happen: {said}.'), graphs
+    if v.why:
+        return done('NOT FINISHED', f'{v.why}.'), graphs
+    return done('PASS' if v.passed else 'FAIL', v.words + '.'), graphs
+
+
+# --- rung 7 ------------------------------------------------------------------------------
+
+
+def case_graph(case, v, points):
+    name = case['case']
+    g = graph(name, f'The speed past {pm.TITLES[name]}',
+              {'box': 'Does it drive on past a parked box?',
+               'parallel': 'Does it pass someone on the sidewalk without stopping?',
+               'crossing': 'Does it keep clear of someone crossing?'}[name],
+              'time (s)', 'speed (m/s)', 'm/s',
+              asked_words="the behaviour's cap (dashed line; none: no cap)",
+              measured_words="the car's speed (solid line)")
+    track = case.get('track', [])
+    if len(track) < 2:
+        g['missing'] = f'{ra.NOT_MEASURED}: no truth of the car came'
+        return g
+    t0 = case.get('placed', track[0][0])
+    caps = [(t, cap) for t, _, _, cap, _ in case.get('states', []) if rm.finite(cap)]
+    lines(g, [r[0] - t0 for r in track], [c if c > 0 else 0.0 for _, c in caps],
+          [abs(r[4]) for r in track], points, asked_t=[t - t0 for t, _ in caps])
+    tr = v.tracking
+    g['columns'] = ['', 'measured', 'allowed']
+    g['rows'] = [
+        ['found on /world/things after', num(tr.found_after, 's'),
+         f'{pm.FOUND_WITHIN:g} s at most'],
+        ['off the truth, on average', num(tr.mean, 'm'), f'under {pm.FOLLOW_MEAN:g} m'],
+        ['off the truth, the worst', num(tr.worst, 'm'), 'shown, not judged'],
+        ['its place 1 s on, off the truth', num(tr.ahead_mean, 'm'), 'shown, not judged'],
+        ['  and inside 2 sigma', f'{100 * tr.ahead_inside:.0f} % of {tr.ahead_n}'
+         if rm.finite(tr.ahead_inside) else ra.NOT_MEASURED, 'shown, not judged'],
+        ['stops short of the goal', str(len(v.stops)),
+         'none' if name != 'crossing' else 'any'],
+        ['slowest within 10 m of it', num(v.slowest, 'm/s'), 'shown'],
+    ]
+    if name == 'crossing':
+        g['rows'].append(['clear ahead of the moving car', num(v.clearance, 'm'),
+                          f'{pm.CLEAR:g} m at least'])
+        g['rows'].append(['the first person stop, after they stepped out',
+                          num(v.first_person, 's'), 'shown'])
+    g['notes'] = ['Time from when the thing was placed. Off the truth: the nearest thing '
+                  'on /world/things to where the simulator had it, within '
+                  f'{pm.FOLLOW_RANGE:g} m of the car. 1 s on: its `ahead` place (the '
+                  'Kalman filter run on, its doubt growing) against where it really was a '
+                  'second later.',
+                  'States: ' + (' > '.join(v.states) or 'none heard')]
+    g['judged'] = v.words
+    return g
+
+
+def things_answer(folder, steps, points):
+    try:
+        cases = pm.read(folder)
+    except (OSError, ValueError):
+        cases = []
+    verdicts = [(c, pm.judge(c)) for c in cases]
+    graphs = [case_graph(c, v, points) for c, v in verdicts]
+    state, words = base_verdict(steps, EXPECTED['things'])
+    if state == 'FAIL' and verdicts:
+        state = None        # a case FAILs on its marks: judged below, with numbers
+    if state:
+        return done(state, words), graphs
+    if not verdicts:
+        return done('NOT FINISHED', 'the run kept no people.json.'), graphs
+    failed = [v.case for _, v in verdicts if not v.passed]
+    words = '; '.join(v.words for _, v in verdicts) + '.'
+    return done('FAIL' if failed else 'PASS', words), graphs
+
+
+BUILDERS = {'speed': speed_answer, 'straight': straight_answer, 'navigate': navigate_answer,
+            'painted': painted_answer, 'things': things_answer}
 
 
 def build(rung_id, folder, steps, sim, points=ra.SCREEN_POINTS):

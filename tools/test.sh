@@ -163,6 +163,9 @@ if command -v cargo >/dev/null; then
     section "ros/drivers/aav_mpc_lag: the lag-aware MPC in Rust, against the Python's vectors; closed loop"
     (cd ros/drivers/aav_mpc_lag && cargo test -q --locked -p mpc-lag)
   fi
+  # Outside the capstone's scope (Ben's MASc research, off by default): the data-driven MPC.
+  section "ros/drivers/aav_mpc_data: the data-driven MPC (DeePC, research): the rank check, the QP, the pretend car"
+  (cd ros/drivers/aav_mpc_data && cargo test -q --locked -p data-mpc)
   section "ros/drivers/aav_costmap: our own costmap's layers and hand-made scenes"
   (cd ros/drivers/aav_costmap && cargo test -q --locked -p costmap)
   section "ros/drivers/aav_planner: our own planner's curves and hand-made maps"
@@ -228,6 +231,7 @@ if command -v cargo >/dev/null; then
   rust_style ros/sim/aav_spine_sim -p bench-car -p virtual-esp32
   rust_style ros/drivers/aav_mppi_lag -p mppi-lag --features shared
   rust_style ros/drivers/aav_mpc_lag -p mpc-lag
+  rust_style ros/drivers/aav_mpc_data -p data-mpc
   rust_style ros/drivers/aav_costmap -p costmap
   rust_style ros/drivers/aav_planner -p lattice-planner
   rust_style ros/drivers/aav_navigator -p navigator

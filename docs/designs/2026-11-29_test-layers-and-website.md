@@ -1,6 +1,6 @@
 # Test layers and one good-looking website
 
-**Status:** Proposed, 29 Nov. D1-D4 answered by Ben, 29 Nov (section 7).
+**Status:** Proposed, 29 Nov. D1-D5 answered by Ben, 29 Nov (section 7). Steps 1, 2 and 4 built 29 Nov (section 8).
 **Builds on:** [web screens](2026-11-27_web-screens.md), [proving it](../proving-it.md), [the test ladder](../wrap-up.md).
 
 ## 0. Ben's words (28-29 Nov)
@@ -101,6 +101,16 @@
 
 Both share the header (the red bar, the raven, the car's state: SIM / BENCH / CAR, e-stop, link), the tabs, and the buttons, so a person moving from one to the other knows where everything is.
 
+### As built (29 Nov)
+
+| The ESP32's page (the virtual car's) | The Orin's page |
+|---|---|
+| ![ESP32 bench, Drive](../img/web-esp32-bench.png) | ![Orin, Car](../img/web-orin-car.png) |
+| ![ESP32 bench in SUN mode](../img/web-esp32-bench-sun.png) | ![Orin, Drive](../img/web-orin-drive.png) |
+
+The shared parts live in `firmware/spine/boards/esp32-umod/web/` (`aav.css`, `raven.svg`,
+`aav.js`: 5.3 KB). Each page puts them in at its three markers.
+
 ### The pages
 
 | Tab | ESP32 | Orin |
@@ -126,9 +136,9 @@ Both share the header (the red bar, the raven, the car's state: SIM / BENCH / CA
 
 | # | Step | Done when |
 |---|---|---|
-| 1 | The stylesheet and the header on the virtual ESP32's page | Ben looks at it in a browser and says yes |
-| 2 | The same on the Orin's page; its layout | the same |
+| 1 | The stylesheet and the header on the virtual ESP32's page | Ben looks at it in a browser and says yes. 🟡 29 Nov: built (`firmware/spine/boards/esp32-umod/web/`: `aav.css`, `raven.svg`, `aav.js`; 5.3 KB together); pictures `docs/img/web-esp32-bench.png`, `web-esp32-bench-sun.png`; Ben's yes to come |
+| 2 | The same on the Orin's page; its layout | the same. 🟡 29 Nov: built, side bar and cards; pictures `docs/img/web-orin-*.png` |
 | 3 | The Orin's page on the real car (TODO 310) | it opens from a laptop on the car's WiFi |
-| 4 | D1: the Drive tab on the Orin's page, in the simulator | GO held drives; let go stops, in Ravensim |
+| 4 | D1: the Drive tab on the Orin's page, in the simulator | GO held drives; let go stops, in Ravensim. ✅ 29 Nov (see the web-screens design, section 3) |
 | 5 | The Tests tab: the ladder, car beside simulator | rung 1's car result and sim result on one page |
 | 6 | The speed map from the car's step tests; Ravensim tuned to it | rungs 2-3's gap under their marks |

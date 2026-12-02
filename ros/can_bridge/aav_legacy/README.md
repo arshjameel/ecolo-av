@@ -24,6 +24,20 @@ feed-forward alone. Its PI compares the car with ego's speed delayed by `respons
 The **smooth stop** (Autoware's design, Apache-2.0, our own code): when ego reaches 0 the car
 keeps slowing as it was, then the slowing fades with the speed, so it stops without a
 jolt; stopped, the brake rises gently to `stopped_brake` and holds.
+
+**On stands** (`speed_loop.on_stands`, TODO 285): the motor moves only the free wheels,
+about 20 kg, not the 181 kg car, so the same throttle spins them up 9 times faster. The
+`pi` loop then inverts the free wheels' model (`stands_gain` = vehicle.yaml `mass /
+free_wheel_mass`), not the car's.
+
+| | |
+|---|---|
+| Who says so | a person: nothing on the car senses stands. `actuator-test --stands` and `car-test --stands` set it true for their run and put it back after |
+| Why it is needed | with the car's model on free wheels the feed-forward alone asks 9 times the push it means: in Ravensim the wheels went 0 to 0.51 m/s for 0.3 asked, and the stands limit (0.46) stopped the preflight |
+| Live | the only parameter that may change while the bridge runs (`ros2 param set /legacy_uart_bridge speed_loop.on_stands true`); a change forgets the loop's past |
+| Left true on the ground | too little throttle, never too much: the car barely moves |
+| `open` | no model to change: ignored |
+
 In Ravensim: `pixi run sim esp32:=true`, the C++ firmware standing in (`aav_sim_models`). The design: `docs/designs/2026-10-27_control-plan.md`, step 1.
 
 ### The adaptive brake (`adaptive_brake`, TODO 258)
@@ -132,6 +146,8 @@ ros2 run aav_legacy steering_limits --left 3420 --centre 1890 --right 480 --left
 | bridge | `speed_loop.mode` | `open` (the 2025-26 mapping; the car's, for now) or `pi` | |
 | bridge | `speed_loop.kp`, `speed_loop.ki` | 2.0, 0.5 (guesses) | m/s² per m/s, per m/s·s |
 | bridge | `speed_loop.max_accel`, `max_brake`, `drag` | from `vehicle.yaml` `actuators:` | m/s², m/s², 1/s |
+| bridge | `speed_loop.on_stands` | false; **live**: true while the wheels are off the ground (the actuator tests set it) | |
+| bridge | `speed_loop.stands_gain` | from `vehicle.yaml`: `mass / free_wheel_mass` (181 / 20, a guess) | |
 | bridge | `speed_loop.response_lag` | 0.3 (guess): how far behind ego the car is expected to run | s |
 | bridge | `speed_loop.hold_brake`, `speed_loop.odom_timeout` | 0.2, 0.3 | 0..1, s |
 | bridge | `adaptive_brake` | false (true needs `pi`; TODO 258) | |

@@ -34,6 +34,7 @@ Reading notes:
 - [15 October: topic names by area](#15-october-topic-names-by-area)
 - [1 November: fewer pixi commands](#1-november-fewer-pixi-commands)
 - [26 November: the dash screen's hardware page](#26-november-the-dash-screens-hardware-page)
+- [29 November: the website's look and control](#29-november-the-websites-look-and-control)
 - [Open threads](#open-threads)
 
 ## The inherited repos and what we found
@@ -1729,9 +1730,25 @@ car's dash screen has the hardware page (F2) since 25 Nov, with every button `hw
 
 Built in panel-core's `controls` ([who may do what, where](hud.md#who-may-do-what-where)).
 
+## 29 November: the website's look and control
+
+**Q: How should the two web pages look, and may the Orin's page drive?**
+([design](../designs/2026-11-29_test-layers-and-website.md), D1-D5)
+
+| # | Ben's answer (29 Nov) | Built (29 Nov) |
+|---|---|---|
+| look | "lets deisng a good looking webiste like using carletons themes and or raven them from carleton. lets make it look pro like" | one stylesheet for both pages: Carleton red, a word with every status colour, SUN for sunlight |
+| D1 | the Orin's page drives, **through ROS's buttons slot** | the Drive tab (panel-core's rules); off on the car unless `drive:=true` |
+| D2 | **our own raven now**, and ask about the official one | our own drawing beside AAV; asking is still to do |
+| D3 | GO over a **WebSocket** | the ESP32 page's `/drive` socket: the same 100 ms hold |
+
+The look, D1 and D3 were built and run in Ravensim the same night (TODO 289, 311).
+
 ## Open threads
 
 Checked 13 Nov against the code, `TODO.md`, the audits and the pull requests. **Closed**, **Folded** and **Dead** threads keep their old text, with what ended them.
+
+- **The website (29 Nov):** one look for the ESP32's and the Orin's pages, GO over a WebSocket, the Orin's Drive tab (simulator only). Open: Ben's yes on the look, asking about the official raven (D2), the page on the real car (TODO 310).
 
 - **The night of 14-15 Nov:** two stalls fixed in the simulator (TODO 193: the radar's costmap marks never cleared; 194: the behaviour missed a walker 1 time in 3); camera names for things, the stop zone in Rust (shadow), map chunks, Lanelet2 in Rust, software cameras, the lane finder as a pose sensor: all trials, off by default. Open: the screens' new layers never looked at (192), Linux for 183, slow map correction in the league (186).
 - **One shape (13 Nov):** the design is proposed and Fable reviewed it (go, with changes). Open for Ben: D1-D7. Nothing built: the lane ramp, the league, placeholder cameras, the planner and MPPI fixes (TODO 147-152).

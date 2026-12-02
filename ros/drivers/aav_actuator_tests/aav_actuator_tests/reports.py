@@ -1084,7 +1084,7 @@ def context(cfg: Mapping) -> Context:
 # The nodes whose parameters shape what reaches the actuators, and those parameters.
 SHAPING_PARAMS = {
     'legacy_uart_bridge': ('full_throttle_speed', 'stop_speed', 'hold_brake', 'frame_version',
-                           'uplink', 'rate_hz', 'speed_loop.mode'),
+                           'uplink', 'rate_hz', 'speed_loop.mode', 'speed_loop.on_stands'),
     'sim_adapter': ('speed_loop', 'spine', 'actuator_model', 'rate_hz'),
     'spine_sim': ('speed_loop',),
     'spine_bridge': ('role', 'drive_rate_hz', 'cmd_timeout'),
@@ -1112,7 +1112,9 @@ def shaping(announcers: Sequence[str], params: Mapping[str, Mapping[str, object]
     fts: object = 'n/a'
     if 'legacy_uart_bridge' in names or legacy:
         backend, firmware = 'legacy', 'the 2025-26 ESP32, over UART (legacy_uart_bridge)'
-        loop = 'none: open loop, throttle = speed / full_throttle_speed'
+        loop = ("pi: the Motor Pi bridge's feed-forward and PI on the wheel speed"
+                if legacy.get('speed_loop.mode') == 'pi'
+                else 'none: open loop, throttle = speed / full_throttle_speed')
         fts = legacy.get('full_throttle_speed', UNKNOWN)
     elif 'sim_adapter' in names or adapter:
         lead = 1.0 / float(adapter.get('rate_hz') or 50.0)

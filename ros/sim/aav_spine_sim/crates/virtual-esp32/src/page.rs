@@ -13,14 +13,15 @@
 //! | `GET /live.json?since=<ms>` | the graphs' points after `since` (all without it) |
 //! | `GET /trace.json` | the latest recording, and its step responses |
 //! | `POST /press?button=<name>` | a Drive press (`bench-core`'s names: `speed_up`, `speed_down`, `left`, `right`, `centre`, `stop`, `brake_on`, `brake_off`, `estop`, `release`) |
-//! | `POST /go`, `/go/stop` | GO's heartbeat (every 50 ms while held), and GO let go |
-//! | `POST /alive` | the page's heartbeat (every 250 ms): none for 1 s, out of the test mode |
+//! | `GET /drive` | the drive socket ([`Reply::Drive`]): the page's GO and heartbeat as text messages, `go` (every 50 ms while held), `up`, `alive` (every 250 ms); closed, or a second quiet: out of the test mode, the asked speed forgotten (D3) |
+//! | `POST /go`, `/go/stop` | GO's heartbeat and GO let go, as the socket's `go` and `up` (for curl and the tests; the page uses the socket) |
+//! | `POST /alive` | the page's heartbeat, as the socket's `alive` (none for 1 s: out of the test mode) |
 //! | `POST /cal?press=<name>` | a Calibration press (`limp`, `hold`, `step_left`, `step_right`, `mark_left`, `mark_centre`, `mark_right`, `clear_marks`, `check`, `end`) |
 //! | `POST /leave` | the page let go: the calibration ends, out of the test mode |
 //! | `POST /measure/reset`, `/measure/tape?m=<metres>` | the Measure tab's RESET, and its tape (empty: cleared) |
 //! | `POST /test/start?name=<test>`, `/test/heartbeat`, `/test/stop` | a hardware test (`steering_steps`, `brake_travel`, `throttle_spin_up`), held like a button |
 //!
-//! **The writes**: only from this computer (the `Host`, and the `Origin` if sent, must be
+//! **The writes** (the posts and the drive socket): only from this computer (the `Host`, and the `Origin` if sent, must be
 //! `127.0.0.1` or `localhost` on this port, so another web site can't post here), and
 //! only on the simulator's clock ([`Page::writes`]). Otherwise `403`.
 
@@ -42,8 +43,34 @@ use crate::{Actuator, Phase, TestRefused, VirtualEsp32};
 /// The board's own page.
 pub const BOARD_PAGE: &str =
     include_str!("../../../../../../firmware/spine/boards/esp32-umod/page.html");
-/// The bench's page: Controls, Measure, Tests.
+/// The bench's page: Drive, Calibration, Graphs, Measure, Tests, before [`bench_page`]
+/// puts the shared look in.
 pub const BENCH_PAGE: &str = include_str!("../bench.html");
+/// The AAV pages' one stylesheet, the raven and the header's script (the board's
+/// `web/`: the ESP32's page and the Orin's share them).
+pub const AAV_CSS: &str =
+    include_str!("../../../../../../firmware/spine/boards/esp32-umod/web/aav.css");
+/// Our own raven, drawn for the AAV pages (not Carleton's or the Ravens' mark).
+pub const RAVEN: &str =
+    include_str!("../../../../../../firmware/spine/boards/esp32-umod/web/raven.svg");
+/// The header's script: the status words and SUN (high contrast).
+pub const AAV_JS: &str =
+    include_str!("../../../../../../firmware/spine/boards/esp32-umod/web/aav.js");
+
+/// A page with the shared look put in: `/*AAV_CSS*/`, `<!--AAV_RAVEN-->`, `/*AAV_JS*/`.
+#[must_use]
+pub fn with_look(page: &str) -> String {
+    page.replacen("/*AAV_CSS*/", AAV_CSS, 1)
+        .replacen("<!--AAV_RAVEN-->", RAVEN.trim_end(), 1)
+        .replacen("/*AAV_JS*/", AAV_JS, 1)
+}
+
+/// The bench's page as served, made once.
+#[must_use]
+pub fn bench_page() -> &'static str {
+    static PAGE: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+    PAGE.get_or_init(|| with_look(BENCH_PAGE))
+}
 /// The link the board's page gets, to the bench.
 const NAV: &str = "<p style=\"margin:0 0 8px;font:14px system-ui,sans-serif\">The virtual \
                    car's ESP32: <a href=\"/bench\">Controls, Measure, Tests</a></p>";
@@ -138,6 +165,8 @@ pub enum Reply {
     },
     /// Upgrade to the status lines' WebSocket, with this accept key.
     Stream(String),
+    /// Upgrade to the drive socket (GO and the page's heartbeat, D3), with this accept key.
+    Drive(String),
 }
 
 impl Reply {
@@ -219,15 +248,16 @@ impl Page {
         now_ms: u32,
     ) -> Reply {
         match (req.method, req.path.as_str()) {
-            (Method::Get, "/ws") => match req.header("sec-websocket-key") {
-                Some(key)
-                    if req
-                        .header("upgrade")
-                        .is_some_and(|u| u.eq_ignore_ascii_case("websocket")) =>
-                {
-                    Reply::Stream(crate::ws::accept_key(key))
-                }
-                _ => Reply::text("400 Bad Request", "a WebSocket only"),
+            (Method::Get, "/ws") => match websocket_key(req) {
+                Some(key) => Reply::Stream(crate::ws::accept_key(key)),
+                None => Reply::text("400 Bad Request", "a WebSocket only"),
+            },
+            (Method::Get, "/drive") => match self.refusal(req) {
+                Some(no) => no,
+                None => match websocket_key(req) {
+                    Some(key) => Reply::Drive(crate::ws::accept_key(key)),
+                    None => Reply::text("400 Bad Request", "a WebSocket only"),
+                },
             },
             (Method::Get, "/") => Reply::Body {
                 status: "200 OK",
@@ -243,7 +273,7 @@ impl Page {
             (Method::Get, "/bench") => Reply::Body {
                 status: "200 OK",
                 kind: "text/html",
-                body: BENCH_PAGE.as_bytes().to_vec(),
+                body: bench_page().as_bytes().to_vec(),
             },
             (Method::Get, "/status.json") => {
                 Reply::json(latest.status.clone().unwrap_or_else(|| "{}".into()))
@@ -269,12 +299,26 @@ impl Page {
         }
     }
 
-    fn write(&self, req: &Request, path: &str, esp: &mut VirtualEsp32, now_ms: u32) -> Reply {
+    /// Why a write (a post, or the drive socket) is refused here, if it is.
+    fn refusal(&self, req: &Request) -> Option<Reply> {
         if !self.writes {
-            return Reply::text("403 Forbidden", "the controls work only in the simulator");
+            return Some(Reply::text(
+                "403 Forbidden",
+                "the controls work only in the simulator",
+            ));
         }
         if !self.local(req) {
-            return Reply::text("403 Forbidden", "the controls work only from this computer");
+            return Some(Reply::text(
+                "403 Forbidden",
+                "the controls work only from this computer",
+            ));
+        }
+        None
+    }
+
+    fn write(&self, req: &Request, path: &str, esp: &mut VirtualEsp32, now_ms: u32) -> Reply {
+        if let Some(no) = self.refusal(req) {
+            return no;
         }
         match path {
             "/press" => match req.arg("button").and_then(Press::from_name) {
@@ -369,6 +413,14 @@ impl Page {
             .is_none_or(|o| o.strip_prefix("http://").is_some_and(ours));
         host_ok && origin_ok
     }
+}
+
+/// The client's `Sec-WebSocket-Key`, for an upgrade to a WebSocket.
+fn websocket_key(req: &Request) -> Option<&str> {
+    req.header("upgrade")
+        .is_some_and(|u| u.eq_ignore_ascii_case("websocket"))
+        .then(|| req.header("sec-websocket-key"))
+        .flatten()
 }
 
 fn ok() -> Reply {
@@ -759,13 +811,16 @@ pub fn live_json(esp: &VirtualEsp32, since: Option<u32>) -> String {
         points.iter().map(|p| f(p)).collect::<Vec<_>>().join(",")
     };
     format!(
-        "{{\"t_ms\":[{}],\"speed_asked\":[{}],\"speed\":[{}],\"steer_asked\":[{}],\"steer\":[{}],\"throttle\":[{}]}}",
+        "{{\"t_ms\":[{}],\"speed_asked\":[{}],\"speed\":[{}],\"steer_asked\":[{}],\"steer\":[{}],\"throttle\":[{}],\
+         \"brake_asked\":[{}],\"brake\":[{}]}}",
         col(|p| p.at_ms.to_string()),
         col(|p| num(p.speed_asked)),
         col(|p| num(p.speed)),
         col(|p| num(p.steer_asked)),
         col(|p| num(p.steer)),
         col(|p| num(p.throttle)),
+        col(|p| num(p.brake_asked)),
+        col(|p| num(p.brake)),
     )
 }
 
@@ -826,14 +881,14 @@ mod tests {
     fn body(r: &Reply) -> String {
         match r {
             Reply::Body { body, .. } => String::from_utf8_lossy(body).into_owned(),
-            Reply::Stream(_) => String::new(),
+            Reply::Stream(_) | Reply::Drive(_) => String::new(),
         }
     }
 
     fn status(r: &Reply) -> &'static str {
         match r {
             Reply::Body { status, .. } => status,
-            Reply::Stream(_) => "101",
+            Reply::Stream(_) | Reply::Drive(_) => "101",
         }
     }
 
@@ -865,6 +920,56 @@ mod tests {
             0,
         );
         assert_eq!(ws, Reply::Stream("s3pPLMBiTxaQ9kYGzzhZRbK+xOo=".into()));
+    }
+
+    #[test]
+    fn the_drive_socket_opens_only_for_this_computer_in_the_simulator() {
+        let mut esp = VirtualEsp32::new(Settings::default(), 1);
+        let latest = Latest::default();
+        let head =
+            "GET /drive HTTP/1.1\r\nHost: 127.0.0.1:8766\r\nOrigin: http://127.0.0.1:8766\r\n\
+                    Upgrade: websocket\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n";
+        assert_eq!(
+            PAGE.route(&req(head), &mut esp, &latest, 0),
+            Reply::Drive("s3pPLMBiTxaQ9kYGzzhZRbK+xOo=".into())
+        );
+        let elsewhere = head.replace(
+            "Origin: http://127.0.0.1:8766",
+            "Origin: http://evil.example",
+        );
+        assert_eq!(
+            status(&PAGE.route(&req(&elsewhere), &mut esp, &latest, 0)),
+            "403 Forbidden"
+        );
+        let off = Page {
+            writes: false,
+            ..PAGE
+        };
+        assert_eq!(
+            status(&off.route(&req(head), &mut esp, &latest, 0)),
+            "403 Forbidden"
+        );
+        let plain = "GET /drive HTTP/1.1\r\nHost: 127.0.0.1:8766\r\n";
+        assert_eq!(
+            status(&PAGE.route(&req(plain), &mut esp, &latest, 0)),
+            "400 Bad Request"
+        );
+    }
+
+    #[test]
+    fn the_bench_page_has_the_shared_look_and_drives_by_socket() {
+        let page = bench_page();
+        for marker in ["/*AAV_CSS*/", "<!--AAV_RAVEN-->", "/*AAV_JS*/"] {
+            assert!(!page.contains(marker), "{marker} left in");
+        }
+        assert!(page.contains("#E91C24") && page.contains("class=\"raven\""));
+        assert!(page.contains("new WebSocket") && page.contains("/drive"));
+        assert!(
+            !page.contains("http://") && !page.contains("https://"),
+            "nothing from the internet"
+        );
+        // The board's flash: the shared look stays small (README: Sizes).
+        assert!(AAV_CSS.len() + RAVEN.len() + AAV_JS.len() < 6 * 1024);
     }
 
     #[test]
@@ -953,6 +1058,11 @@ mod tests {
         }
         let all = live_json(&esp, None);
         assert!(all.starts_with("{\"t_ms\":[0,50,"), "{all}");
+        // The brake beside the speed and the steering (29 Nov): asked and measured.
+        assert!(
+            all.contains("\"brake_asked\":[") && all.contains("\"brake\":["),
+            "{all}"
+        );
         let newer = live_json(&esp, Some(900));
         assert!(newer.starts_with("{\"t_ms\":[950]"), "{newer}");
         let json = bench_json(&esp, 990, true);

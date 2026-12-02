@@ -368,6 +368,18 @@ def test_nav2_yaml_is_forward_only_until_the_launch_file_says():
     assert grid['motion_model_for_search'] == 'DUBIN'
 
 
+def test_the_bridges_pi_loop_gets_the_car_and_the_free_wheels():
+    car = vehicle.load(CONFIG)
+    v, model = car['vehicle'], vehicle.speed_loop_model(car)
+    assert model['speed_loop.max_accel'] == car['actuators']['max_accel']
+    assert model['speed_loop.stands_gain'] == v['mass'] / v['free_wheel_mass']
+    assert model['speed_loop.stands_gain'] > 1.0   # free wheels answer faster than the car
+    bad = copy.deepcopy(car)
+    bad['vehicle']['free_wheel_mass'] = 0.0
+    with pytest.raises(ValueError):
+        vehicle.speed_loop_model(bad)
+
+
 def test_ego_gets_the_reverse_speed_and_the_body():
     car = vehicle.load(CONFIG)
     v, params = car['vehicle'], vehicle.ego_params(car)
@@ -494,7 +506,22 @@ def test_trackers_sit_beside_the_controllers_and_mppi_lag_is_the_default():
     assert vehicle.check_tracker('mppi_lag', reversing=True) == 'mppi_lag'
     assert vehicle.check_tracker('mpc_full', reversing=True) == 'mpc_full'
     assert vehicle.check_tracker('mpc_lag_rs', reversing=True) == 'mpc_lag_rs'
-    assert set(vehicle.FORWARD_ONLY_TRACKERS) == set()
+    # mpc_data (research, off by default) drives forward only.
+    assert set(vehicle.FORWARD_ONLY_TRACKERS) == {'mpc_data'}
+    assert vehicle.check_tracker('mpc_data') == 'mpc_data'
+    with pytest.raises(ValueError, match='forwards only'):
+        vehicle.check_tracker('mpc_data', reversing=True)
+
+
+def test_mpc_data_params_are_the_followers_own_terms():
+    nav2 = yaml.safe_load(NAV2_YAML.read_text())
+    cfg = vehicle.load(CONFIG)
+    ego = yaml.safe_load(EGO_YAML.read_text())['ego']['ros__parameters']
+    p = vehicle.mpc_data_params(nav2, cfg, ego, max_speed=2.5)
+    track = vehicle.track_params(nav2, cfg, ego, 2.5)
+    assert set(p) == set(vehicle.MPC_DATA_KEYS)
+    assert all(p[k] == track[k] for k in p)
+    assert p['cruise_speed'] == 2.5 and p['wheelbase'] == cfg['vehicle']['wheelbase']
 
 
 def test_track_params_are_nav2s_own_checks_and_speeds():
@@ -1105,6 +1132,30 @@ def test_the_navigator_replans_at_replan_hz_and_once_at_zero():
     assert once == 1.0 / vehicle.REPLAN_ONCE_HZ
     with pytest.raises(ValueError, match='0 .plan once. or more'):
         vehicle.navigator_params(v, False, replan_hz=-1)
+
+
+def test_the_navigator_replans_from_the_car_unless_asked_to_keep_the_line():
+    v = vehicle.load(CONFIG)['vehicle']
+    p = vehicle.navigator_params(v, False)
+    assert p['replan_from'] == 'car' == vehicle.DEFAULT_REPLAN_FROM
+    p = vehicle.navigator_params(v, False, replan_from='path')
+    assert (p['replan_from'], p['rejoin_ahead'], p['rejoin_max_gap'],
+            p['rejoin_max_detour']) == ('path', 2.0, 1.5, 2.0)
+    assert vehicle.check_replan_from('') == 'car'
+    with pytest.raises(ValueError, match='car, path'):
+        vehicle.check_replan_from('goal')
+
+
+def test_the_planner_snaps_its_goal_only_when_asked():
+    nav2 = yaml.safe_load(NAV2_YAML.read_text())
+    v = vehicle.load(CONFIG)['vehicle']
+    tuned = vehicle.nav2_tuned(nav2, v, reversing=False, planner='own',
+                               lattice_file='/x/l.json')
+    assert vehicle.planner_params(tuned, v)['goal_snap'] == 'off' == vehicle.DEFAULT_GOAL_SNAP
+    assert vehicle.planner_params(tuned, v, goal_snap='line')['goal_snap'] == 'line'
+    assert vehicle.check_goal_snap('') == 'off'
+    with pytest.raises(ValueError, match='off, line'):
+        vehicle.check_goal_snap('lane')
 
 
 def test_rewrite_follows_rewrittenyamls_rules():

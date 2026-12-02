@@ -99,6 +99,7 @@ BRAKE_RELEASED = 400
 BRAKE_FULL = 3500
 # The firmware ignores a speed number below this (it ramps the throttle to 0).
 THROTTLE_MIN = 0.03
+CREEP = 0.031                  # what a crawl becomes: just above THROTTLE_MIN
 
 
 @dataclass
@@ -127,8 +128,8 @@ def to_legacy(speed: float, steering: float, m: LegacyMapping) -> Tuple[float, f
     if abs(speed) < m.stop_speed:
         return s, 0.0, -abs(m.hold_brake)
     v = clamp1(speed / m.full_throttle_speed)
-    if abs(v) < 0.031:            # the firmware ignores |v| < 0.03; creep instead
-        v = math.copysign(0.031, v)
+    if abs(v) < CREEP:            # the firmware ignores |v| < 0.03; creep instead
+        v = math.copysign(CREEP, v)
     return s, v, 0.0
 
 
@@ -139,14 +140,18 @@ def from_pedals(steering: float, throttle: float, brake: float,
 
     throttle (0..1) is the speed number itself: the firmware's DAC is that x its cap, open
     loop, so the loop on the Orin sets the throttle directly. Below THROTTLE_MIN the
-    firmware would ignore it: 0. brake (0..1) spreads over the brake Jrk's travel, so any
+    firmware would ignore it, so any throttle at all is at least a creep (CREEP, as
+    to_legacy): a small ask lost to 0 left free wheels on stands (9 x the push, TODO 285)
+    coasting below the speed, as the loop asks less than the firmware takes. On the ground
+    the loop never asks so little (its dead band / max_accel is above it). brake (0..1)
+    spreads over the brake Jrk's travel, so any
     brake at all lands past the firmware's -0.05 threshold and its 400 floor.
     """
     s = steering_value(steering, m)
     if brake > 0.0:
         travel = BRAKE_RELEASED + min(brake, 1.0) * (BRAKE_FULL - BRAKE_RELEASED)
         return s, 0.0, -travel / BRAKE_FULL
-    return s, (throttle if throttle >= THROTTLE_MIN else 0.0), 0.0
+    return s, (max(throttle, CREEP) if throttle > 0.0 else 0.0), 0.0
 
 
 def stop_command(m: LegacyMapping, steering_hold: float = 0.0) -> Tuple[float, float, float]:

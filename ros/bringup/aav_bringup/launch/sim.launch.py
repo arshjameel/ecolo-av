@@ -3,7 +3,7 @@ The whole stack in a simulator: same nodes and configs as the car, simulated har
 
   ros2 launch aav_bringup sim.launch.py [setup:=|car] [stack:=ours|best|car|]
       [pose:=] [path:=] [steer:=] [lanes:=]
-      [world:=empty|test_lot|road|campus] [nav:=true]
+      [world:=empty|test_lot|road|proving_ground|campus] [nav:=true]
       [teleop:=false]
       [perception:=false] [lane:=false|true] [camera_obstacles:=false] [hud:=false]
       [map:=false] [chase_camera:=true] [cameras:=true]
@@ -29,6 +29,7 @@ The whole stack in a simulator: same nodes and configs as the car, simulated har
       [legacy_impl:=rust]
       [bridge:=rust|python]
       [ghost:=false] [simulator:=ravensim] [camera_lockstep:=auto] [graphics:=auto]
+      [season:=auto]
   pixi run sim                                     the virtual car: setup:=car (below)
   pixi run sim world:=road                         the road: the car's camera and radar
   pixi run sim world:=campus                       Carleton, every level ours
@@ -190,6 +191,9 @@ bench's argument names:
                       and the lidar. The behaviour planner waits for what moves (a hold
                       for anything moving near, 17 Nov). Empty: the stack's choice (on in
                       ours, where nav and the lidar run)
+  people:=false       with behaviour and things: no stop for people (a person's
+                      reachable circle against the car's path before it can stop, 29 Nov,
+                      docs/stopping.md); the 10 m moving hold for them instead
   things_background:=true  with things (the default): low cubes on the saved map are not
                       things (TODO 175); false: every cube is;
                       things_background_chunks:=maps/campus/chunks/ndt: the NDT map's
@@ -275,9 +279,15 @@ bench's argument names:
   replan_hz:=1.0      how often the navigator plans a to-pose goal again (navigation.launch.py;
                       1.0 as Nav2's own tree). replan_hz:=0: plan once per goal, the wiggle's
                       second test
-  map_correction:=slow  with a trial tracker (mppi_lag, aav_track), a challenger: the
-                      follower's held map -> odom, moved toward the newest slowly (TODO 186);
-                      newest (the default): each new path by the newest map -> odom
+  replan_from:=path   a challenger (29 Nov): the navigator's replan for the same goal starts
+                      on the old path 2 m ahead of the car, not at the car (keep the
+                      line); car, the default: from the car (navigation.launch.py)
+  goal_snap:=line     a challenger (29 Nov): the planner plans a goal less than one cell
+                      beside the car's line to the point on it, no swerve near the goal;
+                      off, the default: the asked goal (navigation.launch.py)
+  map_correction:=slow  the default since 29 Nov (Ben: the straight-line wander cut 3 to 4
+                      times): the follower's held map -> odom, moved toward the newest slowly
+                      (TODO 186); newest: each new path by the newest map -> odom
   plan_around:=false  the planner sees only the map, not the radar and lidar: the car
                       stops for an obstacle instead of planning round it (the stop tests)
   watchdog:=true      the sensor watchdog (aav_safety): twist_mux's sensors lock stops navigation
@@ -334,6 +344,7 @@ bench's argument names:
                       steer, the car stays put; pixi run jacks down lowers it (TODO 272).
                       speed_wheels:=front: the odometry reads the front wheels, as today's
                       car, so 0 on stands; free_wheel_mass:=20: kg the motor moves there
+                      (vehicle.yaml free_wheel_mass, a guess; the bridge's pi loop reads it too)
   lag_scale:=2        the actuator model's throttle, brake and steering lags twice
                       vehicle.yaml's, while every driver still reads vehicle.yaml: how a
                       follower copes with a car slower than it was told (1.0: as written)
@@ -351,8 +362,11 @@ bench's argument names:
                       (aav_sim_cameras), no window.
   camera_lockstep:=auto  Ravensim's clock waits for each camera's picture: auto when
                       tools/software_gl.sh draws them (no GPU), true or false
-  graphics:=auto      how much the cameras draw: pretty (grain, a sky, haze), simple (plain
-                      colours, as Gazebo drew); auto: pretty on a GPU, simple in software
+  graphics:=auto      how much the cameras draw: pretty (grain, a sky, haze, grass blades,
+                      the season), simple (plain colours, as Gazebo drew); auto: pretty on
+                      a GPU, simple in software. Every test and check pins simple
+  season:=auto        the pretty pictures' season: christmas (snow, lights on the trees),
+                      none; auto: Christmas from 25 Nov to 6 Jan. Tests pin none
 
 The empty and test_lot worlds render nothing, so they run headless anywhere, and the
 camera's parts need world:=road. Every node runs on simulated time.
@@ -374,6 +388,7 @@ from launch_ros.actions import Node, SetParameter
 from launch_ros.substitutions import FindPackageShare
 
 MAPS = {'empty': 'empty.yaml', 'test_lot': 'example_lot.yaml', 'road': 'empty.yaml',
+        'proving_ground': 'proving_ground.yaml',   # the empty map, 100 m longer east (rung 5)
         worlds.CAMPUS: os.path.abspath(worlds.CAMPUS_MAP)}
 DEFAULT_NDT_MAP = os.path.join('maps', 'ndt', 'test_lot.pcd')
 
@@ -492,7 +507,7 @@ STACK_FALLBACK = {'controller': vehicle.DEFAULT_CONTROLLER, 'tracker': vehicle.D
                   'behaviour': 'false', 'ndt_ekf': 'false', 'kiss_ekf': 'false',
                   'lattice_moves': vehicle.LATTICE_MOVES[0],
                   'planner_search': vehicle.PLANNER_SEARCHES[0],
-                  'plan_smoothing': 'nav2', 'map_correction': 'newest',
+                  'plan_smoothing': 'nav2', 'map_correction': 'slow',
                   'mppi_lag_steer_gamma': '', 'mppi_lag_batch': '', 'mppi_lag_sampling': '',
                   'lane_pass_shape': '', 'ground': '', 'odom_lidar': '', 'things_tracker': '',
                   'lane_costs': 'false', 'lane_source': DEFAULT_LANE_SOURCE, 'lane_route': 'false',
@@ -705,7 +720,8 @@ def launch_setup(context):
                 esp32=arg('esp32'), esp32_loop=arg('esp32_loop'),
                 esp32_impl=arg('esp32_impl'), esp32_status_port=arg('esp32_status_port'),
                 legacy_impl=vehicle.check_legacy_impl(arg('legacy_impl')),
-                camera_lockstep=arg('camera_lockstep'), graphics=arg('graphics')),
+                camera_lockstep=arg('camera_lockstep'), graphics=arg('graphics'),
+                season=arg('season')),
         include(context, 'aav_command_mux', 'mux.launch.py', use_sim_time='true',
                 sensor_lock=flag['watchdog'], geofence_lock=flag['geofence']),
         # behaviour:=true: the road ahead's writer runs, so ego holds navigation to it. Its writer
@@ -829,11 +845,14 @@ def launch_setup(context):
                                          if amcl else ''),
                                plan_around=str(flag['plan_around']).lower(),
                                replan_hz=arg('replan_hz'),
+                               replan_from=vehicle.check_replan_from(arg('replan_from')),
+                               goal_snap=vehicle.check_goal_snap(arg('goal_snap')),
                                map_correction=arg('map_correction'),
                                behaviour=str(flag['behaviour']).lower(),
                                behaviour_impl=vehicle.check_behaviour_impl(
                                    arg('behaviour_impl')),
                                things=str(flag['things']).lower(),
+                               people=arg('people'),
                                things_tracker=vehicle.check_things_tracker(
                                    arg('things_tracker')),
                                lane_map=lane_map, lane_costs=lane_costs,
@@ -944,6 +963,8 @@ def launch_setup(context):
         actions.append(include(
             context, 'aav_hud', 'web.launch.py', use_sim_time='true',
             profile='virtual' if setup.strip().lower() == setups.CAR else 'sim',
+            # The Drive tab (D1): on in the simulator, so GO from the page drives Ravensim.
+            drive=arg('web_drive'),
             esp32=(f"ws://127.0.0.1:{arg('esp32_status_port')}/ws"
                    if arg('esp32').lower() == 'true' else '')))
     if flag['teleop']:
@@ -1102,7 +1123,8 @@ def generate_launch_description():
         DeclareLaunchArgument('speed_wheels', default_value='rear',
                               description='the wheels the simulated odometry reads: rear '
                                           "(driven) or front (today's car: 0 on stands)"),
-        DeclareLaunchArgument('free_wheel_mass', default_value='20.0',
+        DeclareLaunchArgument('free_wheel_mass',
+                              default_value=str(vehicle.load()['vehicle']['free_wheel_mass']),
                               description='kg the motor moves on stands (a GUESS)'),
         DeclareLaunchArgument('lag_scale', default_value='1.0',
                               description="the actuator model's lags times this (a "
@@ -1140,10 +1162,16 @@ def generate_launch_description():
                               'the default) or edc (the lot outside the Engineering Design '
                               "Center; setup:=car's); start_x/start_y win"),
         DeclareLaunchArgument('web', default_value=setups.CHOSEN,
-                              description="the Orin's web page (aav_hud aav_web, read only) "
+                              description="the Orin's web page (aav_hud aav_web; its Drive "
+                                          'tab on, web_drive) '
                                           'on 127.0.0.1:8780: the car, the hops, ROS against '
                                           "the contract. Empty: the set-up's choice, else "
                                           'false'),
+        DeclareLaunchArgument('web_drive', default_value='true',
+                              description="with web: the Orin page's Drive tab sends the "
+                                          "hardware panel's buttons (twist_mux slot 45); "
+                                          'false: read only. web.launch.py alone (the car) '
+                                          'keeps it off'),
         DeclareLaunchArgument('esp32', default_value=setups.CHOSEN,
                               description="today's car in the loop: legacy_uart_bridge and "
                                           'sim_esp32, the C++ firmware standing in. Empty: '
@@ -1470,6 +1498,10 @@ def generate_launch_description():
         DeclareLaunchArgument('kiss_icp', default_value='false',
                               description='KISS-ICP lidar odometry, scored only (a world '
                                           'with the lidar; pixi install --locked -e kiss)'),
+        DeclareLaunchArgument('people', default_value='true',
+                              description='with behaviour and things: the stop for people '
+                                          "(a person's reachable circle against the car's "
+                                          'path, 29 Nov); false: the 10 m moving hold'),
         DeclareLaunchArgument('things_tracker', default_value=stacks.CHOSEN,
                               description='with things:=true: constant_velocity (the champion) '
                                           'or per_kind, a motion model per kind (TODO 217, a '
@@ -1499,6 +1531,15 @@ def generate_launch_description():
                               description='with a trial tracker: newest, or slow (the held '
                                           "map -> odom, TODO 186). Empty: the stack's "
                                           'choice (ours: slow; best: newest)'),
+        DeclareLaunchArgument('replan_from', default_value=vehicle.DEFAULT_REPLAN_FROM,
+                              description='where the navigator replans the same goal from: '
+                                          'car (the default) or path (keep the line, a '
+                                          'challenger, 29 Nov)'),
+        DeclareLaunchArgument('goal_snap', default_value=vehicle.DEFAULT_GOAL_SNAP,
+                              description="the planner's goal: off, the asked goal (the "
+                                          'default); line, a goal less than one cell beside '
+                                          "the car's line planned to the line (a challenger, "
+                                          '29 Nov)'),
         DeclareLaunchArgument('replan_hz', default_value='1.0',
                               description='how often the navigator plans a to-pose goal '
                                           'again; 0: once per goal (a test)'),
@@ -1513,5 +1554,8 @@ def generate_launch_description():
         DeclareLaunchArgument('graphics', default_value='auto',
                               description='how much the cameras draw: pretty, simple, or '
                                           'auto (pretty on a GPU, simple in software)'),
+        DeclareLaunchArgument('season', default_value='auto',
+                              description="the pretty pictures' season: christmas, none, "
+                                          'or auto (Christmas from 25 Nov to 6 Jan)'),
         OpaqueFunction(function=launch_setup),
     ])

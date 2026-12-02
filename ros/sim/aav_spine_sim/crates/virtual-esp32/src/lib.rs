@@ -44,6 +44,7 @@ use spine_core::{Outputs, SpeedFeedback, SpineConfig, TestRequest};
 use std::sync::{Arc, Mutex};
 
 /// Which frames the bridge sends (`spine-board`'s).
+pub use bench_core::controls::Beat;
 pub use spine_board::FrameVersion;
 
 use parts::{BusHandle, ByteQueue, ByteSink, LaptopBoard, NoReceiver};
@@ -299,6 +300,22 @@ impl VirtualEsp32 {
         self.controls.alive(now_ms);
     }
 
+    /// One message on the page's drive socket (`go`, `up`, `alive`): as [`Self::go`],
+    /// [`Self::let_go`] and [`Self::alive`].
+    pub fn beat(&mut self, beat: Beat, now_ms: u32) {
+        match beat {
+            Beat::Go => self.go(now_ms),
+            Beat::LetGo => self.let_go(now_ms),
+            Beat::Alive => self.alive(now_ms),
+        }
+    }
+
+    /// The page's drive socket closed, or went a second quiet: out of the test mode, the
+    /// asked speed forgotten (bench-core's `page_closed`).
+    pub fn page_closed(&mut self, now_ms: u32) {
+        self.controls.page_closed(now_ms);
+    }
+
     /// A press on the Calibration tab. Stops a running test instead.
     pub fn cal_press(&mut self, press: CalPress, now_ms: u32) {
         if self.stop_running_test() {
@@ -429,6 +446,8 @@ impl VirtualEsp32 {
             steer_asked: self.controls.asked_steer(),
             steer: measured.steering,
             throttle: outputs.throttle.get(),
+            brake_asked: outputs.brake,
+            brake: measured.brake,
         });
 
         let report = self.spine.last_report().copied();

@@ -56,6 +56,8 @@ Launch: `ros2 launch aav_navigation navigation.launch.py [args]`
 | `tracker` | `mppi_lag` | the path follower: `mppi_lag` (`aav_mppi_lag`: Nav2's MPPI with the lag, the champion); a trial (`aav_track`): `mpc`, `mpc_full`, `mpc_lag` (pure pursuit, Stanley and LQR went on 26 Nov); or `mpc_lag_rs` (`aav_mpc_lag`). It serves `follow_path`. `aav_track`'s reverse since 19 Nov (TODO 174); `mpc_lag_rs` since 20 Nov (TODO 213; `docs/trials.md`) |
 | `navigator`, `costmap`, `smoother` | `own` | ours, the only option each since Nav2 went (`docs/own-navigator.md`, `docs/own-costmap.md`, `docs/own-smoother.md`) |
 | `replan_hz` | 1 | how often the navigator replans while it drives; 0: plan once |
+| `replan_from` | `car` | where a replan for the same goal starts: `car` (Nav2's trees); `path`, a challenger (29 Nov): on the old path 2 m ahead of the car, so the follower is pulled back to the line, not the line moved to the car (`aav_navigator`'s README, "Keep the line") |
+| `goal_snap` | `off` | `line`, a challenger (29 Nov): our planner plans a goal ahead, facing the car's way and less than one cell beside the car's line to the point on that line, and measures its curve estimate from the goal's cell, so the lattice doesn't swerve 0.8 m near the goal (`aav_planner`'s `snap.rs`). The navigator still judges arrival against the asked goal (1.0 m) |
 | `plan_smoothing` | `nav2` | the planner's smoother: `nav2`, Nav2's weights; `strong` (TODO 168): w_data 0.02 in the GridBased block's `smoother`, so a road at an angle is no staircase. our planner reads it (`vehicle.PLAN_SMOOTHINGS`). The sim's `ours` stack picks `strong` |
 | `mppi_lag_steer_gamma` | empty | with `tracker:=mppi_lag`: its steering's control cost weight (`steer_gamma`); empty: nav2.yaml's gamma. 0.05 (TODO 168): less sampling jitter; it eases to gamma below 1 m/s. The sim's `ours` stack picks 0.05 |
 | `mppi_lag_batch` | empty | with `tracker:=mppi_lag`: its samples a tick (`batch_size`); empty: nav2.yaml's 2000. 1000 (TODO 152): half the work a tick, a challenger (`steer:=mppi_lag_1k`) |
@@ -106,7 +108,7 @@ Files:
 | `config/lattice_ackermann.json` | the State Lattice planner's moves for our car: made by Nav2's generator, `pixi run python3 tools/lattice_primitives.py` (`tools/lattice_primitives.py`); never edit by hand. `lattice_ackermann_32.json`: the same with 32 headings, a trial (`--headings 32`, `lattice_headings:=32`) |
 | `config/lattice_ackermann_smooth.json`, `_smooth_fast.json` | the smooth moves, a trial (`lattice_moves:=`): made by `pixi run python3 tools/lattice_smooth.py` (ours: Nav2's generator draws no ramps); never edit by hand |
 | `config/amcl.yaml` | AMCL, the trial (`amcl:=true`), ours and stock alike: `tf_broadcast: false`, the lidar scan, base_link |
-| `maps/` | `empty` and `example_lot` maps and their specs ([maps/README.md](./maps/README.md)) |
+| `maps/` | `empty`, `proving_ground` and `example_lot` maps and their specs ([maps/README.md](./maps/README.md)) |
 
 ## Invariants
 

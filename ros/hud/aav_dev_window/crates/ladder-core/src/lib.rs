@@ -17,7 +17,8 @@
 //! | [`answer`] | a rung's answer from one run: the verdict, the graphs and their numbers, the faults |
 //! | [`report`] | a session's steps, numbers, graph and fits, as the tool's `session --json` prints them |
 //! | [`process`] | the tool as a child: its last lines, stopped by its process group |
-//! | [`session`] | the window's state: the ladder read every 2 s, one run at a time, the form |
+//! | [`session`] | the window's state: the ladder read every 2 s, one run at a time, the form; the selection that follows the run |
+//! | [`screen`] | the tests screen's layout: each rung's and step's [`Mark`], the rungs in order, the status line |
 //! | [`pretend`] | sample data, for `--pretend` |
 
 pub mod answer;
@@ -29,6 +30,7 @@ pub mod pretend;
 pub mod process;
 pub mod report;
 pub mod research;
+pub mod screen;
 pub mod session;
 pub mod show;
 
@@ -36,8 +38,9 @@ pub use answer::{Answer, AnswerGraph, FaultRow, Faults, Verdict, VerdictState};
 pub use command::{Outcome, RecordForm, ToolCommand, Which};
 pub use jacks::Jacks;
 pub use ladder::{Check, Ladder, ParseError, Place, Rung, Side, SingleTest, State};
-pub use live::{Live, LiveLine, LiveRung, LiveState};
+pub use live::{Live, LiveLine, LiveLoad, LiveRung, LiveState};
 pub use report::{Fit, Graph, Lines, Report, Status, StepRow};
 pub use research::{Watch, WatchButton};
-pub use session::{Session, Source};
+pub use screen::{Mark, StatusLine, StepItem};
+pub use session::{NowRunning, Session, Source};
 pub use show::{CarSide, Cell, RunButton, RunsIn, WhyNot};

@@ -1,5 +1,6 @@
-//! The WebSocket's few parts the status stream needs (RFC 6455): the handshake's accept
-//! key, and unmasked text frames from the server. SHA-1 and base64 are written out here
+//! The WebSocket's few parts the page needs (RFC 6455): the handshake's accept key,
+//! unmasked text frames from the server (the status stream), and the browser's masked
+//! frames read back (the drive socket: GO and the heartbeat, D3). SHA-1 and base64 are written out here
 //! (FIPS 180-4, RFC 4648), as `esp32_page.py` uses Python's, so the node needs no crate
 //! for them. SHA-1 is only the handshake's checksum here, never for security.
 
@@ -35,6 +36,85 @@ pub fn text_frame(text: &str) -> Vec<u8> {
     out.extend_from_slice(data);
     out
 }
+
+/// The longest message the drive socket takes: its beats are a few bytes.
+pub const MAX_INCOMING: usize = 125;
+
+/// One frame from the browser.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Incoming {
+    /// A text message (unmasked).
+    Text(String),
+    /// A ping, with its data: answer with [`pong_frame`].
+    Ping(Vec<u8>),
+    /// The browser closes.
+    Close,
+    /// Anything else (binary, pong, a continuation): ignored.
+    Other,
+}
+
+/// Why a browser's frame was refused: the socket closes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum FrameError {
+    /// A client's frame must be masked (RFC 6455, 5.1).
+    Unmasked,
+    /// Longer than [`MAX_INCOMING`].
+    TooLong,
+    /// A message split over frames: the beats never are.
+    Fragmented,
+}
+
+/// Reads one frame from the front of `buf`: the frame and the bytes it took, or `None`
+/// while more bytes are needed.
+///
+/// # Errors
+///
+/// [`FrameError`] for a frame the drive socket never gets from its page.
+pub fn read_frame(buf: &[u8]) -> Result<Option<(Incoming, usize)>, FrameError> {
+    let [first, second, rest @ ..] = buf else {
+        return Ok(None);
+    };
+    if first & 0x80 == 0 {
+        return Err(FrameError::Fragmented);
+    }
+    if second & 0x80 == 0 {
+        return Err(FrameError::Unmasked);
+    }
+    let len = usize::from(second & 0x7F);
+    if len > MAX_INCOMING {
+        return Err(FrameError::TooLong);
+    }
+    let Some((mask, rest)) = rest.split_first_chunk::<4>() else {
+        return Ok(None);
+    };
+    let Some(data) = rest.get(..len) else {
+        return Ok(None);
+    };
+    let data: Vec<u8> = data
+        .iter()
+        .zip(mask.iter().cycle())
+        .map(|(b, m)| b ^ m)
+        .collect();
+    let frame = match first & 0x0F {
+        0x1 => Incoming::Text(String::from_utf8_lossy(&data).into_owned()),
+        0x8 => Incoming::Close,
+        0x9 => Incoming::Ping(data),
+        _ => Incoming::Other,
+    };
+    Ok(Some((frame, 2 + 4 + len)))
+}
+
+/// The server's pong to a ping's `data` (at most 125 bytes, as a ping's).
+#[must_use]
+pub fn pong_frame(data: &[u8]) -> Vec<u8> {
+    let data = &data[..data.len().min(MAX_INCOMING)];
+    let mut out = vec![0x8A, data.len() as u8];
+    out.extend_from_slice(data);
+    out
+}
+
+/// The server's close frame, with no reason.
+pub const CLOSE_FRAME: [u8; 2] = [0x88, 0];
 
 /// SHA-1 of `data` (FIPS 180-4, 6.1).
 #[must_use]
@@ -138,6 +218,61 @@ mod tests {
         assert_eq!(base64(b"f"), "Zg==");
         assert_eq!(base64(b"fo"), "Zm8=");
         assert_eq!(base64(b"foo"), "Zm9v");
+    }
+
+    /// A browser's masked frame.
+    fn masked(opcode: u8, data: &[u8]) -> Vec<u8> {
+        let mask = [0x37, 0xFA, 0x21, 0x3D];
+        let mut out = vec![0x80 | opcode, 0x80 | data.len() as u8];
+        out.extend_from_slice(&mask);
+        out.extend(data.iter().zip(mask.iter().cycle()).map(|(b, m)| b ^ m));
+        out
+    }
+
+    #[test]
+    fn a_browsers_masked_text_reads_back() {
+        // RFC 6455, 5.7: a masked "Hello".
+        let hello = [
+            0x81, 0x85, 0x37, 0xfa, 0x21, 0x3d, 0x7f, 0x9f, 0x4d, 0x51, 0x58,
+        ];
+        assert_eq!(
+            read_frame(&hello),
+            Ok(Some((Incoming::Text("Hello".into()), 11)))
+        );
+        // Two beats in one read: one at a time.
+        let mut two = masked(0x1, b"go");
+        two.extend(masked(0x1, b"alive"));
+        let (first, used) = read_frame(&two).expect("ok").expect("whole");
+        assert_eq!(first, Incoming::Text("go".into()));
+        let (second, _) = read_frame(&two[used..]).expect("ok").expect("whole");
+        assert_eq!(second, Incoming::Text("alive".into()));
+    }
+
+    #[test]
+    fn a_part_frame_waits_for_the_rest() {
+        let go = masked(0x1, b"go");
+        for cut in 0..go.len() {
+            assert_eq!(read_frame(&go[..cut]), Ok(None), "{cut} bytes");
+        }
+    }
+
+    #[test]
+    fn close_ping_and_refusals() {
+        assert_eq!(
+            read_frame(&masked(0x8, &[])),
+            Ok(Some((Incoming::Close, 6)))
+        );
+        assert_eq!(
+            read_frame(&masked(0x9, b"hi")).map(|f| f.map(|(i, _)| i)),
+            Ok(Some(Incoming::Ping(b"hi".to_vec())))
+        );
+        assert_eq!(pong_frame(b"hi"), [0x8A, 2, b'h', b'i']);
+        assert_eq!(
+            read_frame(&[0x81, 0x02, b'g', b'o']),
+            Err(FrameError::Unmasked)
+        );
+        assert_eq!(read_frame(&[0x81, 0xFE, 0, 200]), Err(FrameError::TooLong));
+        assert_eq!(read_frame(&[0x01, 0x82]), Err(FrameError::Fragmented));
     }
 
     #[test]

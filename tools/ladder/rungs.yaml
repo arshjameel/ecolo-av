@@ -55,6 +55,7 @@ rungs:
     needs: []
     sim: pixi run car-test --stands --sim --attach --no-manual
     start:        # on stands at the dry run's own start (tools/dry_run.py start_x)
+      proving_ground: {x: -180.0, y: 0.0, yaw: 0.0, jacks: up}     # the stands pad
       road: {x: -180.0, y: 0.0, yaw: 0.0, jacks: up}
       empty: {x: -180.0, y: 0.0, yaw: 0.0, jacks: up}
     sim_one: pixi run car-test --stands --sim --attach --no-manual --only {test}
@@ -79,13 +80,15 @@ rungs:
     needs: [stands]
     sim: pixi run car-test --lot --sim --attach --rung speed
     start:        # the far west end of the 400 m plane: 370 m of open ground ahead
+      proving_ground: {x: -180.0, y: 0.0, yaw: 0.0, jacks: down}   # the straight's start
       road: {x: -180.0, y: 0.0, yaw: 0.0, jacks: down}
       empty: {x: -180.0, y: 0.0, yaw: 0.0, jacks: down}
     sim_one: pixi run car-test --lot --sim --attach --rung speed --only {test}
     tests: speed
     after: >-
       The car drives on from where it stands, about 80 m forward on open ground (the
-      open simulator is used only if its world is empty or road; else its own, with no
+      open simulator is used only if its world is the proving ground, empty or road;
+      else its own, with no
       picture). In the open simulator the session first puts it at the plane's west
       end (start).
     car: pixi run actuator-test speed-up, then pixi run actuator-test brake (each asks for its name; 1 m/s cap)
@@ -103,6 +106,7 @@ rungs:
     needs: [speed]
     sim: pixi run car-test --lot --sim --attach --rung straight
     start:        # the far west end of the 400 m plane: 370 m of open ground ahead
+      proving_ground: {x: -180.0, y: 0.0, yaw: 0.0, jacks: down}   # the straight's start
       road: {x: -180.0, y: 0.0, yaw: 0.0, jacks: down}
       empty: {x: -180.0, y: 0.0, yaw: 0.0, jacks: down}
     sim_one: pixi run car-test --lot --sim --attach --rung straight --only {test}
@@ -110,7 +114,7 @@ rungs:
     after: >-
       The car drives on from where it stands, up to about 170 m forward on open ground
       (as rung 2; put back at the west end first).
-    car: pixi run actuator-test hold, then pixi run actuator-test straight (each asks for its name; 1 m/s cap)
+    car: pixi run actuator-test hold, then pixi run actuator-test straight (each asks for its name; 1 m/s cap; the bridge on speed_loop.mode pi, as in the simulator)
     how: docs/proving-it.md
   - number: '4'
     id: navigate
@@ -125,12 +129,14 @@ rungs:
     needs: [straight]
     sim: pixi run tools/ros.sh --local python3 tools/rung_navigate.py --sim --attach
     start:        # each route's start (tools/rung_measures.py ROUTES; a test keeps them equal)
+      proving_ground: {x: 66.0, y: 14.0, yaw: 0.0, jacks: down}    # in its lot
       road: {x: -15.0, y: 0.0, yaw: 0.0, jacks: down}
       test_lot: {x: 0.0, y: 0.0, yaw: 0.0, jacks: down}
     after: >-
-      The open simulator is used if it has navigation, a route of rung 4's (the road,
-      the dry run's world: 30 m down its lane, stopping 10 m before the stop sign; the
-      campus from the EDC: pixi run virtualcar; the test lot) and its car near the
+      The open simulator is used if it has navigation, a route of rung 4's (the proving
+      ground, the dry run's world: a left turn in its lot; the road: 30 m down its lane,
+      stopping 10 m before the stop sign; the campus from the EDC: pixi run virtualcar;
+      the test lot) and its car near the
       start (the session puts it there); else our own test lot, with no picture. The
       car stays at the goal.
     car: >-
@@ -141,15 +147,29 @@ rungs:
     id: painted
     title: Navigate, a hand-painted obstacle
     question: Does it go round what we drew?
-    graphs: ['the path driven over the plan, with the obstacle']
-    passes: never touches; reaches the goal (proposed)
+    graphs:
+      - 'the path driven over the plan, from above, with the painted cells'
+      - "the room to the nearest painted thing, along the road"
+    passes: >-
+      On the painted road (tools/ladder/painted.yaml: lethal kerbs, the left half dearer,
+      a parked car in the right lane then one in the left) the navigator says it reached
+      the goal; the body (vehicle.yaml's) never comes within 0.3 m of a painted car or
+      kerb; after it first moves it never stands still for 1 s more than 2 m from the
+      goal; outside the right-lane car's passing zone (12 m before it to 8 m after it)
+      its middle is left of the centre line for at most 10 % of the metres driven.
     chapter: Planning; Following; Safety
-    built: false
-    today: a ghost object only; painting a costmap by hand is to build
+    built: true
     needs: [navigate]
-    sim: ''
+    sim: pixi run tools/ros.sh --local python3 tools/rung_painted.py --sim --attach
+    start:        # tools/ladder/painted.yaml's start (a test keeps them equal)
+      proving_ground: {x: 95.0, y: -1.5, yaw: 0.0, jacks: down}    # the right lane
+    after: >-
+      In the open simulator if it is the proving ground (pixi run dry-run): the car put
+      at the painted road's start, the painting sent to the costmap for the run and taken
+      away after. Else our own Ravensim, the proving ground, with no picture; nothing is
+      left running. The car stays at the goal.
     car: ''
-    how: docs/wrap-up.md
+    how: docs/proving-it.md
   - number: '6'
     id: lidar
     title: "Navigate, the lidar's costmap"
@@ -166,16 +186,34 @@ rungs:
   - number: '7'
     id: things
     title: Things around the car, moving ones too
-    question: Does it find them and follow them?
-    graphs: ["each thing's track against the truth"]
-    passes: found within 1 s; position within 0.5 m (proposed)
-    chapter: Perception
-    built: false
-    today: things are tracked; nothing predicts
-    needs: [lidar]
-    sim: ''
+    question: >-
+      Does it find them and follow them, and does it stop for a person who could reach
+      its path, and only then?
+    graphs:
+      - "each case: the car's speed past it, under the behaviour's cap"
+      - "each thing's track against the truth, and its place 1 s on"
+    passes: >-
+      In each of the three cases (a parked box beside the lane, a walker on the sidewalk
+      walking along, a walker crossing ahead) the thing is on /world/things within 1 s of
+      being placed and its mean distance from the truth is under 0.5 m; the car reaches
+      its goal; it never stands still short of the goal for the box or the walker along
+      (no false stop); it keeps 0.3 m or more clear of the crossing walker ahead of its
+      bumper while it moves. The place 1 s on is shown, not judged.
+    chapter: Perception; Behaviour; Safety
+    built: true
+    # Rung 6 is not built yet: rung 7 opens on rung 4 until it is (29 Nov). Rung 5 is a
+    # sibling for now, not a gate: a rung on the painted road should not shut the people.
+    needs: [navigate]
+    sim: pixi run tools/ros.sh --local python3 tools/rung_things.py --sim --attach
+    start:        # 22 m short of the crosswalk: the crossing walker steps out onto it
+      proving_ground: {x: 18.0, y: 0.0, yaw: 0.0, jacks: down}
+    after: >-
+      In the open simulator if it is the proving ground (pixi run dry-run): the car put
+      back at the crosswalk's start before each case, the box and the walkers placed there
+      and taken away after. Else three runs of our own Ravensim road world, headless, each
+      on a ROS domain of its own; nothing is left running.
     car: ''
-    how: docs/wrap-up.md
+    how: docs/proving-it.md
   - number: '8'
     id: names
     title: What is it? (the cameras)

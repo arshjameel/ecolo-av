@@ -360,7 +360,9 @@ def main():
     results = []
     with open(log_path, 'w') as log:
         launch = subprocess.Popen(
+            # Plain pictures, no season: the same pictures whatever the date (29 Nov).
             ['ros2', 'launch', 'aav_bringup', 'sim.launch.py', 'world:=test_lot',
+             'graphics:=simple', 'season:=none',
              # Reversing, as the car's reversing:=true (Ben, 22 Oct): forward only, the lot tour's
              # U-turn can end facing a wall, and the drive stops there (23 Oct).
              'reversing:=true',

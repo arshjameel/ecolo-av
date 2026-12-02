@@ -90,6 +90,10 @@ pub enum StopReason {
     /// A stop line on the route (Lanelet2's, TODO 220): no lock; the road ahead ends at
     /// it, and [`crate::stop_lines::StopLines`] takes it away once the car has stood there.
     StopLine,
+    /// A person could reach the car's path before it could stop (`people::meets`, 29 Nov:
+    /// Mobileye RSS's reachable set): no lock; the road ahead ends short of where their
+    /// circle meets the path.
+    Person,
 }
 
 /// A stop reason that isn't one of the four.
@@ -100,7 +104,7 @@ impl fmt::Display for UnknownReason {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         write!(
             f,
-            "{:?}: not sign, obstacle, fence, goal, moving or stop_line",
+            "{:?}: not sign, obstacle, fence, goal, moving, stop_line or person",
             self.0
         )
     }
@@ -119,6 +123,7 @@ impl StopReason {
             StopReason::Goal => "goal",
             StopReason::Moving => "moving",
             StopReason::StopLine => "stop_line",
+            StopReason::Person => "person",
         }
     }
 
@@ -129,13 +134,22 @@ impl StopReason {
             StopReason::Sign => Some(Lock::StopSign),
             StopReason::Obstacle => Some(Lock::StopZone),
             StopReason::Fence => Some(Lock::Geofence),
-            StopReason::Goal | StopReason::Moving | StopReason::StopLine => None,
+            StopReason::Goal | StopReason::Moving | StopReason::StopLine | StopReason::Person => {
+                None
+            }
         }
     }
 
     /// Its release waits for the stop to stop binding (obstacle, fence, goal; not a sign).
     fn lets_go(self) -> bool {
         !matches!(self, StopReason::Sign)
+    }
+
+    /// Once gone, it must stay gone `release_hold` s before APPROACH lets go of it: an
+    /// obstacle (TODO 189: no flapping at the lane's edge), a person (their circle shrinks
+    /// as the car slows: no stop-go-stop).
+    fn held_on_release(self) -> bool {
+        matches!(self, StopReason::Obstacle | StopReason::Person)
     }
 }
 
@@ -150,6 +164,7 @@ impl FromStr for StopReason {
             "goal" => Ok(StopReason::Goal),
             "moving" => Ok(StopReason::Moving),
             "stop_line" => Ok(StopReason::StopLine),
+            "person" => Ok(StopReason::Person),
             other => Err(UnknownReason(other.to_string())),
         }
     }
@@ -767,7 +782,7 @@ impl Behaviour {
             // No longer binds: a new goal's long path, or the obstacle moved further off.
             mine.clear();
         }
-        if !mine.is_empty() || reason != Some(StopReason::Obstacle) {
+        if !mine.is_empty() || !reason.is_some_and(StopReason::held_on_release) {
             self.gone_since = None;
         }
         let lock = reason.and_then(StopReason::lock);
@@ -792,7 +807,7 @@ impl Behaviour {
         } else if lets_go && mine.is_empty() {
             // What we slowed for has gone (the obstacle moved, a new plan): speed up again;
             // an obstacle only once it has stayed gone release_hold s (TODO 189).
-            if reason == Some(StopReason::Obstacle) && stop.is_none() {
+            if reason.is_some_and(StopReason::held_on_release) && stop.is_none() {
                 let since = *self.gone_since.get_or_insert(w.now);
                 if w.now - since < s.release_hold {
                     return;
@@ -1046,6 +1061,32 @@ mod tests {
             .collect();
         let first = states.iter().position(|s| *s == State::Approach).unwrap();
         assert!(states[first..].iter().all(|s| *s == State::Approach));
+    }
+
+    #[test]
+    fn a_person_who_could_reach_the_path_slows_the_car_and_is_held_on_release() {
+        let mut b = fresh();
+        let mut d = step(&mut b, world(0.0).stop(StopReason::Person, 0.5));
+        assert_eq!(
+            (d.state, d.reason.clone()),
+            (State::Approach, Reason::Stop(StopReason::Person))
+        );
+        for i in 1..5 {
+            d = step(
+                &mut b,
+                world(0.1 * f64::from(i)).stop(StopReason::Person, 0.5),
+            );
+        }
+        assert!(d.cap > 0.0 && d.cap < 1.0, "the cap falls: {d:?}");
+        // Out of reach for a moment: still held, release_hold s (no stop-go-stop).
+        for i in 5..15 {
+            let d = step(&mut b, world(0.1 * f64::from(i)));
+            assert_eq!(d.state, State::Approach, "tick {i}");
+        }
+        let d = step(&mut b, world(1.6));
+        assert_eq!(d.state, State::Go);
+        assert_eq!("person".parse::<StopReason>(), Ok(StopReason::Person));
+        assert_eq!(StopReason::Person.lock(), None);
     }
 
     #[test]

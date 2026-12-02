@@ -289,6 +289,11 @@ ROUTES = {
     # the sign itself 2 m right of the lane, off the path.
     'road': {'start': (-15.0, 0.0), 'goal': (15.0, 0.0, 0.0),
              'what': 'the road: 30 m east down its lane, 10 m short of the stop sign'},
+    # The proving ground's lot (tools/proving_ground.py STATIONS, the dry run's world since
+    # 29 Nov): test_lot's left turn, 15 m on and 15 m to the left, the parked cars beyond.
+    'proving_ground': {'start': (66.0, 14.0), 'goal': (81.0, 29.0, math.pi / 2),
+                       'what': "the proving ground's lot: a left turn, 15 m on and 15 m to "
+                               'the left'},
     'test_lot': {'start': (0.0, 0.0), 'goal': (15.0, 15.0, math.pi / 2),
                  'what': 'the test lot: a left turn, 15 m on and 15 m to the left'},
     'campus': {'start': (-196.0, -91.0), 'goal': (-221.0, -118.0, -math.pi / 2),

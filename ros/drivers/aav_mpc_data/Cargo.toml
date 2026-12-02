@@ -1,0 +1,23 @@
+# Outside the capstone's scope: Ben Woodhead's own research, toward his MASc thesis. Not a
+# team deliverable, and nothing in the stack turns it on (only tracker:=mpc_data does).
+[workspace]
+resolver = "2"
+# data-mpc: the data-driven MPC (DeePC), no ROS:
+#   cargo test --release -p data-mpc
+# data-mpc-node: the ROS node (rclrs), binary mpc_data. colcon builds it through CMakeLists.txt.
+members = ["crates/data-mpc", "crates/data-mpc-node"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+# Ours, from the published methods its README credits; the QP is aav_mpc_lag's (OSQP's
+# algorithm, Apache-2.0).
+license = "Apache-2.0"
+publish = false
+
+# The closed-loop tests solve a few hundred QPs each: build them optimised.
+[profile.test]
+opt-level = 3
+
+[profile.dev.package.data-mpc]
+opt-level = 3

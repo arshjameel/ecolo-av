@@ -29,7 +29,8 @@ Subscribes  vehicle/odom             nav_msgs/Odometry: the measured speed
             vehicle/brake            aav_interfaces/ActuatorState
             vehicle/wheels           aav_interfaces/WheelSpeeds
             sensors/imu/data_raw     sensor_msgs/Imu: forward acceleration, yaw rate
-            localization/odom/local  nav_msgs/Odometry: the pose (circles, straight)
+            localization/odom/local  nav_msgs/Odometry: the pose (circles, straight; the
+                                     holds keep to their start line by it)
             sensors/gps/fix          sensor_msgs/NavSatFix
             safety/estop             std_msgs/Bool: true stops the test
             safety/geofence/state    std_msgs/String: NEAR, OUTSIDE, LOST or JUMP stops a
@@ -45,6 +46,9 @@ Calls       /ego/get_parameters      rcl_interfaces/GetParameters: its limits
                                      during steer-rate (3.11) only, then put back
             /<backend>/get_parameters  the backend's speed loop profile, full throttle
                                      speed... (reports.SHAPING_PARAMS), for meta.yaml
+            /legacy_uart_bridge/get_parameters, set_parameters  with --stands:
+                                     speed_loop.on_stands true for the run, then put back
+                                     (the pi loop inverts the free wheels' model, TODO 285)
 Runs        ros2 bag record          with --bag
 
 The logic is in procedures.py (the steps), safety.py (the rules) and reports.py (the
@@ -87,6 +91,9 @@ RATE_HZ = 50.0
 ODOM_STALE = 0.5       # s without /vehicle/odom: stop (the envelope can't be checked)
 TAKEOVER_TIME = 0.3    # s of twist_mux passing someone else's command: stop
 MUX_SILENT = 2.0       # s of driving with nothing from twist_mux: stop
+# The Motor Pi bridge's pi loop, told the wheels are off the ground (--stands): it then
+# inverts the free wheels' model, not the car's (TODO 285). Nothing on the car senses it.
+STANDS_NODE, STANDS_PARAM = 'legacy_uart_bridge', 'speed_loop.on_stands'
 EGO_PARAMS = ('max_speed', 'max_steering_rate', 'max_steering_angle', 'wheelbase',
               'max_acceleration', 'max_deceleration')
 BAG_TOPICS = ('/vehicle/odom', '/vehicle/status', '/vehicle/steering', '/vehicle/throttle',
@@ -257,6 +264,30 @@ class ActuatorTest(Node):
             out[node] = {n: v for n, v in values.items() if v is not None}
         return out
 
+    def tell_stands(self, on, seconds=2.0):
+        """
+        Tell the bridge's pi loop the wheels are on stands (True) or on the ground.
+
+        Returns (what it was, None), or (None, why not): no such bridge runs (another
+        backend), it did not answer, or it has no such parameter.
+        """
+        if STANDS_NODE not in self.get_node_names():
+            return None, f'no {STANDS_NODE} runs (its pi loop is not in this backend)'
+        client = AsyncParameterClient(self, STANDS_NODE)
+        if not client.wait_for_services(timeout_sec=seconds):
+            return None, f'{STANDS_NODE} did not answer'
+        res = self.wait(client.get_parameters([STANDS_PARAM]), seconds)
+        before = parameter_value_to_python(res.values[0]) if res and res.values else None
+        if before is None:
+            return None, f'{STANDS_NODE} has no {STANDS_PARAM}'
+        res = self.wait(client.set_parameters([Parameter(STANDS_PARAM, value=bool(on))]),
+                        seconds)
+        if res is None:
+            return None, f'{STANDS_NODE} did not answer'
+        if not res.results[0].successful:
+            return None, res.results[0].reason
+        return bool(before), None
+
     def set_ego(self, name, value):
         """Set one of ego's parameters; returns why it failed, or None."""
         res = self.wait(self.ego.set_parameters([Parameter(name, value=float(value))]))
@@ -277,6 +308,7 @@ class Run:
         self.driving = False
         self.abort = None
         self.ego_restore = None
+        self.stands_restore = None   # the bridge's speed_loop.on_stands before this run
         self.bag = None
         self.manual = False
         self.paused = 0.0
@@ -414,6 +446,8 @@ class Run:
                 self.shaping['ego_changed'] = {'max_steering_rate': self.test.ego_steer_rate}
                 self.say(f"ego's max_steering_rate lifted from {old} to "
                          f'{self.test.ego_steer_rate} rad/s for this test')
+        if a.stands:
+            self.tell_stands()
         self.folder = run_folder(a.out, self.test.name, self.kind)
         if a.bag:
             self.bag = start_bag(os.path.join(self.folder, 'bag'), a.sim)
@@ -467,7 +501,10 @@ class Run:
         if why:
             raise Aborted(why)
 
-        obs = pr.Obs(elapsed, speed, last['distance'], last['heading'])
+        # The local odometry's pose: the holds keep to their start line (lane_keep.py).
+        pose = (v['x'], v['y'], v['yaw'])
+        obs = pr.Obs(elapsed, speed, last['distance'], last['heading'],
+                     pose if all(math.isfinite(p) for p in pose) else None)
         cmd = self.runner.tick(obs)
         self.after_steps()
         if cmd is None:
@@ -567,7 +604,27 @@ class Run:
         self.say(f'Stopped: zero commands sent; speed now {speed:.2f} m/s'
                  if math.isfinite(speed) else 'Stopped: zero commands sent')
 
+    def tell_stands(self):
+        """--stands: the bridge's pi loop inverts the free wheels' model for this run."""
+        before, why = self.node.tell_stands(True)
+        if why:
+            self.say(f'Stands: the speed loop not told ({why})')
+            return
+        self.stands_restore = before
+        self.shaping.setdefault('params', {}).setdefault(STANDS_NODE, {})[STANDS_PARAM] = True
+        if str(self.shaping.get('speed_loop', '')).startswith('pi'):
+            self.shaping['speed_loop'] += "; on stands: the free wheels' model"
+        self.say(f"Stands: {STANDS_NODE}'s pi loop told the wheels are off the ground "
+                 f'({STANDS_PARAM} true for this run)')
+
     def restore(self):
+        if self.stands_restore is not None:
+            before, self.stands_restore = self.stands_restore, None
+            if before is not True:
+                _, why = self.node.tell_stands(before)
+                self.say(f'Stands: {STANDS_PARAM} back to {str(before).lower()}' if why is None
+                         else f'WARNING: {STANDS_PARAM} is still true ({why}): set it false '
+                              'before the car goes on the ground')
         if self.ego_restore is not None:
             why = self.node.set_ego('max_steering_rate', self.ego_restore)
             self.say(f"ego's max_steering_rate back to {self.ego_restore} rad/s"

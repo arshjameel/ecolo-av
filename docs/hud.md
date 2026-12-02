@@ -855,10 +855,30 @@ The virtual test platform, treated like the real car ([Proving it](proving-it.md
 | | the navigation view | that map alone, for another monitor | `--nav` |
 | | the debug screen (raylib) | the in-car debug screen | `--debug` |
 | 2: the hardware | the hardware panel | the car's sensors, switches and lights | on; `--no-panel` |
-| 3: the tests | the ladder window | the rungs, a Run for each test, the last session; and, in a box of its own, "Outside the capstone's scope: Ben's MASc research": `barrier-watch plain`, `step`, `barrier` | always |
+| 3: the tests | the ladder window | the rungs (1 at the top), the picked rung's steps, the one picked on the right with its graph; the one running highlighted ([the layout](proving-it.md#the-tests-screen-pixi-run-ladder-window), 29 Nov); and, in a tab of its own (RESEARCH), "Outside the capstone's scope: Ben's MASc research": `barrier-watch plain`, `step`, `barrier` | always |
 
 The research entries are simulator only, are not rungs, and record nothing: each opens a
 Ravensim of its own (its own ROS domain) with its own navigation view.
+
+### "The 3D screen never updated" (29 Nov)
+
+Ben, 29 Nov, watching `ladder all --sim`: "lots of communication or messages on both
+screens by the visual (3d screen) never updated at all".
+
+| What we found | In his session's own files |
+|---|---|
+| the picture came, 10 a second | the cameras ran all session (`sim-launch.log`); measured again here: 10 a second, raw and JPEG, quiet and with 24 busy threads |
+| the car in it never moved | rung 1's preflight failed on the busy computer (lidar 7 Hz, camera 5 Hz, the clock at 0.36-0.85 of real time), so rungs 2 to 4 stayed shut; rung 7 ran in three simulators of its own, out of sight, while the consoles streamed |
+| nothing showed it moving anyway | the road world: snow (Christmas), haze, one stop sign 200 m off |
+
+So a still picture and a stopped one looked the same. What changed:
+
+| Fix | Where |
+|---|---|
+| the scene's title says what it sees: `10 pictures a second · the car moving`, `... · the car standing still 42 s`, or in red `NO NEW PICTURE for 6 s` | `aav_dev_window` `src/scene.rs` (tested) |
+| rung 7 runs in the open simulator, at the crosswalk | `tools/rung_things.py --attach` |
+| a busy computer is refused before a rung runs | `tools/quiet_machine.py` |
+| a world with things beside the road | [the proving ground](proving-it.md#the-proving-ground-29-nov) |
 
 ## The debug HUD
 

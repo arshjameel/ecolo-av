@@ -74,6 +74,12 @@ pub struct LiveLine {
     /// The run's report page, or empty.
     #[serde(default)]
     pub report_file: String,
+    /// The computer was busy during it (`tools/load_watch.py`).
+    #[serde(default)]
+    pub under_load: bool,
+    /// Its highest 1-minute load, or `None`: not watched.
+    #[serde(default)]
+    pub load_peak: Option<f64>,
 }
 
 impl fmt::Display for LiveLine {
@@ -123,6 +129,50 @@ pub struct Live {
     /// The session's report page, once it is done.
     #[serde(default)]
     pub report_file: String,
+    /// Seconds since the session began, as of its last write (every 5 s while a rung runs).
+    #[serde(default)]
+    pub seconds: f64,
+    /// The load watch's newest look at the rung that runs; `None` between rungs.
+    #[serde(default)]
+    pub load: Option<LiveLoad>,
+    /// The session's highest load so far, or `None`: not watched yet.
+    #[serde(default)]
+    pub load_peak: Option<f64>,
+}
+
+/// The load watch's look at the computer while a rung runs (`tools/load_watch.py`).
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+pub struct LiveLoad {
+    /// The 1-minute load now.
+    pub now: f64,
+    /// The rung's highest so far.
+    pub peak: f64,
+    /// Over this the computer is busy: the start check's limit, its cores.
+    pub limit: f64,
+    #[serde(default)]
+    pub cores: u32,
+    /// Another simulator seen on another ROS domain, a line each.
+    #[serde(default)]
+    pub others: Vec<String>,
+    /// Busy at some point during the rung: the peak over the limit, or another simulator.
+    pub busy: bool,
+}
+
+impl LiveLoad {
+    /// The status bar's words: `load OK (3.1)`, or `BUSY: load peaked at 25.0, over 16`.
+    #[must_use]
+    pub fn words(&self) -> String {
+        if !self.busy {
+            format!("load OK ({:.1})", self.now)
+        } else if self.peak > self.limit {
+            format!(
+                "BUSY: load peaked at {:.1}, over {:.0}",
+                self.peak, self.limit
+            )
+        } else {
+            "BUSY: another simulator runs here".into()
+        }
+    }
 }
 
 impl Live {
