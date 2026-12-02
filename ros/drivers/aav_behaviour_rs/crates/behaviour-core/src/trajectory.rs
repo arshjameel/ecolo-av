@@ -20,13 +20,19 @@
 //! | forward only | the road ahead is forward only; a reversing car's trajectory starts at 0 m/s |
 //! | the arrays end at the first stop (the point where the speed reaches 0 and stays) | every time is finite; the points past a stop are never reached |
 //! | curvature from the heading's change between neighbours | the road ahead has no curvature of its own; two segments smooth one corner |
-//! | jerk not limited | the baseline; ego's own ramp (`max_jerk`) still softens what the car does |
+//! | jerk: none, or `max_jerk` ([`Limits::with_jerk`], 2 Dec) | none is the baseline; with it, [`jerk`]'s S-curves: the push builds and eases at `max_jerk` (Ben asked for comfort, 1 Dec) |
 //! | already too fast for a limit: slow at `max_deceleration`, never a jump | the car can't do better; the guard (ego, the stop zone) still holds it |
+//! | a stop that comes too close for the jerk limit: the full brake wins | a jerk limit never makes the car stop later |
+//! | a cusp (the line turns back, over 90° between neighbours) is a stop, and the arrays end there | the car stands to change gear; past it the line runs back over itself |
+//! | the car backing along the line (its heading over 90° from the line's): [`Direction::Backward`], capped at `max_reverse_speed` | the speeds are the size along the line; the message is forward only, so the node sends none for a reverse leg |
 
+use std::f64::consts::FRAC_PI_2;
 use std::fmt;
 
 use crate::hypot;
 use crate::road::Strip;
+
+mod jerk;
 
 /// m: points nearer than this to the one before are dropped (no zero-length segments).
 const SAME_POINT: f64 = 1e-6;
@@ -41,6 +47,10 @@ pub struct Limits {
     max_acceleration: f64,
     max_deceleration: f64,
     max_lateral_accel: f64,
+    /// m/s³; `None`: the acceleration may jump (the baseline).
+    max_jerk: Option<f64>,
+    /// m/s backing up; `None`: no cap of its own.
+    max_reverse_speed: Option<f64>,
 }
 
 /// A limit out of range.
@@ -52,6 +62,10 @@ pub enum LimitsError {
     Deceleration(f64),
     /// `max_lateral_accel` must be above 0 and finite (m/s²).
     Lateral(f64),
+    /// `max_jerk` must be above 0 and finite (m/s³).
+    Jerk(f64),
+    /// `max_reverse_speed` must be 0 or more and finite (m/s).
+    ReverseSpeed(f64),
 }
 
 impl fmt::Display for LimitsError {
@@ -60,6 +74,10 @@ impl fmt::Display for LimitsError {
             LimitsError::Acceleration(v) => write!(f, "max_acceleration must be above 0 (got {v})"),
             LimitsError::Deceleration(v) => write!(f, "max_deceleration must be above 0 (got {v})"),
             LimitsError::Lateral(v) => write!(f, "max_lateral_accel must be above 0 (got {v})"),
+            LimitsError::Jerk(v) => write!(f, "max_jerk must be above 0 (got {v})"),
+            LimitsError::ReverseSpeed(v) => {
+                write!(f, "max_reverse_speed must be 0 or more (got {v})")
+            }
         }
     }
 }
@@ -91,7 +109,51 @@ impl Limits {
             max_acceleration,
             max_deceleration,
             max_lateral_accel,
+            max_jerk: None,
+            max_reverse_speed: None,
         })
+    }
+
+    /// The same limits, the acceleration changing at most `max_jerk` m/s³.
+    ///
+    /// # Errors
+    ///
+    /// [`LimitsError::Jerk`] unless it is finite and above 0.
+    pub fn with_jerk(self, max_jerk: f64) -> Result<Self, LimitsError> {
+        if !(max_jerk.is_finite() && max_jerk > 0.0) {
+            return Err(LimitsError::Jerk(max_jerk));
+        }
+        Ok(Limits {
+            max_jerk: Some(max_jerk),
+            ..self
+        })
+    }
+
+    /// The same limits, backing up at most `max_reverse_speed` m/s (0: never).
+    ///
+    /// # Errors
+    ///
+    /// [`LimitsError::ReverseSpeed`] unless it is finite and 0 or more.
+    pub fn with_reverse_speed(self, max_reverse_speed: f64) -> Result<Self, LimitsError> {
+        if !(max_reverse_speed.is_finite() && max_reverse_speed >= 0.0) {
+            return Err(LimitsError::ReverseSpeed(max_reverse_speed));
+        }
+        Ok(Limits {
+            max_reverse_speed: Some(max_reverse_speed),
+            ..self
+        })
+    }
+
+    /// m/s³, if the jerk is limited.
+    #[must_use]
+    pub fn max_jerk(&self) -> Option<f64> {
+        self.max_jerk
+    }
+
+    /// m/s backing up, if capped.
+    #[must_use]
+    pub fn max_reverse_speed(&self) -> Option<f64> {
+        self.max_reverse_speed
     }
 
     /// m/s² speeding up.
@@ -124,9 +186,45 @@ impl Limits {
     }
 }
 
+/// Which way the car goes along the line.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Direction {
+    /// Nose first, the way the line runs.
+    #[default]
+    Forward,
+    /// Backing along the line (the car faces the other way).
+    Backward,
+}
+
+/// The car as the profile starts.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Start {
+    /// m/s, + forward (the odometry's, along the car's own x).
+    pub speed: f64,
+    /// m/s² along the way it goes, + speeding up: the last plan's at the car (0: none).
+    /// Used only with a jerk limit.
+    pub accel: f64,
+    /// rad: the car's heading, in the line's frame; `None`: the line's own (forward).
+    pub heading: Option<f64>,
+}
+
+impl Start {
+    /// A car at `speed` m/s, nose first along the line, not speeding up.
+    #[must_use]
+    pub fn rolling(speed: f64) -> Self {
+        Start {
+            speed,
+            accel: 0.0,
+            heading: None,
+        }
+    }
+}
+
 /// The trajectory: one entry per point, the first at the car's foot on the line.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Trajectory {
+    /// Which way the car goes along it (the speeds are sizes).
+    pub direction: Direction,
     /// m between points (the road ahead's).
     pub spacing: f64,
     /// m.
@@ -135,9 +233,10 @@ pub struct Trajectory {
     pub y: Vec<f64>,
     /// rad: the line's direction.
     pub heading: Vec<f64>,
-    /// m/s planned, forward (≥ 0).
+    /// m/s planned along the line (≥ 0; backing up with [`Direction::Backward`]).
     pub speed: Vec<f64>,
-    /// m/s² planned from this point to the next (+ speeding up).
+    /// m/s² planned (+ speeding up): from this point to the next, or with a jerk limit
+    /// the plan's at the point; 0 at a stop.
     pub accel: Vec<f64>,
     /// s from now to reach the point; strictly rising while moving.
     pub time: Vec<f64>,
@@ -157,6 +256,19 @@ impl Trajectory {
     pub fn is_empty(&self) -> bool {
         self.x.is_empty()
     }
+
+    /// m/s² planned at the point nearest (x, y); 0 with no points. The next plan starts
+    /// from it, so the push carries on smoothly from one plan to the next.
+    #[must_use]
+    pub fn accel_near(&self, x: f64, y: f64) -> f64 {
+        self.x
+            .iter()
+            .zip(&self.y)
+            .zip(&self.accel)
+            .map(|((&px, &py), &a)| (hypot(px - x, py - y), a))
+            .min_by(|p, q| p.0.total_cmp(&q.0))
+            .map_or(0.0, |(_, a)| a)
+    }
 }
 
 /// An angle into (-π, π].
@@ -164,18 +276,27 @@ fn wrap(a: f64) -> f64 {
     a.sin().atan2(a.cos())
 }
 
-/// The trajectory along a road ahead, from the car's speed now (m/s).
-///
-/// Each point's speed is the lowest of its limit, the curve's (`sqrt(lateral / |k|)`), what
-/// the car can reach from now at `max_acceleration`, and what still lets it meet every
-/// limit ahead at `max_deceleration`. Then the acceleration of each step
-/// (`(v1² − v0²) / 2ds`) and the time (`2ds / (v0 + v1)`, exact for a constant acceleration,
-/// from rest too). The arrays end at the first stop.
-///
-/// Empty for an empty strip, lists of different lengths, or any NaN or infinite position,
-/// heading, limit or speed now. A speed now below 0 (reversing) counts as 0.
+/// The trajectory along a road ahead, from the car's speed now (m/s), nose first:
+/// [`profile_from`] with [`Start::rolling`].
 #[must_use]
 pub fn profile(strip: &Strip, speed_now: f64, limits: &Limits) -> Trajectory {
+    profile_from(strip, &Start::rolling(speed_now), limits)
+}
+
+/// The trajectory along a road ahead, from the car as it starts.
+///
+/// Each point's speed is the lowest of its limit, the curve's (`sqrt(lateral / |k|)`),
+/// backing up the reverse cap, what the car can reach from now at `max_acceleration`,
+/// and what still lets it meet every limit ahead at `max_deceleration`. Without a jerk
+/// limit: then the acceleration of each step (`(v1² − v0²) / 2ds`) and the time
+/// (`2ds / (v0 + v1)`, exact for a constant acceleration, from rest too). With one: the
+/// S-curves of [`jerk`], from the start's acceleration. The arrays end at the first stop
+/// (a cusp is one).
+///
+/// Empty for an empty strip, lists of different lengths, or any NaN or infinite position,
+/// heading, limit or start. A speed against the way the car goes counts as 0.
+#[must_use]
+pub fn profile_from(strip: &Strip, start: &Start, limits: &Limits) -> Trajectory {
     let n = strip.len();
     let same = [&strip.y, &strip.heading, &strip.speed_limit]
         .iter()
@@ -187,12 +308,14 @@ pub fn profile(strip: &Strip, speed_now: f64, limits: &Limits) -> Trajectory {
         || !finite(&strip.y)
         || !finite(&strip.heading)
         || strip.speed_limit.iter().any(|v| v.is_nan())
-        || !speed_now.is_finite()
+        || !start.speed.is_finite()
+        || !start.accel.is_finite()
+        || start.heading.is_some_and(|h| !h.is_finite())
     {
         return Trajectory::default();
     }
 
-    // The points, without repeats; each segment's length.
+    // The points, without repeats.
     let mut keep: Vec<usize> = Vec::with_capacity(n);
     for i in 0..n {
         let far = keep
@@ -203,36 +326,142 @@ pub fn profile(strip: &Strip, speed_now: f64, limits: &Limits) -> Trajectory {
         }
     }
     let pick = |v: &[f64]| keep.iter().map(|&i| v[i]).collect::<Vec<f64>>();
-    let (x, y, heading, limit) = (
-        pick(&strip.x),
-        pick(&strip.y),
-        pick(&strip.heading),
-        pick(&strip.speed_limit),
-    );
-    let ds: Vec<f64> = x
+    let mut line = Line {
+        x: pick(&strip.x),
+        y: pick(&strip.y),
+        heading: pick(&strip.heading),
+        limit: pick(&strip.speed_limit),
+    };
+    line.cut_at_cusp(strip.spacing);
+
+    // Which way the car goes, and its speed along the line.
+    let direction = match start.heading {
+        Some(h) if wrap(line.heading[0] - h).abs() > FRAC_PI_2 => Direction::Backward,
+        _ => Direction::Forward,
+    };
+    let (along, reverse_cap) = match direction {
+        Direction::Forward => (start.speed, f64::INFINITY),
+        Direction::Backward => (
+            -start.speed,
+            limits.max_reverse_speed.unwrap_or(f64::INFINITY),
+        ),
+    };
+    let speed_now = along.max(0.0);
+
+    let ds: Vec<f64> = line
+        .x
         .windows(2)
-        .zip(y.windows(2))
+        .zip(line.y.windows(2))
         .map(|(a, b)| hypot(a[1] - a[0], b[1] - b[0]))
         .collect();
-    let curvature = curvatures(&heading, &ds);
+    let curvature = curvatures(&line.heading, &ds);
 
-    // The cap at each point: its limit and its curve.
-    let cap: Vec<f64> = limit
+    // The cap at each point: its limit, its curve, and backing up the reverse cap.
+    let cap: Vec<f64> = line
+        .limit
         .iter()
         .zip(&curvature)
-        .map(|(&v, &k)| v.max(0.0).min(limits.curve_speed(k)))
+        .map(|(&v, &k)| v.max(0.0).min(limits.curve_speed(k)).min(reverse_cap))
         .collect();
 
+    let (speed, accel, time) = match limits.max_jerk {
+        None => baseline(&cap, &ds, speed_now, limits),
+        Some(max_jerk) => {
+            let s: Vec<f64> = std::iter::once(0.0)
+                .chain(ds.iter().scan(0.0, |total, step| {
+                    *total += step;
+                    Some(*total)
+                }))
+                .collect();
+            let bounds = jerk::Bounds {
+                accel: limits.max_acceleration,
+                decel: limits.max_deceleration,
+                jerk: max_jerk,
+            };
+            let plan = jerk::plan(&s, &cap, speed_now, start.accel, bounds);
+            (
+                plan.iter().map(|p| p.v).collect(),
+                plan.iter().map(|p| p.a).collect(),
+                plan.iter().map(|p| p.t).collect(),
+            )
+        }
+    };
+    let count = speed.len();
+
+    Trajectory {
+        direction,
+        spacing: strip.spacing,
+        x: line.x[..count].to_vec(),
+        y: line.y[..count].to_vec(),
+        heading: line.heading[..count].to_vec(),
+        speed,
+        accel,
+        time,
+        curvature: curvature[..count].to_vec(),
+    }
+}
+
+/// The line's points and limits, as the profile works on them.
+struct Line {
+    x: Vec<f64>,
+    y: Vec<f64>,
+    heading: Vec<f64>,
+    limit: Vec<f64>,
+}
+
+impl Line {
+    /// Ends the line at its first cusp, a stop: where the heading turns over 90° between
+    /// neighbours. The cusp lies between the two; for straight legs `spacing` m of line
+    /// apart, it is `(ahead + spacing) / 2` past the first, where `ahead` is how far the
+    /// second lies ahead of the first along its heading (clamped to the spacing).
+    fn cut_at_cusp(&mut self, spacing: f64) {
+        let Some(k) = self
+            .heading
+            .windows(2)
+            .position(|w| wrap(w[1] - w[0]).abs() > FRAC_PI_2)
+        else {
+            return;
+        };
+        let (ux, uy) = (self.heading[k].cos(), self.heading[k].sin());
+        let ahead = (self.x[k + 1] - self.x[k]) * ux + (self.y[k + 1] - self.y[k]) * uy;
+        let span = if spacing.is_finite() && spacing > 0.0 {
+            spacing
+        } else {
+            0.0
+        };
+        let past = ((ahead + span) / 2.0).max(0.0).min(span);
+        for v in [&mut self.x, &mut self.y, &mut self.heading, &mut self.limit] {
+            v.truncate(k + 1);
+        }
+        if past > SAME_POINT {
+            self.x.push(self.x[k] + past * ux);
+            self.y.push(self.y[k] + past * uy);
+            self.heading.push(self.heading[k]);
+            self.limit.push(0.0);
+        } else {
+            self.limit[k] = 0.0;
+        }
+    }
+}
+
+/// The baseline: the forward-backward pass, no jerk limit. Speeds, each step's
+/// acceleration and the times, ending at the first stop.
+fn baseline(
+    cap: &[f64],
+    ds: &[f64],
+    speed_now: f64,
+    limits: &Limits,
+) -> (Vec<f64>, Vec<f64>, Vec<f64>) {
     // Backward: the fastest at each point that still meets every cap ahead.
     let (a, d) = (limits.max_acceleration, limits.max_deceleration);
-    let mut reach = cap.clone();
+    let mut reach = cap.to_vec();
     for i in (0..ds.len()).rev() {
         reach[i] = reach[i].min((reach[i + 1].powi(2) + 2.0 * d * ds[i]).sqrt());
     }
 
     // Forward, from the speed now: never faster than `a` allows, never slower than `d`.
-    let mut speed = Vec::with_capacity(x.len());
-    speed.push(speed_now.max(0.0));
+    let mut speed = Vec::with_capacity(cap.len());
+    speed.push(speed_now);
     for (i, &step) in ds.iter().enumerate() {
         let v = speed[i];
         let up = (v * v + 2.0 * a * step).sqrt();
@@ -248,6 +477,7 @@ pub fn profile(strip: &Strip, speed_now: f64, limits: &Limits) -> Trajectory {
         .position(|w| w[0] == 0.0 && w[1] == 0.0)
         .unwrap_or(speed.len() - 1);
     let count = last + 1;
+    speed.truncate(count);
 
     let accel: Vec<f64> = (0..count)
         .map(|i| match ds.get(i) {
@@ -264,17 +494,7 @@ pub fn profile(strip: &Strip, speed_now: f64, limits: &Limits) -> Trajectory {
         let mean = speed[i - 1] + speed[i];
         time.push(time[i - 1] + 2.0 * ds[i - 1] / mean);
     }
-
-    Trajectory {
-        spacing: strip.spacing,
-        x: x[..count].to_vec(),
-        y: y[..count].to_vec(),
-        heading: heading[..count].to_vec(),
-        speed: speed[..count].to_vec(),
-        accel,
-        time,
-        curvature: curvature[..count].to_vec(),
-    }
+    (speed, accel, time)
 }
 
 /// Each point's curvature (1/m): the heading's change over the segments either side.
@@ -299,6 +519,7 @@ fn curvatures(heading: &[f64], ds: &[f64]) -> Vec<f64> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::f64::consts::PI;
 
     const EPS: f64 = 1e-9;
 
@@ -504,5 +725,256 @@ mod tests {
         let t = profile(&strip, 0.0, &l);
         assert_eq!(t.len(), 5);
         assert!(t.time.windows(2).all(|w| w[1] > w[0]));
+    }
+
+    // The jerk limit (2 Dec), the stop, the cusp and the reverse leg.
+
+    /// ego.yaml's: 1 m/s² up, 2 m/s² down, 2 m/s³.
+    fn smooth() -> Limits {
+        limits(1.0, 2.0, 2.0).with_jerk(2.0).expect("a jerk limit")
+    }
+
+    /// Each point's jerk from the next: |Δa| / Δt (m/s³), and the largest.
+    fn worst_jerk(t: &Trajectory) -> f64 {
+        (1..t.len())
+            .map(|i| (t.accel[i] - t.accel[i - 1]).abs() / (t.time[i] - t.time[i - 1]))
+            .fold(0.0, f64::max)
+    }
+
+    /// The limits joined: never above a point's own cap (the 20 ms steps' rounding aside).
+    fn assert_within_caps(t: &Trajectory, strip: &Strip) {
+        for i in 0..t.len() {
+            assert!(
+                t.speed[i] <= strip.speed_limit[i] + 1e-4,
+                "{i}: {} over {}",
+                t.speed[i],
+                strip.speed_limit[i]
+            );
+        }
+    }
+
+    #[test]
+    fn limits_take_a_jerk_and_a_reverse_speed() {
+        let l = limits(1.0, 2.0, 2.0);
+        assert_eq!(l.max_jerk(), None);
+        assert_eq!(l.with_jerk(0.0), Err(LimitsError::Jerk(0.0)));
+        assert!(matches!(l.with_jerk(f64::NAN), Err(LimitsError::Jerk(_))));
+        assert_eq!(l.with_jerk(2.0).map(|l| l.max_jerk()), Ok(Some(2.0)));
+        assert_eq!(
+            l.with_reverse_speed(-0.1),
+            Err(LimitsError::ReverseSpeed(-0.1))
+        );
+        assert_eq!(
+            l.with_reverse_speed(0.5).map(|l| l.max_reverse_speed()),
+            Ok(Some(0.5))
+        );
+    }
+
+    #[test]
+    fn the_jerk_is_never_above_its_limit_along_the_profile() {
+        let l = smooth();
+        let slow_zone = |s: f64| match s {
+            s if s < 5.0 => 2.0,
+            s if s < 8.0 => 0.6,
+            s if s < 15.0 => 1.5,
+            s if s < 30.0 => 0.3 + (30.0 - s) * 0.05,
+            _ => 0.0,
+        };
+        for (strip, v0) in [
+            (straight(20.0, 0.5, |_| 1.0), 0.0),
+            (straight(40.0, 0.5, slow_zone), 0.0),
+            (straight(40.0, 0.5, slow_zone), 1.2),
+            (
+                straight(20.0, 0.5, |s| if s < 12.0 { 2.5 } else { 0.0 }),
+                0.5,
+            ),
+        ] {
+            let t = profile(&strip, v0, &l);
+            assert!(t.len() > 2);
+            let worst = worst_jerk(&t);
+            assert!(worst <= 2.0 + 1e-6, "jerk {worst} m/s^3");
+            assert_within_caps(&t, &strip);
+            assert!(t
+                .accel
+                .iter()
+                .all(|&a| (-2.0 - 1e-9..=1.0 + 1e-9).contains(&a)));
+            assert!(t.time.windows(2).all(|w| w[1] > w[0]), "times rise");
+            // The baseline's acceleration jumps on the same road.
+            let base = profile(&strip, v0, &limits(1.0, 2.0, 2.0));
+            assert!(worst_jerk(&base) > worst, "the baseline jerks more");
+        }
+    }
+
+    #[test]
+    fn a_stop_is_still_within_the_stopping_law() {
+        use ego_core::stop_law::StopCurve;
+        // The road ahead's limits for a stop at 15 m: the stopping law's cap (as `build`).
+        let curve = StopCurve::from_numbers(3.0, 2.0, 2.0).expect("a curve");
+        let stop = 15.0;
+        let strip = straight(25.0, 0.5, |s| {
+            if s < stop - EPS {
+                curve.cap(stop - s).min(1.5)
+            } else {
+                0.0
+            }
+        });
+        for jerky in [false, true] {
+            let l = if jerky {
+                smooth()
+            } else {
+                limits(1.0, 2.0, 2.0)
+            };
+            let t = profile(&strip, 1.5, &l);
+            let last = t.len() - 1;
+            assert_eq!(t.speed[last], 0.0, "it stands");
+            assert!(
+                t.x[last] <= stop + EPS,
+                "at the stop or before: {}",
+                t.x[last]
+            );
+            for i in 0..t.len() {
+                // Every point stops within the room left, by the stopping law.
+                assert!(curve.distance(t.speed[i]) <= stop - t.x[i] + 1e-3, "{i}");
+            }
+            if jerky {
+                assert!(worst_jerk(&t) <= 2.0 + 1e-6);
+                assert_eq!(t.accel[last], 0.0);
+            }
+        }
+    }
+
+    #[test]
+    fn a_stop_too_close_for_the_jerk_limit_gets_the_full_brake() {
+        // 1.5 m/s with a stop 1 m ahead (an obstacle just seen): a jerk-limited stop needs
+        // about 1.3 m, the full brake 0.56 m. Safety wins: the acceleration jumps.
+        let l = smooth();
+        let strip = straight(5.0, 0.5, |s| if s < 1.0 - EPS { 2.0 } else { 0.0 });
+        let t = profile(&strip, 1.5, &l);
+        let last = t.len() - 1;
+        assert_eq!(t.speed[last], 0.0);
+        assert!(t.x[last] <= 1.0 + EPS, "stands by the stop: {}", t.x[last]);
+        assert!(worst_jerk(&t) > 2.0, "the jerk limit gave way");
+        assert!(
+            t.accel.iter().all(|&a| a >= -2.0 - 1e-9),
+            "never past the brake"
+        );
+    }
+
+    #[test]
+    fn unchanged_where_already_within_the_jerk_limit() {
+        // Cruising at the limit: nothing to smooth, the same plan.
+        let strip = straight(20.0, 0.5, |_| 1.0);
+        let (base, jerky) = (
+            profile(&strip, 1.0, &limits(1.0, 2.0, 2.0)),
+            profile(&strip, 1.0, &smooth()),
+        );
+        assert_eq!(base.len(), jerky.len());
+        for i in 0..base.len() {
+            assert!((base.speed[i] - jerky.speed[i]).abs() < 1e-9, "{i}");
+            assert!((base.time[i] - jerky.time[i]).abs() < 1e-9, "{i}");
+            assert!(jerky.accel[i].abs() < 1e-9, "{i}");
+        }
+        // A stop far ahead: the same until the slowing starts.
+        let strip = straight(30.0, 0.5, |s| if s < 25.0 - EPS { 1.0 } else { 0.0 });
+        let (base, jerky) = (
+            profile(&strip, 1.0, &limits(1.0, 2.0, 2.0)),
+            profile(&strip, 1.0, &smooth()),
+        );
+        for i in 0..40 {
+            assert!((base.speed[i] - jerky.speed[i]).abs() < 1e-9, "{i}");
+            assert!((base.time[i] - jerky.time[i]).abs() < 1e-9, "{i}");
+        }
+    }
+
+    #[test]
+    fn the_next_plan_carries_on_the_last_push() {
+        let l = smooth();
+        let strip = straight(20.0, 0.5, |_| 1.0);
+        let first = profile(&strip, 0.0, &l);
+        assert_eq!(first.accel_near(0.0, 0.0), 0.0);
+        // A plan from where the first has the car at point 1, from its speed and push.
+        let pushing = first.accel_near(0.5, 0.1);
+        assert!(pushing > 0.0);
+        let start = Start {
+            speed: first.speed[1],
+            accel: pushing,
+            heading: Some(0.0),
+        };
+        let next = profile_from(&straight(19.5, 0.5, |_| 1.0), &start, &l);
+        assert!((next.accel[0] - pushing).abs() < 1e-12);
+        assert!(worst_jerk(&next) <= 2.0 + 1e-6);
+        assert_eq!(Trajectory::default().accel_near(0.0, 0.0), 0.0);
+    }
+
+    #[test]
+    fn a_cusp_is_a_stop_and_the_arrays_end_there() {
+        // Forward along x to a cusp at 3.1 m, then back: a point every 0.5 m of line.
+        let cusp = 3.1;
+        let n = 13;
+        let along: Vec<f64> = (0..n).map(|i| f64::from(i) * 0.5).collect();
+        let strip = Strip {
+            spacing: 0.5,
+            x: along
+                .iter()
+                .map(|&a| if a <= cusp { a } else { 2.0 * cusp - a })
+                .collect(),
+            y: vec![0.0; n as usize],
+            heading: along
+                .iter()
+                .map(|&a| if a <= cusp { 0.0 } else { PI })
+                .collect(),
+            speed_limit: vec![1.0; n as usize],
+            ..Strip::default()
+        };
+        for l in [limits(1.0, 2.0, 2.0), smooth()] {
+            let t = profile(&strip, 1.0, &l);
+            let last = t.len() - 1;
+            assert!(
+                (t.x[last] - cusp).abs() < 1e-9,
+                "ends at the cusp: {}",
+                t.x[last]
+            );
+            assert_eq!(t.speed[last], 0.0);
+            assert!(t.heading.iter().all(|&h| h == 0.0), "only the leg ahead");
+            assert!(t.time.iter().all(|t| t.is_finite()));
+        }
+    }
+
+    #[test]
+    fn a_reverse_leg_is_capped_at_the_reverse_limit() {
+        let l = smooth().with_reverse_speed(0.5).expect("a reverse speed");
+        let strip = straight(10.0, 0.5, |_| 1.5);
+        // The car faces -x and backs along the line at 0.4 m/s.
+        let backing = Start {
+            speed: -0.4,
+            accel: 0.0,
+            heading: Some(PI),
+        };
+        let t = profile_from(&strip, &backing, &l);
+        assert_eq!(t.direction, Direction::Backward);
+        assert!((t.speed[0] - 0.4).abs() < 1e-12, "its speed along the line");
+        assert!(t.speed.iter().all(|&v| v <= 0.5 + 1e-4));
+        assert!((t.speed[t.len() - 1] - 0.5).abs() < 1e-3, "up to the cap");
+        // The baseline too.
+        let base = limits(1.0, 2.0, 2.0)
+            .with_reverse_speed(0.5)
+            .expect("a reverse speed");
+        let t = profile_from(&strip, &backing, &base);
+        assert!(t.speed.iter().all(|&v| v <= 0.5 + 1e-12));
+        // Nose first, the same car is not capped.
+        let forward = Start {
+            heading: Some(0.1),
+            speed: 0.4,
+            ..backing
+        };
+        let t = profile_from(&strip, &forward, &l);
+        assert_eq!(t.direction, Direction::Forward);
+        assert!(t.speed.iter().any(|&v| v > 1.0));
+        // A car rolling backwards on a leg it faces counts as standing.
+        let rolling_back = Start {
+            speed: -0.4,
+            ..forward
+        };
+        assert_eq!(profile_from(&strip, &rolling_back, &l).speed[0], 0.0);
     }
 }

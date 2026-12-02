@@ -1592,8 +1592,9 @@ def behaviour_params(nav2, cfg, ego=None, max_speed=None, controller=DEFAULT_CON
     half_width are the body's front bumper and half its width plus the stop zone's margin;
     stop_gap is the stop zone's reach (STOP_ZONE_AHEAD): the obstacle's final stop.
     speed_loop: the spine's profile the stopping law's lag comes from (check_speed_loop).
-    The trajectory (trajectory:=true) keeps to ego's limits too, and to the body's
-    sideways one (track, cg_height, tyre_grip: ego_params's, as ego reads them).
+    The trajectory (trajectory:=true) keeps to ego's limits too (its jerk to max_jerk),
+    to the body's sideways one (track, cg_height, tyre_grip: ego_params's, as ego reads
+    them), and backing up to vehicle.yaml's max_reverse_speed.
     """
     server = nav2['controller_server']['ros__parameters']
     if max_speed:
@@ -1608,6 +1609,7 @@ def behaviour_params(nav2, cfg, ego=None, max_speed=None, controller=DEFAULT_CON
            'front': float(body['length'] - body['rear_overhang']),
            'half_width': float(body['width'] / 2.0 + STOP_ZONE_MARGIN),
            'stop_gap': float(STOP_ZONE_AHEAD),
+           'max_reverse_speed': float(v['max_reverse_speed']),
            'speed_loop': check_speed_loop(speed_loop)}
     for key in ('max_deceleration', 'max_jerk', 'max_acceleration', 'max_lateral_accel'):
         if ego and key in ego:

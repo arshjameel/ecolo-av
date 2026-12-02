@@ -622,6 +622,8 @@ def test_behaviour_params_from_nav2_the_body_and_ego():
     # The trajectory's limits (1 Dec): ego's, and the body's for the sideways one.
     assert p['max_acceleration'] == ego['max_acceleration']
     assert p['max_lateral_accel'] == ego['max_lateral_accel']
+    # A reverse leg's cap (2 Dec): vehicle.yaml's, as ego's.
+    assert p['max_reverse_speed'] == cfg['vehicle']['max_reverse_speed']
     body = vehicle.ego_params(cfg)
     assert all(p[k] == body[k] for k in ('track', 'cg_height', 'tyre_grip'))
 
