@@ -230,6 +230,7 @@ The steps: [car day](docs/car-day.md), [know the car](docs/know-the-car.md),
 | 92, 126 | The people named (e-stop person, safety driver); the hardware debug plan |
 | 71 | The hardware panel's actuator pages (wait for the two-way ESP32 link) |
 | 0b | The spine's state machine follow-up (Arsh) |
+| #53 | The Rust ESP32's USB log on the car (Arsh): flash, record a few minutes; `TICK` `overruns` near 0, `worst_gap_us` near 10,000, `log_dropped=0`; every line at its period ([the budget](docs/firmware.md#the-usb-logs-budget-2-dec-issue-53)) |
 | — | Flash the Rust Picos (wheel, sentinel); a spare Pico 2 and a 3.3 V CAN module |
 | — | The Mac as the operator station: measure the car's WiFi |
 | — | Tune `ekf_global` for the real GPS receiver (N7, Q18) |

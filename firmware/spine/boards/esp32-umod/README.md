@@ -24,7 +24,7 @@ It only moves pins: the deciding is in `spine-core`, the devices in `spine-board
 | RC override | iBUS on GPIO32 |
 | Speed | none on this board: open loop |
 | Watchdog | TIMG1, 100 ms |
-| Log | the USB cable: a `STATUS` line every 200 ms, an event line at each change, an `FSM` line with the five state regions (`spine_core::fsm`) and a `LINK` line with the frame counts, with each `STATUS`; once a second a `TICK` line (the worst gap between ticks and the overruns, the timing test's baseline) and a `HEALTH` line (below); at boot and every 10 s a `CONFIG` and a `DEVICES` line (below). The C++'s own lines too: its boot lines (pins, devices, `Ready`), its `STATUS:… \| STR:OK BRK:OK` every 200 ms, a `FAULT` line when the faults change, a `JRK … ERR` line when a Jrk's errors change (`docs/esp32-cpp-parity.md`). With `json-log`: the JSON status lines instead (`firmware/status`), after the boot's text lines |
+| Log | the USB cable: a `STATUS` line every 200 ms, an event line at each change, an `FSM` line with the five state regions (`spine_core::fsm`) and a `LINK` line with the frame counts, with each `STATUS`; once a second a `TICK` line (the worst gap between ticks and the overruns, the timing test's baseline) and a `HEALTH` line (below); at boot and every 10 s a `CONFIG` and a `DEVICES` line (below). The C++'s own lines too: its boot lines (pins, devices, `Ready`), its `STATUS:… \| STR:OK BRK:OK` every 200 ms, a `FAULT` line when the faults change, a `JRK … ERR` line when a Jrk's errors change (`docs/esp32-cpp-parity.md`). With `json-log`: the JSON status lines instead (`firmware/status`), after the boot's text lines. Every line in the tick waits in one queue and at most 96 bytes go out a tick, so printing never holds the tick (2 Dec, issue #53: `docs/firmware.md`, "The USB log's budget"); the `TICK` line's `log_dropped` counts lines the queue dropped |
 | First look | after `init`, before the first tick: each of the four I2C devices probed (no data), and each Jrk's feedback mode read (a RAM setting; never its errors, which a read clears). Read only, about 1 ms, the car already safe |
 
 The lines `pixi run esp first-check` reads (`docs/esp32-bench.md`, 2a):
@@ -160,6 +160,7 @@ In `src/main.rs`:
 | `I2C_KHZ` | 100 | as the C++ |
 | `FULL_THROTTLE_SPEED` | 3.0 m/s | the open loop's scale; `legacy.yaml`'s guess (Q4) |
 | `IDLE_BRAKE` | 1.0 | the C++ kept the brake on while nobody drives; Ben decides |
+| `LOG_BYTES_PER_TICK` | 96 (512 in QEMU) | the most bytes the tick writes on the USB cable: the UART sends 115 in 10 ms, so its FIFO never fills and the print never waits (issue #53) |
 
 What differs from the C++, and what Ben must decide: `docs/rust-firmware.md`; every C++
 behaviour, and where the Rust has it: `docs/esp32-cpp-parity.md`.
