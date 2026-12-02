@@ -46,6 +46,7 @@ pub use search::Expansion;
 pub use smoother::SmootherSettings;
 pub use snap::GoalSnap;
 pub use spec::planner_from_json;
+pub use steps::FarStep;
 
 use heuristic::DistanceTable;
 use search::Search;
@@ -120,6 +121,9 @@ pub struct Settings {
     /// point on it, and the lattice's curve estimate measures from the goal's cell
     /// ([`snap`]). Off: Nav2's way.
     pub goal_snap: GoalSnap,
+    /// Ours (2 Dec): off the lane map, where the step toward a goal off the costmap goes
+    /// ([`FarStep`]): on the straight line (the lattice's) or down the road (Hybrid-A*'s).
+    pub far_step: FarStep,
 }
 
 impl Default for Settings {
@@ -147,18 +151,21 @@ impl Default for Settings {
             smooth_path: true,
             smoother: SmootherSettings::default(),
             goal_snap: GoalSnap::Off,
+            far_step: FarStep::Straight,
         }
     }
 }
 
 impl Settings {
     /// nav2.yaml's Hybrid-A* block (`GridBased`, SmacPlannerHybrid): its penalties differ
-    /// from the lattice's (no change penalty, a dearer turn).
+    /// from the lattice's (no change penalty, a dearer turn). Ours: a far goal's step down
+    /// the road ([`FarStep::Grid`], 2 Dec).
     #[must_use]
     pub fn hybrid() -> Self {
         Self {
             change_penalty: 0.0,
             non_straight_penalty: 1.2,
+            far_step: FarStep::Grid,
             ..Self::default()
         }
     }

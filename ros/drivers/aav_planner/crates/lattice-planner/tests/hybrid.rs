@@ -1,14 +1,16 @@
 //! Hybrid-A* (`Planner::hybrid`): its moves (Nav2's `HybridMotionTable`), its heading
 //! bins, the obstacle estimate it downsamples, and its plans on the example lot's tour,
-//! against our lattice on the same legs.
+//! against our lattice on the same legs; a far goal round a long bend, in steps.
 
 use std::f64::consts::{PI, SQRT_2, TAU};
+use std::time::Instant;
 
 use costmap::cost::LETHAL;
 use costmap::Grid;
 use lattice_planner::heuristic::Obstacles;
 use lattice_planner::{
-    cusps, scenes, tightest_turn, Hybrid, Lattice, PlanError, Planner, Pose, Settings,
+    cusps, scenes, steps, tightest_turn, FarStep, Hybrid, Lattice, PlanError, Planner, Pose,
+    Settings,
 };
 
 /// The car's planning radius (vehicle.plan_turning_radius), m; the maps' cells, m.
@@ -246,4 +248,62 @@ fn the_turn_back_reverses_and_is_shorter() {
         let (dx, dy) = (w[1].x - w[0].x, w[1].y - w[0].y);
         dx * w[0].yaw.cos() + dy * w[0].yaw.sin() < -0.01
     }));
+}
+
+/// The 2 Dec league's miss (University, "round the bend south", lane_route:=false): the
+/// goal off the costmap, the straight line to it off the road. The straight line's step
+/// was on the road's edge by the car, facing off it: 1,000,000 iterations, no path. The
+/// step down the road (`FarStep::Grid`, Hybrid-A*'s) plans in well under a second.
+#[test]
+fn a_far_goal_round_a_bend_steps_down_the_road() {
+    let grid = scenes::long_bend();
+    let (start, goal) = (scenes::BEND_START, scenes::BEND_FAR_GOAL);
+    // The straight line's step: by the car, never down the road.
+    let straight = steps::toward(&grid, &start, &goal, steps::EDGE_MARGIN).unwrap();
+    assert!(straight.y > 100.0, "{straight:?}");
+
+    let hybrid = scenes::hybrid_planner(true);
+    assert_eq!(hybrid.settings().far_step, FarStep::Grid);
+    let began = Instant::now();
+    let (plan, cut) = steps::plan_toward(&hybrid, &grid, &start, &goal, &|| false).unwrap();
+    let seconds = began.elapsed().as_secs_f64();
+    assert!(cut);
+    assert!(seconds < 1.0, "{seconds} s");
+    // It ends on the east road, at least EDGE_MARGIN in, facing east.
+    let end = plan.poses[plan.poses.len() - 1];
+    assert!(end.x > 80.0 && end.x <= 90.5, "{end:?}");
+    assert!((end.y - 40.0).abs() < 1.5, "{end:?}");
+    assert!(end.yaw.cos() > 0.9, "{end:?}");
+    assert!(lattice_planner::length(&plan.poses) > 140.0);
+}
+
+/// The same bend's whole length, the goal on the map: about 155 m, under a second.
+#[test]
+fn hybrid_plans_the_long_bend_within_a_second() {
+    let grid = scenes::long_bend();
+    let goal = Pose::new(85.0, 40.0, 0.0);
+    for reversing in [false, true] {
+        let plan = scenes::hybrid_planner(reversing)
+            .plan(&grid, &scenes::BEND_START, &goal, &|| false)
+            .unwrap();
+        let metres = lattice_planner::length(&plan.poses);
+        assert!(metres > 140.0, "{metres} m");
+        assert!(
+            plan.total_time < 1.0,
+            "reversing {reversing}: {} s",
+            plan.total_time
+        );
+    }
+}
+
+#[test]
+fn far_step_is_read_and_checked() {
+    assert_eq!("grid".parse::<FarStep>(), Ok(FarStep::Grid));
+    assert_eq!("".parse::<FarStep>(), Ok(FarStep::Straight));
+    assert!("lane".parse::<FarStep>().is_err());
+    // The lattice keeps the straight line's step.
+    assert_eq!(
+        scenes::planner(false).settings().far_step,
+        FarStep::Straight
+    );
 }
