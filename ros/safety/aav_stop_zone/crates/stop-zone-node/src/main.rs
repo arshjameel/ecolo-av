@@ -230,7 +230,10 @@ fn main() -> Result<()> {
         s.on_cmd(&msg)
     })?;
     if !car_in.is_empty() && !car_out.is_empty() {
-        log_info!(node.logger(), "car commands: {car_in} -> {car_out}, beside the twists");
+        log_info!(
+            node.logger(),
+            "car commands: {car_in} -> {car_out}, beside the twists"
+        );
         keep.push(Box::new(worker.create_subscription(
             car_in.as_str(),
             |s: &mut Core, msg: AckermannDriveStamped| s.on_car(msg),
