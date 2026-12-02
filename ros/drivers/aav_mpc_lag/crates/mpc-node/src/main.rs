@@ -59,6 +59,12 @@
 //!             corridor.margin; e_y is costed only outside it. No lane there, or
 //!             backwards: the ±tube. The status gains corridor_left_m, corridor_right_m.
 //!
+//! Calm       (2 Dec; challengers, off by default) mpc_lag.reference smooth (the launch's
+//!             mpc_lag_reference:=smooth): the path smoothed over +-mpc_lag.smooth_window m
+//!             (2.0) before the MPC follows it, so a lattice's small steps don't steer.
+//!             mpc_lag.lateral_jerk (mpc_lag_lateral_jerk:=, 0 = off): a cost on the
+//!             sideways jerk along the plan.
+//!
 //! navigation.launch.py tracker:=mpc_lag_rs starts it in mppi_lag's place. Everything
 //! after cmd_vel_nav is unchanged. The maths is the `mpc-lag` crate (`Geared`); the map
 //! correction and Nav2's goal and progress checks are `mppi-lag`'s (aav_mppi_lag); this
@@ -76,7 +82,7 @@ use ego_core::stop_law::{StopCurve, INPUT_DELAY};
 use futures::channel::oneshot;
 use mpc_lag::{
     wrap, Command as MpcCommand, CuspRules, Direction, Frame, Geared, Keep, Lanes, Limits, MpcLag,
-    Observed, Rules, Settings,
+    Observed, Reference, Rules, Settings,
 };
 use mppi_lag::follower::{GoalCheck, ProgressCheck};
 use mppi_lag::map_correction::{into_map, into_odom, Correction};
@@ -106,6 +112,15 @@ fn main() -> Result<()> {
     let mpc = MpcLag::new(config.limits, config.car, config.settings)
         .map_err(|e| anyhow::anyhow!("mpc_lag: {e}"))?;
     let mut mpc = Geared::new(mpc, config.max_reverse_speed, CuspRules::default());
+    let calm = &config.settings;
+    if calm.reference != Reference::Raw || calm.lateral_jerk > 0.0 {
+        log_info!(
+            node.logger(),
+            "calm: the line {:?}; the sideways jerk's weight {}",
+            calm.reference,
+            calm.lateral_jerk
+        );
+    }
     // The corridor (corridor.lane_map set): the lane map's lines, read once.
     if let Some((file, keep)) = config.corridor.as_ref() {
         let lanes = Lanes::load(file, *keep)
@@ -1054,6 +1069,12 @@ impl Config {
         let speed_loop: SpeedLoopProfile = loop_name
             .parse()
             .map_err(|e| anyhow::anyhow!("mpc_lag.speed_loop:={loop_name}: {e}"))?;
+        // The line it follows (a challenger, 2 Dec): the launch's mpc_lag_reference:=,
+        // never in the yaml; smooth over +-smooth_window m.
+        let reference_name = d.text("mpc_lag.reference", s.reference.name())?;
+        let window = d.number("mpc_lag.smooth_window", 2.0)?;
+        let reference = Reference::from_name(&reference_name, window)
+            .with_context(|| format!("mpc_lag.reference:={reference_name}: raw or smooth"))?;
         let settings = Settings {
             cruise: d.number("cruise_speed", s.cruise)?,
             accel: d.number("acceleration", s.accel)?,
@@ -1068,6 +1089,8 @@ impl Config {
             r_rate: d.number("mpc_lag.r_rate", s.r_rate)?,
             q_speed: d.number("mpc_lag.q_speed", s.q_speed)?,
             r_speed: d.number("mpc_lag.r_speed", s.r_speed)?,
+            lateral_jerk: d.number("mpc_lag.lateral_jerk", s.lateral_jerk)?,
+            reference,
             w_slack: d.number("mpc_lag.w_slack", s.w_slack)?,
             terminal: d.number("mpc_lag.terminal", s.terminal)?,
             latency: d.number("mpc_lag.latency", s.latency)?,

@@ -20,6 +20,7 @@
 //! ```text
 //! cost   sum q.(e_y - tube(e_y), e_theta, wheels - r)^2 + q_speed (v - v_lim)^2
 //!          + r (u - r)^2 + r_rate (du)^2 + r_speed (dc)^2 + w_slack slack^2
+//!          + lateral_jerk (v^2 / L . d wheels / dt)^2      (a trial; 0 = off)
 //! within |u| <= full lock, |du| <= rate dt
 //!        0 <= c <= cruise, -decel dt <= dc <= accel dt
 //!        v - slack <= v_lim, slack >= 0      (v_lim: cruise, the bends, the stop)
@@ -45,6 +46,7 @@ use crate::corridor::{self, Corridor, Room};
 use crate::model::{self, row, Input, PiLoop, State, NU, NX};
 use crate::path::{wrap, Foot, Path};
 use crate::qp::{self, RowMatrix};
+use crate::smooth::Reference;
 use ego_core::stop_law::StopCurve;
 
 /// The share of full braking a plan uses (aav_drive_to_point approach.py BRAKE_FRACTION,
@@ -105,6 +107,11 @@ pub struct Settings {
     pub q_speed: f64,
     /// On each tick's change of set speed.
     pub r_speed: f64,
+    /// On the sideways jerk along the plan: (v² / L · the wheels' change a tick / dt)²
+    /// ((m/s³)²; a comfort term, a trial). 0 = off.
+    pub lateral_jerk: f64,
+    /// The line it follows: the path as it comes, or smoothed ([`Reference`]).
+    pub reference: Reference,
     /// On the speed limit's slack.
     pub w_slack: f64,
     /// The last tick's weights, this many times.
@@ -139,6 +146,8 @@ impl Default for Settings {
             r_rate: 1.0,
             q_speed: 0.5,
             r_speed: 0.5,
+            lateral_jerk: 0.0,
+            reference: Reference::Raw,
             w_slack: 50.0,
             terminal: 5.0,
             latency: 0.1,
@@ -313,7 +322,9 @@ impl MpcLag {
         {
             return Err(TrackError::Limits);
         }
-        let checks: [(&'static str, bool); 16] = [
+        let checks: [(&'static str, bool); 18] = [
+            ("lateral_jerk", s.lateral_jerk >= 0.0),
+            ("reference", s.reference.valid()),
             ("tube", s.tube >= 0.0),
             ("cruise", s.cruise > 0.0),
             ("accel", s.accel > 0.0),
@@ -464,8 +475,9 @@ impl MpcLag {
 
     /// Take a new path. The estimate and the plan carry on: it starts where the car is.
     /// Its corridor goes with the last path: set the new one's after ([`MpcLag::set_corridor`]).
+    /// With `reference` smooth, the smoothed path is the one followed ([`MpcLag::path`]).
     pub fn reset(&mut self, path: Path) {
-        self.path = Some(path);
+        self.path = Some(self.settings.reference.apply(path));
         self.hint = 0;
         self.corridor = None;
     }
@@ -956,6 +968,33 @@ impl MpcLag {
                 let prow = &mut p[i * nz..i * nz + cols];
                 for (pj, &mj) in prow.iter_mut().zip(mr) {
                     *pj += wmi * mj;
+                }
+            }
+        }
+        if s.lateral_jerk > 0.0 {
+            // The sideways jerk, tick to tick: v² / L · (wheels_k - wheels_(k-1)) / dt, with
+            // the wheels linear in dU (row c = 2 of M); before the first tick, the wheels now.
+            let wheels = |k: usize| &m[(k * 4 + 2) * cols..(k * 4 + 3) * cols];
+            let zeros = vec![0.0; cols];
+            let mut d = vec![0.0; cols];
+            for k in 0..n {
+                let before = if k == 0 { &zeros[..] } else { wheels(k - 1) };
+                let was = if k == 0 { x0 } else { &xs[k - 1] };
+                for ((o, a), b) in d.iter_mut().zip(wheels(k)).zip(before) {
+                    *o = a - b;
+                }
+                let e = xs[k][row::WHEELS] - was[row::WHEELS];
+                let gain = xs[k][row::V].powi(2) / (lim.wheelbase * period);
+                let w = s.lateral_jerk * gain * gain;
+                for (i, &di) in d.iter().enumerate() {
+                    if di == 0.0 {
+                        continue;
+                    }
+                    qv[i] += w * di * e;
+                    let prow = &mut p[i * nz..i * nz + cols];
+                    for (pj, &dj) in prow.iter_mut().zip(&d) {
+                        *pj += w * di * dj;
+                    }
                 }
             }
         }

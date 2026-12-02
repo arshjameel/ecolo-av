@@ -12,6 +12,7 @@
 //! | [`tracker`] | [`MpcLag`]: the estimate, the plan, the QP, the command | `aav_track/trackers/mpc_lag.py` |
 //! | [`barrier`] | [`Circle`], [`Rules`]: keep-out circles the plan's H may only creep up to (a trial) | none: Rust only |
 //! | [`corridor`] | [`Corridor`]: the room each side along the path, from the lane map's lines (a trial) | none: Rust only |
+//! | [`smooth`] | [`Reference`]: the path smoothed before the MPC follows it (a trial) | none: Rust only |
 //! | [`gears`] | [`Gears`]: the path cut at its cusps; a backwards stretch mirrored | `aav_track/gears.py` |
 //! | [`geared`] | [`Geared`]: the MPC forward and back, a stretch at a time | `aav_track/track_node.py`'s gears |
 //!
@@ -39,6 +40,7 @@ pub mod gears;
 pub mod model;
 pub mod path;
 pub mod qp;
+pub mod smooth;
 pub mod tracker;
 
 pub use barrier::{Circle, Rules};
@@ -47,4 +49,5 @@ pub use geared::{FollowError, Geared};
 pub use gears::{CuspRules, Direction, Gears, Pose, Stretch};
 pub use model::{LoopError, PiLoop};
 pub use path::{wrap, Foot, Path, PathError};
+pub use smooth::Reference;
 pub use tracker::{Command, Limits, MpcLag, Observed, Report, Settings, TrackError};
