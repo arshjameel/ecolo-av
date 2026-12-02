@@ -1,7 +1,8 @@
 """legacy_uart_bridge's logic (uart_relay): it relays the Orin's counter, never makes one."""
 
 from aav_legacy.legacy_protocol import (CAL_MODE_JOG, CAL_MODE_LIMP, CAL_MODE_OFF, LegacyMapping,
-                                        unpack_frame, unpack_frame_v2, unpack_frame_v3)
+                                        unpack_frame, unpack_frame_v2, unpack_frame_v3,
+                                        unpack_frame_v4)
 from aav_legacy.uart_relay import programs_locked, Relay
 import pytest
 
@@ -73,8 +74,8 @@ def test_version_1_is_the_cpp_frame():
 
 
 def test_an_unknown_version_is_refused():
-    with pytest.raises(ValueError):
-        relay(version=4)
+    with pytest.raises(ValueError, match='use 1 \\(the C\\+\\+ firmware\\), 2, 3 or 4'):
+        relay(version=5)
 
 
 def test_programs_are_locked_out_of_the_firmware_with_no_timeout():
@@ -86,8 +87,9 @@ def test_programs_are_locked_out_of_the_firmware_with_no_timeout():
     assert programs_locked(1, allow_programs_without_timeout=True) is False
     assert programs_locked(2, allow_programs_without_timeout=True) is False
     assert programs_locked(3) is False    # version 3: the same firmware, the same watchdog
+    assert programs_locked(4) is False    # version 4: the same again, and the wheel speed
     with pytest.raises(ValueError):
-        programs_locked(4)
+        programs_locked(5)
 
 
 def looped():
@@ -170,7 +172,44 @@ def test_calibration_needs_version_3(version):
     r.uplink_seen(0.0)
     r.calibrate(CAL_MODE_LIMP, 0, 0.0)
     assert not r.cal_active(0.0)
-    assert 'needs 3' in r.cal_refusal(0.0)
+    assert 'needs 3 or 4' in r.cal_refusal(0.0)
+
+
+# --- Version 4: the wheel speed (1 Dec) ---
+
+def test_version_4_carries_a_fresh_wheel_speed():
+    r = relay(version=4)
+    r.heartbeat(9)
+    r.command(0.6, 0.0, now=0.0)
+    r.wheel_speed(0.55, now=0.0)
+    f = unpack_frame_v4(r.frame(now=0.1))
+    assert f.wheel_speed == pytest.approx(0.55)
+    assert (f.counter, f.armed, f.cal_mode) == (9, True, CAL_MODE_OFF)
+
+
+def test_version_4_sends_a_stale_or_missing_speed_as_unknown():
+    r = relay(version=4)
+    r.command(0.6, 0.0, now=0.0)
+    assert unpack_frame_v4(r.frame(now=0.0)).wheel_speed is None     # never heard
+    r.wheel_speed(0.4, now=0.0)
+    r.command(0.6, 0.0, now=0.31)
+    frame = r.frame(now=0.31)                                        # 0.31 s old: stale
+    assert unpack_frame_v4(frame).wheel_speed is None
+    assert frame[19:23] == bytes([0x00, 0x00, 0xC0, 0x7F])           # Rust's f32::NAN
+    r.wheel_speed(1e300, now=0.31)                                   # past float32: unknown
+    assert unpack_frame_v4(r.frame(now=0.32)).wheel_speed is None
+    assert unpack_frame_v4(r.stop_frame()).wheel_speed is None
+
+
+def test_version_4_carries_the_calibration_and_the_speed():
+    r = Relay(M, cmd_timeout=0.3, version=4, calibration='stands')
+    r.uplink_seen(1.0)
+    r.wheel_speed(0.0, now=1.0)
+    r.calibrate(CAL_MODE_JOG, 2300, now=1.0)
+    assert r.cal_refusal(1.0) is None
+    f = unpack_frame_v4(r.frame(now=1.0))
+    assert (f.cal_mode, f.jog_target, f.armed, f.wheel_speed) == (CAL_MODE_JOG, 2300, False,
+                                                                  0.0)
 
 
 def test_calibration_refused_while_driving_moving_estop_or_without_uplink():

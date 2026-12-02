@@ -6,6 +6,10 @@
 //! the loaded car never speeds up harder than its motor can and slows for a turn. Speeding
 //! up is jerk-limited; slowing down never is. While a person drives, the [`Pedal`] grades
 //! how hard a slow-down is.
+//!
+//! A car command (`EgoModel::angle`, 1 Dec, the trajectories design's option C) gives the
+//! front-wheel angle itself: no `atan`, and the wheels may turn at any speed, a standstill
+//! too, within full lock and the steering rate.
 
 use crate::clamp;
 use crate::dynamics::Body;
@@ -152,6 +156,10 @@ pub struct EgoModel {
     pub direction: f64,
     /// s at a standstill (speed 0) since it last moved.
     pub held: f64,
+    /// The car command's front-wheel angle (rad, + left) for this tick's request, else
+    /// `None`: the angle from (v, w). The node sets it each tick, only while the command
+    /// it obeys is a driver's car command's twin (`car_cmd_drivers`).
+    pub angle: Option<f64>,
 }
 
 /// One tick's output.
@@ -179,6 +187,7 @@ impl EgoModel {
             wheel_speed: None,
             direction: 0.0,
             held: 0.0,
+            angle: None,
         }
     }
 
@@ -189,7 +198,12 @@ impl EgoModel {
         let (mut target_v, target_d) = match cmd {
             None => (0.0, self.steering),
             Some((v, w)) => {
-                let mut target_d = steering_angle(v, w, &lim, self.steering);
+                let mut target_d = match self.angle {
+                    Some(a) if a.is_finite() => {
+                        clamp(a, -lim.max_steering_angle, lim.max_steering_angle)
+                    }
+                    _ => steering_angle(v, w, &lim, self.steering),
+                };
                 let mut v = v;
                 if let Some(lead) = lead {
                     (v, target_d) = lead.step(v, target_d, dt);
@@ -268,6 +282,36 @@ mod tests {
         assert!((turn_rate(1.0, d, lim.wheelbase) - 0.2).abs() < 1e-12);
         assert_eq!(steering_angle(0.01, 0.2, &lim, 0.3), 0.3);
         assert_eq!(steering_angle(1.0, 5.0, &lim, 0.0), 0.5);
+    }
+
+    #[test]
+    fn a_car_command_steers_at_a_standstill_and_needs_no_atan() {
+        let lim = Limits::default();
+        let mut m = EgoModel::new(lim, None);
+        // A twist can't turn the wheels at 0 m/s: they hold.
+        m.step(Some((0.0, 0.3)), 0.02, None);
+        assert_eq!(m.steering, 0.0);
+        // The car command can, at the steering rate.
+        m.angle = Some(0.3);
+        let out = m.step(Some((0.0, 0.0)), 0.02, None);
+        assert!((out.steering - lim.max_steering_rate * 0.02).abs() < 1e-12);
+        for _ in 0..100 {
+            m.step(Some((0.0, 0.0)), 0.02, None);
+        }
+        assert!((m.steering - 0.3).abs() < 1e-12);
+        // Never past full lock; a NaN falls back to the twist.
+        m.angle = Some(2.0);
+        for _ in 0..100 {
+            m.step(Some((0.0, 0.0)), 0.02, None);
+        }
+        assert_eq!(m.steering, lim.max_steering_angle);
+        m.angle = Some(f64::NAN);
+        m.step(Some((0.0, 0.0)), 0.02, None);
+        assert_eq!(m.steering, lim.max_steering_angle); // held, as a twist at 0 m/s
+                                                        // A stop (no command) holds the wheels, whatever the angle.
+        m.angle = Some(-0.4);
+        m.step(None, 0.02, None);
+        assert_eq!(m.steering, lim.max_steering_angle);
     }
 
     #[test]

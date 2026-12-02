@@ -45,7 +45,7 @@ Launch: `ros2 launch aav_navigation navigation.launch.py [args]`
 | `camera_obstacles` | false | the costmap's camera layer reads `/perception/camera_obstacles` (off until Q22) |
 | `camera_guard` | false | with `camera_obstacles`: the stop zone stops for them too |
 | `ghost` | false | a pretend person (`aav_ghost`, `/safety/ghost/scan`) |
-| `reversing` | false | true: Reeds-Shepp paths, reverse to `-max_reverse_speed`, the navigator backs up 1 m |
+| `reversing` | false | true: Reeds-Shepp paths, reverse to `-max_reverse_speed`, the navigator backs up far enough for the lidar to see what held the car (`vehicle.backup_distance`: 4.86 m on today's car, TODO 319) |
 | `max_speed` | empty (1.0 m/s) | the follower's top speed (`sim.launch.py sim_speed:=`) |
 | `controller` | `mppi` | the only one: nav2.yaml's MPPI block, which `mppi_lag` reads |
 | `planner` | `own` | `own`: our planner (`aav_planner`: Nav2's State Lattice in Rust, `config/lattice_ackermann.json`; refused if it no longer fits `vehicle.yaml` or the map's cells); `diffusion`: the model draws, the guard checks, ours behind it (a trial; the car only with `diffusion_trial`). `docs/own-planner.md` |
@@ -58,6 +58,7 @@ Launch: `ros2 launch aav_navigation navigation.launch.py [args]`
 | `replan_hz` | 1 | how often the navigator replans while it drives; 0: plan once |
 | `replan_from` | `car` | where a replan for the same goal starts: `car` (Nav2's trees); `path`, a challenger (29 Nov): on the old path 2 m ahead of the car, so the follower is pulled back to the line, not the line moved to the car (`aav_navigator`'s README, "Keep the line") |
 | `goal_snap` | `off` | `line`, a challenger (29 Nov): our planner plans a goal ahead, facing the car's way and less than one cell beside the car's line to the point on that line, and measures its curve estimate from the goal's cell, so the lattice doesn't swerve 0.8 m near the goal (`aav_planner`'s `snap.rs`). The navigator still judges arrival against the asked goal (1.0 m) |
+| `trajectory` | false | with `behaviour`: true, a challenger (1 Dec): the behaviour planner also publishes `/world/trajectory`, the road ahead with a planned speed, acceleration and time at each point ([the trajectories design](../../../docs/designs/2026-11-30_trajectories.md), step 2). Nothing reads it yet |
 | `plan_smoothing` | `nav2` | the planner's smoother: `nav2`, Nav2's weights; `strong` (TODO 168): w_data 0.02 in the GridBased block's `smoother`, so a road at an angle is no staircase. our planner reads it (`vehicle.PLAN_SMOOTHINGS`). The sim's `ours` stack picks `strong` |
 | `mppi_lag_steer_gamma` | empty | with `tracker:=mppi_lag`: its steering's control cost weight (`steer_gamma`); empty: nav2.yaml's gamma. 0.05 (TODO 168): less sampling jitter; it eases to gamma below 1 m/s. The sim's `ours` stack picks 0.05 |
 | `mppi_lag_batch` | empty | with `tracker:=mppi_lag`: its samples a tick (`batch_size`); empty: nav2.yaml's 2000. 1000 (TODO 152): half the work a tick, a challenger (`steer:=mppi_lag_1k`) |

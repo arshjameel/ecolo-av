@@ -14,6 +14,7 @@
 //! | [`road`] | `aav_description/road_ahead.py`, the writer's half: `resample`, `build` |
 //! | [`lanes`] | `aav_description/lane_map.py`: `LaneMap`, `lane_line`, `with_edges` |
 //! | [`fence`] | `aav_safety/geofence.py`: `Polygon` and its depth |
+//! | [`trajectory`] | new (1 Dec): the road ahead's planned speed, acceleration and time (the trajectories design) |
 //! | [`tf`] | tf2's buffer, the part the node uses: each link's history, looked up at a time |
 //!
 //! The same answers as the Python: `tests/vectors.rs` reads `vectors.json`, written by
@@ -31,6 +32,7 @@ pub mod people;
 pub mod road;
 pub mod stop_lines;
 pub mod tf;
+pub mod trajectory;
 
 pub use ego_core;
 pub use ego_core::hypot;

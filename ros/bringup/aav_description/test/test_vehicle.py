@@ -619,6 +619,11 @@ def test_behaviour_params_from_nav2_the_body_and_ego():
     assert p['half_width'] == pytest.approx(zone[0][1])
     assert p['front'] + p['stop_gap'] == pytest.approx(zone[0][0])
     assert p['max_deceleration'] == ego['max_deceleration'] and p['max_jerk'] == ego['max_jerk']
+    # The trajectory's limits (1 Dec): ego's, and the body's for the sideways one.
+    assert p['max_acceleration'] == ego['max_acceleration']
+    assert p['max_lateral_accel'] == ego['max_lateral_accel']
+    body = vehicle.ego_params(cfg)
+    assert all(p[k] == body[k] for k in ('track', 'cg_height', 'tyre_grip'))
 
 
 def test_mppi_lag_params_are_nav2s_mppi_and_the_cars_lag():
@@ -1146,6 +1151,27 @@ def test_the_navigator_replans_from_the_car_unless_asked_to_keep_the_line():
         vehicle.check_replan_from('goal')
 
 
+def test_a_held_car_backs_up_until_the_lidar_sees_what_held_it():
+    # TODO 319: something 1 m past the bumper (the stop zone's reach) out of the lidar's
+    # blind circle (1.52 m / tan 15 deg = 5.67 m) by 0.5 m.
+    cfg = vehicle.load(CONFIG)
+    v, lidar = cfg['vehicle'], cfg['sensors']['lidar_link']['xyz']
+    d = vehicle.backup_distance(v, lidar)
+    front = v['body']['length'] - v['body']['rear_overhang']
+    blind = lidar[2] / math.tan(math.radians(15.0))
+    assert front + vehicle.STOP_ZONE_AHEAD + d - lidar[0] == pytest.approx(blind + 0.5, abs=0.01)
+    assert d == pytest.approx(3.86)
+    assert vehicle.backup_distance(v) == 1.0
+    with_lidar = vehicle.navigator_params(v, True, lidar_xyz=lidar)['backup']
+    assert with_lidar['distance'] == d
+    assert vehicle.navigator_params(v, True)['backup']['distance'] == 1.0
+    assert vehicle.navigator_params(v, False, lidar_xyz=lidar)['backup'] is None
+    # The follower ends a path up to its goal tolerance short: that much more.
+    nav2 = yaml.safe_load(NAV2_YAML.read_text())
+    assert vehicle.follower_stops_short(nav2) == 1.0
+    assert vehicle.backup_distance(v, lidar, 1.0) == pytest.approx(4.86)
+
+
 def test_the_planner_snaps_its_goal_only_when_asked():
     nav2 = yaml.safe_load(NAV2_YAML.read_text())
     v = vehicle.load(CONFIG)['vehicle']
@@ -1225,3 +1251,55 @@ def test_drive_to_point_and_arm_when_open_impls_are_rust():
         vehicle.check_arm_when_open_impl('python')
     with pytest.raises(ValueError, match='arm_when_open_impl:=c'):
         vehicle.check_arm_when_open_impl('c')
+
+
+def test_the_car_command_is_off_by_default_and_needs_a_follower_that_sends_it():
+    # 1 Dec (docs/designs/2026-11-30_trajectories.md, option C): a challenger, off.
+    assert vehicle.check_car_command('') is False
+    assert vehicle.check_car_command('false') is False
+    assert vehicle.check_car_command('true') is True
+    for tracker in vehicle.CAR_COMMAND_TRACKERS:
+        assert vehicle.check_car_command('true', tracker) is True
+    assert vehicle.check_car_command('false', 'mpc_data') is False
+    with pytest.raises(ValueError, match='needs tracker'):
+        vehicle.check_car_command('true', 'mpc_data')
+    with pytest.raises(ValueError, match='true or false'):
+        vehicle.check_car_command('on')
+
+
+def test_ego_listens_for_peoples_car_commands_too():
+    # Ben, 1 Dec: "ackermann all the way down": navigation, the joystick and the RC.
+    assert vehicle.CAR_COMMAND_DRIVERS == ('nav', 'joy', 'rc')
+
+
+def test_the_rc_sends_its_car_command_only_when_asked_and_only_in_rust():
+    assert vehicle.rc_car_command_params('rust', 'false') == {}
+    assert vehicle.rc_car_command_params('python', '') == {}
+    assert vehicle.rc_car_command_params('rust', 'true') == {'car_command': True}
+    with pytest.raises(ValueError, match='rc_impl:=rust'):
+        vehicle.rc_car_command_params('python', 'true')
+
+
+def test_the_joystick_driver_is_stock_unless_asked():
+    assert vehicle.DEFAULT_JOY_TELEOP == 'stock'
+    assert vehicle.check_joy_teleop('') == 'stock'
+    assert vehicle.check_joy_teleop(' Ackermann ') == 'ackermann'
+    assert vehicle.JOY_TELEOPS == {'stock': 'teleop_twist_joy', 'ackermann': 'aav_joy_teleop_rs'}
+    with pytest.raises(ValueError, match='joy_teleop:=angle'):
+        vehicle.check_joy_teleop('angle')
+
+
+def test_the_joystick_drivers_parameters_are_the_yamls_and_the_cars():
+    teleop = {'/**/teleop_twist_joy_node': {'ros__parameters': {
+        'publish_stamped_twist': True, 'frame': 'base_link', 'require_enable_button': True,
+        'enable_button': 0, 'enable_turbo_button': -1, 'axis_linear': {'x': 1},
+        'scale_linear': {'x': 1.0}, 'axis_angular': {'yaw': 0},
+        'scale_angular': {'yaw': 0.35}, 'inverted_reverse': True, 'something_else': 3}}}
+    cfg = {'vehicle': {'max_steering_angle': 0.5, 'wheelbase': 1.57}}
+    got = vehicle.joy_teleop_params(teleop, cfg)
+    assert got['axis_linear.x'] == 1 and got['scale_angular.yaw'] == 0.35
+    assert got['enable_button'] == 0 and got['inverted_reverse'] is True
+    assert (got['max_steering_angle'], got['wheelbase']) == (0.5, 1.57)
+    assert 'something_else' not in got   # only what the Rust node declares
+    with pytest.raises(ValueError, match='one teleop_twist_joy_node'):
+        vehicle.joy_teleop_params({'/**/joy_node': {'ros__parameters': {}}}, cfg)

@@ -75,6 +75,7 @@ The Python reads `vehicle.yaml` itself; the Rust gets the same numbers from the 
 | `steps(points, StepShape)` (`StepShape::checked()`, `StepError`) | the kerbs: points 0.10-0.5 m above a point within 0.3 m of them, flat; 2 or more to a 0.1 m square |
 | `kerbs_only(steps, points, road, StepShape, ceiling)` | the steps less the feet and faces of anything taller than a kerb (a point 0.5 m-`ceiling` over the road within 0.3 m): a person, a post, a wall are cubes, and may walk away, so the memory never keeps them (TODO 189: a walker's foot, kept under every beam, held the car for good) |
 | `StepMemory` (`with_blind(Blind)`), `Blind::under(lidar_xyz, LOWEST_BEAM)` | the kerbs kept in `odom` `step_keep` s (10); one under every beam (within the lidar's height / tan 15° of it) doesn't age while it stays there, so a car standing before a kerb never forgets it (TODO 219) |
+| `StepMemory::forget_seen_gone(pose, points, road, SeenGone::new(lidar_xyz))` | out of the blind circle, a kept kerb is forgotten once 3 beams reach the road 0.15 m past its spot and pass under its top: the kerb is gone (TODO 319). A real kerb stops those beams. The node calls it before each `update` |
 
 ### The step finder (`steps.rs`, TODO 119)
 

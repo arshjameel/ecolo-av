@@ -189,7 +189,7 @@ without). Compiled against ROS; **not yet run in the simulator**.
 |---|---|
 | Action server | `/follow_path` (`nav2_msgs/action/FollowPath`): the newest path replaces the last without a stop |
 | Subscribes | `/localization/odom/local` (Odometry); `/tf` (map -> odom: held, and moved toward the newest at most 0.1 m/s and 1°/s at the car; each new map path comes into odom by the held one and the running path moves with it, TODO 186) |
-| Publishes | `/cmd_vel_nav` (TwistStamped: its set speed, and `v tan(steer) / L`); `/drivers/nav/track/status` (DiagnosticStatus: `aav_track`'s keys, `solve_ms`, `iterations`, `solved`, `wheels_est_rad`, `speed_limit_mps`, `feed_forward_rad`, `map_gap_m`); `/drivers/nav/lag_aware` (Bool, latched: true while a path runs) |
+| Publishes | `/cmd_vel_nav` (TwistStamped: its set speed, and `v tan(steer) / L`); `/drivers/nav/track/status` (DiagnosticStatus: `aav_track`'s keys, `solve_ms`, `iterations`, `solved`, `wheels_est_rad`, `speed_limit_mps`, `feed_forward_rad`, `map_gap_m`); `/drivers/nav/lag_aware` (Bool, latched: true while a path runs). With `car_topic` (`car_command:=true`, 1 Dec, a challenger): `/drivers/nav/follower/car_cmd` (AckermannDriveStamped: the speed and its own steering angle, the twist's stamp; held through a stop) |
 
 Results: succeeded; aborted with `FAILED_TO_MAKE_PROGRESS`, `INVALID_PATH`, `TF_ERROR`,
 `UNKNOWN` (no odometry, or a QP that can't be solved); canceled. The goal and progress

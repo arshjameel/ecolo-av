@@ -384,3 +384,8 @@ From tonight's audits and the Mac work. They're small, but someone has to say ye
 | **The goal snap** (a goal less than one 0.25 m cell beside the car's line is planned on that line): built as a switch, scored, then Ben picks | Ben, 29 Nov: "Yes, as a switch, then score" |
 | **The website's look: tentative** until Ben has seen it; a team member asks University Communications about the official raven | Ben, 29 Nov: "Looks good, ask", noting "i havent' seen it yet" |
 
+## Decided on 30 November
+
+| What | Why |
+|---|---|
+| **A held car backs up and looks** (TODO 319): the navigator's back up is long enough for the lidar to see the spot again (4.86 m, was 1 m), and a kept kerb the lidar sees through is forgotten; a real kerb stays. The sim and the car | Ben, 30 Nov: "Back up and look", over "forget after a time" (a real kerb would then be driven into) and "ask a person" (later, if needed). `sim-check --kerb` 0 to 2 of 2. Not yet on the car |

@@ -9,8 +9,14 @@
 //!                                  stick x max_steering_angle as a turn rate (the bicycle model).
 //!                                  One zero as the switch leaves RC via ROS; zeros while
 //!                                  vehicle/rc is quiet on RC via ROS (a stop)
+//!             drivers/rc/car_cmd   ackermann_msgs/AckermannDriveStamped, only with car_command
+//!                                  true: beside each twist, the same stamp and speed, and
+//!                                  the stick's steering angle itself (even at speed 0, so
+//!                                  the wheels turn at a standstill). A stop's zeros keep
+//!                                  the last angle. ego steers by it only while twist_mux
+//!                                  passes its twin twist (ego.launch.py car_command:=true)
 //! Parameters  max_speed, max_reverse_speed (m/s), max_steering_angle (rad), wheelbase (m),
-//!             stale (s), rate_hz, frame_id
+//!             stale (s), rate_hz, frame_id, car_command (false; Rust only)
 //!
 //! The rules are the rc-core crate (no ROS). In RC direct the ESP32 drives from the sticks
 //! itself, and this publishes nothing.
@@ -22,6 +28,7 @@ use anyhow::{bail, Context as _, Result};
 use rc_core::{Limits, RcDrive, Sticks, Switch};
 use rclrs::*;
 use ros_env::aav_interfaces::msg::RcSticks;
+use ros_env::ackermann_msgs::msg::AckermannDriveStamped;
 use ros_env::geometry_msgs::msg::TwistStamped;
 use ros_env::std_msgs::msg::Header;
 
@@ -61,6 +68,8 @@ struct Driver {
     clock: Clock,
     logger: Logger,
     publisher: Publisher<TwistStamped>,
+    /// drivers/rc/car_cmd, with car_command true.
+    car_publisher: Option<Publisher<AckermannDriveStamped>>,
 }
 
 impl Driver {
@@ -103,11 +112,24 @@ impl Driver {
                 "vehicle/rc quiet on RC via ROS: holding a stop"
             );
         }
+        // One stamp for both: ego pairs the car command with its twin twist by it.
+        let header = Header {
+            stamp: self.clock.now().to_ros_msg().unwrap_or_default(),
+            frame_id: self.frame_id.clone(),
+        };
+        if let Some(car) = &self.car_publisher {
+            let mut msg = AckermannDriveStamped {
+                header: header.clone(),
+                ..AckermannDriveStamped::default()
+            };
+            msg.drive.speed = cmd.v as f32;
+            msg.drive.steering_angle = cmd.angle as f32;
+            if let Err(e) = car.publish(msg) {
+                log_warn!(self.logger.throttle(WARN_EVERY), "drivers/rc/car_cmd: {e}");
+            }
+        }
         let mut msg = TwistStamped {
-            header: Header {
-                stamp: self.clock.now().to_ros_msg().unwrap_or_default(),
-                frame_id: self.frame_id.clone(),
-            },
+            header,
             ..TwistStamped::default()
         };
         msg.twist.linear.x = cmd.v;
@@ -145,6 +167,20 @@ fn start(node: &Node) -> Result<Vec<Box<dyn std::any::Any>>> {
         .declare_parameter::<Arc<str>>("frame_id")
         .default("base_link".into())
         .read_only()?;
+    let car_command = node
+        .declare_parameter::<bool>("car_command")
+        .default(false)
+        .read_only()?;
+    let car_publisher = if car_command.get() {
+        log_info!(
+            node.logger(),
+            "car_command: the stick's steering angle on drivers/rc/car_cmd, beside each twist"
+        );
+        Some(node.create_publisher("drivers/rc/car_cmd")?)
+    } else {
+        None
+    };
+    keep.push(Box::new(car_command));
     let driver = Arc::new(Mutex::new(Driver {
         drive: RcDrive::new(limits),
         switch: None,
@@ -152,6 +188,7 @@ fn start(node: &Node) -> Result<Vec<Box<dyn std::any::Any>>> {
         clock: node.get_clock(),
         logger: node.logger().clone(),
         publisher: node.create_publisher("drivers/rc/cmd_vel")?,
+        car_publisher,
     }));
     keep.push(Box::new(frame_id));
     let d = Arc::clone(&driver);

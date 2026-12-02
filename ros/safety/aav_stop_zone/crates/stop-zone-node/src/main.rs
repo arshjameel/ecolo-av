@@ -6,6 +6,8 @@
 //!
 //! Subscribes  cmd_in (/control/cmd_vel_smoothed)
 //!                                         geometry_msgs/TwistStamped: the command to check
+//!             car_in (none by default)    ackermann_msgs/AckermannDriveStamped: the
+//!                                         smoother's car command, the twist's twin (1 Dec)
 //!             each source's topic         sensor_msgs/LaserScan or PointCloud2, best
 //!                                         effort, as nav2.yaml's collision_monitor block
 //!                                         names them (the radar, the lidar scan, the
@@ -22,13 +24,18 @@
 //!             status (/safety/stop_zone/status; shadow: /safety/stop_zone/shadow/status)
 //!                                         diagnostic_msgs/DiagnosticStatus, each command:
 //!                                         OK or WARN and why; the box; the stop
+//!             car_out (none by default)  ackermann_msgs/AckermannDriveStamped: with car_in,
+//!                                         each car command passed on beside its twin twist
+//!                                         (the same stamp), its speed the one this sent
+//!                                         (0 when it stops), the angle as it came
 //!             box (/safety/stop_zone/box; shadow: /safety/stop_zone/shadow/box)
 //!                                         geometry_msgs/PolygonStamped, base_link, each
 //!                                         command: the box in use, for the screens
 //!                                         (collision_monitor's polygon_pub_topic)
 //! Parameters  settings (JSON: aav_description's vehicle.stop_zone_params: the boxes, the
 //!             polygon's name, min_points, the timeouts, each source's topic, kind,
-//!             heights, range and mount); cmd_in, cmd_out, state, status, box. The
+//!             heights, range and mount); cmd_in, cmd_out, state, status, box; car_in,
+//!             car_out ('' = off: twists only). The
 //!             defaults are the shadow's topics: a stop zone started by hand drives nothing.
 //!
 //! navigation.launch.py starts it wherever a sensor can feed it (stop_zone:=).
@@ -37,6 +44,9 @@ use std::sync::Arc;
 
 use anyhow::{Context as _, Result};
 use rclrs::*;
+use std::collections::VecDeque;
+
+use ros_env::ackermann_msgs::msg::AckermannDriveStamped;
 use ros_env::builtin_interfaces::msg::Time;
 use ros_env::diagnostic_msgs::msg::{DiagnosticStatus, KeyValue};
 use ros_env::geometry_msgs::msg::{Point32, Polygon as Outline, PolygonStamped, Twist};
@@ -159,6 +169,8 @@ fn main() -> Result<()> {
     let state_topic = text("state", "/safety/stop_zone/shadow/state")?;
     let status_topic = text("status", "/safety/stop_zone/shadow/status")?;
     let box_topic = text("box", "/safety/stop_zone/shadow/box")?;
+    let car_in = text("car_in", "")?;
+    let car_out = text("car_out", "")?;
     let spec: Json = serde_json::from_str(&json).context("parameter settings: JSON")?;
     let zone = spec.zone().context("the stop zone's settings")?;
     log_info!(
@@ -190,6 +202,13 @@ fn main() -> Result<()> {
         polygon: spec.polygon.clone(),
         last_stop: None,
         last_state: None,
+        car_out: if car_in.is_empty() || car_out.is_empty() {
+            None
+        } else {
+            Some(node.create_publisher(car_out.as_str())?)
+        },
+        cars: VecDeque::new(),
+        decided: VecDeque::new(),
     };
     let worker = node.create_worker(core);
     let mut keep: Vec<Box<dyn std::any::Any>> = Vec::new();
@@ -210,6 +229,16 @@ fn main() -> Result<()> {
     let _cmd = worker.create_subscription(cmd_in.as_str(), |s: &mut Core, msg: TwistStamped| {
         s.on_cmd(&msg)
     })?;
+    if !car_in.is_empty() && !car_out.is_empty() {
+        log_info!(
+            node.logger(),
+            "car commands: {car_in} -> {car_out}, beside the twists"
+        );
+        keep.push(Box::new(worker.create_subscription(
+            car_in.as_str(),
+            |s: &mut Core, msg: AckermannDriveStamped| s.on_car(msg),
+        )?));
+    }
 
     let commands = Arc::clone(executor.commands());
     ctrlc::set_handler(move || commands.halt_spinning())?;
@@ -236,7 +265,16 @@ struct Core {
     last_stop: Option<String>,
     /// The last state sent, to send only changes (as collision_monitor).
     last_state: Option<(u8, String)>,
+    /// car_out: car commands passed on beside their twin twists.
+    car_out: Option<Publisher<AckermannDriveStamped>>,
+    /// The latest car commands not yet passed on (either may arrive first).
+    cars: VecDeque<AckermannDriveStamped>,
+    /// The latest twists' stamps, with the speed this sent for each.
+    decided: VecDeque<(Time, f64)>,
 }
+
+/// How many of each the stop zone keeps to pair a twist with its car command.
+const PAIRS_KEPT: usize = 10;
 
 /// A box's corners as a ROS polygon.
 fn outline(points: &[[f64; 2]]) -> Outline {
@@ -261,6 +299,48 @@ fn monitor_state(stop: Option<&Why>, polygon: &str) -> (u8, String) {
 }
 
 impl Core {
+    /// A car command: passed on now if its twin twist was decided, else kept for it.
+    fn on_car(&mut self, msg: AckermannDriveStamped) {
+        if self.car_out.is_none() {
+            return;
+        }
+        let stamp = msg.header.stamp.clone();
+        match self.decided.iter().find(|(t, _)| *t == stamp) {
+            Some(&(_, speed)) => self.send_car(msg, speed),
+            None => {
+                if self.cars.len() == PAIRS_KEPT {
+                    self.cars.pop_front();
+                }
+                self.cars.push_back(msg);
+            }
+        }
+    }
+
+    /// The car command, at the speed this sent for its twin.
+    fn send_car(&self, mut msg: AckermannDriveStamped, speed: f64) {
+        if let Some(p) = &self.car_out {
+            msg.drive.speed = speed as f32;
+            let _ = p.publish(msg);
+        }
+    }
+
+    /// A twist was decided: note it, and pass on its car command if it came first.
+    fn decided_car(&mut self, stamp: &Time, speed: f64) {
+        if self.car_out.is_none() {
+            return;
+        }
+        if let Some(i) = self.cars.iter().position(|c| c.header.stamp == *stamp) {
+            if let Some(car) = self.cars.remove(i) {
+                self.send_car(car, speed);
+            }
+            return;
+        }
+        if self.decided.len() == PAIRS_KEPT {
+            self.decided.pop_front();
+        }
+        self.decided.push_back((stamp.clone(), speed));
+    }
+
     fn on_cmd(&mut self, msg: &TwistStamped) {
         let now = self.clock.now().nsec as f64 * 1e-9;
         let cmd = Command {
@@ -286,6 +366,7 @@ impl Core {
                 header: msg.header.clone(),
                 twist,
             });
+            self.decided_car(&msg.header.stamp, out.x);
         }
         let why = decision.stop.as_ref().map(ToString::to_string);
         if why != self.last_stop {

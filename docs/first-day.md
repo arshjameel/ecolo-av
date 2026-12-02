@@ -90,8 +90,8 @@ topic, its type, and who publishes and reads it.
 Stop the turtle first (Ctrl-C in each terminal).
 
 ```bash
-pixi run sim                        # the virtual car: the same on Linux and on a Mac
-tools/software_gl.sh pixi run sim   # a computer with no GPU (slower than real time)
+pixi run virtualcar                 # the virtual car: the same on Linux and on a Mac
+tools/software_gl.sh pixi run virtualcar # a computer with no GPU (slower than real time)
 pixi run screens                    # terminal 2: the world view, the HUD and the map
 ```
 
@@ -99,7 +99,7 @@ pixi run screens                    # terminal 2: the world view, the HUD and th
 - **The world view:** the car on the road, what its lidar sees, the map from above.
 - **The HUD and the map window:** the car's two screens, as the car shows them.
 
-Ravensim is our own simulator, in Rust ([its page](own-simulator.md)). `pixi run sim` starts
+Ravensim is our own simulator, in Rust ([its page](own-simulator.md)). `pixi run virtualcar` (its old name: `pixi run sim`) starts
 it as today's car (`setup:=car`): every topic the real car has.
 
 Drive it with `pixi run keyboard --sim` in another terminal. Then run
@@ -124,7 +124,7 @@ Our stack (`stack:=ours`) does it, all in Rust:
 | costmap | `aav_costmap` | the grids it plans through: **local** (20 m × 20 m around the car) and **global** (the whole map) |
 
 For walls to plan around, start Ravensim with the test lot instead:
-`pixi run sim world:=test_lot`. [Costmaps](costmaps.md) explains how to draw your own.
+`pixi run virtualcar world:=test_lot`. [Costmaps](costmaps.md) explains how to draw your own.
 
 !!! note "The same goal from a terminal"
   The navigator serves Nav2's action name and message, so goal senders stay the same:

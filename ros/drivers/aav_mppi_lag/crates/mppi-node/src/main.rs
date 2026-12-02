@@ -30,6 +30,10 @@
 //!                                         runs: (v, v tan(steer) / wheelbase), to Nav2's
 //!                                         velocity smoother, collision_monitor, then
 //!                                         /drivers/nav/cmd_vel
+//!             car_topic ('' = none; navigation.launch.py car_command:=true: /drivers/nav/follower/car_cmd)
+//!                                         ackermann_msgs/AckermannDriveStamped, beside each
+//!                                         twist with its stamp: the speed and MPPI's own
+//!                                         steering angle, no atan needed (1 Dec)
 //!             drivers/nav/track/status    diagnostic_msgs/DiagnosticStatus, every tick: the
 //!                                         same keys as aav_track's, plus the model and MPPI's
 //!             drivers/nav/local_plan      nav_msgs/Path, odom, every tick: the poses MPPI's
@@ -70,6 +74,7 @@ use mppi_lag::{
 };
 use rclrs::*;
 use ros_env::aav_interfaces::msg::{ActuatorState, RoadAhead};
+use ros_env::ackermann_msgs::msg::AckermannDriveStamped;
 use ros_env::builtin_interfaces::msg::Time;
 use ros_env::diagnostic_msgs::msg::{DiagnosticStatus, KeyValue};
 use ros_env::geometry_msgs::msg::{
@@ -115,6 +120,12 @@ fn main() -> Result<()> {
         lag_pub,
         lag_on: false,
         cmd: node.create_publisher(config.cmd_topic.as_str())?,
+        car: if config.car_topic.is_empty() {
+            None
+        } else {
+            Some(node.create_publisher(config.car_topic.as_str())?)
+        },
+        last_steer: 0.0,
         status: node.create_publisher(config.status_topic.as_str())?,
         local_plan: node.create_publisher(config.local_plan_topic.as_str())?,
         clock: node.get_clock(),
@@ -303,6 +314,10 @@ struct Core {
     lag_on: bool,
     follower: AnyFollower,
     cmd: Publisher<TwistStamped>,
+    /// The car command beside each twist (`car_topic`), or none.
+    car: Option<Publisher<AckermannDriveStamped>>,
+    /// rad: the last steering angle sent, held through a stop.
+    last_steer: f64,
     status: Publisher<DiagnosticStatus>,
     /// MPPI's chosen future, in odom: the screens' faint line.
     local_plan: Publisher<Path>,
@@ -562,13 +577,13 @@ impl Core {
         if self.job.as_ref().is_some_and(|j| j.id == id) {
             self.job = None;
             self.follower.stop();
-            self.publish(0.0, 0.0);
+            self.publish(0.0, 0.0, None);
             self.set_lag_aware(false);
         }
     }
 
     fn finish(&mut self, finish: Finish, why: &str) {
-        self.publish(0.0, 0.0);
+        self.publish(0.0, 0.0, None);
         self.follower.stop();
         self.set_lag_aware(false);
         if let Some(job) = self.job.take() {
@@ -676,7 +691,7 @@ impl Core {
             }
             Some(Tick::Drive(report)) => {
                 let c = report.command;
-                self.publish(c.speed, c.yaw_rate(self.config.wheelbase));
+                self.publish(c.speed, c.yaw_rate(self.config.wheelbase), Some(c.steer));
                 if let Some(job) = self.job.as_ref() {
                     let _ = job.feedback.publish(FollowPath_Feedback {
                         distance_to_goal: report.foot.left as f32,
@@ -745,12 +760,26 @@ impl Core {
         let _ = self.local_plan.publish(Path { header, poses });
     }
 
-    fn publish(&self, v: f64, w: f64) {
+    /// The twist, and beside it (car_topic) the car command with the same stamp: `steer`
+    /// (rad), or the last one held for a stop.
+    fn publish(&mut self, v: f64, w: f64, steer: Option<f64>) {
+        let header = Header {
+            stamp: self.stamp(),
+            frame_id: "base_link".into(),
+        };
+        if let Some(car) = &self.car {
+            let steer = steer.filter(|s| s.is_finite()).unwrap_or(self.last_steer);
+            self.last_steer = steer;
+            let mut msg = AckermannDriveStamped::default();
+            msg.header = header.clone();
+            msg.drive.speed = v as f32;
+            msg.drive.steering_angle = steer as f32;
+            if let Err(e) = car.publish(msg) {
+                log_error!(&self.logger, "car command: {e}");
+            }
+        }
         let msg = TwistStamped {
-            header: Header {
-                stamp: self.stamp(),
-                frame_id: "base_link".into(),
-            },
+            header,
             twist: Twist {
                 linear: Vector3 {
                     x: v,
@@ -841,6 +870,8 @@ struct Config {
     transform_tolerance: f64,
     measured_timeout: f64,
     cmd_topic: String,
+    /// The car command's topic; '' = none.
+    car_topic: String,
     status_topic: String,
     local_plan_topic: String,
     lag_aware_topic: String,
@@ -1249,6 +1280,7 @@ impl Config {
             transform_tolerance: d.number("transform_tolerance", 0.5)?,
             measured_timeout: d.number("measured_timeout", 0.5)?,
             cmd_topic: d.text("cmd_topic", "cmd_vel_nav")?,
+            car_topic: d.text("car_topic", "")?,
             status_topic: d.text("status_topic", "/drivers/nav/track/status")?,
             local_plan_topic: d.text("local_plan_topic", "/drivers/nav/local_plan")?,
             lag_aware_topic: d.text("lag_aware_topic", "/drivers/nav/lag_aware")?,

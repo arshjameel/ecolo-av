@@ -3,7 +3,7 @@ Today's car (2025-26 hardware) as a backend, until the CAN spine exists.
 
   ros2 launch aav_legacy legacy.launch.py [uart:=true] [encoder:=true] [rc:=true]
       [legacy_impl:=rust] [rc_impl:=rust] [port:=] [frame_version:=]
-      [adaptive_brake:=false]
+      [adaptive_brake:=false] [car_command:=false]
 
   /control/car/actuator_cmd, /safety/estop ──> legacy_uart_bridge ──> frames ──> ESP32
   ESP32 ──uplink (legacy.yaml uplink: true)──> legacy_uart_bridge ──> /vehicle/status,
@@ -14,6 +14,9 @@ Today's car (2025-26 hardware) as a backend, until the CAN spine exists.
 legacy_impl (rust): legacy_uart_bridge in Rust (aav_legacy_rs), the default since Ben
 decided, 17 Nov: "Rust tomorrow". python: this package's own, the same node name, topics,
 parameters and frames. rc_impl (rust): rc_driver in Rust (aav_rc_rs); python: aav_rc's.
+
+car_command (false): true has rc_driver send its car command too, /drivers/rc/car_cmd
+(the stick's angle beside each twist; Rust only: aav_rc's rc.launch.py, 1 Dec).
 
 port, frame_version (empty: legacy.yaml's): the bridge's serial port and frame, for one
 run (a bench ESP32 on /dev/ttyUSB0, the Rust firmware's frame_version 2) without editing
@@ -90,8 +93,8 @@ def nodes(context):
         overrides['port'] = port
     frame = context.launch_configurations.get('frame_version', '').strip()
     if frame:
-        if frame not in ('1', '2', '3'):
-            raise ValueError(f'frame_version:={frame}: use 1, 2 or 3 (legacy.yaml)')
+        if frame not in ('1', '2', '3', '4'):
+            raise ValueError(f'frame_version:={frame}: use 1, 2, 3 or 4 (legacy.yaml)')
         overrides['frame_version'] = int(frame)
     legacy = vehicle.check_legacy_impl(context.launch_configurations.get(
         'legacy_impl', vehicle.DEFAULT_LEGACY_IMPL))
@@ -106,13 +109,15 @@ def nodes(context):
             parameters=[config, {'max_steering_angle': float(v['max_steering_angle'])},
                         model, adaptive_brake(context, car), use_sim_time, overrides]))
         if on(context, 'rc'):
+            rc_car = vehicle.rc_car_command_params(rc, context.launch_configurations.get(
+                'car_command', 'false'))
             actions.append(Node(
                 package=vehicle.RC_IMPLS[rc],
                 executable='rc_driver',
                 name='rc_driver', namespace='/',
                 parameters=[{'max_reverse_speed': float(v['max_reverse_speed']),
                              'max_steering_angle': float(v['max_steering_angle']),
-                             'wheelbase': float(v['wheelbase'])}, use_sim_time]))
+                             'wheelbase': float(v['wheelbase'])}, rc_car, use_sim_time]))
     return actions
 
 
@@ -135,12 +140,15 @@ def generate_launch_description():
         DeclareLaunchArgument('port', default_value='',
                               description="the bridge's serial port (empty: legacy.yaml's)"),
         DeclareLaunchArgument('frame_version', default_value='',
-                              description="1, 2 or 3: the bridge's frame (empty: "
+                              description="1, 2, 3 or 4: the bridge's frame (empty: "
                                           "legacy.yaml's)"),
         DeclareLaunchArgument('adaptive_brake', default_value='false',
                               description='true: the adaptive brake after the pi speed loop '
                                           '(TODO 258; needs speed_loop.mode pi). Never above '
                                           "vehicle.yaml's brake: safe_max"),
+        DeclareLaunchArgument('car_command', default_value='false',
+                              description='true: rc_driver also sends /drivers/rc/car_cmd, '
+                                          "the stick's angle (Rust only)"),
         DeclareLaunchArgument('use_sim_time', default_value='false'),
         OpaqueFunction(function=nodes),
         Node(

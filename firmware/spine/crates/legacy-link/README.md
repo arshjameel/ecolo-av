@@ -92,8 +92,9 @@ The rules, each with its test in `src/steer_cal.rs`:
 ### Version 4: the wheel speed (T3.6, 6 Nov)
 
 Version 3, plus the car's speed, so the ESP32 can enforce the speed limit: it has no wheel
-sensor of its own. The receiving side only: `legacy_protocol.py` doesn't send it yet, so
-this version has no shared vectors, and the Motor-Pi stays on an earlier one.
+sensor of its own. Since 1 Dec `legacy_uart_bridge` can send it (`frame_version: 4`, the
+speed from `/vehicle/odom`), and `gen_vectors.py` writes shared vectors for it; the car's
+Motor-Pi stays on version 1 until the Rust firmware is on the car.
 
 ```text
  byte  0     1   2..18            19..22       23

@@ -151,6 +151,10 @@ class EgoModel:
         self.wheel_speed: Optional[float] = None
         self.direction = 0.0     # +1 or -1: the way it last moved; 0 never moved
         self.held = 0.0          # s at a standstill (speed 0) since it last moved
+        # The car command's front-wheel angle (rad) for this tick's request, else None:
+        # the angle from (v, w). ego sets it only while the command it obeys is a
+        # driver's car command's twin (car_cmd_drivers; the trajectories design, 1 Dec).
+        self.angle: Optional[float] = None
 
     def step(self, cmd: Optional[Tuple[float, float]], dt: float,
              lead: Optional[Callable[[float, float, float], Tuple[float, float]]] = None
@@ -170,7 +174,11 @@ class EgoModel:
         else:
             v, w = cmd
             # Keep the requested curvature w / v even when the speed is capped.
-            target_d = steering_angle(v, w, lim, self.steering)
+            if self.angle is not None and math.isfinite(self.angle):
+                # No atan: the wheels may turn at any speed, a standstill too.
+                target_d = clamp(self.angle, -lim.max_steering_angle, lim.max_steering_angle)
+            else:
+                target_d = steering_angle(v, w, lim, self.steering)
             if lead is not None:
                 v, target_d = lead(v, target_d, dt)
                 target_d = clamp(target_d, -lim.max_steering_angle, lim.max_steering_angle)

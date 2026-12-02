@@ -27,6 +27,7 @@
 #![warn(missing_docs, clippy::missing_errors_doc, clippy::must_use_candidate)]
 
 pub mod ackermann;
+pub mod car_command;
 pub mod dynamics;
 pub mod frames;
 pub mod lag_lead;

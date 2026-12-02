@@ -5,6 +5,7 @@ The command is TwistStamped; the button publishes /safety/estop true.
 
   ros2 launch aav_teleop teleop.launch.py [estop_button:=true] [joy_device:=true]
                                           [use_sim_time:=false] [joy_alive_impl:=rust]
+                                          [joy_teleop:=stock]
 
 joy_device:=false leaves joy_node out, for a stand-in that publishes /drivers/joy/joy
 itself (tools/bench_check.py's frozen pad).
@@ -14,6 +15,14 @@ as /drivers/joy/joy_checked only while the joystick is really there and moving, 
 why not on /drivers/joy/alive (TODO 74a). The e-stop button reads joy_node directly.
 joy_alive_impl: rust (aav_joy_alive_rs, the default since 17 Nov; the Python went on
 20 Nov, tag save/python-safety-nodes).
+
+joy_teleop (stock): which node turns the stick into commands, both named
+teleop_twist_joy_node and both reading config/teleop_twist_joy.yaml. stock: teleop_twist_joy,
+the steering stick a turn rate. ackermann: aav_joy_teleop_rs (a challenger, 1 Dec; Ben:
+"ackermann all the way down"), the stick the front wheels' angle (x vehicle.yaml's
+max_steering_angle), and a car command on /drivers/joy/car_cmd beside each twist, the same
+stamp; ego steers by it with car_command:=true. The deadman and the one zero on release are
+the same. The yaml's /**/ section never reaches an rclrs node, so its values are passed.
 
 The joystick is a driver like any other: it publishes a velocity command into
 twist_mux and never talks to the wheels. Run it on the machine the USB receiver is
@@ -26,13 +35,17 @@ joy_alive's names it in full (/drivers/joy/joy_alive): the Rust joy_alive (rclrs
 matches /**/, so a value there would be silently ignored (found 18 Nov).
 """
 
+import os
+
 from aav_description import vehicle
+from ament_index_python.packages import get_package_share_directory
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, OpaqueFunction
 from launch.conditions import IfCondition
 from launch.substitutions import LaunchConfiguration, PathJoinSubstitution
 from launch_ros.actions import Node
 from launch_ros.substitutions import FindPackageShare
+import yaml
 
 
 def joy_alive(context):
@@ -47,6 +60,29 @@ def joy_alive(context):
         namespace='/drivers/joy',
         parameters=[PathJoinSubstitution([config, 'joy_alive.yaml']),
                     {'use_sim_time': LaunchConfiguration('use_sim_time')}],
+    )]
+
+
+def teleop(context):
+    """Return teleop_twist_joy_node: stock or ours, as joy_teleop picks."""
+    which = vehicle.check_joy_teleop(context.launch_configurations.get(
+        'joy_teleop', vehicle.DEFAULT_JOY_TELEOP))
+    config = os.path.join(get_package_share_directory('aav_teleop'), 'config',
+                          'teleop_twist_joy.yaml')
+    use_sim_time = {'use_sim_time': LaunchConfiguration('use_sim_time')}
+    if which == 'stock':
+        params = [config, use_sim_time]
+    else:
+        with open(config) as f:
+            params = [vehicle.joy_teleop_params(yaml.safe_load(f), vehicle.load()),
+                      use_sim_time]
+    return [Node(
+        package=vehicle.JOY_TELEOPS[which],
+        executable=vehicle.JOY_TELEOP_EXECUTABLES[which],
+        name='teleop_twist_joy_node',
+        namespace='/drivers/joy',
+        parameters=params,
+        remappings=[('joy', 'joy_checked')],   # only what joy_alive passes
     )]
 
 
@@ -70,15 +106,12 @@ def generate_launch_description():
             parameters=[PathJoinSubstitution([config, 'joy.yaml']), use_sim_time],
             condition=IfCondition(LaunchConfiguration('joy_device')),
         ),
+        DeclareLaunchArgument('joy_teleop', default_value=vehicle.DEFAULT_JOY_TELEOP,
+                              description='stock (teleop_twist_joy: the stick a turn rate) or '
+                                          "ackermann (aav_joy_teleop_rs: the wheels' angle, "
+                                          'and /drivers/joy/car_cmd)'),
         OpaqueFunction(function=joy_alive),     # between joy_node and teleop_twist_joy
-        Node(
-            package='teleop_twist_joy',
-            executable='teleop_node',
-            name='teleop_twist_joy_node',
-            namespace='/drivers/joy',
-            parameters=[PathJoinSubstitution([config, 'teleop_twist_joy.yaml']), use_sim_time],
-            remappings=[('joy', 'joy_checked')],   # only what joy_alive passes
-        ),
+        OpaqueFunction(function=teleop),
         Node(
             package='joy_teleop',
             executable='joy_teleop',

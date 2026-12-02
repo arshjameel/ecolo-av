@@ -23,7 +23,8 @@
 //!                                         step_keep s, kept in odom (voxels::StepMemory);
 //!                                         those under every beam (nearer the lidar than
 //!                                         its height / tan 15 degrees) while they stay
-//!                                         there, however long (TODO 219)
+//!                                         there, however long (TODO 219), until the
+//!                                         lidar sees through their spot (TODO 319)
 //!             /perception/voxels/status   diagnostic_msgs/DiagnosticStatus, every cloud: ms,
 //!                                         cubes, ground_cubes, points, fitted, roll_deg,
 //!                                         pitch_deg, clouds_dropped (and steps, with
@@ -58,8 +59,8 @@ use voxels::{
     cloud::{self, CloudView, Field},
     cubes, kerbs_only,
     patchwork::{self, Ground, PatchSettings},
-    steps, usable, Blind, Body, CubeShape, Cubes, Mount, Point, Pose2, StepMemory, StepShape,
-    LOWEST_BEAM,
+    steps, usable, Blind, Body, CubeShape, Cubes, Mount, Point, Pose2, SeenGone, StepMemory,
+    StepShape, LOWEST_BEAM,
 };
 
 /// The lidar's period (10 Hz): to count the clouds that came while one was cut.
@@ -113,6 +114,8 @@ fn main() -> Result<()> {
                 // A kerb under every beam stays while it is there (TODO 219).
                 memory: StepMemory::new(step_keep, shape.range_max, shape.cell)
                     .with_blind(Blind::under(lidar_xyz, LOWEST_BEAM)),
+                // ... and is forgotten once the lidar sees through its spot (TODO 319).
+                seen_gone: SeenGone::new(lidar_xyz),
                 shape,
                 pose: None,
                 publisher: node
@@ -169,6 +172,8 @@ struct State {
 struct Kerbs {
     shape: StepShape,
     memory: StepMemory,
+    /// When a held kerb is seen gone: beams to the road past it went under it.
+    seen_gone: SeenGone,
     /// The newest odometry: base_link in odom. None until it comes: then no memory.
     pose: Option<Pose2>,
     publisher: Publisher<PointCloud2>,
@@ -238,7 +243,11 @@ impl State {
             );
             // Kept in odom, the ones still in reach sent back; no odometry yet: these only.
             let held = match k.pose {
-                Some(pose) => k.memory.update(stamp, pose, &found_steps),
+                Some(pose) => {
+                    k.memory
+                        .forget_seen_gone(pose, &good, &found.road, k.seen_gone);
+                    k.memory.update(stamp, pose, &found_steps)
+                }
                 None => found_steps,
             };
             kerb_points = Some(held.len());

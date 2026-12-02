@@ -4,7 +4,7 @@ The whole stack in a simulator: same nodes and configs as the car, simulated har
   ros2 launch aav_bringup sim.launch.py [setup:=|car] [stack:=ours|best|car|]
       [pose:=] [path:=] [steer:=] [lanes:=]
       [world:=empty|test_lot|road|proving_ground|campus] [nav:=true]
-      [teleop:=false]
+      [teleop:=false] [joy_teleop:=stock]
       [perception:=false] [lane:=false|true] [camera_obstacles:=false] [hud:=false]
       [map:=false] [chase_camera:=true] [cameras:=true]
       [obstacle:=false] [start_x:=0.0] [start_y:=0.0] [start_yaw:=0.0] [lidar:=true] [radar:=true]
@@ -285,6 +285,18 @@ bench's argument names:
   goal_snap:=line     a challenger (29 Nov): the planner plans a goal less than one cell
                       beside the car's line to the point on it, no swerve near the goal;
                       off, the default: the asked goal (navigation.launch.py)
+  joy_teleop:=ackermann  a challenger (1 Dec), with teleop:=true: our joystick driver
+                      (aav_joy_teleop_rs), the stick the wheels' angle, and its car command
+                      beside each twist (ego steers by it with car_command:=true); stock,
+                      the default: teleop_twist_joy (teleop.launch.py)
+  car_command:=true   a challenger (1 Dec): Ackermann down the stack - navigation's
+                      steering angle beside each twist, ego steers by it (no atan, the
+                      wheels turn at a standstill); false, the default: twists only
+                      (navigation.launch.py, ego.launch.py)
+  trajectory:=true    a challenger (1 Dec), with behaviour: the behaviour planner also
+                      publishes /world/trajectory, the road ahead with a planned speed,
+                      acceleration and time at each point; nothing reads it yet
+                      (navigation.launch.py)
   map_correction:=slow  the default since 29 Nov (Ben: the straight-line wander cut 3 to 4
                       times): the follower's held map -> odom, moved toward the newest slowly
                       (TODO 186); newest: each new path by the newest map -> odom
@@ -730,6 +742,8 @@ def launch_setup(context):
         include(context, 'aav_ego', 'ego.launch.py', use_sim_time='true',
                 sim_max_speed=sim_speed,
                 road_ahead=str(flag['behaviour'] and flag['nav']).lower(),
+                car_command=str(vehicle.check_car_command(arg('car_command'))
+                                and flag['nav']).lower(),
                 ego_impl=vehicle.check_ego_impl(arg('ego_impl')),
                 # The models' speed loop: the car's unless told (TODO 163).
                 speed_loop=model_loop),
@@ -847,6 +861,9 @@ def launch_setup(context):
                                replan_hz=arg('replan_hz'),
                                replan_from=vehicle.check_replan_from(arg('replan_from')),
                                goal_snap=vehicle.check_goal_snap(arg('goal_snap')),
+                               car_command=str(vehicle.check_car_command(
+                                   arg('car_command'))).lower(),
+                               trajectory=str(arg('trajectory').lower() == 'true').lower(),
                                map_correction=arg('map_correction'),
                                behaviour=str(flag['behaviour']).lower(),
                                behaviour_impl=vehicle.check_behaviour_impl(
@@ -968,7 +985,8 @@ def launch_setup(context):
             esp32=(f"ws://127.0.0.1:{arg('esp32_status_port')}/ws"
                    if arg('esp32').lower() == 'true' else '')))
     if flag['teleop']:
-        actions.append(include(context, 'aav_teleop', 'teleop.launch.py', use_sim_time='true'))
+        actions.append(include(context, 'aav_teleop', 'teleop.launch.py', use_sim_time='true',
+                               joy_teleop=vehicle.check_joy_teleop(arg('joy_teleop'))))
     if flag['perception']:
         detector_impl = vehicle.check_detector_impl(arg('detector_impl'))
         why = detector_or_warning(detector_impl,
@@ -1068,6 +1086,10 @@ def generate_launch_description():
         DeclareLaunchArgument('nav', default_value='true'),
         DeclareLaunchArgument('teleop', default_value='false',
                               description='true if a joystick is plugged into this computer'),
+        DeclareLaunchArgument('joy_teleop', default_value=vehicle.DEFAULT_JOY_TELEOP,
+                              description="the joystick's driver: stock (teleop_twist_joy, "
+                                          'the default) or ackermann (aav_joy_teleop_rs: the '
+                                          "stick the wheels' angle, and /drivers/joy/car_cmd)"),
         DeclareLaunchArgument('perception', default_value=setups.CHOSEN,
                               description='the object detector and the stop-sign watcher (the ml '
                                           'environment; world:=road)'),
@@ -1535,6 +1557,15 @@ def generate_launch_description():
                               description='where the navigator replans the same goal from: '
                                           'car (the default) or path (keep the line, a '
                                           'challenger, 29 Nov)'),
+        DeclareLaunchArgument('car_command', default_value='false',
+                              description='true: navigation sends its steering angle beside '
+                                          'each twist, and ego steers by it (no atan, the '
+                                          'wheels turn at a standstill); a challenger, 1 Dec, '
+                                          'mppi_lag or mpc_lag_rs only'),
+        DeclareLaunchArgument('trajectory', default_value='false',
+                              description='true, with behaviour: /world/trajectory too, the '
+                                          'road ahead with a planned speed, acceleration '
+                                          'and time (a challenger, 1 Dec)'),
         DeclareLaunchArgument('goal_snap', default_value=vehicle.DEFAULT_GOAL_SNAP,
                               description="the planner's goal: off, the asked goal (the "
                                           'default); line, a goal less than one cell beside '

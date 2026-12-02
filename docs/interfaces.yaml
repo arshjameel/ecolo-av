@@ -58,7 +58,12 @@ topics:
     type: geometry_msgs/msg/TwistStamped
     pub: [teleop_twist_joy_node]
     sub: [twist_mux, language_drive, ego]
-    note: Priority 100. Only while the deadman (trigger) is held.
+    note: Priority 100. Only while the deadman (trigger) is held, then one zero on release. teleop_twist_joy (joy_teleop:=stock, the default) - the steering stick a turn rate; or aav_joy_teleop_rs under the same node name (joy_teleop:=ackermann, a challenger, 1 Dec) - the stick the front wheels' angle, sent as w = v tan(angle) / wheelbase, beside /drivers/joy/car_cmd.
+  /drivers/joy/car_cmd:
+    type: ackermann_msgs/msg/AckermannDriveStamped
+    pub: [teleop_twist_joy_node]
+    sub: [ego]
+    note: Only with teleop.launch.py joy_teleop:=ackermann (aav_joy_teleop_rs, a challenger, 1 Dec; Ben - "ackermann all the way down"). The joystick's car command, the twin of each /drivers/joy/cmd_vel twist - the same stamp and speed, and the steering angle itself (the stick x max_steering_angle), at any speed, so the wheels turn at a standstill. The release's one zero keeps the last angle. Not through twist_mux - the twist still decides who drives, with every lock. ego steers by it only with car_command:=true (car_cmd_drivers [nav, joy, rc]) and only while the twist it obeys is its twin.
   /drivers/keyboard/cmd_vel:
     type: geometry_msgs/msg/TwistStamped
     pub: [teleop_twist_keyboard]
@@ -69,6 +74,11 @@ topics:
     pub: [rc_driver]
     sub: [twist_mux, language_drive, ego]
     note: Priority 95 (proposed, TODO 48) - a person with the RC transmitter, below the joystick's deadman (100), above the keyboard (90). rc_driver (aav_rc) turns /vehicle/rc into a command only while the transmitter's mode switch is on RC via ROS - throttle stick x max_speed (1.0 m/s; reverse 0.5), steering stick x the steering limit, as a turn rate by the bicycle model - at the uplink's 50 Hz, zeros included, so nothing below it drives. It publishes one zero when the switch leaves RC via ROS; if /vehicle/rc goes quiet while on RC via ROS it keeps publishing zeros (a stop) until the uplink comes back. RC direct never comes here - the ESP32 drives from the sticks itself.
+  /drivers/rc/car_cmd:
+    type: ackermann_msgs/msg/AckermannDriveStamped
+    pub: [rc_driver]
+    sub: [ego]
+    note: Only with rc_driver's car_command true (rc.launch.py, legacy.launch.py, car.launch.py car_command:=true; the Rust rc_driver only, a challenger, 1 Dec). The RC's car command, the twin of each /drivers/rc/cmd_vel twist - the same stamp and speed, and the steering stick's angle itself (stick x max_steering_angle), zeros included, so the wheels turn at a standstill. A stop's zeros (leaving RC via ROS, /vehicle/rc quiet) keep the last angle - speed 0. Not through twist_mux. ego steers by it only with car_command:=true and only while the twist it obeys is its twin.
   /drivers/tests/cmd_vel:
     type: geometry_msgs/msg/TwistStamped
     pub: [actuator_test, car_test]
@@ -109,6 +119,16 @@ topics:
     pub: [velocity_smoother]
     sub: [stop_zone]
     note: The smoothed command, into the stop zone (aav_stop_zone), where a sensor feeds it. It stops the car for radar or lidar points in its box, or when a sensor goes silent; it only guards navigation.
+  /control/car_cmd_smoothed:
+    type: ackermann_msgs/msg/AckermannDriveStamped
+    pub: [velocity_smoother]
+    sub: [stop_zone]
+    note: Only with navigation.launch.py car_command:=true (a challenger, 1 Dec; docs/designs/2026-11-30_trajectories.md, option C). The smoother's car command, the twin of each /control/cmd_vel_smoothed twist - the same stamp and speed, and the steering angle where the smoother has the wheels (they may turn at a standstill). Into the stop zone where a sensor feeds it, else straight to /drivers/nav/car_cmd.
+  /drivers/nav/car_cmd:
+    type: ackermann_msgs/msg/AckermannDriveStamped
+    pub: [velocity_smoother, stop_zone]
+    sub: [ego]
+    note: Only with car_command:=true (sim.launch.py, car.launch.py, navigation.launch.py; a challenger, 1 Dec). Navigation's car command, the twin of each /drivers/nav/cmd_vel twist - the same stamp, the speed the stop zone sent (0 when it stops), the steering angle. Not through twist_mux - the twist still decides who drives, with every lock. ego (car_cmd_drivers [nav], ego.launch.py car_command:=true) steers by its angle only while the twist it obeys is its twin, the same stamp and speed; a person's twist, or none matching, steers by atan(L w / v) as before.
   /safety/sensor_watchdog/lock:
     type: std_msgs/msg/Bool
     pub: [sensor_watchdog]
@@ -386,7 +406,7 @@ topics:
     pub: [spine_bridge, encoder_udp, turtlesim_adapter, sim_adapter, carla_adapter]
     sub: [ekf_local, ekf_global, actuator_test, sensor_watchdog, gps_heading, legacy_uart_bridge, debug_hud, dev_window, localization_health, ego, kinematic_icp]
     live: [turtle, sim, car, replay, bench]
-    note: Twist only (vx, vy = 0, vyaw) in base_link, with covariances; pose covariance 1e3 (not measured). On the car, vx comes from the front wheel nodes when fresh, else from the spine's VEHICLE_FEEDBACK. With today's wiring (car.launch.py actuators:=uart, spine_bridge role:=sensors on the Orin) only from the two wheels while both are fresh, with no yaw rate (covariance 1e3 - the steering angle isn't on the bus). In Ravensim's spine profile spine_bridge publishes it from spine_sim's frames, as on the car; /vehicle/status, steering, throttle, brake and wheels likewise. legacy_uart_bridge reads it only with speed_loop.mode pi, to close its speed loop on vx.
+    note: Twist only (vx, vy = 0, vyaw) in base_link, with covariances; pose covariance 1e3 (not measured). On the car, vx comes from the front wheel nodes when fresh, else from the spine's VEHICLE_FEEDBACK. With today's wiring (car.launch.py actuators:=uart, spine_bridge role:=sensors on the Orin) only from the two wheels while both are fresh, with no yaw rate (covariance 1e3 - the steering angle isn't on the bus). In Ravensim's spine profile spine_bridge publishes it from spine_sim's frames, as on the car; /vehicle/status, steering, throttle, brake and wheels likewise. legacy_uart_bridge reads it only with speed_loop.mode pi, to close its speed loop on vx, or frame_version 4, to send vx on to the Rust ESP32 for its overspeed and lost-speed rules (NaN when older than speed_loop.odom_timeout).
   /vehicle/status:
     type: aav_interfaces/msg/VehicleStatus
     drop_in: {min_hz: 10}
@@ -979,6 +999,11 @@ topics:
     pub: [mppi_lag, track, mpc_lag_rs, mpc_data]
     sub: [velocity_smoother]
     note: Nav2's old name - the path follower's command, before the velocity smoother, the stop zone and /drivers/nav/cmd_vel. aav_mppi_lag's mppi_lag publishes it (tracker:=mppi_lag, the default, docs/mppi-lag.md), or aav_track's track node with a trial tracker on (tracker:=pure_pursuit|stanley|lqr|mpc|mpc_full|mpc_lag, docs/trials.md), or aav_mpc_lag's mpc_lag_rs (tracker:=mpc_lag_rs), or aav_mpc_data's mpc_data (tracker:=mpc_data, a data-driven MPC - research outside the capstone's scope, off by default; 10 Hz); one follower at a time.
+  /drivers/nav/follower/car_cmd:
+    type: ackermann_msgs/msg/AckermannDriveStamped
+    pub: [mppi_lag, mpc_lag_rs]
+    sub: [velocity_smoother]
+    note: Only with navigation.launch.py car_command:=true (a challenger, 1 Dec). The follower's car command beside each /cmd_vel_nav twist, with its stamp - the speed and the follower's own steering angle (held through a stop), so nothing after it needs atan(L w / v). The smoother then reads this in the twist's place. mppi_lag and mpc_lag_rs only (car_topic); car_command:=true with another tracker is refused.
   /drivers/nav/diffusion/status:
     type: diagnostic_msgs/msg/DiagnosticStatus
     pub: [diffusion_planner]
@@ -1000,6 +1025,11 @@ topics:
     pub: [behaviour]
     sub: [ego, look_ahead, dev_window, mppi_lag, track]
     note: Only with behaviour:=true, 10 Hz, frame map - the road ahead (docs/designs/2026-11-14_the-whole-car.md). The behaviour planner is its only writer. The line is /plan's next 40 m from the car's foot, a point every 0.5 m; stops (sign, obstacle, stop_line WAIT; fence, goal FINAL; moving WAIT at 0 m while something moving near holds the car, 17 Nov; person WAIT where a person's reachable circle meets the car's path ahead, 29 Nov) sit on it; the end is the nearest stop or the line's last point, and the car may not pass it (a movement authority - silence means the car runs out of road and stops, never carry on). speed_limit per point is the stopping law's cap for the room left to the end (aav_description stop_law.py), never above the base speed, 0 at the end. With a lane map (behaviour lane_map, sim.launch.py lane_map:=world - aav_description lane_map.py, a lanes.yaml) the line is the car's lane's centre along the route (the rightmost lane for the way the route runs) and the four edges are metres from each point to the lane's lines (soft) and the kerbs (hard), NaN where a point is on no road; without one the line is the plan's and the edges NaN. Made from /plan, or from /drivers/point/plan while a drive to a point runs. Readers use aav_description road_ahead.py (limit_at). ego (road_ahead:=true, set by behaviour:=true) holds navigation's and the point driver's forward speed under it (people never trimmed). mppi_lag (tracker:=mppi_lag with a lane map, navigation.launch.py) reads the line and edges, moved into odom, for its LaneCritic - the car's outline past a soft edge costs, past a hard edge far more (docs/mppi-lag.md, The lane). track (aav_track's followers, with a lane map) moves each new path's points sideways inside the soft edges, less half the car and a margin (aav_track lane.py, TODO 169). aav_behaviour_rs publishes it by default (behaviour_impl:=rust, since 16 Nov; the Python removed 20 Nov), with the same node name, QoS and answers. Since 17 Nov (TODO 233) no speed limit is above the behaviour planner's cap (its states - the floor while held, the gentle rise after a wait); that cap went to /drivers/nav/speed_limit, which only Nav2's controller read, now gone.
+  /world/trajectory:
+    type: aav_interfaces/msg/Trajectory
+    pub: [behaviour]
+    sub: []
+    note: "Only with behaviour:=true and trajectory:=true (a challenger, 1 Dec, off by default - navigation.launch.py, sim.launch.py, car.launch.py), with each /world/road_ahead and its stamp (10 Hz), reliable, depth 1, frame map - the trajectories design's step 1 (docs/designs/2026-11-30_trajectories.md, 3.1). The road ahead's line with a planned speed (m/s, forward only, >= 0), acceleration (m/s^2, to the next point) and time (s from the stamp) at each point, and the curvature (1/m, + left, from the heading's change). aav_behaviour_rs's behaviour_core::trajectory - the forward-backward pass of a speed profile (Autoware's motion_velocity_smoother's jerk-free baseline, as an idea) - from the car's speed (/localization/odom/local; none until it gives one): never above the road ahead's speed_limit or the curve's sqrt(lateral / |k|) (ego's max_lateral_accel and half of slide and tip, as ego), speeding up at most at ego's max_acceleration and slowing at most at max_deceleration (each the softer of ego's and vehicle.yaml's actuators). A car already too fast for a limit slows at max_deceleration, never a jump. The arrays end at the first stop (the point where the speed reaches 0 and stays): every time is finite. Jerk is not limited. Nothing reads it yet: the followers track it in step 3 (reference:=path|trajectory)."
   /world/things:
     type: aav_interfaces/msg/Things
     pub: [things]

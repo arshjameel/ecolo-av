@@ -326,6 +326,20 @@ def test_joy_alive_is_rust_by_default_and_python_one_switch_away():
         started(CAR, machine='motor_pi_alone', joy_alive_impl='python')
 
 
+def test_peoples_car_commands_are_off_unless_asked():
+    # Ben, 1 Dec: "ackermann all the way down". The joystick's driver stays stock and the
+    # RC sends no car command unless asked; car_command:=true reaches rc_driver too.
+    sent = included(started(CAR, machine='motor_pi_alone'))
+    assert sent['teleop.launch.py']['joy_teleop'] == 'stock'
+    assert sent['legacy.launch.py']['car_command'] == 'false'
+    sent = included(started(CAR, machine='motor_pi_alone', joy_teleop='ackermann',
+                            car_command='true'))
+    assert sent['teleop.launch.py']['joy_teleop'] == 'ackermann'
+    assert sent['legacy.launch.py']['car_command'] == 'true'
+    with pytest.raises(ValueError, match='joy_teleop'):
+        started(CAR, machine='motor_pi_alone', joy_teleop='angle')
+
+
 def test_stop_sign_watcher_is_rust_and_the_python_is_refused():
     # Ben, 17 Nov: the Motor Pi alone's stop_signs part in Rust too (stop_sign_impl).
     def watcher(**args):
@@ -466,9 +480,9 @@ def test_the_car_passes_its_bridge_choice_to_the_spine(monkeypatch, socketcan):
 # Orin, with the wheel sensors on it (docs/can-plan.md).
 
 # legacy.launch.py's languages, by default: Rust since 17 Nov (Ben, "Rust tomorrow"); the
-# port and frame empty, so legacy.yaml's.
+# port and frame empty, so legacy.yaml's; no car command.
 RUST_LEGACY = {'legacy_impl': 'rust', 'rc_impl': 'rust', 'adaptive_brake': 'false',
-               'port': '', 'frame_version': ''}
+               'port': '', 'frame_version': '', 'car_command': 'false'}
 
 
 def test_the_car_as_wired_today(socketcan):
@@ -896,3 +910,11 @@ def test_goal_snap_reaches_navigation_off_by_default():
     assert included(started(CAR, machine='orin'))['navigation.launch.py']['goal_snap'] == 'off'
     sent = included(started(CAR, machine='orin', goal_snap='line'))
     assert sent['navigation.launch.py']['goal_snap'] == 'line'
+
+
+def test_the_trajectory_reaches_navigation_off_by_default():
+    # 1 Dec: the trajectories design's step 1, a challenger, untested on the car.
+    assert included(started(CAR, machine='orin'))['navigation.launch.py']['trajectory'] == \
+        'false'
+    sent = included(started(CAR, machine='orin', trajectory='true'))
+    assert sent['navigation.launch.py']['trajectory'] == 'true'

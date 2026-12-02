@@ -26,7 +26,7 @@ pub mod steps;
 
 use std::{cmp::Ordering, error::Error, fmt};
 
-pub use memory::{Blind, Pose2, StepMemory, LOWEST_BEAM};
+pub use memory::{Blind, Pose2, SeenGone, StepMemory, LOWEST_BEAM};
 pub use mount::Mount;
 pub use steps::{kerbs_only, steps, StepError, StepShape};
 

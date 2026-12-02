@@ -94,6 +94,10 @@ def ego_runs():
         {'name': 'lead unfiltered', 'limits': asdict(Limits()), 'body': None, 'pedal': None,
          'lead': {'times': asdict(times), 'limits': asdict(LeadLimits(filter_time=0.0))},
          'steps': commands(rng, 200, 20)},
+        {'name': 'car command', 'limits': asdict(Limits(max_jerk=2.0)), 'body': asdict(Body()),
+         'pedal': None, 'lead': {'times': asdict(times), 'limits': asdict(LeadLimits())},
+         'steps': commands(rng, 300, 25),
+         'angles': [rng.choice([None, 0.0, 0.2, -0.35, 0.7, -0.6]) for _ in range(300)]},
     ]
     for run in runs:
         model = EgoModel(Limits(**run['limits']),
@@ -104,13 +108,15 @@ def ego_runs():
                 if run['lead'] else None)
         outs = []
         wheels = run.get('wheels') or [None] * len(run['steps'])
-        for (cmd, dt), wheel in zip(run['steps'], wheels):
+        angles = run.get('angles') or [None] * len(run['steps'])
+        for (cmd, dt), wheel, angle in zip(run['steps'], wheels, angles):
             c = tuple(cmd) if cmd is not None else None
             on = lead is not None and c is not None
             if lead is not None and not on:
                 lead.reset()
             model.pedal = Pedal(**run['pedal']) if run['pedal'] and c is not None else None
             model.wheel_speed = wheel
+            model.angle = angle
             outs.append(list(model.step(c, dt, lead.step if on else None)))
         run['outs'] = outs
     return runs

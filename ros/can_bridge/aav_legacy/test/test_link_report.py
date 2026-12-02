@@ -1,7 +1,7 @@
 """What the bridge reports it wrote (/control/car/link_frame): the bookkeeping. No ROS."""
 
 from aav_legacy.legacy_protocol import (CAL_MODE_JOG, crc8, pack_frame, pack_frame_v2,
-                                        pack_frame_v3)
+                                        pack_frame_v3, pack_frame_v4)
 from aav_legacy.link_report import frame_fields, LinkReport
 import pytest
 
@@ -20,6 +20,11 @@ def test_every_version_decodes_from_its_own_bytes():
     v3 = frame_fields(pack_frame_v3(0.0, 0.0, -1.0, 7, False, True, CAL_MODE_JOG, 1800))
     assert (v3['version'], v3['counter'], v3['estop']) == (3, 7, True)
     assert (v3['cal_mode'], v3['jog_target']) == (CAL_MODE_JOG, 1800)
+
+    v4 = frame_fields(pack_frame_v4(0.0, 0.0, -1.0, 8, False, True, CAL_MODE_JOG, 1900,
+                                    wheel_speed=0.5))
+    assert (v4['version'], v4['counter'], v4['estop']) == (4, 8, True)
+    assert (v4['cal_mode'], v4['jog_target']) == (CAL_MODE_JOG, 1900)
 
 
 def test_a_bad_frame_is_refused_not_reported():

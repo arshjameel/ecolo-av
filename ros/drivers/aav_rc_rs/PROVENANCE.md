@@ -13,5 +13,9 @@ as the fall-back (`rc_impl:=python`).
 
 ## Where it differs
 
+**1 Dec (Ben Woodhead):** the car command, Rust only. `rc-core`'s `command` returns the
+twist and the stick's angle (`Command`); `RcDrive::command` keeps the last angle for its
+stop zeros. The node's `car_command` parameter publishes it on `/drivers/rc/car_cmd`.
+
 A mode switch number above 3 is logged as "no RC signal" (the Python logged the number).
 It drives the same: nothing.

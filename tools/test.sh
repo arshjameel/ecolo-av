@@ -108,6 +108,8 @@ if command -v cargo >/dev/null; then
   (cd ros/safety/aav_safety_filter_rs && cargo test -q --locked -p safety-filter)
   section "ros/drivers/aav_rc_rs: rc_driver's rules in Rust, rc_drive.py's answers"
   (cd ros/drivers/aav_rc_rs && cargo test -q --locked -p rc-core)
+  section "ros/drivers/aav_joy_teleop_rs: the joystick as an Ackermann driver, its rules"
+  (cd ros/drivers/aav_joy_teleop_rs && cargo test -q --locked -p joy-teleop-core)
   section "ros/safety/aav_joy_alive_rs: joy_alive's rules in Rust, joy_alive.py's answers"
   (cd ros/safety/aav_joy_alive_rs && cargo test -q --locked -p joy-alive-core)
   section "ros/safety/aav_safety_rs: the geofence, stop hold and leash in Rust, the Python's answers"
@@ -212,6 +214,7 @@ if command -v cargo >/dev/null; then
   rust_style ros/can_bridge/aav_spine_bridge -p spine-bridge
   rust_style ros/can_bridge/aav_legacy_rs -p legacy-bridge
   rust_style ros/drivers/aav_rc_rs -p rc-core
+  rust_style ros/drivers/aav_joy_teleop_rs -p joy-teleop-core
   rust_style ros/safety/aav_joy_alive_rs -p joy-alive-core
   rust_style ros/safety/aav_safety_rs -p safety-core
   rust_style ros/localization/aav_gps_heading_rs -p gps-heading-core

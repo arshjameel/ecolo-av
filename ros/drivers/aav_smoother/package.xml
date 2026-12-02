@@ -16,6 +16,7 @@
   <depend>std_msgs</depend>
   <depend>geometry_msgs</depend>
   <depend>nav_msgs</depend>
+  <depend>ackermann_msgs</depend>
   <!-- vehicle.yaml, the car's numbers. -->
   <exec_depend>aav_description</exec_depend>
 

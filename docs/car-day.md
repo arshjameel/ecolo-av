@@ -4,6 +4,9 @@ Written 24 October 2026, for the team; split into two days on 1 November (Ben: "
 it"). This page **owns the order**: [Car setup](car-setup.md) only says how to set up
 one computer.
 
+> **Next car day: read [Before the live car test](before-the-car.md) first** (30 Nov): the
+> order with the ladder's rungs, what changed since 21 Nov, what to measure.
+
 > **The short version**
 > - **Two days.** **Day A changes nothing** you can't undo: backups, the steering's ends, the brake, the Rust ESP32 and the joystick on stands, then walking pace. **Day B**, later: the upgrades and the Orin's reflash, once a restore is proven.
 > - **Before you leave:** `pixi run car-day-build`, then `pixi run car-day-check` until it says **0 missing**.
@@ -116,7 +119,7 @@ Our stack runs in **ROS domain 42**, so it never mixes with theirs (domain 0).
 | A10 ✍ | **The ground, at walking pace** | [A10](#a10-the-ground-at-walking-pace) | all five | A6-A9 passed |
 | A11 | The car tests and the lot's map | [Know the car](know-the-car.md) | all five | A10 |
 | A12 ✍ | **The diffusion planner's trial** (0.3), its own day; not run yet | [A12](#a12-the-diffusion-planners-trial) | safety driver, e-stop person, laptop person, approver | A11; 4.23-4.26 with the lattice |
-| any | The camera Pi; CAN, read-only; Foxglove | sessions [5](#session-5-the-camera-pi), [7](#session-7-can-read-only), [8](#session-8-foxglove-from-a-laptop) | 1 each | A5 |
+| any | The camera Pi; CAN, read-only; Foxglove | sessions [5](#session-5-the-camera-pi), [7](#session-7-can-read-only), [8](#session-8-watch-the-car-from-a-laptop) | 1 each | A5 |
 | all day | What to record | [session 10](#session-10-what-to-record) | laptop person | |
 | B1-B4 | Day B | [Day B](#day-b-upgrades-and-the-reflash) | laptop person, hardware lead, approver | Day A done; a restore proven |
 
@@ -341,7 +344,7 @@ table, a pen. The hardware lead decides these: write down what they say, don't a
 
 | # | Question | Unblocks |
 |---|---|---|
-| H1 ⚠️ | Is the Motor Pi to ESP32 link serial (UART)? Which port, which speed (we assume `/dev/ttyAMA0`, 115200)? **Is the Motor Pi the one called CORTEX (.120)?** | sessions 6 and 9; `legacy.yaml` |
+| H1 ⚠️ | Is the Motor Pi to ESP32 link serial (UART)? Which port, which speed (we assume `/dev/ttyAMA0`, 115200)? **Is the Motor Pi the one called CORTEX (.145 since 21 Nov)?** | sessions 6 and 9; `legacy.yaml` |
 | H2 | Does the ESP32 read the steering angle and the brake position (the Jrks' feedback)? | Gate 3, closed loop |
 | H3 | What else is on the CAN bus, with IDs and rates? | session 7; `aav.dbc` |
 | H4 | The wheel sensors' Arduino: which board and CAN chip; one for both wheels? Does it send `aav.dbc` 0x200 and 0x201 as they are? | session 7 |
@@ -474,7 +477,7 @@ Since 16 Nov (Ben) four nodes run in **Rust** on the car by default; since 17 No
 
 | # | Do | You should see | If not |
 |---|---|---|---|
-| 1 | read the first lines of `car.launch.py` (`~/aav-jazzy/aav.sh ros2 launch aav_bringup car.launch.py machine:=orin ...`) | `languages: ego_impl:=rust behaviour_impl:=rust watchdog_impl:=rust localization_health_impl:=rust lidar_impl:=rust things_impl:=rust io_mux_impl:=rust legacy_impl:=rust rc_impl:=rust lane_finder_impl:=rust lane_follower_impl:=rust joy_alive_impl:=rust stop_sign_impl:=rust camera_stream_impl:=rust` | a word other than `rust`: someone passed `:=python` |
+| 1 | read the first lines of `car.launch.py` (`~/aav-jazzy/aav.sh ros2 launch aav_bringup car.launch.py machine:=orin ...`) | `languages: ego_impl:=rust behaviour_impl:=rust watchdog_impl:=rust localization_health_impl:=rust lidar_impl:=rust things_impl:=rust io_mux_impl:=rust legacy_impl:=rust rc_impl:=rust lane_finder_impl:=rust joy_alive_impl:=rust stop_sign_impl:=rust drive_to_point_impl:=rust camera_stream_impl:=rust geofence_impl:=rust stop_hold_impl:=rust goal_leash_impl:=rust (any of them :=python falls back)` | a word other than `rust`: someone passed `:=python` |
 | 2 | on the Orin: `ps -eo args \| grep '_rs/lib/' \| grep -v grep` | `aav_ego_rs/lib/...`, `aav_watchdog_rs/lib/...`, `aav_localization_health_rs/lib/...`, `aav_lidar_rs/lib/...`, `aav_io_mux_rs/lib/...`, `aav_stop_sign_rs/lib/...` (and `aav_lane_finder_rs/lib/...` with the lane part); on the Motor Pi `aav_legacy_rs/lib/...`, `aav_rc_rs/lib/...` (and `aav_joy_alive_rs/lib/...` with teleop there) (and `aav_behaviour_rs`, `aav_things_rs` with behaviour and things on) | a package missing: its build failed, see `~/aav-jazzy/build.log` |
 | 3 | `ros2 node list` | `/ego`, `/look_ahead`, `/sensor_watchdog`, `/localization_health`, `/lidar_scan`, `/sensor_mux`, `/output_mux` (and `/things`): the same names as the Python's | |
 
@@ -756,7 +759,7 @@ The HUD's GO / STOP panel says whether the car may move, and why not. A latched 
 |---|---|---|---|
 | 3.1 | Nothing pressed | wheels still; the HUD shows 0 | e-stop |
 | 3.2 | Forward, gently | the drive wheels turn **forward**, slowly | backwards: write it down (`legacy_protocol.py`), not fixed at the car. **Fast:** e-stop, write down the speed (3.12's tachometer), and no ground driving until tests 4.2 and 4.4 |
-| 3.2b | Backward, gently (the keyboard's back key) | the drive wheels turn **backward**, slowly; the HUD's speed reads negative | forward: the ESP32's direction switch (ask the hardware lead). **Nav2 must not reverse on the ground until this passes:** `reversing:=false` |
+| 3.2b | Backward, gently (the keyboard's back key) | the drive wheels turn **backward**, slowly; the HUD's speed reads negative | forward: the ESP32's direction switch (ask the hardware lead). **Navigation must not reverse on the ground until this passes:** `reversing:=false` (and with it no back up when held: [before the car](before-the-car.md#2-the-order-on-the-day)) |
 | 3.3 | Left | the front wheels turn **left** | right: `steering_sign` (Q2) |
 | 3.4 | Let go of the key | throttle off within 0.5 s (the QEMU rehearsal: 0.4 s), then the hold brake | |
 | 3.5 | The HUD's e-stop button | brakes at once; nothing moves until `pixi run clear estop` | |
@@ -876,7 +879,7 @@ the lattice has driven the same goals on the ground ([4f](tests.md#4f-reversing-
 | The switch | `diffusion_trial:=true`; without it `planner:=diffusion` is **refused** on the car | new |
 | The speed | **0.5 m/s at most** for ego, navigation and the geofence; `max_speed:=` above 0.5 is **refused** | new |
 | The guard | G1-G8 on every path the model draws; the lattice's path if none passes, or after 150 ms | no |
-| Below it | MPPI, collision_monitor (front and back), twist_mux's locks, ego, the geofence, the watchdog, the spine | **no** |
+| Below it | `mppi_lag`, the stop zone (front and back), twist_mux's locks, ego, the geofence, the watchdog, the spine | **no** |
 | A person | the joystick or keyboard outranks navigation; the Kar-Tech stop | no |
 
 Why 0.5 m/s: walking pace; the car's own reverse limit, so forwards and backwards alike;
@@ -1030,7 +1033,7 @@ the sensors' real noise (T2.4) and the replay (T2.5). Bags stay out of git.
 | 3 | **Every session of ours**, stands too (A6-A11) | on the Orin: `~/aav-jazzy/aav.sh tools/record.sh --lidar <session>` | ego and the actuator model against real; the lot's map |
 | 3b | **A mapping drive**, by hand, round the lot | on the Orin: `~/aav-jazzy/aav.sh tools/record.sh --mapping --name lot` ([Recording a mapping drive](recording.md)): checks first, a summary after; up to 87 GB an hour | the lot's NDT and SLAM maps, labels, the transfer functions |
 | 4 | The actuator tests | they save themselves: `~/aav-tests/` on the laptop | `vehicle.yaml`'s steering numbers |
-| 5 | **Every topic's size and rate**, our stack running | on the Orin: `~/aav-jazzy/aav.sh bandwidth --markdown` | the bandwidth budget (T1.7) |
+| 5 | **Every topic's size and rate**, our stack running | on the Orin: `~/aav-jazzy/aav.sh measure bandwidth --markdown` | the bandwidth budget (T1.7) |
 | 6 | The camera delay photos, the calibration pictures, the sheet | the phones; `~/aav-calib/` | session 5; Gate 1 |
 | 7 | The ESP32's log during 6c | copy the `espflash` terminal to a file | Gate 2's evidence |
 
@@ -1070,7 +1073,7 @@ ends the 2025-26 software on that computer, and the backup is the only way back.
 
 The lab desktop is the Orin's flashing host, and holds its image. **Don't upgrade its
 OS until the Orin's reflash is done** and the Orin runs: an upgrade could stop SDK Manager
-or `l4t_backup_restore.sh` working. Then: [Car setup, step 9](car-setup.md#step-7-the-lab-desktop).
+or `l4t_backup_restore.sh` working. Then: [Car setup, step 7](car-setup.md#step-7-the-lab-desktop).
 
 ## Session 11: the lab's Ubuntu desktop
 

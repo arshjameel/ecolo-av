@@ -1,7 +1,10 @@
 //! car_smoother: our velocity smoother for a car, in Nav2's velocity_smoother's place.
 //!
 //! Subscribes  cmd_vel              geometry_msgs/TwistStamped: the follower's command
-//!                                  (navigation.launch.py remaps it to cmd_vel_nav)
+//!                                  (navigation.launch.py remaps it to cmd_vel_nav); or,
+//!                                  with car_command true, instead:
+//!             cmd_car              ackermann_msgs/AckermannDriveStamped: the follower's car
+//!                                  command (speed, steering angle; remapped to /drivers/nav/follower/car_cmd)
 //!             odom_topic           nav_msgs/Odometry, only with feedback CLOSED_LOOP: the
 //!                                  measured speed (the latest, not Nav2's average;
 //!                                  older than velocity_timeout: not used, the last
@@ -10,13 +13,18 @@
 //!                                  while there is a command (remapped to /drivers/nav/cmd_vel
 //!                                  or /control/cmd_vel_smoothed): the speed within the
 //!                                  limits, the turn rate from where the wheels can be
+//!             car_cmd_smoothed     ackermann_msgs/AckermannDriveStamped, only with
+//!                                  car_command true: the same command as an angle, with
+//!                                  the twist's stamp (its twin; remapped to
+//!                                  /drivers/nav/car_cmd or into the stop zone)
 //! Serves      nothing; calls nothing.
 //! Parameters  Nav2's own, read once at start: smoothing_frequency, feedback, max_velocity,
 //!             min_velocity, max_accel, max_decel, deadband_velocity, velocity_timeout,
 //!             odom_topic, enable_stamped_cmd_vel (true only),
 //!             stamp_smoothed_velocity_with_smoothing_time; and the car's: vehicle_yaml
 //!             (the car model's numbers; '' = aav_description's), steering_rate (rad/s; 0 =
-//!             vehicle.yaml's steer_rate), min_speed_for_steering (ego's).
+//!             vehicle.yaml's steer_rate), min_speed_for_steering (ego's); car_command
+//!             (false): read the follower's car command (1 Dec, the trajectories design).
 //!
 //! Not a lifecycle node: it runs from the start. The maths is the `car-smoother` crate;
 //! this file only moves messages.
@@ -27,6 +35,7 @@ use anyhow::{bail, Context as _, Result};
 use car_model::ActuatorConfig;
 use car_smoother::{Car, Feedback, Nav2Limits, Reading, Settings, Smoother};
 use rclrs::*;
+use ros_env::ackermann_msgs::msg::AckermannDriveStamped;
 use ros_env::builtin_interfaces::msg::Time;
 use ros_env::geometry_msgs::msg::{Twist, TwistStamped, Vector3};
 use ros_env::nav_msgs::msg::Odometry;
@@ -77,6 +86,7 @@ fn main() -> Result<()> {
         max_accel: model.max_accel,
         max_brake: model.max_brake,
     };
+    let car_command = d.flag("car_command", false)?;
     let smoother = Smoother::new(settings, car)?;
     log_info!(
         node.logger(),
@@ -97,6 +107,11 @@ fn main() -> Result<()> {
     let core = Core {
         smoother,
         publisher: node.create_publisher("cmd_vel_smoothed")?,
+        car_publisher: if car_command {
+            Some(node.create_publisher("car_cmd_smoothed")?)
+        } else {
+            None
+        },
         clock: node.get_clock(),
         logger: node.logger().clone(),
         header: Header::default(),
@@ -105,9 +120,24 @@ fn main() -> Result<()> {
         stamp_with_time,
     };
     let worker = node.create_worker(core);
-    let _cmd = worker.create_subscription("cmd_vel", |s: &mut Core, msg: TwistStamped| {
-        s.on_command(msg)
-    })?;
+    // One input: twists, or (car_command) the follower's car commands.
+    let _cmd: Box<dyn std::any::Any> = if car_command {
+        log_info!(
+            node.logger(),
+            "car_command: steering angles from cmd_car, at any speed; car_cmd_smoothed out"
+        );
+        Box::new(
+            worker.create_subscription("cmd_car", |s: &mut Core, msg: AckermannDriveStamped| {
+                s.on_car_command(msg)
+            })?,
+        )
+    } else {
+        Box::new(
+            worker.create_subscription("cmd_vel", |s: &mut Core, msg: TwistStamped| {
+                s.on_command(msg)
+            })?,
+        )
+    };
     let _odom = if feedback == Feedback::ClosedLoop {
         Some(
             worker.create_subscription(odom_topic.as_str(), |s: &mut Core, msg: Odometry| {
@@ -141,6 +171,8 @@ fn default_vehicle_yaml() -> Result<PathBuf> {
 struct Core {
     smoother: Smoother,
     publisher: Publisher<TwistStamped>,
+    /// car_command: the same command as an angle, the twist's twin.
+    car_publisher: Option<Publisher<AckermannDriveStamped>>,
     clock: Clock,
     logger: Logger,
     /// The last command's header, for the smoothed command's.
@@ -158,18 +190,37 @@ impl Core {
     }
 
     fn on_command(&mut self, msg: TwistStamped) {
-        let stamp = &msg.header.stamp;
-        let at = if stamp.sec == 0 && stamp.nanosec == 0 {
+        let at = self.arrived(&msg.header);
+        let taken = self
+            .smoother
+            .command(msg.twist.linear.x, msg.twist.angular.z, at);
+        self.took(taken, msg.header, at);
+    }
+
+    fn on_car_command(&mut self, msg: AckermannDriveStamped) {
+        let at = self.arrived(&msg.header);
+        let taken = self.smoother.car_command(
+            f64::from(msg.drive.speed),
+            f64::from(msg.drive.steering_angle),
+            at,
+        );
+        self.took(taken, msg.header, at);
+    }
+
+    /// s: the command's stamp, or now if unstamped.
+    fn arrived(&self, header: &Header) -> f64 {
+        let stamp = &header.stamp;
+        if stamp.sec == 0 && stamp.nanosec == 0 {
             self.now()
         } else {
             seconds(stamp)
-        };
-        match self
-            .smoother
-            .command(msg.twist.linear.x, msg.twist.angular.z, at)
-        {
+        }
+    }
+
+    fn took(&mut self, taken: Result<(), car_smoother::NotFinite>, header: Header, at: f64) {
+        match taken {
             Ok(()) => {
-                self.header = msg.header;
+                self.header = header;
                 if self.header.stamp.sec == 0 && self.header.stamp.nanosec == 0 {
                     self.header.stamp = time_of(at);
                 }
@@ -192,6 +243,17 @@ impl Core {
             header.stamp = time_of(now);
         } else if self.stamp_with_time {
             header.stamp = time_of(now);
+        }
+        if let Some(p) = &self.car_publisher {
+            // The twin: the same stamp and speed, so ego can pair them after twist_mux.
+            let mut car = AckermannDriveStamped::default();
+            car.header = header.clone();
+            car.drive.speed = out.v as f32;
+            car.drive.steering_angle = out.steer as f32;
+            car.drive.steering_angle_velocity = self.smoother.car().steering_rate as f32;
+            if let Err(e) = p.publish(car) {
+                log_error!(&self.logger, "publishing car_cmd_smoothed: {e}");
+            }
         }
         let msg = TwistStamped {
             header,

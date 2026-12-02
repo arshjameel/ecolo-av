@@ -7,6 +7,7 @@ use std::time::Duration;
 
 use anyhow::{bail, Context as _, Result};
 use ego_core::ackermann::{EgoModel, Limits, STEERING_RATE_RANGE};
+use ego_core::car_command::{CarCommand, CarCommands};
 use ego_core::car_model::{ActuatorConfig, SpeedLoopProfile};
 use ego_core::dynamics::{describe, Body, Described, LogLine, PAYLOAD_RANGE};
 use ego_core::lag_lead::{
@@ -101,6 +102,10 @@ struct Ego {
     lead: LagLead,
     lead_on: bool,
     watch: LagAwareWatch,
+    /// The car commands of `car_cmd_drivers` (none by default: twists only).
+    car_cmds: CarCommands,
+    /// Whose car command steers now, to log a change.
+    car_steering: Option<String>,
     pedal: Pedal,
     pedal_watch: LagAwareWatch,
     estop: bool,
@@ -250,6 +255,17 @@ pub fn start(node: &Node) -> Result<Running> {
         None
     };
 
+    // The car command (1 Dec, the trajectories design's option C): none by default.
+    let car_drivers = d.names("car_cmd_drivers", &[])?;
+    if !car_drivers.is_empty() {
+        log_info!(
+            &logger,
+            "car commands from {}: their steering angle, without atan, at any speed, while \
+             twist_mux passes their twin twist (the same stamp and speed)",
+            car_drivers.join(", ")
+        );
+    }
+
     // The pedal.
     let pedal_drivers = d.names("pedal_drivers", &PEDAL_DRIVERS)?;
     let p = Pedal::default();
@@ -293,6 +309,8 @@ pub fn start(node: &Node) -> Result<Running> {
         lead: LagLead::new(times, lead_limits),
         lead_on: false,
         watch,
+        car_cmds: CarCommands::new(&car_drivers),
+        car_steering: None,
         pedal,
         pedal_watch: LagAwareWatch::new(&pedal_drivers),
         estop: false,
@@ -373,6 +391,23 @@ pub fn start(node: &Node) -> Result<Running> {
                 let key = key_of(&msg);
                 s.watch.sent(&name, key);
                 s.pedal_watch.sent(&name, key);
+            },
+        )?));
+    }
+    for driver in &car_drivers {
+        let name = driver.clone();
+        keep.push(Box::new(worker.create_subscription(
+            format!("drivers/{driver}/car_cmd").as_str(),
+            move |s: &mut Ego, msg: AckermannDriveStamped| {
+                s.car_cmds.sent(
+                    &name,
+                    CarCommand {
+                        sec: msg.header.stamp.sec,
+                        nanosec: msg.header.stamp.nanosec,
+                        speed: f64::from(msg.drive.speed),
+                        steering: f64::from(msg.drive.steering_angle),
+                    },
+                );
             },
         )?));
     }
@@ -530,6 +565,29 @@ impl Ego {
         self.cmd.filter(|_| now - self.cmd_time <= self.timeout)
     }
 
+    /// The car command's angle while the command ego obeys is its twin; logs a change.
+    fn car_angle(&mut self, fresh: bool) -> Option<f64> {
+        if self.car_cmds.is_empty() {
+            return None;
+        }
+        let twin = if fresh {
+            self.car_cmds
+                .twin(self.cmd_key.as_ref())
+                .map(|(d, a)| (d.to_string(), a))
+        } else {
+            None
+        };
+        let whose = twin.as_ref().map(|(d, _)| d.clone());
+        if whose != self.car_steering {
+            match &whose {
+                Some(d) => log_info!(&self.logger, "{d}'s car command steers"),
+                None => log_info!(&self.logger, "steering from the twist"),
+            }
+            self.car_steering = whose;
+        }
+        twin.map(|(_, a)| a)
+    }
+
     /// The pedal if a pedal driver's fresh command drives and no e-stop.
     fn pedal_now(&self, cmd: Option<(f64, f64)>) -> Option<Pedal> {
         if cmd.is_none() || self.estop || self.pedal_watch.whose(self.cmd_key.as_ref()).is_none() {
@@ -610,6 +668,7 @@ impl Ego {
             .wheel
             .filter(|&(_, at)| now - at <= WHEEL_FRESH)
             .map(|(speed, _)| speed);
+        self.model.angle = self.car_angle(cmd.is_some());
         let out = self
             .model
             .step(cmd, step, lead_on.then_some(&mut self.lead));

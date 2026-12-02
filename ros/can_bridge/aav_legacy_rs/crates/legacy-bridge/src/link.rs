@@ -13,13 +13,14 @@
 use core::fmt;
 
 use legacy_link::{
-    CalRequest, Frame, FrameError, FrameV2, FrameV3, FRAME_LEN, FRAME_V2_LEN, FRAME_V3_LEN,
+    CalRequest, Frame, FrameError, FrameV2, FrameV3, FrameV4, FRAME_LEN, FRAME_V2_LEN,
+    FRAME_V3_LEN, FRAME_V4_LEN,
 };
 
 /// `aav_interfaces/LinkFrame`'s frame fields for one written frame.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct LinkFields {
-    /// 1, 2 or 3.
+    /// 1, 2, 3 or 4.
     pub version: u8,
     /// The Orin's counter; 0 in version 1.
     pub counter: u8,
@@ -69,7 +70,8 @@ impl From<FrameError> for LinkError {
     }
 }
 
-/// A written frame's fields. The length says the version (13, 17, 20 bytes).
+/// A written frame's fields. The length says the version (13, 17, 20, 24 bytes). Version
+/// 4's wheel speed isn't one of them: `LinkFrame` has no field for it.
 ///
 /// # Errors
 ///
@@ -127,6 +129,22 @@ pub fn frame_fields(frame: &[u8]) -> Result<LinkFields, LinkError> {
             )?;
             Ok(fields(
                 3,
+                f.values,
+                f.counter,
+                f.flags.armed,
+                f.flags.estop,
+                f.calibration,
+            ))
+        }
+        FRAME_V4_LEN => {
+            let f = FrameV4::decode(
+                frame
+                    .try_into()
+                    .map_err(|_| LinkError::Length(frame.len()))?,
+            )?
+            .command;
+            Ok(fields(
+                4,
                 f.values,
                 f.counter,
                 f.flags.armed,

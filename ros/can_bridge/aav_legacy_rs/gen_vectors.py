@@ -94,10 +94,10 @@ def speed_runs():
 def relay_runs():
     """Relay scenarios: commands, the counter, e-stops, odometry, the panel's calibration."""
     runs = []
-    for version in (1, 2, 3):
+    for version in (1, 2, 3, 4):
         for mode in ('open', 'pi'):
             for where in ('none', 'stands'):
-                if where == 'stands' and version != 3:
+                if where == 'stands' and version < 3:
                     continue
                 runs.append(relay_run(version, mode, where, random.Random(
                     version * 100 + len(mode) * 10 + len(where))))
@@ -122,7 +122,9 @@ def relay_run(version, mode, where, rng):
             counter = (counter + 1) & 0xFF
             relay.heartbeat(counter)
             events.append({'op': 'hb', 'counter': counter})
-        if i % 7 == 0:
+        # Version 4: no wheel speed at first (never heard), then a gap: stale, sent as NaN.
+        quiet = version == 4 and (i < 20 or 300 < i < 340)
+        if i % 7 == 0 and not quiet:
             odom = speed * rng.uniform(0.8, 1.0) if phase != 4 else 0.0
             relay.wheel_speed(odom, t)
             events.append({'op': 'odom', 't': t, 'speed': odom})
@@ -214,17 +216,22 @@ def uplink_out(u):
 def link_runs():
     """frame_fields on frames of each version (and bad ones); LinkReport's samples."""
     frames = []
-    for values in ((0.1, 0.2, -0.3), (-1.0, 0.0, -1.0), (0.5, 0.031, 0.0)):
+    for values, wheel in (((0.1, 0.2, -0.3), 0.75), ((-1.0, 0.0, -1.0), None),
+                          ((0.5, 0.031, 0.0), -0.25)):
         frames.append(lp.pack_frame(*values))
         frames.append(lp.pack_frame_v2(*values, counter=200, armed=True, estop=False))
         frames.append(lp.pack_frame_v3(*values, counter=9, armed=False, estop=True,
                                        cal_mode=lp.CAL_MODE_JOG, jog_target=1234))
         frames.append(lp.pack_frame_v3(*values, counter=9, armed=False, estop=True,
                                        cal_mode=lp.CAL_MODE_LIMP))
+        frames.append(lp.pack_frame_v4(*values, counter=33, armed=True, estop=False,
+                                       cal_mode=lp.CAL_MODE_JOG, jog_target=99,
+                                       wheel_speed=wheel))
     cases = []
     for f in frames:
         cases.append({'hex': f.hex(), 'fields': frame_fields(f)})
-    for f in (frames[1][:-1] + bytes([frames[1][-1] ^ 1]), frames[0][:5], b''):
+    for f in (frames[1][:-1] + bytes([frames[1][-1] ^ 1]), frames[0][:5], b'',
+              frames[4][:-1] + bytes([frames[4][-1] ^ 1])):
         try:
             frame_fields(f)
             raise AssertionError('should be turned down')
