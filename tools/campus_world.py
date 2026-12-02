@@ -15,6 +15,9 @@ It makes, in maps/campus/ (not in git; this tool makes it again):
     lanes.yaml            the painted roads' centre lines and widths, to score lane keeping;
                           also the lane map (aav_description lane_map.py)
     objects.yaml          its buildings, fences and trees: the truth label-drive scores by
+    campus.osm            the roads as a Lanelet2 map (tools/campus_lanelet.py)
+    chunks/               RavenTiles: each 64 m chunk's costmap, NDT points, lanes, stop
+                          lines and objects (docs/map-tiles.md)
 
 and maps/ndt/campus.pcd: NDT's map, **a guess** sampled from the same shapes. A real drive
 replaces it (pixi run ndt-map build); a drive suggests changes and a person accepts them.
@@ -1130,6 +1133,7 @@ def main():
     chunk_map(args.out / 'campus.yaml', args.out / 'chunks')
     lanelets = campus_lanelet.write(args.out / 'campus.osm', (lat0, lon0))
     print(f'lanelets: {lanelets} in {args.out / "campus.osm"}')
+    tile_layers(args.out, (lat0, lon0))
 
 
 def chunk_map(map_yaml: Path, out: Path):
@@ -1146,6 +1150,25 @@ def chunk_map(map_yaml: Path, out: Path):
         subprocess.run(['cargo', 'run', '-q', '--release', '--locked', '--bin', 'ndt-chunks',
                         '--', str(ndt), str(out / 'ndt'), str(origin[0]), str(origin[1])],
                        cwd=ROOT / 'ros' / 'localization' / 'aav_ndt', check=True)
+
+
+def tile_layers(out: Path, datum):
+    """
+    Add the lanes, stop lines and objects to the chunks (map-tiles' tile-layers, 1 Dec).
+
+    Each chunk then carries every layer (docs/map-tiles.md): the Lanelet2 lanelets
+    touching it, the stop lines of lanes.yaml, the objects of objects.yaml. No node reads
+    them yet.
+    """
+    crate = ROOT / 'ros' / 'bringup' / 'aav_description' / 'map-tiles'
+    if shutil.which('cargo') is None or not (out / 'chunks' / 'chunks.yaml').exists():
+        print('tile layers: skipped (no cargo, or no chunks)')
+        return
+    subprocess.run(['cargo', 'run', '-q', '--release', '--locked', '--bin', 'tile-layers', '--',
+                    str(out / 'chunks'), '--osm', str(out / 'campus.osm'),
+                    '--datum', f'{datum[0]},{datum[1]}',
+                    '--stops', str(out / 'lanes.yaml'), '--objects', str(out / 'objects.yaml')],
+                   cwd=crate, check=True)
 
 
 if __name__ == '__main__':
