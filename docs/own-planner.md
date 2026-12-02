@@ -788,6 +788,36 @@ What is left on the lane lines: joins onto short roads (no room), and road lanes
 sharply near their ends (OpenStreetMap's own corners). Still to do: remake the map
 (`pixi run campus`) and score both stacks in Ravensim (above).
 
+### Lanes from the map tiles (`lanes_from:=tiles`, 2 Dec): a challenger
+
+Ben, 1 Dec: "chunked and loaded as we go". The planner can take its Lanelet2 lanes from
+the [map tiles](map-tiles.md) round the car, not the whole `.osm`.
+
+```text
+ the whole road graph (chunks.yaml's road_graph) ──▶ the route: which lanelets
+                                                       │
+ lanes/i_j.osm: the chunks along it, 5 x 5 round car ◀─┘
+        └──▶ the lane line, its stop lines, the room to pass
+```
+
+| Question | Answer |
+|---|---|
+| Turn it on | `lane_route:=true lane_graph:=lanelet2 lanes_from:=tiles`; `osm` (the default): the `.osm`, whole |
+| Routing | on the **whole road graph**, as before: the best way to a far goal may leave any strip of chunks picked before routing, so routing on part of it could give another route. The graph is small (3 MB) |
+| What comes from the tiles | the lane line, the stop lines on it, the room to pass (`lattice-planner` `tiled.rs`) |
+| What loads when | each plan: every chunk the route crosses, to the goal, and the 3 x 3 round the car, with a ring round each. Only new chunks are read; chunks behind are dropped |
+| An old tiles folder (no `lanes/`) | the planner says why in its log and reads the `.osm` whole |
+
+**Checked** (`--example lanelets -- ... --tiles=DIR`, a copy of the campus's tiles made
+2 Dec outside the repo): **94 of 94** plans on the six campus and University Drive legs
+the same as the `.osm`'s (path, route, stop lines). At most **29 of 415** lane chunks held.
+
+Still to do: score it in Ravensim (after `pixi run campus` writes `lanes/`):
+
+```sh
+pixi run measure controllers --stacks own_calm_chunks_ll2 own_calm_chunks_ll2_tiles --tours campus university --runs 2 --reversing --launch behaviour:=true lane_route:=true
+```
+
 ## The goal snap (`goal_snap:=line`, 29 Nov): a challenger
 
 On a straight road the lattice swerved about 0.8 m out and back in the last 8 m before
