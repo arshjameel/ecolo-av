@@ -254,7 +254,7 @@ was](history/gazebo-as-it-was.md).
 ### CI and the docs-only run
 
 A pull request or merge-queue entry whose every changed file is a Markdown file (anywhere),
-or in `docs/img/` (or `docs/html/`, out of git since 26 Nov), is docs only. The job `changes` decides, with main's copy
+or in `docs/img/`, is docs only (`docs/html/` is built, never committed: not a doc here, #50). The job `changes` decides, with main's copy
 of `tools/ci_docs_only.py`; then:
 
 | Job | A docs-only change | Anything else |
@@ -272,15 +272,38 @@ fails or can't list the files: a fault only makes a run longer. A change to
 
 ### The docs' pages and PDFs
 
+The docs are published at **<https://aav-2025-2026.github.io/ecolo-av/>**, built from `main` (issue #50, Arsh's idea).
 `docs/html/` is not in git (Ben, 26 Nov: anything generated goes; the last committed copy
-is the tag `save/docs-html-2026-11-26`). `pixi run docs` builds it on your computer.
+is the tag `save/docs-html-2026-11-26`).
 
 | Where | What |
 |---|---|
-| your computer | `pixi run docs` (`--no-pdf`: pages only), then open `docs/html/index.html` |
-| GitHub | workflow `docs` (`.github/workflows/docs.yml`): every push to `main` that touches `docs/`, and Run workflow by hand. Its artifact `docs` holds `html/` and `img/`; kept 90 days |
+| the site | workflow `docs` (`.github/workflows/docs.yml`): every push to `main` that touches `docs/`, `tools/build_docs.py` or the pixi files, and Run workflow by hand. It builds the pages and every PDF, then publishes them with GitHub Pages |
+| a pull request | the same build when it touches the docs, no publishing: the site is its artifact `docs` (kept 30 days). Download, unzip, open `index.html` |
+| your computer | `pixi run docs` (`--no-pdf`: pages only), then open `docs/html/index.html`. Works offline (car day) |
 
 It is not a pull request check, so it never slows one down.
+
+**What's on the site**
+
+| Address | What |
+|---|---|
+| `https://aav-2025-2026.github.io/ecolo-av/` | opens the start page |
+| `…/html/<page>.html` | each page; the menu and the links between pages |
+| `…/html/aav-docs.pdf` | every page in one PDF; the shared PDFs beside it (`aav-what-we-built.pdf`, `aav-0.4-guide.pdf`...) |
+| `…/img/` | the pictures, beside `html/` as in `docs/` |
+
+**Links on the site.** The site holds only `docs/html/` and `docs/img/`, so the build runs
+with `--site`: links to code (`../ros/...`, `../tools/...`, `docs/interfaces.yaml`) go to
+the file on GitHub, on `main`. Pictures keep `../img/`. A build on your computer (no
+`--site`) keeps every link relative, to the files in your copy
+(`site_link()` in `tools/build_docs.py`, tested in `tools/tests/test_build_docs.py`).
+
+**Turning Pages on (once, a repository admin).** Settings, Pages, Build and deployment,
+Source: **GitHub Actions**. Then Actions, workflow `docs`, Run workflow on `main` (or the
+next push to `main` publishes). The first deploy creates the `github-pages` environment;
+its link is on the run's summary. Until Pages is on, the `docs` run on `main` fails at
+"Set up Pages"; pull requests and the rest of CI don't care.
 
 ### CI's caches
 

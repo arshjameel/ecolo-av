@@ -44,5 +44,5 @@ The exact commands you ran and what happened. Say what you did NOT test.
 - [ ] Docs updated, if behaviour or a command changed
 - [ ] A new or changed feature has its row in `docs/features.md`
 - [ ] A new `pixi run` task has its row in README.md's "Every command"
-- [ ] Docs changed? `pixi run docs`, and the HTML committed
+- [ ] Docs changed? `pixi run docs` to look; commit the Markdown only (CI publishes the site)
 - [ ] No secrets, build output or large data files

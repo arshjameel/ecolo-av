@@ -31,17 +31,18 @@ Every page is in [`docs/`](docs/). The ones people ask for most:
 
 ## Read the docs
 
-What we built, on one page to share: [What we built](docs/what-we-built.md)
-(a PDF of it: `docs/html/aav-what-we-built.pdf`, once built).
-Each area of 0.4 with a picture, for the team: [The 0.4 guide](docs/release-0.4-guide.md)
-(`docs/html/aav-0.4-guide.pdf`).
+Read the docs at **<https://aav-2025-2026.github.io/ecolo-av/>**: short pages with pictures, built from
+`main` on every push.
 
-Run `pixi run docs`, then open **`docs/html/index.html`** in a browser: short pages with
-pictures. It also builds a single PDF, `docs/html/aav-docs.pdf`. Nothing in `docs/html/`
-is in git (26 Nov): CI builds it on every push to main and keeps it as the run's `docs`
-artifact (the Actions tab, workflow `docs`).
+| To share | Page | PDF |
+|---|---|---|
+| What we built, on one page | [What we built](docs/what-we-built.md) | [aav-what-we-built.pdf](https://aav-2025-2026.github.io/ecolo-av/html/aav-what-we-built.pdf) |
+| Each area of 0.4 with a picture | [The 0.4 guide](docs/release-0.4-guide.md) | [aav-0.4-guide.pdf](https://aav-2025-2026.github.io/ecolo-av/html/aav-0.4-guide.pdf) |
+| Every page in one | [Start here](docs/index.md) | [aav-docs.pdf](https://aav-2025-2026.github.io/ecolo-av/html/aav-docs.pdf) |
 
-The pages are made from the markdown in `docs/`. Edit those, then run `pixi run docs`.
+Offline (car day, no network): run `pixi run docs`, then open **`docs/html/index.html`**
+in a browser; the PDFs land beside it. Nothing in `docs/html/` is in git: edit the
+Markdown in `docs/` only ([how the site is built](docs/infrastructure.md#the-docs-pages-and-pdfs)).
 
 ## Your first day
 
@@ -127,7 +128,7 @@ pixi run virtualcar  ──▶  everything the car provides, no windows (Carleto
 | `build` | compiles our ROS packages |
 | `test` | every test and the style check, on this computer only |
 | `lint` | checks our Python against ROS's style rules |
-| `docs` | builds the web pages and the PDFs into `docs/html/` (not in git) |
+| `docs` | builds the web pages and the PDFs into `docs/html/` (not in git), for reading offline; the published copy is <https://aav-2025-2026.github.io/ecolo-av/> |
 
 ### Start the virtual car: the others (this computer only)
 

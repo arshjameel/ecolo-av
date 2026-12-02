@@ -40,7 +40,7 @@ env:
 
 jobs:
   # Docs only? A pull request or merge queue entry whose every changed file is Markdown,
-  # or in docs/html/ or docs/img/ (tools/ci_docs_only.py), skips the build and the Rust and
+  # or in docs/img/ (tools/ci_docs_only.py), skips the build and the Rust and
   # ROS tests: linux runs only the docs' checks, arm is skipped, car-kit runs no steps.
   # GitHub counts a skipped job as passed for main's required checks. Pushes, the nights
   # and Run workflow always get the full run (this job doesn't run, so docs_only is

@@ -45,13 +45,13 @@ so add `--local`: `pixi run tools/ros.sh --local python3 tools/<script>.py`.
 | `sim_check.py` | Ravensim's road world headless, the whole graph, a drive (`--voxels`: the costmap on the lidar's cubes) | `sim-check` |
 | `drop_in_check.py`, `drop_in.py` | is what's running a true drop-in: each stream's rate and frame against the contract's `drop_in` rules (`drop_in.py`: the logic, no ROS) | `drop-in` |
 | `ci_annotate.py` | a failed test log into GitHub annotations | (CI) |
-| `ci_docs_only.py` | does a pull request change the docs only (Markdown, `docs/img/`; `docs/html/`, out of git since 26 Nov, still counts)? Then CI skips the build and the tests | (CI) |
+| `ci_docs_only.py` | does a pull request change the docs only (Markdown, `docs/img/`; `docs/html/` is built, never a doc)? Then CI skips the build and the tests | (CI) |
 
 ### Docs
 
 | Script | Does | Task |
 |---|---|---|
-| `build_docs.py` | `docs/*.md` into HTML and the PDFs in `docs/html/` (not in git; CI's `docs` workflow builds them on main) | `docs` |
+| `build_docs.py` | `docs/*.md` into HTML and the PDFs in `docs/html/` (not in git); `--site`: links to code go to GitHub, for the published site (CI's `docs` workflow publishes it from main to <https://aav-2025-2026.github.io/ecolo-av/>) | `docs` |
 | `gen_interfaces_md.py` | `docs/interfaces.yaml` into `docs/interfaces.md`; `--check` | - (test.sh checks) |
 | `codemap.py` | `docs/codemap.md`, the code map: one line per package; `--check` | - (test.sh checks) |
 | `graph_picture.py` | the running graph as `docs/img/graph.svg` and `.png` | - (ros.sh) |
