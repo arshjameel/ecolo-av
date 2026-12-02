@@ -102,3 +102,31 @@ before the first goal.
 | The start-up race | goals before `map -> odom` | `controller_compare.py` waits for `map -> odom -> base_link` and the odometry (60 s, then says what is missing) |
 
 Not yet scored again. Details: [the trajectories design](designs/2026-11-30_trajectories.md#6a-built-so-far-1-2-dec).
+
+## The MPC's sway: tuning or model? (2 Dec, afternoon)
+
+Ben: "why is mpc have a sway problem. that would be a model probelm correct?"
+`mpc_lag_rs` inside the same base, lot and University, **2 runs each**; the weights in
+`config/mpc_lag_rs.yaml`; `--lag-scale` makes the simulated car's lags 0.7 or 1.3 times what
+both followers' models assume.
+
+| Setup | Sway lot | Sway Univ. | Left-right changes /100 m, lot | Univ. |
+|---|---|---|---|---|
+| `mpc_lag_rs` today (`q` e_y 1.0, `r_rate` 1.0) | 0.050 | 0.120 | 14.4 | 9.9 |
+| `r_rate` 5 | 0.041 | 0.124 | 9.9 | 9.1 |
+| `r_rate` 10 | 0.040 | **0.106** | 7.6 | **6.4** |
+| `q` e_y 0.3 | 0.046 | 0.132 | 12.3 | 11.7 |
+| `q` e_y 0.3, `r_rate` 5 | **0.039** | 0.109 | 7.9 | 7.8 |
+| the car's lags × 0.7 | 0.047 | 0.120 | 13.7 | 9.8 |
+| the car's lags × 1.3 | 0.047 | 0.121 | 13.1 | 10.3 |
+| `mppi_lag`, lags × 0.7 | 0.022 | 0.057 | 7.6 | 7.5 |
+| `mppi_lag`, lags × 1.3 | 0.021 | 0.066 | 6.1 | 7.6 |
+
+| Question | Answer |
+|---|---|
+| Is it the model? | **No.** A car 30 % quicker or slower than the model barely moves the MPC's sway (0.047 against 0.050; 0.120 against 0.121) |
+| Is it the weights? | **Partly.** Steering changes made dearer (`r_rate` 10) halve the left-right changes and take about 20 % off the sway, but it stays about **2× `mppi_lag`'s** |
+| Then what? | the structure: the MPC follows the path's own small bends faithfully, one best answer each tick; MPPI averages hundreds of tries and pays for each steering change (`steer_gamma`). The next try: smooth what the MPC follows, or a cost on the sideways push, not more weight |
+
+`lag_0.7`'s University runs lost legs to the start-up race fixed this afternoon
+(`frames_ready.py`), not to the MPC. No default changed: `r_rate` stays 1.0 until the next try.
