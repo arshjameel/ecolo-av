@@ -203,6 +203,7 @@ stage 2 scores them in Ravensim.
 | 242 | **Untried after Gazebo**: `stream_check.py`'s moved sign, `sim_frames.py`, `pixi run demo` with Ravensim | 🧪 20 Nov: checked at the import and argument level (Ravensim serves `spawn_entity`, `delete_entity`, `set_entity_state`; every launch switch they pass exists); `stream_check.py`'s words say Ravensim. Not run against a live sim |
 | 23 | **The nightly sim job**: drop `continue-on-error` after a few green nights (the 240 fix) | 👀 |
 | 114 | **The developer window** on a slower laptop | ⬜ |
+| #50 | **The docs on GitHub Pages** (Arsh's issue #50): CI publishes the pages and PDFs from `main` to <https://aav-2025-2026.github.io/ecolo-av/>; links to code go to GitHub (`build_docs.py --site`) | 🟡 built 2 Dec; Ben turns Pages on once (Settings, Pages, Source: GitHub Actions), then checks the site's pictures, links and PDFs |
 
 ## 7. Needs the car or the hardware lead
 

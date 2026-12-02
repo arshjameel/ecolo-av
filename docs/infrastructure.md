@@ -14,6 +14,7 @@ tests, and how a change goes from an idea to the car.
 | The environment | ROS, compilers, Python and Rust, all from Pixi | `pixi.toml`, `pixi.lock` |
 | The tools | tests, the graph check, the network doctor, recording, docs, the mailer, the MCP server | `tools/` |
 | The docs | short markdown pages, built into web pages and one PDF | `docs/` |
+| The docs site | those pages and PDFs, published from `main` by CI (GitHub Pages) | <https://aav-2025-2026.github.io/ecolo-av/> |
 | The rules | names, units, secrets, git, testing | `CLAUDE.md` |
 | The decisions | Decided, Tentative, Proposed, and Q1–Q34 | the design doc: summary in [Decisions](decisions.md) |
 
@@ -206,6 +207,8 @@ Changes reach `main` only through a pull request from your own fork and the merg
 CI (`.github/workflows/test.yml`) runs `pixi run test` on Linux (x86_64 and 64-bit ARM) for every push to `main`,
 every pull request and every merge-queue entry, and on a Mac every night. The results are
 on the repo's Actions tab. A docs-only pull request runs only the docs' checks (below).
+A second workflow, `docs` (`.github/workflows/docs.yml`), builds the docs and publishes
+them to <https://aav-2025-2026.github.io/ecolo-av/> on every push to `main` ([below](#the-docs-pages-and-pdfs)).
 
 Inside `pixi run test`, `tools/test.sh` leaves the packages' Python tests to `colcon test`,
 which runs them right after, so each runs once (24 Nov: 2.5 min a run on Linux, 3.5 on ARM).
