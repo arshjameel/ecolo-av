@@ -943,6 +943,23 @@ def check_planner_search(search, planner='own'):
     return name
 
 
+# How the lane planner joins the car and the goal to the lane line (lane_join:=, with
+# lane_route; Ben, 1 Dec: "can we smooth it out"): lattice, the lattice's join and the
+# straight snap (the default since 16 Nov); smooth, a challenger: a quintic ease onto the
+# line over about 3 s at the planned speed (max_speed), at least 6 m, its sideways push
+# under 0.5 m/s² (aav_planner's join.rs; docs/own-planner.md, "The smooth join").
+LANE_JOINS = ('lattice', 'smooth')
+DEFAULT_LANE_JOIN = 'lattice'
+
+
+def check_lane_join(name):
+    """Return lane_join:= checked: lattice or smooth; empty gives DEFAULT_LANE_JOIN."""
+    name = (name or DEFAULT_LANE_JOIN).strip().lower()
+    if name not in LANE_JOINS:
+        raise ValueError(f'lane_join:={name}: one of {", ".join(LANE_JOINS)}')
+    return name
+
+
 def check_lattice_moves(moves):
     """Return lattice_moves:= checked (empty: nav2), or raise ValueError saying what to pick."""
     name = str(moves).strip().lower() or LATTICE_MOVES[0]

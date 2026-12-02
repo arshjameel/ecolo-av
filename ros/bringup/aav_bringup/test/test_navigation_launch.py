@@ -524,6 +524,23 @@ def test_smooth_moves_reach_our_planner_with_its_smoother_off():
         nav_nodes(planner='own', lattice_moves='smooth', lattice_headings='32')
 
 
+def test_lane_join_reaches_our_planner_lattice_by_default(tmp_path):
+    # Ben, 1 Dec ("can we smooth it out"): lane_join:=smooth, a challenger, eases the car
+    # onto the lane over about 3 s at max_speed; the lattice's join stays the default.
+    lanes = tmp_path / 'lanes.yaml'
+    lanes.write_text('roads:\n- name: road\n  width: 4.5\n  points: [[0, 0], [50, 0]]\n')
+
+    def block(**args):
+        return json.loads(given(nav_nodes(planner='own', lane_route=str(lanes), **args)[
+            'planner'])['settings'])['lanes']
+    assert block()['join'] == 'lattice' and 'join_speed' not in block()
+    smooth = block(lane_join='smooth', max_speed='2.5')
+    assert smooth['join'] == 'smooth' and smooth['join_speed'] == 2.5
+    assert block(lane_join='smooth')['join_speed'] == 1.0
+    with pytest.raises(ValueError, match='lane_join:='):
+        block(lane_join='sharp')
+
+
 def test_planner_search_hybrid_gives_our_planner_the_hybrid_a_star_block():
     # planner_search:=hybrid (TODO 178): ours runs Hybrid-A* on nav2.yaml's GridBased block.
     for reversing, model in (('false', 'DUBIN'), ('true', 'REEDS_SHEPP')):

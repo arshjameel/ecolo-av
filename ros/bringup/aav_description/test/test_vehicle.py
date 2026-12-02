@@ -813,6 +813,14 @@ def test_our_hybrid_a_star_reads_nav2s_hybrid_block_the_radius_and_the_cells():
         vehicle.check_planner_search('rrt')
 
 
+def test_the_lane_join_is_the_lattices_unless_smooth_is_asked_for():
+    # Ben, 1 Dec: the smooth join is a challenger, off by default.
+    assert vehicle.DEFAULT_LANE_JOIN == 'lattice' == vehicle.check_lane_join('')
+    assert vehicle.check_lane_join(' Smooth ') == 'smooth'
+    with pytest.raises(ValueError, match='lane_join:=sharp: one of lattice, smooth'):
+        vehicle.check_lane_join('sharp')
+
+
 def test_lattice_takes_its_file_and_reverses_only_with_reversing():
     nav2 = yaml.safe_load(NAV2_YAML.read_text())
     v = vehicle.load(CONFIG)['vehicle']

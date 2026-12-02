@@ -185,6 +185,10 @@ bench's argument names:
   lane_corners:=clothoid  with lane_route: the lane line's corners as clothoid, arc,
                       clothoid, the curvature continuous (TODO 211, a challenger: a tie
                       on University Drive); arc (the default): circle arcs
+  lane_join:=smooth   with lane_route: the car and the goal eased onto the lane line by a
+                      quintic over about 3 s at sim_speed (at least 6 m, its sideways push
+                      under 0.5 m/s²; a challenger, 1 Dec); lattice (the default): the
+                      lattice's join, or a straight 2 m one for a car on its lane
   things:=true        the lidar's cubes as things with an id, a speed and a memory, on
                       /world/things (aav_things_rs; voxels runs for it): only with nav:=true
                       and the lidar. The behaviour planner waits for what moves (a hold
@@ -782,6 +786,7 @@ def launch_setup(context):
                                speed_loop=model_loop,
                                lane_route=lane_route, lane_pass=arg('lane_pass'),
                                lane_corners=arg('lane_corners'),
+                               lane_join=vehicle.check_lane_join(arg('lane_join')),
                                lane_pass_shape=arg('lane_pass_shape'),
                                lane_graph=check_lane_graph(arg('lane_graph')),
                                local_chunks=arg('local_chunks')))
@@ -1338,6 +1343,11 @@ def generate_launch_description():
                               description="with lane_route: the lane line's corners, "
                                           'arc (circle arcs, the default) or clothoid '
                                           '(continuous curvature, TODO 211, a challenger)'),
+        DeclareLaunchArgument('lane_join', default_value=vehicle.DEFAULT_LANE_JOIN,
+                              description='with lane_route: how the car and the goal join '
+                                          'the lane line: lattice (the default) or smooth, a '
+                                          'quintic ease over about 3 s at sim_speed (a '
+                                          'challenger, 1 Dec)'),
         DeclareLaunchArgument('navigator', default_value=stacks.CHOSEN,
                               description="own (aav_navigator, in bt_navigator's place; "
                                           'docs/own-navigator.md), the only one since Nav2 '

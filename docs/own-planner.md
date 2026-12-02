@@ -368,7 +368,7 @@ go round": Autoware's idea). A challenger beside the lanes layer (`lane_costs:=t
 | The map | `lanes.yaml` (the world's own; the campus's from OpenStreetMap), as the lanes layer reads it. Roads join where they share a point |
 | The route | Dijkstra over the road segments, never turning back on one; one-way roads only their way |
 | The line | each segment moved onto the right lane's centre (`Road::lane`, the same as the lanes layer), corners rounded at the turning radius (3.6 m) |
-| The ends | the lattice from the car to the line 8.1 m on, and from 8.1 m before the end to the goal. A car within 0.6 m and 20° of the line goes straight onto it 2 m on; a goal on its end, straight too |
+| The ends | the lattice from the car to the line 8.1 m on, and from 8.1 m before the end to the goal. A car within 0.6 m and 20° of the line goes straight onto it 2 m on; a goal on its end, straight too. `lane_join:=smooth`: eased instead ([below](#the-smooth-join-lane_joinsmooth-1-dec-a-challenger)) |
 | Something parked on it | only that stretch moves left, the least that clears it, then back ([below](#passing-something-parked-16-nov)) |
 | Off the map | the start or goal over 20 m from every road (the lot), a route too short, the line blocked with no room to pass, no join, or a loop round the block (over 2 x the straight distance + 40 m): **the lattice, all of it** |
 | Says how | `/drivers/nav/planner/status` `how`: `lane` (and `lane_m`), `pass` (and `pass_m`), or `lattice: off_map`, `short`, `blocked`, `join_failed`, `detour` |
@@ -471,6 +471,44 @@ swung 0.44 m off the lane's centre turning onto University Drive (14 % of it ove
 centre line); the other did not. So the arcs stay the default and the clothoids wait
 beside them. The steering flips that Hybrid-A* halves are not the corners' jumps: next,
 the follower (TODO 214, the piecewise-jerk path).
+
+### The smooth join (`lane_join:=smooth`, 1 Dec): a challenger
+
+Ben, 1 Dec: "can we smooth it out". On the straight tour with a lane map (29 Nov) the
+join moved the car **1 m sideways in 2 m**: 7 of 12 legs. The lattice joins in a few
+metres, and a car within 0.6 m of its lane goes straight onto it 2 m on.
+
+`lane_join:=smooth` eases the car onto the line instead:
+
+```text
+  sideways
+   1 m ┤●╮                      the car: its offset and its heading
+       │  ╲_
+   0   ┼────╲______________     the lane's centre: offset, slope and bend all 0
+       └────┴─────────┴────▶ m along the lane
+            ◀ the join ▶
+```
+
+| Part | What |
+|---|---|
+| The curve | a quintic sideways offset in the lane's own frame: the least-jerk move, heading and curvature continuous, meeting the line flat |
+| How long | the longest of: 6 m; 3 s at the planned speed (`max_speed`, `sim_speed`); the length that keeps the sideways push under **0.5 m/s²**; the length that keeps the bend under the turning radius |
+| On the lane | within 5 cm and 2°: no join, the car then the line |
+| The goal | the same at the end: off the line from the right place, its heading kept |
+| When it can't | over 7 m off, over 45° turned, the line too short, or the curve on something in the costmap: the lattice joins, as today |
+
+| Speed | 1 m off | 3.5 m off (the far lane) |
+|---|---|---|
+| 1 m/s | 6 m | 8.75 m (the turning radius, 3.6 m, decides) |
+| 2.5 m/s | 8.5 m | 16 m |
+
+| Try it | Run |
+|---|---|
+| See it | `pixi run sim world:=campus path:=lane lane_join:=smooth` |
+| Score it | `pixi run measure controllers --tours straight lot university --runs 3 --reversing --launch behaviour:=true lane_route:=true lane_join:=smooth`, and the same without `lane_join:=smooth` |
+| Code | `crates/lattice-planner/src/join.rs` (no ROS; 9 tests), `tests/lane.rs` (3 more) |
+
+**Not scored yet.** Off by default until it wins on the same routes.
 
 ## Passing something parked (16 Nov)
 
