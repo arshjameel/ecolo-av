@@ -8,8 +8,11 @@ source: edit docs/<page>.md, then rebuild.
 
     pixi run docs              # docs/html/*.html, aav-docs.pdf and aav-release-notes.pdf
     pixi run docs --no-pdf     # just the web pages
+    pixi run docs --site       # for the published site: links to code go to GitHub
 
 Only the pages in PAGES are built, in that order. Open docs/html/index.html in a browser.
+The published site (CI, on every push to main) is docs/html/ and docs/img/ side by side,
+as here: https://aav-2025-2026.github.io/ecolo-av/ (docs/infrastructure.md).
 
 Markdown extras on top of the usual (headings, lists, tables, code):
 - `!!! note "Title"` or `!!! warning "Title"`, body indented: a callout box.
@@ -26,12 +29,12 @@ import re
 import shutil
 import sys
 
-import markdown
-
 ROOT = Path(__file__).resolve().parent.parent
 DOCS = ROOT / 'docs'
 OUT = DOCS / 'html'
 STYLE = DOCS / 'style.css'
+# The published site's links to code go to the file on GitHub, on main (--site).
+GITHUB_REPO = 'https://github.com/AAV-2025-2026/ecolo-av'
 WPM = 150          # an unhurried reading speed, so the times are a promise
 READ_FIRST = 29    # PAGES[:29] are the reading list
 LEARN_END = 50    # PAGES[29:50] are the learn pages; the rest are reference
@@ -329,6 +332,7 @@ def callouts(text):
 
 
 def convert(text):
+    import markdown   # only the docs environment has it
     md = markdown.Markdown(
         extensions=['tables', 'attr_list', 'def_list', 'md_in_html', 'sane_lists', 'toc',
                     'admonition', 'pymdownx.superfences'],
@@ -336,12 +340,40 @@ def convert(text):
     return md.convert(loosen(callouts(text)))
 
 
-def fix_links(body, pdf=False):
+def site_link(url, site=False):
+    """
+    Where a link to a file that is not a built page goes, from docs/html/.
+
+    url is relative to docs/ (img/x.png, interfaces.yaml, ../ros/x.py). Locally the
+    file is one folder up, in the repository: ../url. On the published site (site=True)
+    only docs/html/ and docs/img/ exist, side by side, so pictures keep ../img/ and
+    everything else goes to the file on GitHub, on main.
+    """
+    if not site:
+        return f'../{url}'
+    path, hash_, frag = url.partition('#')
+    parts = []
+    for part in ('docs/' + path).split('/'):
+        if part == '..':
+            if parts:
+                parts.pop()
+        elif part not in ('', '.'):
+            parts.append(part)
+    repo_path = '/'.join(parts)
+    if repo_path.startswith('docs/img/'):
+        return f'../{url}'
+    if not repo_path:
+        return GITHUB_REPO + hash_ + frag
+    return f'{GITHUB_REPO}/blob/main/{repo_path}{hash_}{frag}'
+
+
+def fix_links(body, pdf=False, site=False):
     """
     Point the links at the built pages.
 
     Links in the markdown are relative to docs/. Pages become .html; anything else points
-    back at the file in the repository, one folder up from docs/html/.
+    back at the file in the repository (site_link: one folder up from docs/html/, or on
+    GitHub for the published site).
     """
     def fix(m):
         attr, url = m.group(1), m.group(2)
@@ -353,7 +385,7 @@ def fix_links(body, pdf=False):
             if pdf:
                 return f'{attr}="#{slug(path)}{"--" + frag if frag else ""}"'
             return f'{attr}="{slug(path)}.html{"#" + frag if frag else ""}"'
-        return f'{attr}="../{url}"'
+        return f'{attr}="{site_link(url, site)}"'
     return re.sub(r'(href|src)="([^"]*)"', fix, body)
 
 
@@ -520,6 +552,9 @@ def write_release_pdf(title, intro, sections, out, footer='release notes'):
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split('\n\n')[0])
     ap.add_argument('--no-pdf', action='store_true', help='build the web pages only')
+    ap.add_argument('--site', action='store_true',
+                    help='for the published site (GitHub Pages): links to code go to '
+                         'GitHub, not to ../ (CI uses it)')
     args = ap.parse_args()
 
     OUT.mkdir(exist_ok=True)
@@ -536,15 +571,17 @@ def main():
     for i, (name, _, _, mins, body) in enumerate(pages):
         body = badges(body).replace('<table>', '<div class="table-wrap"><table>') \
                            .replace('</table>', '</table></div>')
-        web = fix_links(body).replace('<p>[[pages]]</p>', reading_list(listing))
+        web = fix_links(body, site=args.site).replace('<p>[[pages]]</p>',
+                                                      reading_list(listing))
         title, intro, sections = split_page(web)
         (OUT / f'{slug(name)}.html').write_text(
             web_page(i, name, title, mins, intro, sections), encoding='utf-8')
         if not args.no_pdf:
             printed = body.replace('<p>[[pages]]</p>', PDF_CONTENTS_NOTE)
-            articles.append(pdf_article(name, *split_page(fix_links(printed, pdf=True))))
+            printed = fix_links(printed, pdf=True, site=args.site)
+            articles.append(pdf_article(name, *split_page(printed)))
             if name in SHARED:
-                shared[name] = split_page(fix_links(body, pdf=True))
+                shared[name] = split_page(fix_links(body, pdf=True, site=args.site))
     print(f'{len(pages)} pages -> {OUT.relative_to(ROOT)}/')
 
     if not args.no_pdf:
