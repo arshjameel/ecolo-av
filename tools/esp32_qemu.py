@@ -112,7 +112,10 @@ RC_GIVE = 0.8               # s: the right stick held up (0.5 s to give), and a 
 IBUS_PERIOD = 0.007         # s: a FlySky receiver sends a frame about every 7 ms
 
 RATE_HZ = 50.0              # legacy_uart_bridge's rate_hz
-DRIVE = (0.6, 0.0)          # ego's command while driving: 0.6 m/s, straight
+# ego's command while driving, straight: 2.4 m/s, as the open mode sends it, |speed| / 3 x 700
+# = 560, over where the wheels start (475): under it the firmware's throttle is off (29 Nov,
+# docs/firmware.md, "The throttle in percent"). The spine caps it at 1 m/s's 550.
+DRIVE = (2.4, 0.0)
 STAND_STILL = (0.0, 0.0)    # ego standing still: the hold brake, a stop
 KINDS = ('silence', 'frozen', 'bad_crc')
 EFUSE_REV3 = bytes.fromhex(  # chip revision 3, as ESP-IDF's `idf.py qemu` writes it

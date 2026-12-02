@@ -51,11 +51,6 @@ use report::{Reporter, Snapshot};
 
 /// The open loop's speed at full throttle (m/s): the board program's.
 pub const FULL_THROTTLE_SPEED: f32 = 3.0;
-/// Where the open loop starts, forward and in reverse (DAC codes): the board program's
-/// `THROTTLE_START_CODE` and `THROTTLE_START_REVERSE_CODE` (PR #52, measured on stands).
-pub const THROTTLE_START_CODE: u16 = 475;
-/// The same, in reverse.
-pub const THROTTLE_START_REVERSE_CODE: u16 = 525;
 /// The brake with nobody driving: the board program's (full on, as the 2025-26 C++).
 pub const IDLE_BRAKE: f32 = 1.0;
 /// The recording's length: the longest test (6 s) at 100 Hz, and room to spare.
@@ -100,8 +95,13 @@ pub struct Measured {
 /// What the devices do after a tick: what the simulator's actuators get.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Drive {
-    /// 0..1: the DAC's code over its full code.
+    /// 0..1: the effort of the DAC's code, through the calibration: what the motor
+    /// pushes with. Off under the start, where the real motor gives no torque; Ravensim's
+    /// actuator model has no start of its own, so it gets the push, not the code over
+    /// its cap (29 Nov; before, a creep of 493 codes read as 0.70 and spun its jacks).
     pub throttle: f32,
+    /// The DAC's code itself (of 1023).
+    pub dac: u16,
     /// 0..1 of the brake Jrk's travel past released.
     pub brake: f32,
     /// The direction output: backwards.
@@ -209,10 +209,10 @@ impl VirtualEsp32 {
             speed_feedback: if settings.wheel_speed {
                 SpeedFeedback::Wheel
             } else {
+                // Where the effort starts, each way (475 and 525, PR #52), is the
+                // calibration's, as on the board.
                 SpeedFeedback::None {
                     full_throttle_speed: FULL_THROTTLE_SPEED,
-                    start_throttle: cal.throttle.fraction(THROTTLE_START_CODE),
-                    start_throttle_reverse: cal.throttle.fraction(THROTTLE_START_REVERSE_CODE),
                 }
             },
             idle_brake: IDLE_BRAKE,
@@ -428,7 +428,7 @@ impl VirtualEsp32 {
             speed: measured.speed,
             steer_asked: self.controls.asked_steer(),
             steer: measured.steering,
-            throttle: outputs.throttle,
+            throttle: outputs.throttle.get(),
         });
 
         let report = self.spine.last_report().copied();
@@ -441,7 +441,8 @@ impl VirtualEsp32 {
         let brake_counts = act.brake_counts().unwrap_or(self.cal.brake.full);
         let limp = cal_state == CalState::Limp;
         let drive = Drive {
-            throttle: self.cal.throttle.fraction(dac),
+            throttle: self.cal.throttle.effort(dac, reverse).get(),
+            dac,
             brake: self.cal.brake.fraction(brake_counts),
             reverse,
             steering: if limp && measured.steering.is_finite() {
@@ -512,7 +513,7 @@ impl VirtualEsp32 {
                     steer: m.steering,
                     brake_asked,
                     brake: m.brake,
-                    throttle: out.throttle,
+                    throttle: out.throttle.get(),
                     speed: m.speed,
                 },
             );

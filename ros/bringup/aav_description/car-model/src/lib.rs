@@ -353,7 +353,7 @@ impl ActuatorConfig {
             Drive::Speed(speed) => {
                 let lp = speed_loop.ok_or(ModelError::NoSpeedLoop)?;
                 let d = lp.update(speed as f32, state.v as f32, dt as f32);
-                (f64::from(d.throttle), f64::from(d.brake), d.reverse)
+                (f64::from(d.throttle.get()), f64::from(d.brake), d.reverse)
             }
         };
         let mut next = state.clone();

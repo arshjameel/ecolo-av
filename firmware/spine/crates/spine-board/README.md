@@ -55,7 +55,7 @@ The order of the writes, every tick:
 | `Board` | the trait a board implements: `now_ms`, `estop_open`, `wheel`, `can_receive`, `can_send` |
 | `CanFrame`, `WheelCount` | what those return |
 | `CanFrame::new(id, data)`, `id()`, `data()`, `MAX_ID` | a classic frame: `None` past 11 bits (`MAX_ID` = 0x7FF) or 8 bytes |
-| `Calibration::TODAY` | today's numbers (below) |
+| `Calibration::TODAY` | today's numbers (below): the only copy of the throttle's start and cap; `throttle.code(effort, reverse)`, `effort(code, reverse)`, `full_code()` (the DAC's limit), `fraction(code)` (the code over it, for the 2025-26 wire) |
 | `Devices::new(steering, brake, dac, expander, &cal)` | the four I2C devices; share one bus with `embedded-hal-bus` |
 | `SpineBoard::new(board, devices, uart, cal, config)` | the whole spine, with the computer on CAN |
 | `SpineBoard::with_link(board, devices, uart, link, cal, config)` | the same, with the commands through `link` |
@@ -113,7 +113,7 @@ question.
 | Steering scale | 3100 counts a radian: 1550 counts to full lock, taken as 0.5 rad | Q1, Q2 |
 | Steering sign | turning left raises the target | Q2 |
 | Brake | 400 released, 3500 full | Q3 |
-| Throttle | 0 to 1 is DAC code 0 to 700 (of 1023) | Q4 |
+| Throttle | an effort (`spine_core::Effort`): 0 is code 0; above it, from the start (475 forward, 525 back, Arsh 27 Nov) to the cap (700 of 1023) in a straight line (`calibration::Throttle`, a `CodeSpan` each way; a reverse cap of its own is allowed) | Q4 |
 | Throttle ramp | up 600 codes a second; down at once | Q4 |
 | Direction | expander P00: high forward, low reverse | Q4 |
 | Other expander pins | outputs, high | Q13 |
@@ -184,6 +184,7 @@ Changed on purpose:
 | Jrk errors, I2C errors | printed, then ignored | fault bits: the car stops |
 | Throttle ramp down | 12 codes a loop, except when braking | at once |
 | Throttle ramp up | 6 codes a loop | 600 codes a second: 6 a tick at 100 Hz |
+| Throttle scale (29 Nov) | `fabsf(speed) * DAC_MAX_CAP`, from 0 | spine-core's effort, from where the wheels start (475, 525) to 700; a UART frame's `\|speed\|` is read as the effort itself (Senura, 1 Dec), so the Pi's open mode turns the wheels |
 | Brake scale | `\|accel\| * 3500`, clamped: nothing below 11 % | straight from 400 to 3500 |
 | Changing direction | pin, 1 ms, then the ramped throttle: it could reverse with the throttle on | only with the DAC at 0, and no throttle that tick |
 | Throttle with the brake on | RC "brake" ramped the throttle down with the brake full on | the throttle is 0 whenever the brake is on |

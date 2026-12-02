@@ -17,11 +17,10 @@ use core::convert::Infallible;
 use embedded_io::{Read, ReadReady, Write};
 use legacy_link::{
     Ask, CalRequest, Counts, DacRamp, DriveMode, Frame, FrameError, FrameV4, Heartbeat, ModeSwitch,
-    Parser, ParserV4, Situation, SteerCal, SteeringDrive, Sticks, Targets, Throttle, Uplink,
-    WheelSpeed,
+    Parser, ParserV4, Situation, SteerCal, SteeringDrive, Sticks, Throttle, Uplink, WheelSpeed,
 };
 use spine_core::protocol::{decode_incoming, EstopCmd, FrameError as CanError, Incoming, Mode};
-use spine_core::{DirectCmd, Inputs, Outputs, RcInput, RcSwitch, SpeedReport};
+use spine_core::{DirectCmd, Effort, Inputs, Outputs, RcInput, RcSwitch, SpeedReport};
 
 /// The uplink's period: 50 frames a second.
 pub const UPLINK_PERIOD_MS: u32 = 20;
@@ -192,15 +191,16 @@ enum Decoder {
 
 /// The UART link from the Motor-Pi (`legacy_uart_bridge`).
 ///
-/// Each frame becomes the Jrk and DAC targets the C++ set for it (`legacy-link`), then a
-/// [`DirectCmd`] in spine units, through the calibration, so the devices get the same
-/// targets. What the C++ did, and what this does:
+/// Each frame becomes the Jrk targets the C++ set for it (`legacy-link`), then a
+/// [`DirectCmd`] in spine units, through the calibration, so the steering and brake get
+/// the same targets; the throttle is the frame's speed as an effort. What the C++ did,
+/// and what this does:
 ///
 /// | Frame | C++ | Here |
 /// |---|---|---|
 /// | accel below -0.05 | brake `\|accel\| * 3500`, DAC cut | the same brake, throttle 0; a stop (the arming edge's first half) |
 /// | \|speed\| under 0.03 | DAC ramps to 0, brake released | throttle 0, brake released |
-/// | otherwise | DAC ramps to `\|speed\| * 700`, direction from the sign | the same code and direction |
+/// | otherwise | DAC ramps to `\|speed\| * 700`, direction from the sign | `\|speed\|` as an effort, the direction from the sign: from the way's start (where the wheels turn) to its cap, so 0.33 is 550 forward (Senura, 1 Dec) |
 /// | a value outside -1..1 | turned down; DAC ramps to 0, the rest stays | the same: the last command with no throttle |
 /// | a bad checksum | one byte dropped | the same; a bad-frame fault bit |
 ///
@@ -391,7 +391,11 @@ impl<U: Read + ReadReady, T: Write> LegacyLink<U, T> {
             faults: out.faults,
             steering: report.positions.steering,
             brake_position: report.positions.brake,
-            throttle_out: out.throttle,
+            // The wire's meaning stays: the DAC's code over its cap.
+            throttle_out: self
+                .cal
+                .throttle
+                .fraction(self.cal.throttle.code(out.throttle, out.reverse)),
             brake_out: out.brake,
             sticks,
             counts: Counts {
@@ -402,13 +406,19 @@ impl<U: Read + ReadReady, T: Write> LegacyLink<U, T> {
         }
     }
 
-    /// The command for one frame's targets.
-    fn command(&self, t: &Targets) -> DirectCmd {
+    /// The command for one checked frame. The steering and the brake are the C++'s
+    /// targets; the throttle is the frame's |speed| read as an [`Effort`] (Senura, 1 Dec):
+    /// the Motor-Pi's open mode already sends `speed / full_throttle_speed`, a share of
+    /// the open loop's line, so it lands on the spine's own open loop (1 m/s of 3: 550).
+    /// Read as the C++'s code (`|speed| * 700`), every speed the Pi asks for was under the
+    /// start and turned no wheel.
+    fn command(&self, f: &Frame) -> DirectCmd {
+        let t = f.targets();
         let last_reverse = self.last.is_some_and(|c| c.reverse);
         let (throttle, reverse, stop) = match t.throttle {
-            Throttle::Cut => (0.0, last_reverse, true),
-            Throttle::Idle => (0.0, last_reverse, false),
-            Throttle::Drive { code, reverse } => (self.cal.throttle.fraction(code), reverse, false),
+            Throttle::Cut => (Effort::OFF, last_reverse, true),
+            Throttle::Idle => (Effort::OFF, last_reverse, false),
+            Throttle::Drive { reverse, .. } => (Effort::new(f.speed.abs()), reverse, false),
         };
         DirectCmd {
             throttle,
@@ -423,11 +433,11 @@ impl<U: Read + ReadReady, T: Write> LegacyLink<U, T> {
     /// the C++'s "packet rejected", the throttle ramps to 0, the rest stays.
     fn command_for(&self, values: Frame, inputs: &mut Inputs) -> Option<DirectCmd> {
         match values.check() {
-            Ok(values) => Some(self.command(&values.targets())),
+            Ok(values) => Some(self.command(&values)),
             Err(_) => {
                 inputs.bad_frame = true;
                 self.last.map(|last| DirectCmd {
-                    throttle: 0.0,
+                    throttle: Effort::OFF,
                     ..last
                 })
             }
@@ -444,9 +454,9 @@ impl<U: Read + ReadReady, T: Write> LegacyLink<U, T> {
             let code = if cmd.stop {
                 0
             } else {
-                ramp.toward(self.cal.throttle.code(cmd.throttle))
+                ramp.toward(self.cal.throttle.code(cmd.throttle, cmd.reverse))
             };
-            cmd.throttle = self.cal.throttle.fraction(code);
+            cmd.throttle = self.cal.throttle.effort(code, cmd.reverse);
         }
         self.last = Some(cmd);
         if inputs.direct_cmd.is_none_or(|old| !old.stop) {
@@ -464,7 +474,7 @@ impl<U: Read + ReadReady, T: Write> LegacyLink<U, T> {
                 if let Some(last) = self.last {
                     self.give(
                         DirectCmd {
-                            throttle: 0.0,
+                            throttle: Effort::OFF,
                             ..last
                         },
                         inputs,
@@ -576,7 +586,7 @@ impl<U: Read + ReadReady, T: Write> LegacyLink<U, T> {
         };
         // Asking for the steering calibration, refused or not: no throttle.
         if !frame.flags.armed || frame.calibration != CalRequest::Off {
-            cmd.throttle = 0.0;
+            cmd.throttle = Effort::OFF;
             cmd.stop = true;
         }
         self.give(cmd, inputs);
@@ -743,7 +753,7 @@ mod tests {
         (
             cal.steering.target(cmd.steering_angle),
             cal.brake.target(cmd.brake),
-            cal.throttle.code(cmd.throttle),
+            cal.throttle.code(cmd.throttle, cmd.reverse),
         )
     }
 
@@ -751,7 +761,10 @@ mod tests {
     fn a_frame_gives_the_cpp_targets_back() {
         let mut l = link();
         let cases = [
-            ((0.5, 0.5, 0.0), (2725, 400, 350)),
+            // The C++'s 560: here 0.8 of the way from the start (475) to the cap (700).
+            ((0.5, 0.8, 0.0), (2725, 400, 655)),
+            // The C++'s 350 turned no wheel; here half way, so the wheels turn.
+            ((0.5, 0.5, 0.0), (2725, 400, 588)),
             ((-0.5, -1.0, 0.0), (975, 400, 700)),
             ((-1.0, 0.0, -1.0), (400, 3500, 0)),
             ((0.123, 0.0, -0.3), (2140, 1050, 0)),
@@ -759,6 +772,48 @@ mod tests {
         for ((s, v, a), want) in cases {
             let cmd = receive(&mut l, &frame(s, v, a)).direct_cmd.unwrap();
             assert_eq!(targets(&cmd), want, "{s} {v} {a}");
+        }
+    }
+
+    #[test]
+    fn the_motor_pis_open_mode_turns_the_wheels() {
+        // Senura's stands test (1 Dec): the Pi's open mode sends speed / full_throttle_speed
+        // (3.0 m/s). Read as the C++'s code, every one was under the start (475 forward):
+        // the joystick never turned the wheels. Read as an effort, each is on the line.
+        let mut l = link();
+        let code = |l: &mut LegacyLink<FakeUart>, v: f32| {
+            targets(&receive(l, &frame(0.0, v, 0.0)).direct_cmd.unwrap()).2
+        };
+        assert_eq!(code(&mut l, 1.0 / 3.0), 550); // 1 m/s: the forward cap's table row
+        assert_eq!(code(&mut l, 0.3 / 3.0), 498); // max_speed 0.3: over the start
+        assert_eq!(code(&mut l, 0.02), 0); // under the 3 % dead band: idle, as before
+        assert_eq!(code(&mut l, -0.5 / 3.0), 554); // reverse: from its own start, 525
+    }
+
+    #[test]
+    fn the_computer_and_the_rc_ask_the_same_throttle_for_the_same_speed() {
+        // The RC (and CAN's speed commands) go through the spine's open loop,
+        // open_loop_effort(speed); the computer through the Motor-Pi's open mode, which
+        // sends speed / full_throttle_speed in the frame. Both are efforts on one line, so
+        // the DAC gets the same code either way, forward and back, at every speed.
+        let full = 3.0; // legacy.yaml's full_throttle_speed and the board's, both TODO(Q4)
+        let cal = Calibration::TODAY;
+        for v in [0.1_f32, 0.3, 0.5, 0.75, 1.0, 2.0, 3.0] {
+            for reverse in [false, true] {
+                let rc = cal
+                    .throttle
+                    .code(spine_core::speed_loop::open_loop_effort(v, full), reverse);
+                let sent = if reverse { -v / full } else { v / full };
+                let cmd = receive(&mut link(), &frame(0.0, sent, 0.0))
+                    .direct_cmd
+                    .unwrap();
+                assert_eq!(cmd.reverse, reverse);
+                assert_eq!(targets(&cmd).2, rc, "{v} m/s, reverse {reverse}");
+                assert!(
+                    rc >= if reverse { 525 } else { 475 },
+                    "{v}: the wheels turn"
+                );
+            }
         }
     }
 
@@ -778,9 +833,9 @@ mod tests {
         let mut l = link();
         let both = [frame(0.0, 0.0, -1.0), frame(0.0, 0.5, 0.0)].concat();
         assert!(receive(&mut l, &both).direct_cmd.unwrap().stop);
-        let both = [frame(0.0, 0.5, 0.0), frame(0.0, 0.4, 0.0)].concat();
+        let both = [frame(0.0, 0.8, 0.0), frame(0.0, 0.7, 0.0)].concat();
         let cmd = receive(&mut l, &both).direct_cmd.unwrap();
-        assert_eq!(targets(&cmd).2, 280); // the latest
+        assert_eq!(targets(&cmd).2, 633); // the latest (0.7)
     }
 
     #[test]
@@ -803,38 +858,42 @@ mod tests {
         let code = |l: &mut LegacyLink<FakeUart>, s, v, a| {
             targets(&receive(l, &frame(s, v, a)).direct_cmd.unwrap()).2
         };
-        // Up 6 a frame toward 350, as writeDACRamped.
-        assert_eq!(code(&mut l, 0.0, 0.5, 0.0), 6);
-        assert_eq!(code(&mut l, 0.0, 0.5, 0.0), 12);
-        for _ in 0..100 {
-            code(&mut l, 0.0, 0.5, 0.0);
+        // Up 6 a frame toward 655, as writeDACRamped. Under the start (475) the ramp's
+        // code turns no wheel: off, until the ramp passes it.
+        for _ in 0..79 {
+            assert_eq!(code(&mut l, 0.0, 0.8, 0.0), 0);
         }
-        assert_eq!(code(&mut l, 0.0, 0.5, 0.0), 350);
+        assert_eq!(code(&mut l, 0.0, 0.8, 0.0), 480);
+        assert_eq!(code(&mut l, 0.0, 0.8, 0.0), 486);
+        for _ in 0..100 {
+            code(&mut l, 0.0, 0.8, 0.0);
+        }
+        assert_eq!(code(&mut l, 0.0, 0.8, 0.0), 655);
         // An idle frame: down 12, not to 0; the brake stays released.
         let idle = receive(&mut l, &frame(0.0, 0.0, 0.0)).direct_cmd.unwrap();
-        assert_eq!(targets(&idle), (1950, 400, 338));
+        assert_eq!(targets(&idle), (1950, 400, 643));
         assert!(!idle.stop);
         // Out of range: one step down too, the rest kept.
         let mut bad = [0u8; 13];
         bad[..4].copy_from_slice(&2.0f32.to_le_bytes());
         bad[12] = bad[..12].iter().fold(0u8, |s, &b| s.wrapping_add(b));
-        assert_eq!(targets(&receive(&mut l, &bad).direct_cmd.unwrap()).2, 326);
-        // A brake demand cuts it at once, and it rises from 0 again.
-        assert_eq!(code(&mut l, 0.0, 0.5, -1.0), 0);
-        assert_eq!(code(&mut l, 0.0, 0.5, 0.0), 6);
+        assert_eq!(targets(&receive(&mut l, &bad).direct_cmd.unwrap()).2, 631);
+        // A brake demand cuts it at once, and it rises from 0 again (6: under the start).
+        assert_eq!(code(&mut l, 0.0, 0.8, -1.0), 0);
+        assert_eq!(code(&mut l, 0.0, 0.8, 0.0), 0);
         // So does a change of direction.
-        assert_eq!(code(&mut l, 0.0, -0.5, 0.0), 6);
+        assert_eq!(code(&mut l, 0.0, -0.8, 0.0), 0);
         // Without it, the frame's code at once (the default).
-        assert_eq!(code(&mut link(), 0.0, 0.5, 0.0), 350);
+        assert_eq!(code(&mut link(), 0.0, 0.8, 0.0), 655);
     }
 
     #[test]
     fn noise_is_a_bad_frame_and_the_next_frame_still_comes() {
         let mut l = link();
-        let noisy = [&[0x01, 0x02][..], &frame(0.0, 0.25, 0.0)].concat();
+        let noisy = [&[0x01, 0x02][..], &frame(0.0, 0.75, 0.0)].concat();
         let inputs = receive(&mut l, &noisy);
         assert!(inputs.bad_frame);
-        assert_eq!(targets(&inputs.direct_cmd.unwrap()).2, 175);
+        assert_eq!(targets(&inputs.direct_cmd.unwrap()).2, 644);
     }
 
     #[test]
@@ -851,7 +910,7 @@ mod tests {
     use crate::actuators::Positions;
     use legacy_link::{DriveMode, FrameV2, ModeSwitch, Uplink, UPLINK_LEN};
     use spine_core::protocol::Mode;
-    use spine_core::{Outputs, RcInput, RcSwitch};
+    use spine_core::{Effort, Outputs, RcInput, RcSwitch};
     use std::vec::Vec;
 
     fn report(now_ms: u32, rc: Option<RcInput>) -> Report {
@@ -859,7 +918,7 @@ mod tests {
             now_ms,
             outputs: Outputs {
                 mode: Mode::Computer,
-                throttle: 0.25,
+                throttle: Effort::new(0.25),
                 brake: 0.0,
                 reverse: false,
                 steering_target: 0.1,
@@ -912,7 +971,8 @@ mod tests {
             (u.steering, u.brake_position, u.echo),
             (Some(0.1), None, None)
         );
-        assert_eq!((u.throttle_out, u.brake_out), (0.25, 0.0));
+        // The wire keeps its meaning, the DAC's code over its cap: 25 % effort is 531.
+        assert_eq!((u.throttle_out, u.brake_out), (531.0 / 700.0, 0.0));
     }
 
     #[test]
@@ -986,13 +1046,13 @@ mod tests {
         let mut l = link_v2();
         // The first frame proves nothing: it only sets the counter.
         assert_eq!(
-            receive(&mut l, &v2(0.5, 0.5, 0.0, 10, true)).direct_cmd,
+            receive(&mut l, &v2(0.5, 0.8, 0.0, 10, true)).direct_cmd,
             None
         );
-        let cmd = receive(&mut l, &v2(0.5, 0.5, 0.0, 11, true))
+        let cmd = receive(&mut l, &v2(0.5, 0.8, 0.0, 11, true))
             .direct_cmd
             .unwrap();
-        assert_eq!(targets(&cmd), (2725, 400, 350));
+        assert_eq!(targets(&cmd), (2725, 400, 655));
         // The same counter again: a stuck Pi, or an Orin gone quiet. Ignored.
         for _ in 0..5 {
             assert_eq!(

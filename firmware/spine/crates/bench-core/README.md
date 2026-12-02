@@ -49,7 +49,7 @@ a **latched e-stop**.
 | While GO is held | Becomes |
 |---|---|
 | a steering the spine isn't at | `TestRequest::Steering` (the spine slews at 0.6 rad/s) |
-| a speed, on stands | `TestRequest::Throttle` from a PI (`KP`, `KI` 0.05), at most `TEST_MAX_THROTTLE`; `Brake(0.0)` (coast) when faster than asked |
+| a speed, on stands | `TestRequest::Throttle` (an `Effort`) from a PI (`KP`, `KI` 0.05), at most `TEST_MAX_THROTTLE` (15 %); `Brake(0.0)` (coast) when faster than asked |
 | BRAKE ON / OFF | `Brake(1.0)` / `Brake(0.0)` |
 | nothing | `Hold` |
 
@@ -57,7 +57,7 @@ a **latched e-stop**.
 |---|---|---|
 | steering steps | centre, +0.2, -0.2, centre rad (1.5 s each) | each step 90 % of the way, ending within 0.03 rad |
 | brake travel | off, on, off (1.5 s each) | each step 90 % of the way, ending within 0.1 |
-| throttle spin-up | creep 0.08 for 3 s, then hold 2 s; on stands | the wheels pass 0.1 m/s and end under 0.05 m/s |
+| throttle spin-up | creep 8 % effort (493 of 1023 on today's car: over the start) for 3 s, then hold 2 s; on stands | the wheels pass 0.1 m/s and end under 0.05 m/s |
 
 ## Invariants
 

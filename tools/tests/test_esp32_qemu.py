@@ -123,9 +123,10 @@ def test_no_timeout_at_all_fails():
 
 
 def test_the_frames_are_the_bridges():
-    # What legacy_uart_bridge sends: 0.6 m/s straight, and its stale stop.
+    # What legacy_uart_bridge sends: 2.4 m/s straight (code 560, over the start), and its
+    # stale stop.
     m = q.LegacyMapping()
-    assert q.to_legacy(*q.DRIVE, m) == pytest.approx((0.0, 0.2, 0.0))
+    assert q.to_legacy(*q.DRIVE, m) == pytest.approx((0.0, 0.8, 0.0))
     assert q.stop_command(m) == (0.0, 0.0, -1.0)
     assert len(q.pack_frame(*q.stop_command(m))) == 13
 

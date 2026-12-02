@@ -53,13 +53,25 @@ canvas{width:100%;height:150px;display:block}
 const GRAPHS = [
   {key: "steer_counts", pos: "steer", title: "Steering (counts)"},
   {key: "brake_counts", pos: "brake", title: "Brake (counts)"},
-  {key: "dac", pos: null, title: "Throttle (DAC code; no sensor)"},
+  {key: "effort", pos: null, title: "Throttle (% effort: 0 off, then from where the wheels start to the cap)"},
+  {key: "dac", pos: null, title: "Throttle (DAC code of 1023; no sensor)"},
 ];
 const KEEP = 200 * 20;           // status lines kept: 200 s at 20 a second
 const SHOWN = 200;               // raw lines listed
 const $ = id => document.getElementById(id);
 let rows = [], raw = [], paused = false, lastSeq = null, lost = 0, hb = null, status = null;
-let health = null, devices = null, heardAt = 0;
+let health = null, devices = null, config = null, heardAt = 0;
+// The throttle's effort, in % (Ben, 29 Nov: "0 to 100 percent"): 0 is off; above it, the
+// share of the way from the start (the least code that turns the wheels, the config line's
+// start_code each way) to the cap (throttle_full_code). Not known before a config line.
+function effort(code, reverse) {
+  const sp = config && config.speed, cap = config && config.throttle_full_code;
+  if (typeof code !== "number" || !sp || typeof sp.start_code !== "number") return undefined;
+  const start = reverse ? sp.reverse_start_code : sp.start_code;
+  if (code === 0 || code < start) return 0;
+  // At least 1 %: the start itself already turns the wheels.
+  return cap > start ? Math.max(1, Math.round(Math.min(1, (code - start) / (cap - start)) * 100)) : 100;
+}
 // The Pi link's verdict (firmware/status: link.verdict), in big words. Judged on the board.
 const BANNER = {
   ok: ["ok", "Pi link: OK", "frames with the Orin's counter moving"],
@@ -97,9 +109,12 @@ function take(text) {
   if (m.t === "hb") hb = m;
   if (m.t === "health") health = m;
   if (m.t === "devices") devices = m;
+  if (m.t === "config") config = m;
   if (m.t === "status") {
     status = m;
-    rows.push({t: Date.now() / 1000, up: m.up_ms, out: m.out || {}, low: m.low || {}, high: m.high || {}, pos: m.pos || {}});
+    const out = m.out || {}, low = m.low || {}, high = m.high || {};
+    for (const o of [out, low, high]) o.effort = effort(o.dac, out.reverse);
+    rows.push({t: Date.now() / 1000, up: m.up_ms, out, low, high, pos: m.pos || {}});
     if (rows.length > KEEP) rows.splice(0, rows.length - KEEP);
   }
 }

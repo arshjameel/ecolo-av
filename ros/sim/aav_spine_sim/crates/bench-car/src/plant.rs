@@ -132,8 +132,8 @@ impl Plant {
 
         // The throttle pushes in the chosen direction. The brake and drag oppose the
         // motion, and never reverse it: they can only stop the car.
-        let push =
-            out.throttle.clamp(0.0, 1.0) * c.max_accel * if out.reverse { -1.0 } else { 1.0 };
+        // The effort, as an ideal motor's: no start to climb (the model has none).
+        let push = out.throttle.get() * c.max_accel * if out.reverse { -1.0 } else { 1.0 };
         let before = p.speed;
         let mut v = before + push * dt;
         let resist = (out.brake.clamp(0.0, 1.0) * c.max_brake + c.drag * v.abs()) * dt;
@@ -176,11 +176,12 @@ fn wrap(a: f64) -> f64 {
 mod tests {
     use super::*;
     use spine_core::protocol::Mode;
+    use spine_core::Effort;
 
     fn outputs(throttle: f32, brake: f32, reverse: bool, steering: f32) -> Outputs {
         Outputs {
             mode: Mode::Computer,
-            throttle,
+            throttle: Effort::new(throttle),
             brake,
             reverse,
             steering_target: steering,

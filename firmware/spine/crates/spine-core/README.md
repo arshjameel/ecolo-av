@@ -58,12 +58,12 @@ Five regions, each answering one question, evaluated in this order every tick.
 `Computer` (2), `Test` is 3. Steering, throttle and brake are outputs, not states.
 
 The test mode (proposal 6.5): `Inputs::test_cmd` carries a `TestRequest`:
-`Exit`, `Enter`, `Hold`, `Steering(rad)`, `Brake(0..1)`, `Throttle(0..1)`.
+`Exit`, `Enter`, `Hold`, `Steering(rad)`, `Brake(0..1)`, `Throttle(Effort)`.
 
 | Rule | |
 |---|---|
 | Enter | `Exit`, then `Enter`; only while running, with no e-stop, no fault, no RC driving (manual, or the RC asking to move in normal mode), the computer neither driving nor arming that tick, and the car still. An e-stop, a fault or a lost RC forgets the `Exit`: send it again |
-| In it | one actuator per request, inside the limits; the throttle forward only, at most `TEST_MAX_THROTTLE` (0.15), with the brake off; otherwise throttle 0 and the stop brake |
+| In it | one actuator per request, inside the limits; the throttle forward only, at most `TEST_MAX_THROTTLE` (15 % effort: 509 of 1023 on today's car, so the wheels turn), with the brake off; otherwise throttle 0 and the stop brake |
 | No wheel speed | `Confidence::Degraded` (`SpeedFeedback::None`, today's `esp32-umod`): `Throttle` is refused and the car holds still, since the speed exit can never fire. `Brake` and `Steering` still work (`TestRequest::allowed`) |
 | Leave | on an `Exit`, an e-stop, a fault, a lost RC, the RC taking the car, faster than `TEST_MAX_SPEED` (0.5 m/s), or no request for 100 ms (`CMD_TIMEOUT`). Leaving always latches |
 | Not yet | how a request reaches the spine: a new CAN frame, or a bit in DRIVE_CMD, is the team's choice. Until then only tests send them |
@@ -107,7 +107,7 @@ rules: on `SpeedFeedback::None` the throttle stays open loop. `0.5` is a guess, 
 | | `SpeedReport` | the speed a link sends: `Known(m/s)`, or `Unknown` |
 | | `DirectCmd` | an open-loop command (throttle, brake, steering), from the UART link |
 | | `RcInput`, `RcSwitch` | the sticks: throttle and steering -1..1, the left stick's `middle` and `full`, the right stick (`right`), `pedal()`; the mode switch: `Computer`, `ViaRos`, `Direct` |
-| | `SpeedFeedback` | `Wheel` (closed loop) or `None { full_throttle_speed, start_throttle, start_throttle_reverse }` (open loop, from the least throttle that turns the wheels, each way) |
+| | `SpeedFeedback` | `Wheel` (closed loop) or `None { full_throttle_speed }` (open loop: the effort is the speed over it) |
 | | `EstopSteering`, `RcGearBrake` | the types of two of the choices below: `Hold`, `Centre`; `SpeedZero`, `FullBrake` |
 | | `faults::*` | the fault bits, as `VehicleStatus.FAULT_*`; `faults::STOP` latches |
 | `protocol` | `DriveCmd`, `EstopCmd`, `VehicleFeedback`, `VehicleStatus`, `WheelSpeed` | the CAN frames of `aav.dbc`: `encode()`, `decode()` |
@@ -122,13 +122,14 @@ rules: on `SpeedFeedback::None` the throttle stays open loop. `0.5` is a guess, 
 | | `FrameError` | `WrongLength`, `BadChecksum`, `UnknownId` |
 | | `ESTOP_CMD_ID` … `WHEEL_SPEED_R_ID` | the six IDs in the table below |
 | `speed_loop` | `SpeedLoop::update(target, measured, dt)` | a PI with a setpoint weight, or the LQI: a `Drive` (throttle, brake, `reverse`) |
-| | `SpeedLoop::open_loop(target, full_throttle_speed, start_throttle)`, `open_loop_throttle(...)`, `reset()`, `integral()` | with no wheel speed, throttle in a straight line from `start_throttle` to full at `full_throttle_speed`; clear the integral; read it (`aav_mpc_lag`'s estimate predicts the loop from it) |
+| | `SpeedLoop::open_loop(target, full_throttle_speed)`, `open_loop_effort(...)`, `reset()`, `integral()` | with no wheel speed, the effort in a straight line, full at `full_throttle_speed`; clear the integral; read it (`aav_mpc_lag`'s estimate predicts the loop from it) |
 | | `SpeedLoopConfig` (and `smooth()`, `lqi()`, `firm()`), `AntiWindup` | the gains; how the integral is bounded: `Bounds` (today) or `Clamp` |
 | | `SpeedLaw`, `LqiConfig` (`MODEL`, `pedals()`) | `Pi` (the default) or `Lqi`: one signed acceleration, throttle + or brake −, never both; its gains are constants made by `pixi run python3 tools/vehicle_model.py --lqi` (TODO 3) |
 | | `SpeedLoopProfile`, `UnknownProfile` | named sets (`Default`, `Smooth`, `Lqi`, `Firm`: `Smooth` with a firmer brake, TODO 163) for the sims and car days; parsing a name it doesn't know gives `UnknownProfile` |
 | `encoder` | `Quadrature`, `SpeedEstimator` | quadrature decoding; speed from the time between counts |
 | `watchdog` | `Watchdog` | trips when no valid command came for its timeout |
 | `limits` | `slew`, `abs` | rate limiting |
+| `effort` | `Effort` (`OFF`, `LEAST`, `FULL`, `new`, `from_percent`, `get`, `percent`, `is_off`, `min`; shown as `12 %`) | the throttle (29 Nov, Ben: "0 to 100 percent"): 0 off, then the share of the range that moves the car. The board's calibration turns it into the DAC's code ([firmware.md](../../../../docs/firmware.md#the-throttle-in-percent-29-nov)) |
 
 | CAN frame | ID | Way |
 |---|---|---|
@@ -156,8 +157,9 @@ Change one only with the team.
 ## Invariants
 
 - `no_std`, no allocator, no dependencies, no hardware access.
-- REP-103 units: m/s, rad, positive steering left. Throttle and brake 0..1 (percent
-  only inside VEHICLE_STATUS).
+- REP-103 units: m/s, rad, positive steering left. The throttle is an `Effort` (0..1 of
+  the range that moves the car; percent inside VEHICLE_STATUS), the brake 0..1. No DAC
+  code, start or cap here: those are the board's calibration.
 - The computer can't drive until it sends `armed = 0`, then `armed = 1`: at power-up,
   after an e-stop, after a driver fault, after a command timeout. A glitch or a
   reboot never restarts the car by itself.
@@ -167,8 +169,8 @@ Change one only with the team.
   `TEST_MAX_THROTTLE`, with the brake off. Leaving it always latches.
 - One forward limit for every driver: `MAX_SPEED`, the same as `ego.yaml`'s `max_speed`
   (`test_vehicle.py` checks). Open-loop commands are capped at the throttle the
-  open loop gives at `max_speed`: on the ESP32, from 475 of 1023 (where the wheels start,
-  Arsh, 27 Nov) a third of the way to the 700 cap, so 550.
+  open loop gives at `max_speed`, a third (1.0 of 3.0 m/s): on the ESP32 a third of the
+  way from 475 of 1023 (where the wheels start, Arsh, 27 Nov) to the 700 cap, so 550.
 - No valid command for 100 ms while driving: stop, full brake, latched
   (`CMD_TIMEOUT`). Also while armed but overridden (RC direct): the RC keeps driving,
   but the computer must re-arm before it drives again.
@@ -181,7 +183,7 @@ Change one only with the team.
 - Throttle and brake are never both above zero.
 - Reverse never faster than `MAX_REVERSE_SPEED` (0.5 m/s), whoever drives.
   Open-loop UART commands too: with no wheel speed their reverse throttle is capped at
-  the open loop's throttle at `max_reverse_speed` (554 on the ESP32, from its own start, 525); with one, cut while at or over the limit.
+  the open loop's effort at `max_reverse_speed`, a sixth (554 on the ESP32, from its own start, 525); with one, cut while at or over the limit.
 - `MAX_STEERING_ANGLE` (0.5 rad) and `MAX_REVERSE_SPEED` copy `vehicle.yaml`;
   `ros/bringup/aav_description/test/test_vehicle.py` checks the copies.
 - `protocol` and `ros/can_bridge/aav_spine/aav_spine/can_codec.py` put the same bytes

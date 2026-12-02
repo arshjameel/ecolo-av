@@ -345,6 +345,11 @@ pub struct SpeedSettings {
     pub cap_code: Option<u16>,
     /// The same, in reverse.
     pub reverse_cap_code: Option<u16>,
+    /// The least DAC code that turns the wheels forward: an effort just over 0 % (29 Nov).
+    /// The page shows the throttle as 0 to 100 % of the way from here to the cap.
+    pub start_code: u16,
+    /// The same, in reverse.
+    pub reverse_start_code: u16,
     /// The DAC code the UART frame's speed 1.0 is scaled to (the C++'s `DAC_MAX_CAP`);
     /// `None` on CAN.
     pub frame_dac_cap: Option<u16>,
@@ -795,6 +800,11 @@ impl Display for Config<'_> {
         json::option(f, sp.cap_code)?;
         f.write_str(r#","reverse_cap_code":"#)?;
         json::option(f, sp.reverse_cap_code)?;
+        write!(
+            f,
+            r#","start_code":{},"reverse_start_code":{}"#,
+            sp.start_code, sp.reverse_start_code
+        )?;
         f.write_str(r#","frame_dac_cap":"#)?;
         json::option(f, sp.frame_dac_cap)?;
         write!(
@@ -917,11 +927,13 @@ impl Display for ConfigText<'_, '_> {
         )?;
         write!(
             f,
-            " max_speed={:.2} max_reverse_speed={:.2} throttle_cap_code={} reverse_cap_code={} frame_dac_cap={} dac_rise_per_s={} max_accel={:.2} max_decel={:.2} overspeed_margin={:.2}",
+            " max_speed={:.2} max_reverse_speed={:.2} throttle_cap_code={} reverse_cap_code={} throttle_start_code={} reverse_start_code={} frame_dac_cap={} dac_rise_per_s={} max_accel={:.2} max_decel={:.2} overspeed_margin={:.2}",
             sp.max_forward,
             sp.max_reverse,
             Maybe(sp.cap_code),
             Maybe(sp.reverse_cap_code),
+            sp.start_code,
+            sp.reverse_start_code,
             Maybe(sp.frame_dac_cap),
             sp.rise_per_s,
             sp.max_accel,

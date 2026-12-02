@@ -35,14 +35,16 @@
 //! | [`DirectCmd`]: throttle, brake and steering as they are | the 2025-26 UART link (`legacy-link`) | passes them on, inside its limits |
 //!
 //! With no wheel speed on the board ([`SpeedFeedback::None`]), the speed loop runs open
-//! loop: throttle in a straight line from the speed asked for, from where the wheels start
-//! to turn.
+//! loop: the throttle's [`Effort`] in a straight line from the speed asked for. An effort
+//! is a share of the range that moves the car: the board's calibration starts it where the
+//! wheels start to turn.
 //!
 //! The computer can't drive until it sends a frame with `armed = 0` and then
 //! `armed = 1`: at power-up, after an e-stop, after a driver fault has cleared, and
 //! after the command stream stopped while it was driving. A glitch or a reboot never
 //! restarts the car by itself.
 
+use crate::effort::Effort;
 use crate::fsm::{
     Authority, Confidence, Latch, Lifecycle, Motion, Overspeed, Pedal, RcHold, RcOwner, RightStick,
     Safety, State, TestRequest, TestStage, RC_ACCEL, RC_BRAKE_MS, RC_STOPPED_MS, STANDSTILL_SPEED,
@@ -50,7 +52,7 @@ use crate::fsm::{
 };
 use crate::limits::slew;
 use crate::protocol::{counter_step, DriveCmd, EstopCmd, Mode, VehicleFeedback, VehicleStatus};
-use crate::speed_loop::{open_loop_throttle, SpeedLoop, SpeedLoopConfig};
+use crate::speed_loop::{open_loop_effort, SpeedLoop, SpeedLoopConfig};
 use crate::watchdog::Watchdog;
 
 /// Fault bits, same values as aav_interfaces/VehicleStatus FAULT_*.
@@ -146,19 +148,13 @@ pub enum SpeedFeedback {
     /// `Inputs::measured_speed`, from a wheel encoder: closed loop.
     Wheel,
     /// No speed on this board (today's ESP32 control board: the encoder talks to the
-    /// Motor-Pi). Open loop: throttle from the start (`start_throttle` forward,
-    /// `start_throttle_reverse` back) up to full throttle at `full_throttle_speed`
-    /// ([`open_loop_throttle`]). The overspeed check works only while the link sends a
+    /// Motor-Pi). Open loop: the effort in a straight line from the speed, full at
+    /// `full_throttle_speed` ([`open_loop_effort`]); the board's calibration starts it
+    /// where the wheels turn, each way. The overspeed check works only while the link sends a
     /// speed ([`SpeedReport`]), and the stop brake is the hold brake.
     None {
         /// The speed (m/s) the car reaches at full throttle. TODO(Q4): measure.
         full_throttle_speed: f32,
-        /// The least throttle (0..1) that turns the wheels forward: any forward speed
-        /// asked for gets at least this. 0: throttle in proportion to the speed, the
-        /// 2025-26 way.
-        start_throttle: f32,
-        /// The same in reverse, where the car may need more to start.
-        start_throttle_reverse: f32,
     },
 }
 
@@ -228,42 +224,34 @@ impl Default for SpineConfig {
 }
 
 impl SpineConfig {
-    /// The most throttle (0..1) an open-loop command (the UART link's [`DirectCmd`]) may
-    /// have, forward or in reverse, with no wheel speed on the board: the throttle that the
-    /// open loop says gives `max_speed` (or `max_reverse_speed`). `None` with a wheel speed:
+    /// The most effort an open-loop command (the UART link's [`DirectCmd`]) may have,
+    /// forward or in reverse, with no wheel speed on the board: the effort that the open
+    /// loop says gives `max_speed` (or `max_reverse_speed`). `None` with a wheel speed:
     /// then the throttle is cut while the car is at or over the limit instead.
     ///
-    /// The spine caps each command with this; the board's settings line reports it.
+    /// The spine caps each command with this; the board's settings line reports it, in
+    /// the motor controller's codes (its calibration).
     #[must_use]
-    pub fn open_loop_throttle_cap(&self, reverse: bool) -> Option<f32> {
+    pub fn open_loop_throttle_cap(&self, reverse: bool) -> Option<Effort> {
         let limit = if reverse {
             self.max_reverse_speed
         } else {
             self.max_speed
         };
         match self.speed_feedback {
-            SpeedFeedback::None { .. } => Some(self.open_loop_cap(limit, reverse)),
+            SpeedFeedback::None { .. } => Some(self.open_loop_cap(limit)),
             SpeedFeedback::Wheel => None,
         }
     }
 
-    /// The open loop's throttle at `limit`, forward or in reverse, 0..1; 0 with no map
-    /// from throttle to speed.
-    fn open_loop_cap(&self, limit: f32, reverse: bool) -> f32 {
+    /// The open loop's effort at `limit`; off with no map from effort to speed. The same
+    /// either way: the calibration holds each way's start.
+    fn open_loop_cap(&self, limit: f32) -> Effort {
         match self.speed_feedback {
             SpeedFeedback::None {
                 full_throttle_speed,
-                start_throttle,
-                start_throttle_reverse,
-            } => {
-                let start = if reverse {
-                    start_throttle_reverse
-                } else {
-                    start_throttle
-                };
-                open_loop_throttle(limit, full_throttle_speed, start)
-            }
-            SpeedFeedback::Wheel => 0.0,
+            } => open_loop_effort(limit, full_throttle_speed),
+            SpeedFeedback::Wheel => Effort::OFF,
         }
     }
 }
@@ -336,8 +324,8 @@ impl RcInput {
 /// 2025-26 UART link carries these (`legacy-link`): it has no speed, and no arming bit.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct DirectCmd {
-    /// 0..1, to the throttle. Ignored while `brake` is above 0.
-    pub throttle: f32,
+    /// The throttle's effort. Ignored while `brake` is above 0.
+    pub throttle: Effort,
     /// The direction for the throttle.
     pub reverse: bool,
     /// 0..1, to the brake.
@@ -429,8 +417,9 @@ pub struct Inputs {
 pub struct Outputs {
     /// Who drives.
     pub mode: Mode,
-    /// 0..1, to the throttle DAC.
-    pub throttle: f32,
+    /// The throttle's effort: 0 off, then the range that moves the car. The board's
+    /// calibration turns it into the DAC's code.
+    pub throttle: Effort,
     /// 0..1, to the brake actuator.
     pub brake: f32,
     /// Direction output to the motor controller.
@@ -541,7 +530,7 @@ impl Spine {
         if self.overspeed.is_slowing() {
             self.speed_loop.reset();
             self.speed_setpoint = 0.0;
-            out.throttle = 0.0;
+            out.throttle = Effort::OFF;
             out.brake = out.brake.max(self.cfg.overspeed_brake);
         }
         self.motion = Motion::observe(self.speed, out.throttle, out.reverse);
@@ -855,7 +844,13 @@ impl Spine {
             if c.estop_steering == EstopSteering::Centre {
                 self.steering_setpoint = slew(self.steering_setpoint, 0.0, c.max_steer_rate, dt);
             }
-            return out(0.0, c.stop_brake, false, self.steering_setpoint, self);
+            return out(
+                Effort::OFF,
+                c.stop_brake,
+                false,
+                self.steering_setpoint,
+                self,
+            );
         }
 
         // Targets for this mode, inside the firmware's own limits.
@@ -864,7 +859,13 @@ impl Spine {
             Authority::Idle => {
                 self.speed_setpoint = 0.0;
                 self.speed_loop.reset();
-                return out(0.0, c.idle_brake, false, self.steering_setpoint, self);
+                return out(
+                    Effort::OFF,
+                    c.idle_brake,
+                    false,
+                    self.steering_setpoint,
+                    self,
+                );
             }
             Authority::Rc => match self.rc(i, dt) {
                 RcDrive::Go(target) => (
@@ -875,7 +876,7 @@ impl Spine {
                 ),
                 RcDrive::Pedals { brake, reverse } => {
                     self.speed_loop.reset();
-                    return out(0.0, brake, reverse, self.steering_setpoint, self);
+                    return out(Effort::OFF, brake, reverse, self.steering_setpoint, self);
                 }
             },
             Authority::Drive => {
@@ -919,17 +920,9 @@ impl Spine {
             }
             SpeedFeedback::None {
                 full_throttle_speed,
-                start_throttle,
-                start_throttle_reverse,
-            } => {
-                let start = if self.speed_setpoint < 0.0 {
-                    start_throttle_reverse
-                } else {
-                    start_throttle
-                };
-                self.speed_loop
-                    .open_loop(self.speed_setpoint, full_throttle_speed, start)
-            }
+            } => self
+                .speed_loop
+                .open_loop(self.speed_setpoint, full_throttle_speed),
         };
         out(
             drive.throttle,
@@ -1050,7 +1043,7 @@ impl Spine {
         &mut self,
         cmd: &DirectCmd,
         dt: f32,
-        out: &impl Fn(f32, f32, bool, f32, &Self) -> Outputs,
+        out: &impl Fn(Effort, f32, bool, f32, &Self) -> Outputs,
     ) -> Outputs {
         let c = self.cfg;
         self.speed_setpoint = 0.0;
@@ -1069,17 +1062,17 @@ impl Spine {
         } else {
             cmd.brake.clamp(0.0, 1.0)
         };
-        let throttle = if cmd.stop || brake > 0.0 || cmd.throttle.is_nan() {
-            0.0
+        let throttle = if cmd.stop || brake > 0.0 {
+            Effort::OFF
         } else {
-            cmd.throttle.clamp(0.0, 1.0)
+            cmd.throttle
         };
         let limit = if cmd.reverse {
             c.max_reverse_speed
         } else {
             c.max_speed
         };
-        let throttle = throttle.min(self.throttle_cap(limit, cmd.reverse));
+        let throttle = throttle.min(self.throttle_cap(limit));
         out(throttle, brake, cmd.reverse, self.steering_setpoint, self)
     }
 
@@ -1087,11 +1080,15 @@ impl Spine {
     /// Otherwise the car holds still: throttle 0, the stop brake, the steering where it is.
     /// The throttle is forward only, capped at [`TEST_MAX_THROTTLE`], with the brake off,
     /// and only with a wheel speed ([`Confidence::Full`]).
-    fn test(&mut self, dt: f32, out: &impl Fn(f32, f32, bool, f32, &Self) -> Outputs) -> Outputs {
+    fn test(
+        &mut self,
+        dt: f32,
+        out: &impl Fn(Effort, f32, bool, f32, &Self) -> Outputs,
+    ) -> Outputs {
         let c = self.cfg;
         self.speed_setpoint = 0.0;
         self.speed_loop.reset();
-        let mut throttle = 0.0;
+        let mut throttle = Effort::OFF;
         let mut brake = c.stop_brake;
         let mut steering = self.steering_setpoint;
         match self.allowed_test_request() {
@@ -1099,7 +1096,7 @@ impl Spine {
                 steering = a.clamp(-c.max_steering_angle, c.max_steering_angle);
             }
             Some(TestRequest::Brake(b)) if !b.is_nan() => brake = b.clamp(0.0, 1.0),
-            Some(TestRequest::Throttle(t)) if !t.is_nan() && t > 0.0 => {
+            Some(TestRequest::Throttle(t)) if !t.is_off() => {
                 throttle = t.min(TEST_MAX_THROTTLE);
                 brake = 0.0;
             }
@@ -1109,12 +1106,12 @@ impl Spine {
         out(throttle, brake, false, self.steering_setpoint, self)
     }
 
-    /// The most throttle an open-loop command may have to stay under `limit` (0..1).
-    fn throttle_cap(&self, limit: f32, reverse: bool) -> f32 {
+    /// The most effort an open-loop command may have to stay under `limit`.
+    fn throttle_cap(&self, limit: f32) -> Effort {
         match self.cfg.speed_feedback {
-            SpeedFeedback::None { .. } => self.cfg.open_loop_cap(limit, reverse),
-            SpeedFeedback::Wheel if self.speed.abs() >= limit => 0.0,
-            SpeedFeedback::Wheel => 1.0,
+            SpeedFeedback::None { .. } => self.cfg.open_loop_cap(limit),
+            SpeedFeedback::Wheel if self.speed.abs() >= limit => Effort::OFF,
+            SpeedFeedback::Wheel => Effort::FULL,
         }
     }
 
@@ -1143,7 +1140,7 @@ impl Spine {
             mode: out.mode,
             armed: out.armed,
             estop_active: out.estop_active,
-            throttle: out.throttle * 100.0,
+            throttle: out.throttle.percent(),
             brake: out.brake * 100.0,
             faults: out.faults | self.frame_faults,
             counter: self.status_counter,
@@ -1251,7 +1248,7 @@ mod tests {
         let mut car = Car::new();
         let out = car.tick(Inputs::default());
         assert_eq!(out.mode, Mode::Manual);
-        assert_eq!(out.throttle, 0.0);
+        assert_eq!(out.throttle.get(), 0.0);
         assert_eq!(out.faults & faults::CMD_TIMEOUT, 0);
     }
 
@@ -1261,7 +1258,7 @@ mod tests {
         // Armed frames straight after a reboot must not drive...
         let out = car.drive(1.0, 0.0, true, 20);
         assert_eq!(out.mode, Mode::Manual);
-        assert_eq!(out.throttle, 0.0);
+        assert_eq!(out.throttle.get(), 0.0);
         // ...until the computer disarms, then arms.
         car.arm();
         assert_eq!(car.drive(1.0, 0.0, true, 5).mode, Mode::Computer);
@@ -1283,7 +1280,7 @@ mod tests {
         let mut car = Car::new();
         let out = car.drive(1.0, 0.0, false, 20);
         assert_eq!(out.mode, Mode::Manual);
-        assert_eq!(out.throttle, 0.0);
+        assert_eq!(out.throttle.get(), 0.0);
     }
 
     #[test]
@@ -1296,11 +1293,11 @@ mod tests {
             out = car.tick(Inputs::default()); // 250 ms of silence
         }
         assert_eq!(out.brake, 1.0);
-        assert_eq!(out.throttle, 0.0);
+        assert_eq!(out.throttle.get(), 0.0);
         assert_ne!(out.faults & faults::CMD_TIMEOUT, 0);
         // Fresh armed commands alone don't restart the car...
         let out = car.drive(1.0, 0.0, true, 5);
-        assert_eq!(out.throttle, 0.0);
+        assert_eq!(out.throttle.get(), 0.0);
         // ...a disarm then an arm does.
         car.drive(0.0, 0.0, false, 2);
         let out = car.drive(1.0, 0.0, true, 5);
@@ -1353,7 +1350,7 @@ mod tests {
             hw_estop: true,
             ..Default::default()
         });
-        assert_eq!(out.throttle, 0.0);
+        assert_eq!(out.throttle.get(), 0.0);
         assert_eq!(out.brake, 1.0);
     }
 
@@ -1449,7 +1446,7 @@ mod tests {
         car.drive_with_rc(0.0, false, rc, 2);
         let out = car.drive_with_rc(0.0, true, rc, 100);
         // Full stick, but the computer says stand still: it stands still.
-        assert_eq!((out.mode, out.throttle), (Mode::Computer, 0.0));
+        assert_eq!((out.mode, out.throttle.get()), (Mode::Computer, 0.0));
         assert!(out.steering_target.abs() < 1e-6);
         let out = car.drive_with_rc(1.0, true, rc, 100);
         assert_eq!(out.mode, Mode::Computer);
@@ -1465,14 +1462,14 @@ mod tests {
         car.drive_with_rc(1.0, true, rc, 50);
         // The receiver goes silent; the computer's commands still come.
         let out = car.drive_with_rc(1.0, true, None, 1);
-        assert_eq!((out.throttle, out.brake), (0.0, 1.0));
+        assert_eq!((out.throttle.get(), out.brake), (0.0, 1.0));
         assert_ne!(out.faults & faults::RC_SIGNAL_LOST, 0);
         assert_ne!(out.mode, Mode::Computer);
         let out = car.drive_with_rc(1.0, true, None, 20);
-        assert_eq!((out.throttle, out.brake), (0.0, 1.0));
+        assert_eq!((out.throttle.get(), out.brake), (0.0, 1.0));
         // The RC comes back: no drive until the computer stops, then drives again.
         let out = car.drive_with_rc(1.0, true, rc, 20);
-        assert_eq!((out.mode, out.throttle), (Mode::Manual, 0.0));
+        assert_eq!((out.mode, out.throttle.get()), (Mode::Manual, 0.0));
         assert_eq!(out.faults & faults::RC_SIGNAL_LOST, 0);
         car.drive_with_rc(0.0, false, rc, 2);
         assert_eq!(car.drive_with_rc(1.0, true, rc, 5).mode, Mode::Computer);
@@ -1507,13 +1504,16 @@ mod tests {
         assert!(out.throttle > 0.0);
         // The receiver goes silent (or sends the failsafe): a hard stop, latched.
         let out = car.drive_with_rc(1.0, true, None, 1);
-        assert_eq!((out.throttle, out.brake), (0.0, 1.0));
+        assert_eq!((out.throttle.get(), out.brake), (0.0, 1.0));
         assert_ne!(out.faults & faults::RC_SIGNAL_LOST, 0);
         // The RC back: it has the car, braked. Given back, the computer must still re-arm.
         let out = car.drive_with_rc(1.0, true, rc, 120);
-        assert_eq!((out.mode, out.throttle, out.brake), (Mode::Rc, 0.0, 1.0));
+        assert_eq!(
+            (out.mode, out.throttle.get(), out.brake),
+            (Mode::Rc, 0.0, 1.0)
+        );
         let out = car.drive_with_rc(1.0, true, normal(RightStick::Give), 51);
-        assert_eq!((out.mode, out.throttle), (Mode::Manual, 0.0));
+        assert_eq!((out.mode, out.throttle.get()), (Mode::Manual, 0.0));
         car.drive_with_rc(0.0, false, rc, 2);
         assert_eq!(car.drive_with_rc(1.0, true, rc, 5).mode, Mode::Computer);
         // No transmitter at all, from boot: never drives.
@@ -1523,7 +1523,7 @@ mod tests {
         });
         car.drive_with_rc(0.0, false, None, 2);
         let out = car.drive_with_rc(1.0, true, None, 50);
-        assert_eq!((out.throttle, out.brake), (0.0, 1.0));
+        assert_eq!((out.throttle.get(), out.brake), (0.0, 1.0));
         assert_ne!(out.faults & faults::RC_SIGNAL_LOST, 0);
     }
 
@@ -1578,7 +1578,10 @@ mod tests {
         car.drive_with_rc(0.0, false, normal(RightStick::Centre), 2);
         // The computer armed and asking: the RC keeps the car, braked.
         let out = car.drive_with_rc(1.0, true, normal(RightStick::Centre), 300);
-        assert_eq!((out.mode, out.throttle, out.brake), (Mode::Rc, 0.0, 1.0));
+        assert_eq!(
+            (out.mode, out.throttle.get(), out.brake),
+            (Mode::Rc, 0.0, 1.0)
+        );
         // Up for just under half a second: still the RC's. Then the computer's.
         let out = car.drive_with_rc(1.0, true, normal(RightStick::Give), 50);
         assert_eq!(out.mode, Mode::Rc);
@@ -1592,12 +1595,21 @@ mod tests {
     fn the_right_stick_down_takes_the_car_from_the_computer_at_once() {
         let mut car = computer_driving();
         let out = car.drive_with_rc(1.0, true, normal(RightStick::Stop), 1);
-        assert_eq!((out.mode, out.throttle, out.brake), (Mode::Rc, 0.0, 1.0));
+        assert_eq!(
+            (out.mode, out.throttle.get(), out.brake),
+            (Mode::Rc, 0.0, 1.0)
+        );
         let out = car.drive_with_rc(1.0, true, normal(RightStick::Stop), 50);
-        assert_eq!((out.mode, out.throttle, out.brake), (Mode::Rc, 0.0, 1.0));
+        assert_eq!(
+            (out.mode, out.throttle.get(), out.brake),
+            (Mode::Rc, 0.0, 1.0)
+        );
         // Let go, the left stick still in its middle: braked, whatever the computer asks.
         let out = car.drive_with_rc(1.0, true, normal(RightStick::Centre), 300);
-        assert_eq!((out.mode, out.throttle, out.brake), (Mode::Rc, 0.0, 1.0));
+        assert_eq!(
+            (out.mode, out.throttle.get(), out.brake),
+            (Mode::Rc, 0.0, 1.0)
+        );
         // The left stick up: the RC drives.
         let up = Some(rc_with(
             RcSwitch::Computer,
@@ -1646,7 +1658,7 @@ mod tests {
         ));
         car.drive_with_rc(0.0, false, give, 2);
         let out = car.drive_with_rc(1.0, true, give, 200);
-        assert_eq!((out.mode, out.throttle), (Mode::Rc, 0.0));
+        assert_eq!((out.mode, out.throttle.get()), (Mode::Rc, 0.0));
     }
 
     #[test]
@@ -1657,7 +1669,7 @@ mod tests {
         let out = car.drive_with_rc(1.0, true, via(RightStick::Centre), 50);
         assert!(out.throttle > 0.0);
         let out = car.drive_with_rc(1.0, true, via(RightStick::Stop), 1);
-        assert_eq!((out.throttle, out.brake), (0.0, 1.0));
+        assert_eq!((out.throttle.get(), out.brake), (0.0, 1.0));
         // Let go: the computer drives on (RC via ROS is its, from the sticks it is sent).
         let out = car.drive_with_rc(1.0, true, via(RightStick::Centre), 50);
         assert_eq!(out.mode, Mode::Computer);
@@ -1671,7 +1683,7 @@ mod tests {
         let b = Some(band(RcSwitch::Direct));
         car.drive_with_rc(0.0, false, b, 2);
         let out = car.drive_with_rc(1.0, true, b, 300);
-        assert_eq!((out.mode, out.throttle), (Mode::Rc, 0.0));
+        assert_eq!((out.mode, out.throttle.get()), (Mode::Rc, 0.0));
     }
 
     #[test]
@@ -1682,7 +1694,10 @@ mod tests {
         car.drive_with_rc(0.0, true, via_ros, 20);
         // Switched to manual with the stick pushed: RC has the car, braked.
         let out = car.drive_with_rc(0.0, true, Some(sticks(RcSwitch::Direct)), 30);
-        assert_eq!((out.mode, out.throttle, out.brake), (Mode::Rc, 0.0, 1.0));
+        assert_eq!(
+            (out.mode, out.throttle.get(), out.brake),
+            (Mode::Rc, 0.0, 1.0)
+        );
         // The stick to the middle and out again: the sticks drive.
         car.clear_rc(RcSwitch::Direct);
         let out = car.drive_with_rc(0.0, true, Some(sticks(RcSwitch::Direct)), 30);
@@ -1695,7 +1710,10 @@ mod tests {
         let mut car = Car::new();
         let pushed = Some(sticks(RcSwitch::Direct));
         let out = car.drive_with_rc(0.0, false, pushed, 150);
-        assert_eq!((out.mode, out.throttle, out.brake), (Mode::Rc, 0.0, 1.0));
+        assert_eq!(
+            (out.mode, out.throttle.get(), out.brake),
+            (Mode::Rc, 0.0, 1.0)
+        );
         car.clear_rc(RcSwitch::Direct);
         assert!(car.drive_with_rc(0.0, false, pushed, 30).throttle > 0.0);
     }
@@ -1709,7 +1727,7 @@ mod tests {
         // To normal and back, the stick still pushed: held until it moves.
         car.drive_with_rc(0.0, false, Some(band(RcSwitch::Computer)), 2);
         let out = car.drive_with_rc(0.0, false, pushed, 300);
-        assert_eq!((out.throttle, out.brake), (0.0, 1.0));
+        assert_eq!((out.throttle.get(), out.brake), (0.0, 1.0));
     }
 
     #[test]
@@ -1783,12 +1801,12 @@ mod tests {
             driver_faults: faults::WHEEL_ENCODER,
             ..Default::default()
         });
-        assert_eq!(out.throttle, 0.0);
+        assert_eq!(out.throttle.get(), 0.0);
         assert_eq!(out.brake, 1.0);
         assert_ne!(out.faults & faults::WHEEL_ENCODER, 0);
         // The fault clears, but the car stays stopped until a fresh arm.
         let out = car.drive(1.0, 0.0, true, 5);
-        assert_eq!(out.throttle, 0.0);
+        assert_eq!(out.throttle.get(), 0.0);
         assert!(out.estop_active);
         car.arm();
         assert_eq!(car.drive(1.0, 0.0, true, 5).mode, Mode::Computer);
@@ -1809,7 +1827,7 @@ mod tests {
             driver_faults: faults::THROTTLE_DAC,
             ..Default::default()
         });
-        assert_eq!(out.throttle, 0.0);
+        assert_eq!(out.throttle.get(), 0.0);
         assert_eq!(out.brake, 1.0);
     }
 
@@ -1906,11 +1924,14 @@ mod tests {
         };
         let first = car.tick(inputs);
         assert_eq!(
-            (first.mode, first.throttle, first.brake),
+            (first.mode, first.throttle.get(), first.brake),
             (Mode::Rc, 0.0, 1.0)
         );
         let out = (0..10).map(|_| car.tick(inputs)).last().unwrap();
-        assert_eq!((out.mode, out.throttle, out.brake), (Mode::Rc, 0.0, 1.0));
+        assert_eq!(
+            (out.mode, out.throttle.get(), out.brake),
+            (Mode::Rc, 0.0, 1.0)
+        );
         assert!(out.steering_target > 0.0, "the stick still steers");
     }
 
@@ -1929,7 +1950,7 @@ mod tests {
 
     fn direct(throttle: f32, brake: f32, steering: f32) -> DirectCmd {
         DirectCmd {
-            throttle,
+            throttle: Effort::new(throttle),
             reverse: false,
             brake,
             steering_angle: steering,
@@ -1955,12 +1976,12 @@ mod tests {
         let mut car = Car::new();
         // A drive frame straight after boot does nothing...
         let out = car.send_direct(direct(0.5, 0.0, 0.0), 5);
-        assert_eq!((out.mode, out.throttle), (Mode::Manual, 0.0));
+        assert_eq!((out.mode, out.throttle.get()), (Mode::Manual, 0.0));
         // ...until a stop frame (the arming edge's first half), then a drive frame.
         car.send_direct(direct(0.0, 1.0, 0.0), 1);
         let out = car.send_direct(direct(0.5, 0.0, 0.0), 1);
         assert_eq!(out.mode, Mode::Computer);
-        assert_eq!((out.throttle, out.brake), (0.5, 0.0));
+        assert_eq!((out.throttle.get(), out.brake), (0.5, 0.0));
     }
 
     #[test]
@@ -1968,10 +1989,10 @@ mod tests {
         let mut car = Car::new();
         car.send_direct(direct(0.0, 1.0, 0.0), 1);
         let out = car.send_direct(direct(3.0, 0.0, 0.0), 1);
-        assert_eq!(out.throttle, 1.0); // clamped to 0..1
-                                       // The brake wins over the throttle, and the stop frame's brake passes as it is.
+        assert_eq!(out.throttle.get(), 1.0); // clamped to 0..1
+                                             // The brake wins over the throttle, and the stop frame's brake passes as it is.
         let out = car.send_direct(direct(0.5, 0.4, 0.0), 1);
-        assert_eq!((out.throttle, out.brake), (0.0, 0.4));
+        assert_eq!((out.throttle.get(), out.brake), (0.0, 0.4));
         assert_eq!(out.mode, Mode::Computer); // a stop frame still counts as fresh
                                               // Reverse passes through.
         let mut cmd = direct(0.2, 0.0, 0.0);
@@ -1986,8 +2007,6 @@ mod tests {
         let mut car = Car::with_config(SpineConfig {
             speed_feedback: SpeedFeedback::None {
                 full_throttle_speed: 3.0,
-                start_throttle: 0.0,
-                start_throttle_reverse: 0.0,
             },
             ..SpineConfig::default()
         });
@@ -1996,10 +2015,10 @@ mod tests {
         cmd.reverse = true;
         let out = car.send_direct(cmd, 1);
         assert!(out.reverse);
-        assert!((out.throttle - MAX_REVERSE_SPEED / 3.0).abs() < 1e-6);
+        assert!((out.throttle.get() - MAX_REVERSE_SPEED / 3.0).abs() < 1e-6);
         // Forward: capped the same way, at the throttle that gives MAX_SPEED.
         let out = car.send_direct(direct(1.0, 0.0, 0.0), 1);
-        assert!((out.throttle - MAX_SPEED / 3.0).abs() < 1e-6);
+        assert!((out.throttle.get() - MAX_SPEED / 3.0).abs() < 1e-6);
 
         // With a wheel speed: cut once the car reverses at the limit.
         let mut car = Car::new();
@@ -2009,7 +2028,7 @@ mod tests {
             measured_speed: -MAX_REVERSE_SPEED,
             ..Default::default()
         });
-        assert_eq!(out.throttle, 0.0);
+        assert_eq!(out.throttle.get(), 0.0);
     }
 
     #[test]
@@ -2032,11 +2051,11 @@ mod tests {
         for _ in 0..25 {
             out = car.tick(Inputs::default());
         }
-        assert_eq!((out.throttle, out.brake), (0.0, 1.0));
+        assert_eq!((out.throttle.get(), out.brake), (0.0, 1.0));
         assert_ne!(out.faults & faults::CMD_TIMEOUT, 0);
         // Drive frames alone don't restart it: a stop frame must come first.
         let out = car.send_direct(direct(0.5, 0.0, 0.0), 3);
-        assert_eq!(out.throttle, 0.0);
+        assert_eq!(out.throttle.get(), 0.0);
         car.send_direct(direct(0.0, 1.0, 0.0), 1);
         assert_eq!(car.send_direct(direct(0.5, 0.0, 0.0), 1).throttle, 0.5);
     }
@@ -2051,7 +2070,7 @@ mod tests {
             hw_estop: true,
             ..Default::default()
         });
-        assert_eq!((out.throttle, out.brake), (0.0, 1.0));
+        assert_eq!((out.throttle.get(), out.brake), (0.0, 1.0));
         let mut car = Car::new();
         car.send_direct(direct(0.0, 1.0, 0.0), 1);
         let out = car.tick(Inputs {
@@ -2065,15 +2084,13 @@ mod tests {
             }),
             ..Default::default()
         });
-        assert_eq!((out.mode, out.throttle), (Mode::Rc, 0.0));
+        assert_eq!((out.mode, out.throttle.get()), (Mode::Rc, 0.0));
     }
 
     fn open_loop_config() -> SpineConfig {
         SpineConfig {
             speed_feedback: SpeedFeedback::None {
                 full_throttle_speed: 3.0,
-                start_throttle: 0.0,
-                start_throttle_reverse: 0.0,
             },
             ..SpineConfig::default()
         }
@@ -2082,25 +2099,26 @@ mod tests {
     #[test]
     fn the_open_loop_throttle_cap_is_the_limit_over_full_throttle_speed() {
         let c = open_loop_config();
-        assert_eq!(c.open_loop_throttle_cap(false), Some(MAX_SPEED / 3.0));
+        assert_eq!(
+            c.open_loop_throttle_cap(false),
+            Some(Effort::new(MAX_SPEED / 3.0))
+        );
         assert_eq!(
             c.open_loop_throttle_cap(true),
-            Some(MAX_REVERSE_SPEED / 3.0)
+            Some(Effort::new(MAX_REVERSE_SPEED / 3.0))
         );
         assert_eq!(SpineConfig::default().open_loop_throttle_cap(false), None);
         let no_map = SpineConfig {
             speed_feedback: SpeedFeedback::None {
                 full_throttle_speed: 0.0,
-                start_throttle: 0.0,
-                start_throttle_reverse: 0.0,
             },
             ..c
         };
-        assert_eq!(no_map.open_loop_throttle_cap(false), Some(0.0));
+        assert_eq!(no_map.open_loop_throttle_cap(false), Some(Effort::OFF));
         // The spine caps a full-throttle direct command at exactly this.
         let mut spine = Spine::new(c);
         let cmd = |stop| DirectCmd {
-            throttle: 1.0,
+            throttle: Effort::FULL,
             reverse: false,
             brake: 0.0,
             steering_angle: 0.0,
@@ -2138,11 +2156,15 @@ mod tests {
         // 0.75 m/s of 3.0: the setpoint ramps at 1.5 m/s^2, so after 0.5 s it is there.
         let out = car.drive(0.75, 0.0, true, 200);
         assert_eq!(out.mode, Mode::Computer);
-        assert!((out.throttle - 0.25).abs() < 1e-3, "{}", out.throttle);
+        assert!(
+            (out.throttle.get() - 0.25).abs() < 1e-3,
+            "{}",
+            out.throttle.get()
+        );
         assert_eq!(out.brake, 0.0);
         // Back to zero: the throttle falls with the setpoint, then the hold brake.
         let out = car.drive(0.0, 0.0, true, 200);
-        assert_eq!(out.throttle, 0.0);
+        assert_eq!(out.throttle.get(), 0.0);
         assert_eq!(out.brake, SpeedLoopConfig::default().hold_brake);
     }
 
@@ -2241,7 +2263,7 @@ mod tests {
         let out = car.enter_test();
         assert_eq!(out.mode, Mode::Test);
         assert_eq!(car.state().authority, Authority::Test(TestStage::Armed));
-        assert_eq!(out.throttle, 0.0);
+        assert_eq!(out.throttle.get(), 0.0);
         assert_eq!(out.brake, SpineConfig::default().stop_brake);
         assert!(!out.armed);
     }
@@ -2259,17 +2281,17 @@ mod tests {
             "{}",
             out.steering_target
         );
-        assert_eq!((out.throttle, out.brake), (0.0, 1.0));
+        assert_eq!((out.throttle.get(), out.brake), (0.0, 1.0));
         // Past the limit: clamped.
         let out = car.test(TestRequest::Steering(2.0), 100);
         assert!((out.steering_target - MAX_STEERING_ANGLE).abs() < 1e-4);
 
         // Brake: to the position asked for, no throttle.
         let out = car.test(TestRequest::Brake(0.4), 1);
-        assert_eq!((out.throttle, out.brake), (0.0, 0.4));
+        assert_eq!((out.throttle.get(), out.brake), (0.0, 0.4));
 
         // Throttle: capped, forward, brake off.
-        let out = car.test(TestRequest::Throttle(0.9), 1);
+        let out = car.test(TestRequest::Throttle(Effort::new(0.9)), 1);
         assert_eq!(out.throttle, TEST_MAX_THROTTLE);
         assert_eq!(out.brake, 0.0);
         assert!(!out.reverse);
@@ -2277,7 +2299,7 @@ mod tests {
         // Hold: back to Armed, holding still, the steering where it is.
         let out = car.test(TestRequest::Hold, 1);
         assert_eq!(car.state().authority, Authority::Test(TestStage::Armed));
-        assert_eq!((out.throttle, out.brake), (0.0, 1.0));
+        assert_eq!((out.throttle.get(), out.brake), (0.0, 1.0));
         assert!((out.steering_target - MAX_STEERING_ANGLE).abs() < 1e-4);
     }
 
@@ -2285,14 +2307,14 @@ mod tests {
     fn a_stale_test_request_leaves_the_test_mode_and_latches() {
         let mut car = Car::new();
         car.enter_test();
-        car.test(TestRequest::Throttle(0.1), 5);
+        car.test(TestRequest::Throttle(Effort::new(0.1)), 5);
         // 100 ms with no request: out, braked, latched with a command timeout.
         let mut out = car.tick(Inputs::default());
         for _ in 0..11 {
             out = car.tick(Inputs::default());
         }
         assert_eq!(out.mode, Mode::Manual);
-        assert_eq!(out.throttle, 0.0);
+        assert_eq!(out.throttle.get(), 0.0);
         assert_eq!(out.brake, SpineConfig::default().stop_brake);
         assert_ne!(out.faults & faults::CMD_TIMEOUT, 0);
         assert_eq!(car.state().safety, Safety::Latched);
@@ -2321,13 +2343,13 @@ mod tests {
         for bad in unsafe_inputs {
             let mut car = Car::new();
             car.enter_test();
-            car.test(TestRequest::Throttle(0.1), 3);
+            car.test(TestRequest::Throttle(Effort::new(0.1)), 3);
             let out = car.tick(Inputs {
-                test_cmd: Some(TestRequest::Throttle(0.1)),
+                test_cmd: Some(TestRequest::Throttle(Effort::new(0.1))),
                 ..bad
             });
             assert_ne!(out.mode, Mode::Test, "{bad:?}");
-            assert_eq!(out.throttle, 0.0, "{bad:?}");
+            assert_eq!(out.throttle.get(), 0.0, "{bad:?}");
             assert!(car.spine.latch.latched, "{bad:?}");
         }
 
@@ -2336,7 +2358,7 @@ mod tests {
         let mut car = Car::new();
         car.enter_test();
         let out = car.tick(Inputs {
-            test_cmd: Some(TestRequest::Throttle(0.1)),
+            test_cmd: Some(TestRequest::Throttle(Effort::new(0.1))),
             rc: Some(sticks(RcSwitch::Direct)),
             ..Default::default()
         });
@@ -2391,7 +2413,7 @@ mod tests {
                 ..Default::default()
             });
             assert_eq!(out.mode, Mode::Test);
-            assert_eq!(out.throttle, 0.0);
+            assert_eq!(out.throttle.get(), 0.0);
         }
     }
 
@@ -2415,7 +2437,7 @@ mod tests {
             };
             for _ in 0..5 {
                 let out = car.tick(faulty);
-                assert_eq!((out.throttle, out.brake), (0.0, 1.0), "{fault}");
+                assert_eq!((out.throttle.get(), out.brake), (0.0, 1.0), "{fault}");
                 assert_ne!(out.faults & fault, 0, "{fault}");
             }
             assert_eq!(car.state().lifecycle, Lifecycle::SelfTest, "{fault}");
@@ -2428,7 +2450,7 @@ mod tests {
                     ..faulty
                 });
                 assert_ne!(out.mode, Mode::Computer, "{fault}");
-                assert_eq!(out.throttle, 0.0, "{fault}");
+                assert_eq!(out.throttle.get(), 0.0, "{fault}");
             }
             // Nor the test mode.
             for req in [TestRequest::Exit, TestRequest::Exit, TestRequest::Enter] {
@@ -2497,7 +2519,7 @@ mod tests {
             driver_faults: faults::THROTTLE_DAC,
             ..Default::default()
         });
-        assert_eq!((out.throttle, out.brake), (0.0, 1.0));
+        assert_eq!((out.throttle.get(), out.brake), (0.0, 1.0));
         assert_eq!(car.state().lifecycle, Lifecycle::Running);
         assert_eq!(car.state().safety, Safety::Faulted);
     }
@@ -2509,13 +2531,13 @@ mod tests {
         let mut car = Car::with_config(open_loop_config());
         car.tick(Inputs::default());
         car.enter_test();
-        let out = car.test(TestRequest::Throttle(0.1), 5);
+        let out = car.test(TestRequest::Throttle(Effort::new(0.1)), 5);
         assert_eq!(out.mode, Mode::Test);
-        assert_eq!((out.throttle, out.brake), (0.0, 1.0));
+        assert_eq!((out.throttle.get(), out.brake), (0.0, 1.0));
         assert_eq!(car.state().authority, Authority::Test(TestStage::Armed));
         // The brake and the steering still work.
         let out = car.test(TestRequest::Brake(0.4), 1);
-        assert_eq!((out.throttle, out.brake), (0.0, 0.4));
+        assert_eq!((out.throttle.get(), out.brake), (0.0, 0.4));
         let out = car.test(TestRequest::Steering(0.3), 100);
         assert!((out.steering_target - 0.3).abs() < 1e-4);
         assert_eq!(car.state().authority, Authority::Test(TestStage::Active));
@@ -2595,12 +2617,15 @@ mod tests {
         // Back on the computer position; the computer sends armed commands again. The RC
         // has the car (the mode switch moved); given back, the computer is latched.
         let out = car.drive_with_rc(1.0, true, computer, 5);
-        assert_eq!(out.throttle, 0.0);
+        assert_eq!(out.throttle.get(), 0.0);
         assert_ne!(out.faults & faults::CMD_TIMEOUT, 0);
         let out = car.drive_with_rc(1.0, true, computer, 100);
-        assert_eq!((out.mode, out.throttle, out.brake), (Mode::Rc, 0.0, 1.0));
+        assert_eq!(
+            (out.mode, out.throttle.get(), out.brake),
+            (Mode::Rc, 0.0, 1.0)
+        );
         let out = car.drive_with_rc(1.0, true, normal(RightStick::Give), 51);
-        assert_eq!((out.mode, out.throttle), (Mode::Manual, 0.0));
+        assert_eq!((out.mode, out.throttle.get()), (Mode::Manual, 0.0));
         car.drive_with_rc(0.0, false, computer, 2);
         assert_eq!(
             car.drive_with_rc(1.0, true, computer, 5).mode,
@@ -2617,7 +2642,7 @@ mod tests {
         car.arm();
         let out = car.drive(5.0, 0.0, true, 300);
         assert!(
-            (out.throttle - MAX_SPEED / 3.0).abs() < 1e-3,
+            (out.throttle.get() - MAX_SPEED / 3.0).abs() < 1e-3,
             "{}",
             out.throttle
         );
@@ -2640,7 +2665,7 @@ mod tests {
             .last()
             .unwrap();
         assert!(
-            (out.throttle - MAX_SPEED / 3.0).abs() < 1e-3,
+            (out.throttle.get() - MAX_SPEED / 3.0).abs() < 1e-3,
             "{}",
             out.throttle
         );
@@ -2663,7 +2688,7 @@ mod tests {
             ..Default::default()
         });
         let out = direct_with_speed(&mut car, 0.2, SpeedReport::Known(0.5));
-        assert_eq!((out.mode, out.throttle), (Mode::Computer, 0.2));
+        assert_eq!((out.mode, out.throttle.get()), (Mode::Computer, 0.2));
         car
     }
 
@@ -2672,7 +2697,7 @@ mod tests {
         let mut car = Car::with_config(open_loop_config());
         car.send_direct(direct(0.0, 1.0, 0.0), 1);
         let out = car.send_direct(direct(0.2, 0.0, 0.0), 100);
-        assert_eq!((out.throttle, out.brake), (0.2, 0.0));
+        assert_eq!((out.throttle.get(), out.brake), (0.2, 0.0));
         assert_eq!(out.faults & (faults::WHEEL_ENCODER | faults::OVERSPEED), 0);
         assert_eq!(car.spine.state().confidence, Confidence::Degraded);
         assert_eq!(car.spine.state().safety, Safety::Ok);
@@ -2684,7 +2709,7 @@ mod tests {
         assert_eq!(car.spine.state().confidence, Confidence::Full);
         // Still open loop: the throttle is what was asked for, whatever the speed says.
         let out = direct_with_speed(&mut car, 0.25, SpeedReport::Known(0.0));
-        assert_eq!(out.throttle, 0.25);
+        assert_eq!(out.throttle.get(), 0.25);
     }
 
     #[test]
@@ -2692,7 +2717,7 @@ mod tests {
         let mut car = driving_car();
         for _ in 0..500 {
             let out = direct_with_speed(&mut car, 0.2, SpeedReport::Known(1.15));
-            assert_eq!(out.throttle, 0.2);
+            assert_eq!(out.throttle.get(), 0.2);
             assert_eq!(out.faults & faults::OVERSPEED, 0);
         }
     }
@@ -2701,17 +2726,17 @@ mod tests {
     fn overspeed_cuts_the_throttle_and_brakes_until_under_the_limit_then_drives_on() {
         let mut car = driving_car();
         let out = direct_with_speed(&mut car, 0.2, SpeedReport::Known(1.3));
-        assert_eq!((out.throttle, out.brake), (0.0, 0.5));
+        assert_eq!((out.throttle.get(), out.brake), (0.0, 0.5));
         assert_ne!(out.faults & faults::OVERSPEED, 0);
         assert_eq!(car.spine.state().safety, Safety::Overspeed);
         assert!(out.steering_target > 0.0, "the driver still steers");
         // Under the trip but still over the limit: keep slowing.
         let out = direct_with_speed(&mut car, 0.2, SpeedReport::Known(1.1));
-        assert_eq!((out.throttle, out.brake), (0.0, 0.5));
+        assert_eq!((out.throttle.get(), out.brake), (0.0, 0.5));
         // Under the limit: it aimed for the limit, not a stop, and no re-arm is needed.
         let out = direct_with_speed(&mut car, 0.2, SpeedReport::Known(0.95));
         assert_eq!(
-            (out.mode, out.throttle, out.brake),
+            (out.mode, out.throttle.get(), out.brake),
             (Mode::Computer, 0.2, 0.0)
         );
         assert_eq!(out.faults & faults::OVERSPEED, 0);
@@ -2733,13 +2758,13 @@ mod tests {
     fn an_overspeed_that_holds_steady_for_two_seconds_is_a_hard_stop_and_latches() {
         let mut car = driving_car();
         let out = hold_speed_past_the_window(&mut car, 1.3);
-        assert_eq!((out.throttle, out.brake), (0.0, 1.0));
+        assert_eq!((out.throttle.get(), out.brake), (0.0, 1.0));
         assert_ne!(out.faults & faults::OVERSPEED, 0);
         assert!(out.estop_active);
         // Back under the limit, it stays stopped until a deliberate re-arm.
         let out = direct_with_speed(&mut car, 0.2, SpeedReport::Known(0.0));
         assert_eq!(
-            (out.mode, out.throttle, out.brake),
+            (out.mode, out.throttle.get(), out.brake),
             (Mode::Manual, 0.0, 1.0)
         );
         assert_eq!(car.spine.state().safety, Safety::Latched);
@@ -2749,7 +2774,7 @@ mod tests {
             ..Default::default()
         });
         let out = direct_with_speed(&mut car, 0.2, SpeedReport::Known(0.0));
-        assert_eq!((out.mode, out.throttle), (Mode::Computer, 0.2));
+        assert_eq!((out.mode, out.throttle.get()), (Mode::Computer, 0.2));
         assert_eq!(out.faults & faults::OVERSPEED, 0);
     }
 
@@ -2760,7 +2785,7 @@ mod tests {
             direct_with_speed(&mut car, 0.2, SpeedReport::Known(1.3 + tick as f32 * 0.01));
         }
         let out = direct_with_speed(&mut car, 0.2, SpeedReport::Known(5.0));
-        assert_eq!((out.throttle, out.brake), (0.0, 1.0));
+        assert_eq!((out.throttle.get(), out.brake), (0.0, 1.0));
     }
 
     #[test]
@@ -2771,7 +2796,7 @@ mod tests {
         assert_eq!(out.faults & faults::OVERSPEED, 0);
         let out = direct_with_speed(&mut car, 0.2, SpeedReport::Known(-0.8));
         assert_ne!(out.faults & faults::OVERSPEED, 0);
-        assert_eq!(out.throttle, 0.0);
+        assert_eq!(out.throttle.get(), 0.0);
     }
 
     #[test]
@@ -2785,7 +2810,7 @@ mod tests {
             measured_speed: 1.3,
             ..Default::default()
         });
-        assert_eq!((out.throttle, out.brake), (0.0, 0.5));
+        assert_eq!((out.throttle.get(), out.brake), (0.0, 0.5));
     }
 
     #[test]
@@ -2794,16 +2819,16 @@ mod tests {
         // 300 ms is allowed; more is a hard stop, even with fresh commands.
         for _ in 0..30 {
             let out = car.send_direct(direct(0.2, 0.0, 0.0), 1);
-            assert_eq!(out.throttle, 0.2);
+            assert_eq!(out.throttle.get(), 0.2);
         }
         let out = car.send_direct(direct(0.2, 0.0, 0.0), 1);
-        assert_eq!((out.throttle, out.brake), (0.0, 1.0));
+        assert_eq!((out.throttle.get(), out.brake), (0.0, 1.0));
         assert_ne!(out.faults & faults::WHEEL_ENCODER, 0);
         assert_eq!(car.spine.state().safety, Safety::Degraded);
         assert_eq!(car.spine.state().confidence, Confidence::Degraded);
         // The speed back: still stopped until a deliberate re-arm.
         let out = direct_with_speed(&mut car, 0.2, SpeedReport::Known(0.0));
-        assert_eq!((out.mode, out.throttle), (Mode::Manual, 0.0));
+        assert_eq!((out.mode, out.throttle.get()), (Mode::Manual, 0.0));
         assert_eq!(out.brake, 1.0);
         car.tick(Inputs {
             direct_cmd: Some(direct(0.0, 1.0, 0.0)),
@@ -2811,7 +2836,7 @@ mod tests {
             ..Default::default()
         });
         let out = direct_with_speed(&mut car, 0.2, SpeedReport::Known(0.0));
-        assert_eq!((out.mode, out.throttle), (Mode::Computer, 0.2));
+        assert_eq!((out.mode, out.throttle.get()), (Mode::Computer, 0.2));
         assert_eq!(out.faults & faults::WHEEL_ENCODER, 0);
     }
 
@@ -2822,7 +2847,7 @@ mod tests {
         car.send_direct(direct(0.0, 1.0, 0.0), 1);
         let out = car.send_direct(direct(0.2, 0.0, 0.0), 1);
         assert_eq!(
-            (out.mode, out.throttle, out.brake),
+            (out.mode, out.throttle.get(), out.brake),
             (Mode::Manual, 0.0, 1.0)
         );
     }
@@ -2833,7 +2858,7 @@ mod tests {
         for _ in 0..500 {
             let out = direct_with_speed(&mut car, 0.2, SpeedReport::Known(0.0));
             assert_eq!(out.faults & faults::WHEEL_ENCODER, 0);
-            assert_eq!(out.throttle, 0.2);
+            assert_eq!(out.throttle.get(), 0.2);
         }
     }
 
@@ -2844,9 +2869,13 @@ mod tests {
             direct_with_speed(&mut car, 0.2, SpeedReport::Unknown);
         }
         let out = direct_with_speed(&mut car, 0.2, SpeedReport::Unknown);
-        assert_eq!((out.throttle, out.brake), (0.0, 1.0));
+        assert_eq!((out.throttle.get(), out.brake), (0.0, 1.0));
         let out = direct_with_speed(&mut car, 0.2, SpeedReport::Known(f32::NAN));
-        assert_eq!((out.throttle, out.brake), (0.0, 1.0), "NaN is no speed");
+        assert_eq!(
+            (out.throttle.get(), out.brake),
+            (0.0, 1.0),
+            "NaN is no speed"
+        );
     }
 
     fn rc_direct(pedal: Pedal, full: bool) -> RcInput {
@@ -2867,14 +2896,13 @@ mod tests {
             .unwrap()
     }
 
-    /// The ESP32's open loop (Arsh, 27 Nov): the wheels start at 475 of the 700 cap
-    /// forward, 525 in reverse.
+    /// The ESP32's open loop: full effort at 3 m/s. Where each way's effort starts (475
+    /// and 525 of 1023, Arsh, 27 Nov) is the board's calibration: `spine-board` tests the
+    /// codes these efforts give.
     fn start_config() -> SpineConfig {
         SpineConfig {
             speed_feedback: SpeedFeedback::None {
                 full_throttle_speed: 3.0,
-                start_throttle: 475.0 / 700.0,
-                start_throttle_reverse: 525.0 / 700.0,
             },
             rc_fitted: true,
             ..SpineConfig::default()
@@ -2882,45 +2910,34 @@ mod tests {
     }
 
     #[test]
-    fn with_no_wheel_speed_the_rc_never_asks_for_a_throttle_that_cannot_turn_the_wheels() {
-        let (start, start_reverse) = (475.0 / 700.0, 525.0 / 700.0);
+    fn with_no_wheel_speed_the_rc_ramps_its_effort_up_to_its_speed_each_way() {
         let mut car = Car::with_config(start_config());
         car.clear_rc(RcSwitch::Direct);
-        // The whole ramp, forward: either no throttle (the stop at its start) or at least
-        // the start, rising to 1.0 m/s's throttle, 550 of 700.
-        let mut last = 0.0;
+        // The whole ramp, forward: it only rises, to 1.0 m/s's effort, a third.
+        let mut last = Effort::OFF;
         for _ in 0..300 {
             let out = rc_ticks(&mut car, rc_direct(Pedal::Forward, true), 0.0, 1);
-            assert!(
-                out.throttle == 0.0 || out.throttle >= start,
-                "{}",
-                out.throttle
-            );
             assert!(out.throttle >= last, "the ramp only rises");
             last = out.throttle;
         }
-        assert!((last * 700.0 - 550.0).abs() < 0.5, "{}", last * 700.0);
-        // Back, after the stop brake held a second: the reverse ramp, from its own start
-        // to 0.5 m/s's throttle, 554 of 700.
+        assert!((last.get() - 1.0 / 3.0).abs() < 1e-6, "{last}");
+        // Back, after the stop brake held a second: to 0.5 m/s's effort, a sixth.
         rc_ticks(&mut car, rc_direct(Pedal::Reverse, true), 0.0, 120);
-        let mut last = 0.0;
+        let mut last = Effort::OFF;
         for _ in 0..300 {
             let out = rc_ticks(&mut car, rc_direct(Pedal::Reverse, true), 0.0, 1);
-            assert!(
-                out.throttle == 0.0 || (out.reverse && out.throttle >= start_reverse),
-                "{out:?}"
-            );
+            assert!(out.throttle == 0.0 || out.reverse, "{out:?}");
             last = out.throttle;
         }
-        assert!((last * 700.0 - 554.2).abs() < 0.5, "{}", last * 700.0);
+        assert!((last.get() - 0.5 / 3.0).abs() < 1e-6, "{last}");
     }
 
     #[test]
-    fn the_open_loop_cap_starts_where_the_wheels_turn_too() {
+    fn the_open_loop_cap_is_the_effort_at_each_limit() {
         let c = start_config();
-        let cap = |reverse| c.open_loop_throttle_cap(reverse).unwrap() * 700.0;
-        assert!((cap(false) - 550.0).abs() < 0.5, "{}", cap(false));
-        assert!((cap(true) - 554.2).abs() < 0.5, "{}", cap(true));
+        let cap = |reverse| c.open_loop_throttle_cap(reverse).unwrap().get();
+        assert!((cap(false) - 1.0 / 3.0).abs() < 1e-6, "{}", cap(false));
+        assert!((cap(true) - 0.5 / 3.0).abs() < 1e-6, "{}", cap(true));
     }
 
     #[test]
@@ -2948,7 +2965,10 @@ mod tests {
         };
         for _ in 0..100 {
             let out = rc_ticks(&mut car, middle, 0.8, 1);
-            assert_eq!((out.mode, out.throttle, out.brake), (Mode::Rc, 0.0, 0.0));
+            assert_eq!(
+                (out.mode, out.throttle.get(), out.brake),
+                (Mode::Rc, 0.0, 0.0)
+            );
         }
         assert!(rc_ticks(&mut car, middle, 0.8, 1).steering_target > 0.0);
     }
@@ -2960,13 +2980,19 @@ mod tests {
         rc_ticks(&mut car, rc_direct(Pedal::Forward, false), 0.8, 200);
         // Pulled back, short of the end, the car still rolling forward: throttle off only.
         let out = rc_ticks(&mut car, rc_direct(Pedal::Reverse, false), 0.8, 100);
-        assert_eq!((out.throttle, out.brake, out.reverse), (0.0, 0.0, false));
+        assert_eq!(
+            (out.throttle.get(), out.brake, out.reverse),
+            (0.0, 0.0, false)
+        );
         // To the end: the hard brake too.
         let out = rc_ticks(&mut car, rc_direct(Pedal::Reverse, true), 0.6, 1);
-        assert_eq!((out.throttle, out.brake, out.reverse), (0.0, 1.0, false));
+        assert_eq!(
+            (out.throttle.get(), out.brake, out.reverse),
+            (0.0, 1.0, false)
+        );
         // Stopped, but not yet for half a second: still braked.
         let out = rc_ticks(&mut car, rc_direct(Pedal::Reverse, true), 0.0, 50);
-        assert_eq!((out.throttle, out.brake), (0.0, 1.0));
+        assert_eq!((out.throttle.get(), out.brake), (0.0, 1.0));
         // Then it reverses.
         let out = rc_ticks(&mut car, rc_direct(Pedal::Reverse, true), 0.0, 50);
         assert!(out.reverse && out.throttle > 0.0, "{out:?}");
@@ -2979,11 +3005,14 @@ mod tests {
         rc_ticks(&mut car, rc_direct(Pedal::Forward, false), 0.0, 100);
         // Pulled back short of the end: throttle off, and it never reverses.
         let out = rc_ticks(&mut car, rc_direct(Pedal::Reverse, false), 0.0, 300);
-        assert_eq!((out.throttle, out.brake, out.reverse), (0.0, 0.0, false));
+        assert_eq!(
+            (out.throttle.get(), out.brake, out.reverse),
+            (0.0, 0.0, false)
+        );
         // To the end: the hard brake for a second, then reverse.
         for n in 0..101 {
             let out = rc_ticks(&mut car, rc_direct(Pedal::Reverse, true), 0.0, 1);
-            assert_eq!((out.throttle, out.brake), (0.0, 1.0), "tick {n}");
+            assert_eq!((out.throttle.get(), out.brake), (0.0, 1.0), "tick {n}");
         }
         let out = rc_ticks(&mut car, rc_direct(Pedal::Reverse, true), 0.0, 20);
         assert!(out.reverse && out.throttle > 0.0, "{out:?}");
@@ -2995,7 +3024,7 @@ mod tests {
         car.clear_rc(RcSwitch::Direct);
         rc_ticks(&mut car, rc_direct(Pedal::Forward, false), 0.0, 100);
         let out = rc_ticks(&mut car, rc_direct(Pedal::Middle, false), 0.0, 30);
-        assert_eq!((out.throttle, out.brake), (0.0, 0.0));
+        assert_eq!((out.throttle.get(), out.brake), (0.0, 0.0));
         let out = rc_ticks(&mut car, rc_direct(Pedal::Forward, false), 0.0, 20);
         assert!(out.throttle > 0.0 && !out.reverse, "{out:?}");
     }
@@ -3020,13 +3049,16 @@ mod tests {
             ..rc_direct(Pedal::Forward, false)
         };
         let out = rc_ticks(&mut car, stop, 0.0, 30);
-        assert_eq!((out.mode, out.throttle, out.brake), (Mode::Rc, 0.0, 1.0));
+        assert_eq!(
+            (out.mode, out.throttle.get(), out.brake),
+            (Mode::Rc, 0.0, 1.0)
+        );
         // Let go with the left stick still up: braked, however long.
         let out = rc_ticks(&mut car, rc_direct(Pedal::Forward, false), 0.0, 300);
-        assert_eq!((out.throttle, out.brake), (0.0, 1.0));
+        assert_eq!((out.throttle.get(), out.brake), (0.0, 1.0));
         // To the middle: the brake lets go (throttle still off); then up drives.
         let out = rc_ticks(&mut car, rc_direct(Pedal::Middle, false), 0.0, 1);
-        assert_eq!((out.throttle, out.brake), (0.0, 0.0));
+        assert_eq!((out.throttle.get(), out.brake), (0.0, 0.0));
         let out = rc_ticks(&mut car, rc_direct(Pedal::Forward, false), 0.0, 20);
         assert!(out.throttle > 0.0);
     }
@@ -3044,7 +3076,7 @@ mod tests {
         // To the middle and straight back up: braked until a second after the stop.
         rc_ticks(&mut car, rc_direct(Pedal::Middle, false), 0.0, 1);
         let out = rc_ticks(&mut car, rc_direct(Pedal::Forward, false), 0.0, 98);
-        assert_eq!((out.throttle, out.brake), (0.0, 1.0));
+        assert_eq!((out.throttle.get(), out.brake), (0.0, 1.0));
         let out = rc_ticks(&mut car, rc_direct(Pedal::Forward, false), 0.0, 20);
         assert!(out.throttle > 0.0, "{out:?}");
     }
@@ -3062,12 +3094,12 @@ mod tests {
         }
         assert!(car.tick(moving).throttle > 0.0);
         let out = car.tick(Inputs::default());
-        assert_eq!((out.throttle, out.brake), (0.0, 1.0));
+        assert_eq!((out.throttle.get(), out.brake), (0.0, 1.0));
         assert_eq!(car.spine.state().safety, Safety::Degraded);
         // The signal back, the stick still pushed: stays stopped.
         for _ in 0..150 {
             let out = car.tick(moving);
-            assert_eq!((out.throttle, out.brake), (0.0, 1.0));
+            assert_eq!((out.throttle.get(), out.brake), (0.0, 1.0));
         }
         // The left stick to its middle: cleared. The stick drives again.
         car.tick(Inputs {
@@ -3105,11 +3137,11 @@ mod tests {
             }
             assert!(car.tick(moving).throttle > 0.0);
             let out = car.tick(stop);
-            assert_eq!(out.throttle, 0.0);
+            assert_eq!(out.throttle.get(), 0.0);
             // The stop gone, the stick still pushed: stays stopped.
             for _ in 0..150 {
                 let out = car.tick(moving);
-                assert_eq!((out.throttle, out.brake), (0.0, 1.0), "{stop:?}");
+                assert_eq!((out.throttle.get(), out.brake), (0.0, 1.0), "{stop:?}");
             }
             // The left stick to its middle: cleared, it drives again.
             car.tick(Inputs {
@@ -3140,7 +3172,10 @@ mod tests {
             car.tick(inputs(None));
         }
         let out = car.tick(inputs(None));
-        assert_eq!((out.mode, out.throttle, out.brake), (Mode::Rc, 0.0, 1.0));
+        assert_eq!(
+            (out.mode, out.throttle.get(), out.brake),
+            (Mode::Rc, 0.0, 1.0)
+        );
         assert_ne!(out.faults & faults::WHEEL_ENCODER, 0);
         // The speed back: a person must still move the stick.
         let out = car.tick(inputs(Some(SpeedReport::Known(0.0))));
@@ -3164,7 +3199,10 @@ mod tests {
             "the stick moved: the RC drives"
         );
         let out = car.tick(inputs(1.3));
-        assert_eq!((out.mode, out.throttle, out.brake), (Mode::Rc, 0.0, 0.5));
+        assert_eq!(
+            (out.mode, out.throttle.get(), out.brake),
+            (Mode::Rc, 0.0, 0.5)
+        );
         for _ in 0..200 {
             car.tick(inputs(1.3));
         }
@@ -3187,10 +3225,10 @@ mod tests {
         };
         tick(&mut car, TestRequest::Exit, 0.0);
         tick(&mut car, TestRequest::Enter, 0.0);
-        let out = tick(&mut car, TestRequest::Throttle(0.1), 0.0);
-        assert_eq!((out.mode, out.throttle), (Mode::Test, 0.1));
-        let out = tick(&mut car, TestRequest::Throttle(0.1), 0.6);
+        let out = tick(&mut car, TestRequest::Throttle(Effort::new(0.1)), 0.0);
+        assert_eq!((out.mode, out.throttle.get()), (Mode::Test, 0.1));
+        let out = tick(&mut car, TestRequest::Throttle(Effort::new(0.1)), 0.6);
         assert_ne!(out.mode, Mode::Test, "faster than TEST_MAX_SPEED leaves it");
-        assert_eq!(out.throttle, 0.0);
+        assert_eq!(out.throttle.get(), 0.0);
     }
 }

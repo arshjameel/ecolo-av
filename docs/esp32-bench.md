@@ -60,7 +60,7 @@ Espressif's ESP32 emulator (QEMU).
 | `pixi run esp qemu-tools` | downloads QEMU into `vendor/qemu` (once, 22 MB; macOS on Apple silicon) |
 | `pixi run esp qemu-check` | builds with `--features qemu,uplink`, boots it, runs 6 cycles, then the RC's modes, prints three tables (`-- --no-rc` skips the RC). The frames come from the Rust bridge's relay (`aav_legacy_rs`, the car's default since 17 Nov); `-- --bridge python` uses the Python bridge's |
 
-Each cycle: stand-still frames (the arming stop), drive frames (0.6 m/s), a **gap**, then
+Each cycle: stand-still frames (the arming stop), drive frames (2.4 m/s: 560 of 1023, over the start, capped at 550), a **gap**, then
 drive frames again with no stop first. Since 24 Oct the frames are version 2, with the
 Orin's counter moving one a frame (TODO 50,
 [the heartbeat](rust-firmware.md#the-heartbeat-version-2-of-the-serial-frame-24-oct)).

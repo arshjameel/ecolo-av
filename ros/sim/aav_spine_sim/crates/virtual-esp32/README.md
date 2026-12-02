@@ -29,7 +29,7 @@ around it is `spine-sim`'s `virtual_esp32`.
 Ben, 28 Nov: "the hardware screen allows incremental speed up and slow down and steering
 and stuff. that seems better then the website. we need all the features in the web
 interface". `http://127.0.0.1:8766/bench`. Each feature goes through `bench-core` and the
-spine's own test mode, never around it, so the same caps hold (throttle at most 0.15,
+spine's own test mode, never around it, so the same caps hold (throttle at most 15 % effort,
 forward only, out of the test mode above 0.5 m/s).
 
 | Hardware panel (`hw_panel`) | Web page | State |

@@ -160,12 +160,12 @@ mod tests {
     use crate::actuators::{Actuators, Devices};
     use core::cell::RefCell;
     use spine_core::protocol::Mode;
-    use spine_core::Outputs;
+    use spine_core::{Effort, Outputs};
 
     fn outputs(throttle: f32, brake: f32) -> Outputs {
         Outputs {
             mode: Mode::Computer,
-            throttle,
+            throttle: Effort::new(throttle),
             brake,
             reverse: false,
             steering_target: 0.0,
@@ -208,7 +208,8 @@ mod tests {
         }
         let driving = bus.borrow().devices();
         assert_eq!(driving.brake, Some(400));
-        assert_eq!(driving.dac, Some(350));
+        // Half way from the start (475) to the cap (700).
+        assert_eq!(driving.dac, Some(588));
 
         // A stop: the DAC to 0 at once, the brake full.
         assert_eq!(act.apply(&outputs(0.0, 1.0), 1010), 0);

@@ -143,16 +143,6 @@ const I2C_KHZ: u32 = 100;
 /// speed. The same guess as `legacy.yaml`'s `full_throttle_speed`. TODO(Q4): measure.
 const FULL_THROTTLE_SPEED: f32 = 3.0;
 
-/// The least DAC code (of 1023) that turns the wheels forward: the open loop's throttle
-/// starts here and rises to the cap (`Calibration::TODAY`'s 700) at `FULL_THROTTLE_SPEED`.
-/// Arsh, 27 Nov, on stands with the C++, the stick pushed slowly from the middle: the wheels
-/// started at 470 to 480, and stop at about the same. (265, from 26 Nov, was read with the
-/// wheels already turning: the Rust's 410 from it gave no torque, #51.)
-const THROTTLE_START_CODE: u16 = 475;
-
-/// The same in reverse: the wheels started at 521 to 552 (Arsh, 27 Nov).
-const THROTTLE_START_REVERSE_CODE: u16 = 525;
-
 /// The steering's rate limit (rad/s), for the RC and the Motor-Pi's commands alike: the
 /// steering motor's own speed, so the RC steers as the C++ did, while a target that jumps
 /// still moves no faster. Arsh, 27 Nov, the C++ on stands: centre to full lock (1550
@@ -562,8 +552,6 @@ async fn main(spawner: Spawner) -> ! {
     let config = SpineConfig {
         speed_feedback: SpeedFeedback::None {
             full_throttle_speed: FULL_THROTTLE_SPEED,
-            start_throttle: cal.throttle.fraction(THROTTLE_START_CODE),
-            start_throttle_reverse: cal.throttle.fraction(THROTTLE_START_REVERSE_CODE),
         },
         idle_brake: IDLE_BRAKE,
         max_steer_rate: STEER_RATE,
@@ -793,7 +781,7 @@ async fn main(spawner: Spawner) -> ! {
                 update::set_car(app_update::CarState {
                     stopped: out.mode == Mode::Manual,
                     armed: out.armed,
-                    throttle: out.throttle,
+                    throttle: out.throttle.get(),
                     brake: out.brake,
                 });
                 if update::restart_due(now) {
@@ -891,7 +879,7 @@ fn cpp_lines(
 ) {
     use spine_board::cpp_log::{CppStatus, FaultChange, Jrk, JrkErrorLine};
     if ticks % STATUS_EVERY_TICKS == CPP_STATUS_AT_TICK {
-        let line = CppStatus::new(out, max_steering_angle, found);
+        let line = CppStatus::new(out, &Calibration::TODAY.throttle, max_steering_angle, found);
         text.line(format_args!("{line}"));
     }
     if out.faults != *last_faults {
@@ -955,7 +943,7 @@ fn log_line(text: &mut TextLog, kind: &str, now: u32, out: &Outputs, counter: i3
         out.mode,
         out.armed,
         out.estop_active,
-        out.throttle,
+        out.throttle.get(),
         out.brake,
         out.reverse,
         out.steering_target,
@@ -1047,7 +1035,7 @@ fn board_config(
             released: b.released,
             full: b.full,
         },
-        throttle_full_code: cal.throttle.full_code,
+        throttle_full_code: cal.throttle.full_code(),
         last_reset,
         steering_more: status_lines::SteeringSettings {
             counts_per_rad: s.counts_per_rad,
@@ -1074,10 +1062,12 @@ fn board_config(
             max_reverse: config.max_reverse_speed,
             cap_code: config
                 .open_loop_throttle_cap(false)
-                .map(|cap| cal.throttle.code(cap)),
+                .map(|cap| cal.throttle.code(cap, false)),
             reverse_cap_code: config
                 .open_loop_throttle_cap(true)
-                .map(|cap| cal.throttle.code(cap)),
+                .map(|cap| cal.throttle.code(cap, true)),
+            start_code: cal.throttle.forward.start,
+            reverse_start_code: cal.throttle.reverse.start,
             frame_dac_cap: UART_LINK.then_some(legacy_link::DAC_CAP),
             rise_per_s: cal.throttle.rise_per_s,
             max_accel: config.max_accel,

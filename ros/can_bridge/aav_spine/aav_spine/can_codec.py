@@ -89,7 +89,7 @@ FRAMES: Dict[int, FrameLayout] = {
         'mode': Signal(0, 2),                         # MODE_*
         'armed': Signal(2, 1),
         'estop_active': Signal(3, 1),
-        'throttle': Signal(8, 8, False, 0.5),         # % of full throttle
+        'throttle': Signal(8, 8, False, 0.5),         # % effort: of the range that moves the car
         'brake': Signal(16, 8, False, 0.5),           # % of full brake
         'faults': Signal(24, 16),                     # VehicleStatus.FAULT_* bits
         'counter': Signal(52, 4),
