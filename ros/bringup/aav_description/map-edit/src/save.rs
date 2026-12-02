@@ -8,7 +8,9 @@
 //!     poses.tum            the path, moved with the map
 //!     labels.yaml          the labels (map frame)
 //!     edits.yaml           every edit, in order, and what each changed
-//!     chunks/              64 m chunks, cut as map-drive cuts them (map-chunks, ndt-core)
+//!     chunks/              64 m chunks, cut as map-drive cuts them (map-chunks, ndt-core),
+//!                          with the labels as objects and the lane map's lanes (map-tiles)
+//!     lanes.osm            the lane map, copied, if the source has one
 //! ```
 
 use std::fmt;
@@ -25,6 +27,7 @@ use crate::editor::{Edit, Editor, Effect};
 use crate::folder::{Grid2d, Point3};
 use crate::geom::{Align, Point};
 use crate::labels::LabelsFile;
+use crate::tiles::{lane_map_in, write_tile_layers};
 
 /// The chunks' side (m), as map-drive cuts them.
 pub const CHUNK_SIZE: f64 = 64.0;
@@ -73,6 +76,8 @@ pub struct Saved {
     pub points_removed: usize,
     /// Chunks written: fine, coarse (the 2D map), NDT's.
     pub chunks: [usize; 3],
+    /// Chunk files of the tiles' other layers: objects (the labels), lanes.
+    pub layers: [usize; 2],
 }
 
 /// One line of the edit log: the edit and what it changed.
@@ -240,11 +245,19 @@ impl Editor {
         )?;
 
         let chunks = write_chunks(dir, &grid, &points)?;
+        let (objects, lanes) = write_tile_layers(
+            dir,
+            &self.output_labels(),
+            lane_map_in(&source.dir).as_deref(),
+            source.datum(),
+        )
+        .map_err(SaveError::Chunks)?;
         Ok(Saved {
             dir: dir.to_path_buf(),
             points: points.len(),
             points_removed: self.points_removed(),
             chunks,
+            layers: [objects, lanes],
         })
     }
 

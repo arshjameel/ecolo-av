@@ -24,6 +24,7 @@ pub mod geom;
 pub mod labels;
 pub mod layers;
 pub mod save;
+pub mod tiles;
 
 pub use editor::{CellFill, Edit, EditError, Editor, Effect};
 pub use folder::{Cell, Grid2d, LoadError, MapFolder, Point3, TumPose};
