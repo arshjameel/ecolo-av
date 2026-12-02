@@ -282,7 +282,7 @@ is the tag `save/docs-html-2026-11-26`).
 | Where | What |
 |---|---|
 | the site | workflow `docs` (`.github/workflows/docs.yml`): every push to `main` that touches `docs/`, `tools/build_docs.py` or the pixi files, and Run workflow by hand. It builds the pages and every PDF, then publishes them with GitHub Pages |
-| a pull request | the same build when it touches the docs, no publishing: the site is its artifact `docs` (kept 30 days). Download, unzip, open `index.html` |
+| a pull request | nothing (Ben, 2 Dec): to look first, `pixi run docs` on your own computer |
 | your computer | `pixi run docs` (`--no-pdf`: pages only), then open `docs/html/index.html`. Works offline (car day) |
 
 It is not a pull request check, so it never slows one down.
@@ -302,7 +302,7 @@ the file on GitHub, on `main`. Pictures keep `../img/`. A build on your computer
 `--site`) keeps every link relative, to the files in your copy
 (`site_link()` in `tools/build_docs.py`, tested in `tools/tests/test_build_docs.py`).
 
-**Turning Pages on (once, a repository admin).** Settings, Pages, Build and deployment,
+**Turning Pages on (once, by Arsh, who manages the GitHub org).** Settings, Pages, Build and deployment,
 Source: **GitHub Actions**. Then Actions, workflow `docs`, Run workflow on `main` (or the
 next push to `main` publishes). The first deploy creates the `github-pages` environment;
 its link is on the run's summary. Until Pages is on, the `docs` run on `main` fails at
