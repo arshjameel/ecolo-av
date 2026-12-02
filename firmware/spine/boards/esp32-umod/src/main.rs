@@ -139,9 +139,13 @@ const WATCHDOG_MS: u64 = 100;
 #[cfg(not(feature = "qemu"))]
 const I2C_KHZ: u32 = 100;
 
-/// The car's top speed at full throttle, for the open speed loop: this board has no wheel
-/// speed. The same guess as `legacy.yaml`'s `full_throttle_speed`. TODO(Q4): measure.
-const FULL_THROTTLE_SPEED: f32 = 3.0;
+/// The car's speed at full throttle, for the open speed loop: this board has no wheel
+/// speed. Arsh, 2 Dec: on the ground, at 3.0 (the old guess) Eco's 513 didn't move the car
+/// and Sport's 550 barely did; 0.9 puts Eco's 0.5 m/s at 600 forward and keeps the modes'
+/// ratios (Eco 583 back, Sport 700 forward and 622 back). The car's Motor Pi says the same
+/// in its `car.env` (`full_throttle_speed:=0.9`); `legacy.yaml`, shared with the
+/// simulator, keeps 3.0. TODO(Q4): measure, over a taped distance on the ground.
+const FULL_THROTTLE_SPEED: f32 = 0.9;
 
 /// The steering's rate limit (rad/s), for the RC and the Motor-Pi's commands alike: the
 /// steering motor's own speed, so the RC steers as the C++ did, while a target that jumps

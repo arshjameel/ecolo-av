@@ -89,12 +89,15 @@ The real car. One launch file for every machine; a machine file picks the parts.
                            then watches gps_check and pose_check in gps's place, and the
                            geofence's fix is /localization/pose_check/fix, as in the sim.
                            docs/designs/2026-11-19_ndt-leads.md)
-      [legacy_port:=] [frame_version:=]
-                          (legacy_uart_bridge's serial port and frame for this machine, over
-                           legacy.yaml's (empty: the file's). For a Motor Pi whose wiring or
-                           ESP32 differs from the file: since 30 Nov the car's Motor Pi talks
+      [legacy_port:=] [frame_version:=] [full_throttle_speed:=]
+                          (legacy_uart_bridge's serial port, frame and open-mode scale for
+                           this machine, over legacy.yaml's (empty: the file's). For a Motor
+                           Pi whose wiring or ESP32 differs from the file: since 30 Nov the
+                           car's Motor Pi talks
                            on UART5 (legacy_port:=/dev/ttyAMA1; GPIO14/15 are burnt) to the
-                           Rust firmware (frame_version:=2). Set in its ~/.config/aav/car.env
+                           Rust firmware (frame_version:=2), whose open loop says 0.9 m/s at
+                           full throttle since 2 Dec (full_throttle_speed:=0.9, the same as
+                           its ESP32's). Set in its ~/.config/aav/car.env
                            (AAV_CAR_ARGS), which a kit update keeps; docs/car-setup.md)
       [adaptive_brake:=false]
                           (true: the adaptive brake (TODO 258, docs/stopping.md section 4)
@@ -827,6 +830,7 @@ def launch_setup(context):
                                adaptive_brake=flag('adaptive_brake'),
                                port=arg('legacy_port'),
                                frame_version=arg('frame_version'),
+                               full_throttle_speed=arg('full_throttle_speed'),
                                car_command=str(vehicle.check_car_command(
                                    arg('car_command'))).lower()))
     if on('mux'):
@@ -1041,6 +1045,9 @@ def generate_launch_description():
         DeclareLaunchArgument('frame_version', default_value='',
                               description="legacy_uart_bridge's frame: 1 (the 2025-26 C++), "
                                           "2 or 3 (the Rust firmware) (empty: legacy.yaml's)"),
+        DeclareLaunchArgument('full_throttle_speed', default_value='',
+                              description="legacy_uart_bridge's open mode: m/s at full "
+                                          "throttle, as the ESP32's (empty: legacy.yaml's)"),
         # The adaptive brake on the car (TODO 258): off unless asked for.
         DeclareLaunchArgument('adaptive_brake', default_value='false',
                               description='true: the adaptive brake in legacy_uart_bridge, '
