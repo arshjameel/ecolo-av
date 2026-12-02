@@ -594,9 +594,9 @@ def nodes(context):
         output='screen', respawn=True, respawn_delay=RESPAWN_DELAY,
         parameters=[params, vehicle.smoother_params(cfg, ego, vehicle.config_path()),
                     {'use_sim_time': use_sim_time, 'car_command': car_command}],
-        remappings=[('cmd_vel', 'cmd_vel_nav'), ('cmd_vel_smoothed', smoothed),
-                    ('cmd_car', car_topic['car_topic'] or 'cmd_car'),
-                    ('car_cmd_smoothed', smoothed_car)]))
+        remappings=[('cmd_vel', 'cmd_vel_nav'), ('cmd_vel_smoothed', smoothed)]
+        + ([('cmd_car', car_topic['car_topic']), ('car_cmd_smoothed', smoothed_car)]
+           if car_command else [])))
     # The follower serves follow_path. Nav2's own numbers (the speed, the checks), so every
     # follower is held to the same.
     # behaviour:=true with a lane map: the road ahead has edges. mppi_lag's LaneCritic
