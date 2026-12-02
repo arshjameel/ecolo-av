@@ -121,7 +121,7 @@ What changed:
 |---|---|---|
 | The test mode's cap | 0.15 of 700 = 105: under the start, so it never turned the wheels (TODO 295) | 15 % = 509: the wheels turn, slowly |
 | The page's creep | 0.08 of 700 = 56 | 8 % = 493 |
-| A Motor-Pi frame under the start (the C++'s `\|speed\| × 700`, under 475) | that code | 0: it turned no wheel either way |
+| A Motor-Pi frame's throttle (`speed ÷ full_throttle_speed`, the Pi's open mode) | the C++'s code, `\|speed\| × 700`: 233 at 1 m/s, under the start, so the joystick never turned the wheels (Senura's stands test, 1 Dec) | an effort: 1 m/s of 3 is 550, the open loop's own code; 0.3 m/s is 498 |
 | The closed speed loop (a board with a wheel speed: not today's ESP32) | its 0..1 was a share of 700 | its 0..1 is the effort: no dead band to climb |
 | `VEHICLE_STATUS`'s throttle % (0x181) | % of the cap | % effort (the bytes are the same) |
 
@@ -346,8 +346,9 @@ speeds aren't really small. Don't tune ego's low speeds, a creep or a slow stop 
 open loop: they need a wheel speed on the board (`SpeedFeedback::Wheel`, the closed loop).
 The line applies to the RC and to speed commands (CAN's DRIVE_CMD). The Motor Pi's UART
 commands carry a throttle, not a speed: since the throttle in percent
-([above](#the-throttle-in-percent-29-nov)) the spine reads it as an effort under the cap,
-and a code under the start becomes 0 (the C++ sent its small code, which moved nothing).
+([above](#the-throttle-in-percent-29-nov)) the spine reads it as an effort (Senura, 1 Dec):
+the Pi's `speed ÷ full_throttle_speed` lands on this same line, so 1 m/s is 550 either way.
+The C++ read it as `|speed| × 700`, under the start for every speed the Pi asked for.
 
 A person stopping any other way is ego's job, and an obstacle stop is navigation's (the stop zone) and ego's: not
 built yet. The wheel speed reaches the firmware only once the Motor Pi sends frame

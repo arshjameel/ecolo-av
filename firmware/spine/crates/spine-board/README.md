@@ -184,7 +184,7 @@ Changed on purpose:
 | Jrk errors, I2C errors | printed, then ignored | fault bits: the car stops |
 | Throttle ramp down | 12 codes a loop, except when braking | at once |
 | Throttle ramp up | 6 codes a loop | 600 codes a second: 6 a tick at 100 Hz |
-| Throttle scale (29 Nov) | `fabsf(speed) * DAC_MAX_CAP`, from 0 | spine-core's effort, from where the wheels start (475, 525) to 700; a UART frame's code under the start (it turns no wheel) is 0 |
+| Throttle scale (29 Nov) | `fabsf(speed) * DAC_MAX_CAP`, from 0 | spine-core's effort, from where the wheels start (475, 525) to 700; a UART frame's `\|speed\|` is read as the effort itself (Senura, 1 Dec), so the Pi's open mode turns the wheels |
 | Brake scale | `\|accel\| * 3500`, clamped: nothing below 11 % | straight from 400 to 3500 |
 | Changing direction | pin, 1 ms, then the ramped throttle: it could reverse with the throttle on | only with the DAC at 0, and no throttle that tick |
 | Throttle with the brake on | RC "brake" ramped the throttle down with the brake full on | the throttle is 0 whenever the brake is on |
