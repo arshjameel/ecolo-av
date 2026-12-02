@@ -42,6 +42,11 @@ use crate::{curves::wrap, Plan, PlanError, Planner, Pose};
 
 /// m past a road's kerb a pose still counts as on that road (`lane_map.py` MARGIN).
 const ON_ROAD_MARGIN: f64 = 0.5;
+/// m: on a Lanelet2 map, a pose on a lane may start (or end) on any lane this near that
+/// runs its way, the join counted (`JOIN_WEIGHT`). 1 Dec: on the campus the car stood in a
+/// junction on the join turning left, the lane straight on 2 m off; routed from the left
+/// turn alone, the way went 606 m round a dead end against 239 m.
+const JUNCTION_REACH: f64 = 3.0;
 /// A join from off the lanes to them, in metres of lane: each metre off counts this much
 /// (Lanelet2: the lane picked near an off-road start or goal).
 const JOIN_WEIGHT: f64 = 2.0;
@@ -410,23 +415,28 @@ impl LaneRouter {
 
 /// On a Lanelet2 map, where a pose meets the lanes: the lanes within `reach`, nearest
 /// first. On a lane (within its half width and half a metre): the lanes there running the
-/// way the pose faces (at a junction, the lanes through it overlap; the route picks).
-/// Off every lane: every lane near (up to 12), either way; the route picks, counting the
-/// join (`JOIN_WEIGHT`).
+/// way the pose faces; if there are any, those within [`JUNCTION_REACH`] that run its way
+/// too (at a junction the lanes through it overlap, and the one the pose sits on may turn
+/// the wrong way; the route picks, counting the join). On the road but facing against
+/// every lane there: none. Off every lane: every lane near (up to 12), either way; the
+/// route picks, counting the join (`JOIN_WEIGHT`).
 fn lanelet_places(m: &LaneletMap, pose: &Pose, reach: f64) -> Vec<Place> {
     let near = m.places_near(pose.x, pose.y, reach);
     let facing = |p: &Place| wrap(pose.yaw - p.heading).abs() <= std::f64::consts::FRAC_PI_2;
-    let on: Vec<Place> = near
-        .iter()
-        .filter(|p| {
-            let (left, right) = m.half_widths(p.lanelet, p.along).unwrap_or((1.75, 1.75));
-            p.off <= left.max(right) + ON_ROAD_MARGIN
-        })
-        .copied()
-        .collect();
-    if !on.is_empty() {
-        // On the road: the lanes running the way the pose faces.
-        return on.into_iter().filter(facing).take(6).collect();
+    let on = |p: &Place| {
+        let (left, right) = m.half_widths(p.lanelet, p.along).unwrap_or((1.75, 1.75));
+        p.off <= left.max(right) + ON_ROAD_MARGIN
+    };
+    if near.iter().any(on) {
+        // On the road: the lanes running the way the pose faces, and those just beside.
+        if !near.iter().any(|p| on(p) && facing(p)) {
+            return Vec::new();
+        }
+        return near
+            .into_iter()
+            .filter(|p| (on(p) || p.off <= JUNCTION_REACH) && facing(p))
+            .take(8)
+            .collect();
     }
     // Off every lane: each lane near, either way; the route picks, its join counted too.
     near.into_iter().take(12).collect()
