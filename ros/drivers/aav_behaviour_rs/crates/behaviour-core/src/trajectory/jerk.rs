@@ -36,6 +36,9 @@ const SLACK: f64 = 1e-4;
 /// s: how long the plan's own acceleration is kept step by step ([`Plan::early`]): longer
 /// than the node's 0.1 s between plans, with room for a late one.
 const EARLY: f64 = 1.0;
+/// m/s: slower than this the car is as good as standing (the stop lines' own `still`):
+/// it starts from rest, its last plan's braking dropped.
+const STILL: f64 = 0.05;
 
 /// The limits of the jerk-limited pass (all above 0).
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -327,7 +330,9 @@ pub(super) fn plan(s: &[f64], cap: &[f64], v0: f64, a0: f64, b: Bounds) -> Plan 
     if n == 0 {
         return Plan::default();
     }
-    let a0 = if v0 > 0.0 {
+    // Under STILL the car is as good as standing: a braking push left from the last plan
+    // would stop it within millimetres, a plan standing all along (2 Dec).
+    let a0 = if v0 > STILL {
         a0.clamp(-b.decel, b.accel)
     } else {
         a0.clamp(0.0, b.accel)

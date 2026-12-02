@@ -1020,6 +1020,32 @@ mod tests {
     }
 
     #[test]
+    fn a_creeping_car_is_not_stopped_by_its_last_push() {
+        // Standing 2 m short of a stop line, the odometry's noise says 1 cm/s, and the last
+        // plan was braking (-1 m/s²). Taken as it is, the push stops the car within a few
+        // mm: a plan standing all along, which a follower allowed to reverse backs up
+        // from (mppi-lag's `a_trajectory_standing_backs_the_car_up_one_pushing_never_does`:
+        // the 2 Dec league's creep back at a stop line). As good as standing: from rest.
+        let l = smooth();
+        let strip = straight(10.0, 0.5, |s| if s < 2.0 - EPS { 1.0 } else { 0.0 });
+        let start = Start {
+            speed: 0.01,
+            accel: -1.0,
+            heading: Some(0.0),
+        };
+        let t = profile_from(&strip, &start, &l);
+        assert_eq!(t.len(), 5, "on to the line: {:?}", t.speed);
+        assert!(t.speed[1..4].iter().all(|&v| v > 0.1), "{:?}", t.speed);
+        assert_eq!(t.speed[4], 0.0);
+        // Faster, the push is the plan's: it still brakes from it at once.
+        let rolling = Start {
+            speed: 0.5,
+            ..start
+        };
+        assert_eq!(profile_from(&strip, &rolling, &l).accel[0], -1.0);
+    }
+
+    #[test]
     fn a_cusp_is_a_stop_and_the_arrays_end_there() {
         // Forward along x to a cusp at 3.1 m, then back: a point every 0.5 m of line.
         let cusp = 3.1;
