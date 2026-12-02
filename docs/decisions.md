@@ -255,6 +255,12 @@ The whole story, to explain to someone else: [What we decided, 18-19 Nov](decisi
 |---|---|---|
 | **Start removing the Python fall-backs: batch 1.** The Python nodes whose Rust twin is already the default go: ego + look_ahead, the sensor mux and output mux, `lidar_scan`, `lane_finder`, `stop_sign_watcher`, `point_driver` and its client, `arm_when_open` (the watchdog, localization_health, `joy_alive` and things went on 20 Nov). Their `*_impl:=` switches take `rust` only. Kept: the hardware-facing fall-backs (`legacy_uart_bridge`, `rc_driver`, the Python `spine_bridge`), everything ML, voxels, and the Python maths other code imports or the Rust is checked against. Git tag `save/python-fallbacks-1` | "lets start removing the python fall back after being tested enough times": one node per job to keep right, Rust where possible (16 Nov) | Ben |
 
+## Decided on 1 December
+
+| Decision | Why | By |
+|---|---|---|
+| **One chunked map format with every layer** ([Map tiles](map-tiles.md), RavenTiles version 2). Each 64 m chunk carries its costmap, NDT points, lanes, stop lines and static objects; `chunks.yaml` gets a `version` and a `layers` list, and names the whole road graph. Lanes are Lanelet2 `.osm`, every lanelet touching the chunk written whole, joined back by id; stops and objects are small YAML. Old folders load unchanged. Built straight away, no design round. No node reads the new layers yet | "we need to create a route format that includes, costmaps, ndt, rodes, lane marking, static ojects, etc all together that is chuncked and loaded as we go". Whole lanelets: our `lanelet-map` reads a chunk with no new code, and any Lanelet2 tool opens it | Ben |
+
 ## Proposed in November: Ben's to decide
 
 Designs, **nothing of them built**.

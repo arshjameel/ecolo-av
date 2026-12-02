@@ -2,7 +2,9 @@
 
 Carleton in Ravensim (Gazebo too, until 16 Nov), on one costmap, with a guessed NDT map. It's for practice while the
 hardware catches up (Ben, 5 Nov). Nothing here has met the real campus yet. Its map, cut
-into 64 m chunks (`maps/campus/chunks/`), is **RavenTiles** ([Own costmap](own-costmap.md)).
+into 64 m chunks (`maps/campus/chunks/`), is **RavenTiles** ([Own costmap](own-costmap.md)):
+each chunk also holds its lanes, stop lines and objects ([Map tiles](map-tiles.md); see them with
+`pixi run map-edit maps/campus/chunks`).
 
 ```sh
 pixi run campus                                       # builds maps/campus/ (about 10 s)

@@ -100,6 +100,8 @@ PAGES = [
      "KISS-SLAM on a recorded drive: NDT's map and a 2D map, placed by the GPS"),
     ('map-editor.md', 'The map editor',
      'Our map over the street map: line it up, delete parked cars, label, approve, save'),
+    ('map-tiles.md', 'Map tiles: every layer in one chunk',
+     'Costmap, NDT, lanes, stop lines and objects per 64 m chunk; one reader'),
     ('labelling.md', 'Labelling after a drive',
      "OWLv2's boxes onto the lidar points, labels.yaml, our small model, the campus twin"),
     ('measure-the-car.md', 'Measure the car', 'The sheet for whoever measures the car'),
