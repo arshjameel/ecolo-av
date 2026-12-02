@@ -113,7 +113,7 @@ Switches:
                           a lanes.yaml for the road ahead's line; map_stops:= a lanes.yaml
                           whose stops (the map's stop lines) it stops at too
   lane_costs:=, lane_source:=, costmap_chunks:=, local_chunks:=true, lane_route:=,
-  lane_pass:=, lane_corners:=, lane_pass_shape:=jerk,
+  lane_pass:=, lane_corners:=, lane_pass_shape:=jerk, lane_join:=smooth,
   lane_graph:=            our costmap's lanes and chunks, our planner's lane-centre route
                           (TODO 148, 175; docs/own-costmap.md, docs/own-planner.md)
   things:=true            (with lidar:=true) aav_things_rs: the cubes as tracked things on
@@ -573,6 +573,12 @@ def nodes(context):
                 context)) == 'jerk':
             settings['lanes']['pass_shape'] = 'jerk'
             settings['lanes']['pass_speed'] = max_speed or 1.0
+        # Ben, 1 Dec: the car eased onto the lane over about 3 s at the top speed (a
+        # challenger); else the lattice's join.
+        settings['lanes']['join'] = vehicle.check_lane_join(
+            LaunchConfiguration('lane_join').perform(context))
+        if settings['lanes']['join'] == 'smooth':
+            settings['lanes']['join_speed'] = max_speed or 1.0
     topic, updates, latched = vehicle.GLOBAL_COSTMAP_TOPICS['own']
     actions.append(Node(
         package='aav_planner', executable='planner', name='planner', output='screen',
@@ -997,6 +1003,11 @@ def generate_launch_description():
                               description="with lane_route: the lane line's corners, "
                                           'arc (circle arcs, the default) or clothoid '
                                           '(continuous curvature, TODO 211, a challenger)'),
+        DeclareLaunchArgument('lane_join', default_value=vehicle.DEFAULT_LANE_JOIN,
+                              description='with lane_route: how the car and the goal join '
+                                          'the lane line: lattice (the default) or smooth, a '
+                                          'quintic ease over about 3 s at max_speed, at '
+                                          'least 6 m (a challenger, 1 Dec)'),
         DeclareLaunchArgument('lane_graph', default_value=lane_map.DEFAULT_LANE_GRAPH,
                               description='with lane_route: lanes_yaml (its roads) or '
                                           'lanelet2 (the Lanelet2 map beside it; TODO 175)'),
