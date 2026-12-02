@@ -170,3 +170,38 @@ pixi run measure controllers --trackers mpc_lag_rs mpc_smooth mpc_calm mppi_lag 
   --tours lot university --reversing --runs 2 --launch $BASE
 ```
 
+
+## Three runs each (2 Dec, late afternoon)
+
+The best options again with `--runs 3`, to get past one run's noise. Lot (4 legs) and
+University (3 legs), both ways, with `--reversing`; results in
+`~/aav-tests/2026-12-02-runs3/`. Sway in m/s², lower is better.
+
+| Option | Legs | Sway lot | Sway Univ. | Jerk lot | Time (s) |
+|---|---|---|---|---|---|
+| ours (the default) | 21/21 | 0.026 | 0.056 | 0.32 | 1051 |
+| `path_hybrid` | 21/21 | **0.018** | **0.029** | 0.21 | 1056 |
+| `trajectory_jerk` | 20/21 | 0.020 | 0.051 | 0.59 | 1236 |
+| `path_lane_join` | 17/21 | 0.020 | 0.060 | 0.99 | — |
+| `path_lanelet2` | 17/21 | 0.020 | 0.070 | 0.22 | — |
+| `pose_ndt_ekf` | 9/9 Univ. | — | 0.043 | — | — |
+| `steer_mpc_lag_rs` | 21/21 | 0.051 | 0.119 | 0.63 | 1035 |
+| `trajectory_mpc` | 21/21 | 0.045 | 0.123 | 1.19 | 1081 |
+
+### What it says
+
+- **Hybrid-A\* is the calmest planner**, again: about a third less sway on the lot and
+  half on University, every leg reached, no slower.
+- **The trajectory** (with its jerk limit) sways a little less than the default, but takes
+  about 18 % longer.
+- **The MPC** still sways about twice as much as MPPI. The smoothed MPC is scored next
+  (`mpc_smooth`, `mpc_calm`).
+- **The smooth lane join is used**: the planner's status says `join: smooth smooth`.
+
+### What went wrong
+
+| Problem | Why | Fix |
+|---|---|---|
+| `path_lane_join`, `path_lanelet2`: one lot run each, all 4 legs failed in 0.1 s | `mppi_lag` had not yet heard `map -> odom` when the first goal came, 7.5 s after launch; the runner had, so its wait passed | the runner sends a goal again when it was refused for that, within 2 s, before the car moved: 2 s apart, at most 5 times (`frames_ready.refused_before_ready`) |
+| `pose_ndt_ekf` on the lot never came up | no NDT map of the test lot in that folder (`maps/ndt/test_lot.pcd` is made, not kept in git) | make it with `pixi run ndt-map drive` before scoring NDT on the lot |
+| `trajectory_jerk`: 1 University leg | the follower gave up (error 105, no progress) on "round the bend south" | one in three runs: watch it |
