@@ -331,6 +331,22 @@ impl Tiles {
         Ok(out)
     }
 
+    /// One chunk's file in a text layer (lanes, stops, objects), as written; `None` when
+    /// the chunk has nothing in that layer. For a reader that keeps chunks as it goes
+    /// (the planner's `lanes_from:=tiles`) and joins them itself ([`lanes::read`]).
+    ///
+    /// # Errors
+    ///
+    /// [`TileError::Io`] if the file is there but can't be read.
+    pub fn text(&self, layer: Layer, key: ChunkKey) -> Result<Option<String>, TileError> {
+        let path = layer.path(&self.dir, key);
+        match fs::read_to_string(&path) {
+            Ok(text) => Ok(Some(text)),
+            Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(None),
+            Err(e) => Err(TileError::Io(path, e)),
+        }
+    }
+
     /// The text of each wanted chunk's file in a layer, with its path; no file, no entry.
     fn files(
         &self,
@@ -339,11 +355,8 @@ impl Tiles {
     ) -> Result<Vec<(PathBuf, String)>, TileError> {
         let mut out = Vec::new();
         for &key in want.keys() {
-            let path = layer.path(&self.dir, key);
-            match fs::read_to_string(&path) {
-                Ok(text) => out.push((path, text)),
-                Err(e) if e.kind() == io::ErrorKind::NotFound => {}
-                Err(e) => return Err(TileError::Io(path, e)),
+            if let Some(text) = self.text(layer, key)? {
+                out.push((layer.path(&self.dir, key), text));
             }
         }
         Ok(out)

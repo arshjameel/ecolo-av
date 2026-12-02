@@ -31,14 +31,16 @@
 
 use std::cmp::Ordering;
 use std::collections::{BinaryHeap, HashMap};
+use std::sync::Arc;
 
 use costmap::{Grid, Road};
-use lanelet_map::{LaneletMap, Place};
+use lanelet_map::{LaneletMap, Place, Route as LaneRoute};
 
 use crate::jerk_pass::{self, JerkSettings};
 use crate::join::{Join, SmoothJoin};
 use crate::pass::{self, PassSettings};
 use crate::steps::{self, EDGE_MARGIN};
+use crate::tiled::TiledLanes;
 use crate::{curves::wrap, Plan, PlanError, Planner, Pose};
 
 /// m past a road's kerb a pose still counts as on that road (`lane_map.py` MARGIN).
@@ -247,6 +249,9 @@ enum Graph {
     Roads(RoadGraph),
     /// Lanelet2: each lane its own lanelet, with followers, neighbours and stop lines.
     Lanelets(Box<LaneletMap>),
+    /// Lanelet2 from the map tiles (`lanes_from:=tiles`, a challenger, 2 Dec): routed on
+    /// the whole road graph, the line from the chunks loaded along the route.
+    Tiled(Arc<TiledLanes>),
 }
 
 /// `lanes.yaml`'s roads as a graph of their centre-line points.
@@ -380,12 +385,33 @@ impl LaneRouter {
         }
     }
 
+    /// The route level on the map tiles' lanes (`lanes_from:=tiles`, a challenger, 2 Dec):
+    /// routed on the whole road graph as [`LaneRouter::from_lanelets`], so every route is
+    /// the same; the lane line, its stop lines and the room to pass from the chunks round
+    /// the car and along the route, loaded as it goes ([`crate::tiled`]).
+    #[must_use]
+    pub fn from_tiles(tiles: TiledLanes, settings: LaneSettings) -> Self {
+        Self {
+            settings,
+            graph: Graph::Tiled(Arc::new(tiles)),
+        }
+    }
+
+    /// The tiles, with `lanes_from:=tiles`.
+    #[must_use]
+    pub fn tiles(&self) -> Option<&TiledLanes> {
+        match &self.graph {
+            Graph::Tiled(t) => Some(t),
+            _ => None,
+        }
+    }
+
     /// The roads (`lanes.yaml`); none on a Lanelet2 map.
     #[must_use]
     pub fn roads(&self) -> &[Road] {
         match &self.graph {
             Graph::Roads(g) => &g.roads,
-            Graph::Lanelets(_) => &[],
+            Graph::Lanelets(_) | Graph::Tiled(_) => &[],
         }
     }
 
@@ -395,6 +421,11 @@ impl LaneRouter {
         let graph = match &self.graph {
             Graph::Roads(g) => format!("{} roads (lanes.yaml)", g.roads.len()),
             Graph::Lanelets(m) => format!("{} lanelets (Lanelet2)", m.lanelets().count()),
+            Graph::Tiled(t) => format!(
+                "{} lanelets (Lanelet2), the lane line from the tiles in {}",
+                t.whole().lanelets().count(),
+                t.dir().display()
+            ),
         };
         match self.settings.smooth_join {
             Some(j) => format!("{graph}, joined smoothly at {:.1} m/s", j.speed),
@@ -416,6 +447,7 @@ impl LaneRouter {
                 .centre_line(start, goal, self.settings.reach)
                 .map(|l| (l, Vec::new())),
             Graph::Lanelets(m) => lanelet_line(m, start, goal, self.settings.reach),
+            Graph::Tiled(t) => tiled_line(t, start, goal, self.settings.reach),
         }
     }
 
@@ -424,6 +456,9 @@ impl LaneRouter {
         match &self.graph {
             Graph::Roads(g) => g.room_left(p, half_width),
             Graph::Lanelets(m) => lanelet_room_left(m, p, half_width),
+            Graph::Tiled(t) => t
+                .with_near(|m| lanelet_room_left(m, p, half_width))
+                .unwrap_or_else(|| lanelet_room_left(t.whole(), p, half_width)),
         }
     }
 
@@ -488,11 +523,58 @@ fn lanelet_line(
     goal: &Pose,
     reach: f64,
 ) -> Option<WithStops<(f64, f64)>> {
+    let (route, to) = lanelet_route(m, start, goal, reach)?;
+    Some(line_of(m, &route, &to))
+}
+
+/// The same on the map tiles: routed on the whole road graph, the line and its stop lines
+/// from the chunks loaded round the car and along the route. Should the tiles fail (a file
+/// unreadable, a lanelet of the route not in them), the whole graph's line: the same one.
+fn tiled_line(
+    t: &TiledLanes,
+    start: &Pose,
+    goal: &Pose,
+    reach: f64,
+) -> Option<WithStops<(f64, f64)>> {
+    let (route, to) = lanelet_route(t.whole(), start, goal, reach)?;
+    let (line, stops) = line_of(t.whole(), &route, &to);
+    let from_tiles = t.load_along((start.x, start.y), &line).ok().and_then(|_| {
+        t.with_near(|near| {
+            route
+                .lanelets
+                .iter()
+                .all(|&id| near.lanelet(id).is_some())
+                .then(|| line_of(near, &route, &to))
+        })
+        .flatten()
+    });
+    Some(from_tiles.unwrap_or((line, stops)))
+}
+
+/// A route's line on `m`, and the stop lines it meets.
+fn line_of(m: &LaneletMap, route: &LaneRoute, to: &Place) -> WithStops<(f64, f64)> {
+    let line = m.route_line(route, to).iter().map(|p| (p.x, p.y)).collect();
+    let stops = m
+        .stops_between(route, to)
+        .iter()
+        .map(|(_, _, p)| (p.x, p.y))
+        .collect();
+    (line, stops)
+}
+
+/// The best way by lanes from `start` to `goal`, and the goal's place; None off the map
+/// or with no way by lanes.
+fn lanelet_route(
+    m: &LaneletMap,
+    start: &Pose,
+    goal: &Pose,
+    reach: f64,
+) -> Option<(LaneRoute, Place)> {
     let froms = lanelet_places(m, start, reach);
     let tos = lanelet_places(m, goal, reach);
     // A join off the lane costs twice its length: the lattice's way there is no straight
     // line. A lane passing 10 m from an off-road goal beats a loop to one 6 m from it.
-    let key = |(r, t): &(lanelet_map::Route, Place)| {
+    let key = |(r, t): &(LaneRoute, Place)| {
         r.cost
             + JOIN_WEIGHT
                 * (t.off
@@ -501,24 +583,13 @@ fn lanelet_line(
                         .find(|f| f.lanelet == r.lanelets[0])
                         .map_or(0.0, |f| f.off))
     };
-    let (route, to) = froms
+    froms
         .iter()
         .flat_map(|f| {
             tos.iter()
                 .filter_map(move |t| Some((m.route_between(f, t)?, *t)))
         })
-        .min_by(|a, b| key(a).total_cmp(&key(b)))?;
-    let line = m
-        .route_line(&route, &to)
-        .iter()
-        .map(|p| (p.x, p.y))
-        .collect();
-    let stops = m
-        .stops_between(&route, &to)
-        .iter()
-        .map(|(_, _, p)| (p.x, p.y))
-        .collect();
-    Some((line, stops))
+        .min_by(|a, b| key(a).total_cmp(&key(b)))
 }
 
 /// m left of the lane's centre the car may go near `p` on a Lanelet2 map: across its own
@@ -789,7 +860,7 @@ impl LaneRouter {
         let route = line.clone();
         let (times, plus) = match self.graph {
             Graph::Roads(_) => self.settings.detour,
-            Graph::Lanelets(_) => self.settings.detour_lanelets,
+            Graph::Lanelets(_) | Graph::Tiled(_) => self.settings.detour_lanelets,
         };
         let straight = (goal.x - start.x).hypot(goal.y - start.y);
         if arc_lengths(&line).last().copied().unwrap_or(0.0) > times * straight + plus {

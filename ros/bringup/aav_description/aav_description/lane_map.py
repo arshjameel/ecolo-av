@@ -291,6 +291,36 @@ def lanelet2_beside(lanes_yaml: str) -> Optional[str]:
     return os.path.join(folder, found[0]) if len(found) == 1 else None
 
 
+def tiles_beside(osm: str) -> Optional[str]:
+    """
+    Return the map tiles folder beside a Lanelet2 map if it has lanes, else None.
+
+    pixi run campus writes maps/campus/campus.osm and its tiles, maps/campus/chunks/. A
+    folder whose chunks.yaml lists no lanes layer (made before 2 Dec) is still returned:
+    the planner then says why and reads the .osm whole.
+    """
+    import os
+    folder = os.path.join(os.path.dirname(os.path.abspath(osm)), 'chunks')
+    return folder if os.path.isfile(os.path.join(folder, 'chunks.yaml')) else None
+
+
+def with_tiles(block: dict) -> dict:
+    """
+    Return our planner's lanes block with its lanes from the map tiles (lanes_from:=tiles).
+
+    The block keeps its 'lanelet2' map (the planner's fall-back) and gains 'tiles', the
+    folder beside it. No Lanelet2 map or no tiles folder: the block as it was, and a
+    warning printed.
+    """
+    osm = block.get('lanelet2')
+    tiles = tiles_beside(osm) if osm else None
+    if tiles is None:
+        print('[lane_map] lanes_from:=tiles, but no map tiles (chunks/chunks.yaml) beside '
+              f'{osm or "a Lanelet2 map"}: the lanes from the map whole', flush=True)
+        return block
+    return dict(block, tiles=tiles)
+
+
 def planner_block(lanes_yaml: str, graph: str = DEFAULT_LANE_GRAPH) -> dict:
     """
     Return the lane-centre planner's lanes block (aav_planner's settings 'lanes').

@@ -194,6 +194,14 @@ def test_ours_plans_the_lanes_centre_where_the_world_has_a_lane_map():
     assert lane_join(world='road') == 'lattice'
     assert lane_join(world='road', lane_join='smooth') == 'smooth'
 
+    # 2 Dec: lanes_from:=tiles, a challenger, with lane_graph:=lanelet2; the .osm by default.
+    def lanes_from(**args):
+        return included(started(SIM, **args))['navigation.launch.py']['lanes_from']
+    assert lanes_from(world='road') == 'osm'
+    assert lanes_from(world='road', lane_graph='lanelet2', lanes_from='tiles') == 'tiles'
+    with pytest.raises(ValueError, match='needs lane_graph:=lanelet2'):
+        lanes_from(world='road', lane_graph='lanes_yaml', lanes_from='tiles')
+
 
 def test_the_global_costmap_is_made_of_chunks_only_where_there_are_chunks(tmp_path):
     # TODO 175: costmap_chunks:=auto is the campus's chunks (pixi run campus makes them);

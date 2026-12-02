@@ -3,7 +3,8 @@
 from collections import namedtuple
 import math
 
-from aav_description.lane_map import check_lane_graph, lanelet2_beside, planner_block
+from aav_description.lane_map import (check_lane_graph, lanelet2_beside, planner_block,
+                                      tiles_beside, with_tiles)
 from aav_description.lane_map import check_lane_source, LaneMap, lanes_block, Road
 from aav_description.lane_map import costmap_block, from_dict, lane_line, lane_offset
 from aav_description.lane_map import with_edges
@@ -205,3 +206,21 @@ def test_the_route_level_reads_the_lanelet2_map_beside_the_lanes(tmp_path):
     assert lanelet2_beside(str(lanes)) == str(folder / 'campus.osm')
     assert planner_block(str(lanes), 'lanelet2') == {'lanelet2': str(folder / 'campus.osm')}
     assert 'roads' in planner_block(str(lanes), 'lanes_yaml')
+
+
+def test_the_lanes_from_the_tiles_beside_the_lanelet2_map(tmp_path, capsys):
+    # 2 Dec, lanes_from:=tiles: pixi run campus writes campus.osm and chunks/ side by side.
+    osm = tmp_path / 'campus.osm'
+    osm.write_text('<osm/>')
+    block = {'lanelet2': str(osm)}
+    # No tiles yet: the block as it was, and why.
+    assert tiles_beside(str(osm)) is None
+    assert with_tiles(block) == block
+    assert 'no map tiles' in capsys.readouterr().out
+    # No Lanelet2 map (lanes.yaml's roads): nothing to add.
+    assert with_tiles({'roads': []}) == {'roads': []}
+    (tmp_path / 'chunks').mkdir()
+    (tmp_path / 'chunks' / 'chunks.yaml').write_text('origin: [0, 0]\nsize: 64\n')
+    assert tiles_beside(str(osm)) == str(tmp_path / 'chunks')
+    assert with_tiles(block) == {'lanelet2': str(osm), 'tiles': str(tmp_path / 'chunks')}
+    assert block == {'lanelet2': str(osm)}, 'not changed in place'

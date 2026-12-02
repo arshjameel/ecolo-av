@@ -855,6 +855,17 @@ def test_the_lane_join_is_the_lattices_unless_smooth_is_asked_for():
         vehicle.check_lane_join('sharp')
 
 
+def test_the_lanes_come_from_the_osm_unless_tiles_are_asked_for():
+    # 2 Dec: lanes_from:=tiles is a challenger, off by default, with Lanelet2 only.
+    assert vehicle.DEFAULT_LANES_FROM == 'osm' == vehicle.check_lanes_from('')
+    assert vehicle.check_lanes_from(' Tiles ', 'lanelet2') == 'tiles'
+    assert vehicle.check_lanes_from('osm', 'lanes_yaml') == 'osm'
+    with pytest.raises(ValueError, match='lanes_from:=map: one of osm, tiles'):
+        vehicle.check_lanes_from('map')
+    with pytest.raises(ValueError, match='needs lane_graph:=lanelet2'):
+        vehicle.check_lanes_from('tiles', 'lanes_yaml')
+
+
 def test_lattice_takes_its_file_and_reverses_only_with_reversing():
     nav2 = yaml.safe_load(NAV2_YAML.read_text())
     v = vehicle.load(CONFIG)['vehicle']

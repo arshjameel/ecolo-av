@@ -574,6 +574,30 @@ def test_lane_join_reaches_our_planner_lattice_by_default(tmp_path):
         block(lane_join='sharp')
 
 
+def test_lanes_from_tiles_gives_our_planner_the_tiles_beside_the_lanelet2_map(tmp_path):
+    # 2 Dec: lanes_from:=tiles, a challenger: the planner's lanes from the map tiles round
+    # the car; the .osm whole by default.
+    folder = tmp_path / 'campus'
+    (folder / 'chunks').mkdir(parents=True)
+    lanes = folder / 'lanes.yaml'
+    lanes.write_text('roads:\n- name: road\n  width: 4.5\n  points: [[0, 0], [50, 0]]\n')
+    (folder / 'campus.osm').write_text('<osm/>')
+    (folder / 'chunks' / 'chunks.yaml').write_text('origin: [0, 0]\nsize: 64\n')
+
+    def block(**args):
+        return json.loads(given(nav_nodes(planner='own', lane_route=str(lanes), **args)[
+            'planner'])['settings'])['lanes']
+    osm = str(folder / 'campus.osm')
+    assert 'tiles' not in block(lane_graph='lanelet2')
+    assert block(lane_graph='lanelet2')['lanelet2'] == osm
+    tiled = block(lane_graph='lanelet2', lanes_from='tiles')
+    assert tiled['lanelet2'] == osm and tiled['tiles'] == str(folder / 'chunks')
+    with pytest.raises(ValueError, match='needs lane_graph:=lanelet2'):
+        block(lanes_from='tiles')
+    with pytest.raises(ValueError, match='lanes_from:='):
+        block(lane_graph='lanelet2', lanes_from='cloud')
+
+
 def test_planner_search_hybrid_gives_our_planner_the_hybrid_a_star_block():
     # planner_search:=hybrid (TODO 178): ours runs Hybrid-A* on nav2.yaml's GridBased block.
     for reversing, model in (('false', 'DUBIN'), ('true', 'REEDS_SHEPP')):

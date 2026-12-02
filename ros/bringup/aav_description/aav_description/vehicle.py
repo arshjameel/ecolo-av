@@ -1120,6 +1120,26 @@ def check_lane_join(name):
     return name
 
 
+# Where the lane planner's Lanelet2 lanes come from (lanes_from:=, with lane_route and
+# lane_graph:=lanelet2; Ben, 1 Dec: "chunked and loaded as we go"): osm, the whole map
+# read at the start (the default); tiles, a challenger (2 Dec): routed on the tiles' whole
+# road graph, the lane line from the map tiles' lanes/ chunks round the car and along the
+# route (aav_planner's tiled.rs; docs/map-tiles.md). Not lane_source:=, the costmap's.
+LANES_FROM = ('osm', 'tiles')
+DEFAULT_LANES_FROM = 'osm'
+
+
+def check_lanes_from(name, lane_graph='lanelet2'):
+    """Return lanes_from:= checked: osm or tiles (tiles with lane_graph:=lanelet2 only)."""
+    name = (name or DEFAULT_LANES_FROM).strip().lower()
+    if name not in LANES_FROM:
+        raise ValueError(f'lanes_from:={name}: one of {", ".join(LANES_FROM)}')
+    if name == 'tiles' and (lane_graph or '').strip() != 'lanelet2':
+        raise ValueError('lanes_from:=tiles needs lane_graph:=lanelet2 (the tiles hold '
+                         f'Lanelet2 lanes), not lane_graph:={lane_graph}')
+    return name
+
+
 def check_lattice_moves(moves):
     """Return lattice_moves:= checked (empty: nav2), or raise ValueError saying what to pick."""
     name = str(moves).strip().lower() or LATTICE_MOVES[0]

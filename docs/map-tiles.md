@@ -108,12 +108,28 @@ same followers.
 
 | Reader | Uses |
 |---|---|
-| `map-tiles` (Rust, no ROS) | `Tiles::load(wanted)`: every layer of the chunks `map_chunks::wanted` picks round the car |
+| `map-tiles` (Rust, no ROS) | `Tiles::load(wanted)`: every layer of the chunks `map_chunks::wanted` picks round the car; `Tiles::text`: one chunk's file |
 | the map editor | the Lanes, Stop lines and Objects layers; opens a tiles folder as a map |
 | our costmap, NDT | the costmap and NDT layers, as before |
+| **our planner**, `lanes_from:=tiles` (2 Dec, a challenger, off) | the **lanes**: routed on the whole road graph, the lane line and its stop lines from the chunks along the route ([own planner](own-planner.md#lanes-from-the-map-tiles-lanes_fromtiles-2-dec-a-challenger)) |
 
-**No node reads the new layers yet.** The planner still reads `campus.osm` or `lanes.yaml`
-whole, behaviour its stops from `lanes.yaml`. Moving them over comes later, behind a switch.
+The first node to read a new layer is the planner, behind its switch. By default it still
+reads `campus.osm` whole; behaviour reads its stops from `lanes.yaml`.
+
+### The planner's lanes, loaded as it goes
+
+```text
+ each plan:  route on the whole road graph ──▶ the chunks it crosses + 3 x 3 round the car
+                                               + a ring round each
+             read the new ones, drop the rest ──▶ the lane line from those lanelets
+```
+
+| When | What loads |
+|---|---|
+| the first plan | every lane chunk along the route to the goal, and 5 x 5 round the car |
+| each replan | only the chunks not held yet; the ones behind are dropped |
+| on the campus | at most 29 of the 415 lane chunks held (the six tour legs, 2 Dec) |
+| an old folder (no `lanes/`) | none: the planner logs why and reads the `.osm` whole |
 
 ## Why this format
 
@@ -127,7 +143,8 @@ whole, behaviour its stops from `lanes.yaml`. Moving them over comes later, behi
 
 ## Not done yet
 
-- No node loads lanes, stops or objects from the tiles (step 5: a switch, off).
+- Only the planner's lanes load from the tiles (`lanes_from:=tiles`, off). Next: the
+  behaviour planner's stop lines from `stops/` behind the same switch, then the objects.
 - Lanes for a drive's map need a lane map drawn first (`lanes.osm` in its folder).
 - The editor shows lanes, stops and objects; it cannot edit them yet.
 

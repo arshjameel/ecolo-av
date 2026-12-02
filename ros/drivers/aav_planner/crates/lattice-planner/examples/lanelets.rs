@@ -12,16 +12,20 @@
 //!   goal, its metres, the metres tighter than the car, its kinks. With `--spots`, where
 //!   each tight stretch of the Lanelet2 drive is (x, y, m, its tightest radius; 2 Dec,
 //!   the joins).
+//! - with `--tiles=DIR` (a tiles folder with `lanes/`, `lanes_from:=tiles`, 2 Dec): each
+//!   drive again on the tiles' lanes, loaded as it goes; whether every plan's path, route and
+//!   stop lines are the `.osm`'s, and the most chunks held.
 //!
 //! ```sh
 //! cargo run --release -p lattice-planner --example lanelets -- \
-//!   maps/campus/campus.osm maps/campus/lanes.yaml [--spots]
+//!   maps/campus/campus.osm maps/campus/lanes.yaml [--spots] [--tiles=maps/campus/chunks]
 //! ```
 
 use costmap::Grid;
 use lanelet_map::{LaneletMap, Origin};
 use lattice_planner::curves::wrap;
 use lattice_planner::lane::{roads_from_json, How, LaneRouter, LaneSettings};
+use lattice_planner::tiled::TiledLanes;
 use lattice_planner::{length, scenes, Planner, Pose};
 
 /// (name, x, y, heading degrees): the legs, each from the last goal (the first and the
@@ -168,7 +172,7 @@ fn main() -> Result<(), String> {
         std::env::args().skip(1).partition(|a| a.starts_with("--"));
     let spots = flags.iter().any(|f| f == "--spots");
     let [osm, lanes] = files.as_slice() else {
-        return Err("usage: lanelets <campus.osm> <lanes.yaml> [--spots]".into());
+        return Err("usage: lanelets <campus.osm> <lanes.yaml> [--spots] [--tiles=DIR]".into());
     };
     let read = |p: &str| std::fs::read_to_string(p).map_err(|e| format!("{p}: {e}"));
     let map = LaneletMap::from_osm(&read(osm)?, Origin::default()).map_err(|e| e.to_string())?;
@@ -238,5 +242,53 @@ fn main() -> Result<(), String> {
             }
         }
     }
+    if let Some(dir) = flags.iter().find_map(|f| f.strip_prefix("--tiles=")) {
+        same_on_tiles(&lanelets, dir, &planner, &grid)?;
+    }
     Ok(())
+}
+
+/// Each leg's drive on the tiles' lanes against the `.osm`'s: every plan the same?
+fn same_on_tiles(
+    osm: &LaneRouter,
+    dir: &str,
+    planner: &Planner,
+    grid: &Grid,
+) -> Result<(), String> {
+    let tiles = TiledLanes::open(std::path::Path::new(dir)).map_err(|e| e.to_string())?;
+    let tiled = LaneRouter::from_tiles(tiles, LaneSettings::default());
+    println!();
+    println!("The same drives on the tiles' lanes ({dir}), loaded as they go");
+    for (name, from, goal) in legs() {
+        let (mut at, mut plans, mut same, mut most) = (from, 0, 0, 0);
+        for _ in 0..200 {
+            let a = osm.plan(planner, grid, &at, &goal, &|| false);
+            let b = tiled.plan(planner, grid, &at, &goal, &|| false);
+            most = most.max(tiled.tiles().map_or(0, |t| t.held().len()));
+            plans += 1;
+            let (Ok(a), Ok(b)) = (a, b) else { break };
+            if a.how == b.how
+                && a.plan.poses == b.plan.poses
+                && a.route == b.route
+                && a.stops == b.stops
+            {
+                same += 1;
+            }
+            let Some(next) = ahead(&a.plan.poses, REPLAN_EVERY) else {
+                break;
+            };
+            at = next;
+        }
+        println!("{name:34} {same}/{plans} plans the same, at most {most} chunks held");
+    }
+    Ok(())
+}
+
+/// The pose `metres` along a path; None if it is shorter.
+fn ahead(path: &[Pose], metres: f64) -> Option<Pose> {
+    let mut walked = 0.0;
+    path.windows(2).find_map(|w| {
+        walked += (w[1].x - w[0].x).hypot(w[1].y - w[0].y);
+        (walked >= metres).then_some(w[1])
+    })
 }
