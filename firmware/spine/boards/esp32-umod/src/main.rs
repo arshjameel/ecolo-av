@@ -174,11 +174,13 @@ const CONFIG_EVERY_TICKS: u32 = 1000;
 const CONFIG_AT_TICK: u32 = 250;
 const DEVICES_AT_TICK: u32 = 750;
 
-/// With `json-log`: the most bytes of status lines put on the USB cable each tick. At
-/// 115200 baud the UART sends about 115 bytes in 10 ms, so its 128-byte FIFO is empty
-/// again by the next tick and the print never waits (it waits with interrupts off).
-#[cfg(feature = "json-log")]
-const LOG_BYTES_PER_TICK: usize = 96;
+/// The most bytes put on the USB cable each tick, text and JSON lines together: the only
+/// writes in the tick (issue #53). At 115200 baud the UART sends about 115 bytes in 10 ms,
+/// so its 128-byte FIFO is empty again by the next tick and the print never waits (it
+/// waits with interrupts off). The text log needs about 2.9 KB a second of the 9.6 KB
+/// this allows (`docs/firmware.md`, "The USB log's budget"). In QEMU, whose UART has no
+/// baud rate to wait for, more: a stand-in's `DEVICES` line can come every tick there.
+const LOG_BYTES_PER_TICK: usize = if cfg!(feature = "qemu") { 512 } else { 96 };
 
 /// With `wifi-status`: I2C addresses probed each tick during a `/scan`, after the tick's
 /// own transfers: about 0.1 ms each at 100 kHz.
@@ -204,14 +206,11 @@ const STATUS_LINE_EVERY_TICKS: u32 = report::STATUS_EVERY_TICKS;
 #[cfg(not(any(feature = "json-log", feature = "wifi-status")))]
 const STATUS_LINE_EVERY_TICKS: u32 = STATUS_EVERY_TICKS;
 
-/// Text lines waiting for the cable, while a long one (the config line, about 1 KB: 90 ms
-/// of the cable) goes out a chunk a tick. Each slot holds the longest config line.
-const TEXT_SLOTS: usize = 6;
-const TEXT_SLOT_BYTES: usize = status_lines::MAX_LINE + 1;
-
-/// The most bytes of queued text put on the cable each tick: as `LOG_BYTES_PER_TICK`, the
-/// UART's 128-byte FIFO empties within the tick, so the print never waits.
-const TEXT_BYTES_PER_TICK: usize = 96;
+/// Text lines waiting for the cable (`status_lines::TextQueue`): short ones (256 bytes
+/// each) and the config line (about 1 KB: 11 ticks of the budget). A 60 s run of the real
+/// mix never has more than a few short lines waiting (status-lines' tests).
+const TEXT_SHORT_SLOTS: usize = 16;
+const TEXT_LONG_SLOTS: usize = 1;
 
 /// The C++'s `STATUS:` line (`publishStatus()`), every 200 ms as it was, on a tick of its
 /// own: half way between two `STATUS` lines.
@@ -374,38 +373,34 @@ impl From<&Outputs> for Summary {
     }
 }
 
-/// The text lines on the USB cable. A line is printed at once, as before, unless lines are
-/// waiting behind a long one: then it waits its turn, so two lines never mix. A long line
-/// (the config line) always waits, and goes out [`TEXT_BYTES_PER_TICK`] a tick, so the
-/// print never holds the tick: esp-println waits, with interrupts off, while the UART's
-/// FIFO is full, and 1 KB is 90 ms at 115200 baud, near the 100 ms watchdog.
+/// The text lines on the USB cable. Every line in the tick waits in the queue, the config
+/// line too, and [`LOG_BYTES_PER_TICK`] at most go out each tick, so the print never holds
+/// the tick: esp-println waits, with interrupts off, while the UART's FIFO is full.
+///
+/// Until issue #53 a line went out at once with `info!` when nothing waited: the
+/// 5-a-second burst (STATUS, FSM, LINK: about 400 bytes) then held the tick some 25 ms
+/// while the 128-byte FIFO drained, about 5 overruns a second.
 struct TextLog {
-    queue: status_lines::Trickle<TEXT_SLOTS, TEXT_SLOT_BYTES>,
+    queue: status_lines::TextQueue<TEXT_SHORT_SLOTS, TEXT_LONG_SLOTS>,
 }
 
 impl TextLog {
-    /// One line, as `info!` writes it.
+    /// Queue one line, with the prefix `info!` gives it.
     fn line(&mut self, args: fmt::Arguments<'_>) {
         #[cfg(feature = "wifi-status")]
         wifi::publish_text(&args);
-        if self.queue.is_empty() {
-            info!("{args}");
-        } else {
-            // A full queue drops the line whole: it is only the log.
-            let _ = self.queue.push_text(&Logged(args));
-        }
+        // A full queue drops the line whole, counted (the TICK line's log_dropped).
+        let _ = self.queue.push(&Logged(args));
     }
 
-    /// A long line: queued, a chunk a tick.
-    fn long(&mut self, text: &impl fmt::Display) {
-        #[cfg(feature = "wifi-status")]
-        wifi::publish_text(text);
-        let _ = self.queue.push_text(&Logged(text));
+    /// Put at most `budget` bytes of the queued lines on the cable; returns how many.
+    fn drain(&mut self, budget: usize) -> usize {
+        self.queue.drain(budget, esp_println::Printer::write_bytes)
     }
 
-    /// This tick's chunk of the queued lines, if any.
-    fn next_chunk(&mut self) -> Option<&[u8]> {
-        self.queue.next_chunk(TEXT_BYTES_PER_TICK)
+    /// Lines dropped since boot: the queue was full.
+    fn dropped(&self) -> u32 {
+        self.queue.dropped()
     }
 }
 
@@ -619,13 +614,14 @@ async fn main(spawner: Spawner) -> ! {
     // Read only: probes with no data, and the Jrks' feedback mode, never their errors.
     let found = DeviceCheck::run(&mut *i2c_bus.borrow_mut(), &cal.addresses);
     watchdog.feed();
-    // In place: it is 8 KB, too big to build on the stack and move.
+    // In place: it is 5.5 KB, too big to build on the stack and move.
     static TEXT: static_cell::ConstStaticCell<TextLog> =
         static_cell::ConstStaticCell::new(TextLog {
-            queue: status_lines::Trickle::new(),
+            queue: status_lines::TextQueue::new(),
         });
     let text = TEXT.take();
-    // The C++'s boot lines (spine_board::cpp_log), at once: about 30 ms of the cable.
+    // The C++'s boot lines (spine_board::cpp_log), at once, before the first tick: about
+    // 30 ms of the cable. From the first tick on, every line goes through `text`.
     for line in spine_board::cpp_log::boot_devices(&found, &cal) {
         info!("{line}");
     }
@@ -761,15 +757,20 @@ async fn main(spawner: Spawner) -> ! {
                 wifi::publish(line);
             });
         }
-        // One writer a tick: the queued text first (the boot's config line, with
-        // `json-log` too), then the JSON lines.
-        if let Some(chunk) = text.next_chunk() {
-            esp_println::Printer::write_bytes(chunk);
-        } else {
-            #[cfg(feature = "json-log")]
-            if let Some(chunk) = trickle.next_chunk(LOG_BYTES_PER_TICK) {
-                esp_println::Printer::write_bytes(chunk);
+        // The tick's only write to the cable: at most LOG_BYTES_PER_TICK, the queued text
+        // first (with `json-log`, only the boot's config and devices lines), then the
+        // JSON lines. A JSON line already part way out finishes first, so none mixes.
+        #[cfg(not(feature = "json-log"))]
+        text.drain(LOG_BYTES_PER_TICK);
+        #[cfg(feature = "json-log")]
+        {
+            let write = esp_println::Printer::write_bytes;
+            let mut budget = LOG_BYTES_PER_TICK;
+            if trickle.in_line() {
+                budget -= trickle.drain(budget, write);
             }
+            budget -= text.drain(budget);
+            trickle.drain(budget, write);
         }
         // A bus scan for /scan: after the tick's own transfers, and only while stopped.
         #[cfg(feature = "wifi-status")]
@@ -981,13 +982,16 @@ fn link_line(text: &mut TextLog, now: u32, s: &spine_board::LinkStats) {
 }
 
 /// The tick's timing since boot: the longest gap between ticks, and the ticks that came
-/// more than 10 ms late. The baseline for the timing test (README.md).
+/// more than 10 ms late. The baseline for the timing test (README.md). `log_dropped`: the
+/// text lines dropped since boot because the queue was full (0 expected: issue #53).
 fn timing_line(text: &mut TextLog, now: u32, t: &TickTiming) {
+    let dropped = text.dropped();
     text.line(format_args!(
-        "TICK t={} worst_gap_us={} overruns={}",
+        "TICK t={} worst_gap_us={} overruns={} log_dropped={}",
         now,
         t.worst_gap_us(),
-        t.overruns()
+        t.overruns(),
+        dropped
     ));
 }
 
@@ -1114,9 +1118,9 @@ fn device_seen(f: &Found) -> status_lines::DeviceSeen<'static> {
 }
 
 /// The build and its numbers, at boot and every 10 s (`pixi run esp first-check` reads it):
-/// about 1 KB, so it goes out a chunk a tick (`TextLog::long`).
+/// about 1 KB, so it waits in the queue's long lane and goes out over about 11 ticks.
 fn config_line(text: &mut TextLog, now: u32, c: &status_lines::Config<'_>) {
-    text.long(&c.text(now));
+    text.line(format_args!("{}", c.text(now)));
 }
 
 /// Which devices answered at boot: `DEVICES 4/4 answered t=… steering=0x05,answered,analog …`.
