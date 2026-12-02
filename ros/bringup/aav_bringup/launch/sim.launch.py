@@ -177,6 +177,10 @@ bench's argument names:
                       lanes, their neighbours, the stop lines on the way. lanes_yaml: the
                       lane map's roads; a world with no Lanelet2 map uses them too.
                       Empty: the stack's choice (TODO 175, step 6)
+  lanes_from:=tiles   with lane_route and lane_graph:=lanelet2: the planner's lanes from
+                      the map tiles (maps/campus/chunks/lanes/) round the car and along the
+                      route, loaded as it goes, routed on the whole road graph (a
+                      challenger, 2 Dec); osm (the default): the .osm, whole
   local_chunks:=true  with costmap_chunks: the local costmap's static layer from the 3 x 3
                       chunks round the car too, so no costmap reads /map (TODO 175).
                       Empty: the stack's choice (true in ours since 16 Nov)
@@ -890,6 +894,8 @@ def launch_setup(context):
                                lane_join=vehicle.check_lane_join(arg('lane_join')),
                                lane_pass_shape=arg('lane_pass_shape'),
                                lane_graph=check_lane_graph(arg('lane_graph')),
+                               lanes_from=vehicle.check_lanes_from(
+                                   arg('lanes_from'), check_lane_graph(arg('lane_graph'))),
                                local_chunks=arg('local_chunks')))
     if ndt:
         # Scored only (measure controllers --ndt), unless ndt_ekf:=true: then ekf_global
@@ -1490,6 +1496,11 @@ def generate_launch_description():
                                           'the lane line: lattice (the default) or smooth, a '
                                           'quintic ease over about 3 s at sim_speed (a '
                                           'challenger, 1 Dec)'),
+        DeclareLaunchArgument('lanes_from', default_value=vehicle.DEFAULT_LANES_FROM,
+                              description='with lane_route and lane_graph:=lanelet2: osm '
+                                          '(the whole map) or tiles, the lanes from the map '
+                                          "tiles' chunks round the car and along the route "
+                                          '(a challenger, 2 Dec)'),
         DeclareLaunchArgument('navigator', default_value=stacks.CHOSEN,
                               description="own (aav_navigator, in bt_navigator's place; "
                                           'docs/own-navigator.md), the only one since Nav2 '

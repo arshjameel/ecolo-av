@@ -59,6 +59,11 @@
 //!             "smooth" (lane_join:=smooth): the car and the goal eased onto the lane
 //!             line over about 3 s at "join_speed" m/s (lattice_planner::join, a
 //!             challenger, 1 Dec); else the lattice joins them.
+//!             "lanes"."tiles": a tiles folder beside "lanelet2" (lanes_from:=tiles, a
+//!             challenger, 2 Dec): routed on the tiles' whole road graph, the lane line
+//!             from the lanes/ chunks round the car and along the route, loaded as it
+//!             goes (lattice_planner::tiled). A folder without lanes/ or a road graph:
+//!             the .osm, whole, and a warning saying why.
 //!
 //! A goal off the costmap (a global costmap made of the chunks round the car): the path
 //! goes as far as the way there stays on it (lattice_planner::steps), and the navigator's
@@ -82,6 +87,7 @@ use lattice_planner::lane::{
     roads_from_json, How, JoinedBy, LaneRouter, LaneSettings, CLOTHOID_TRANSITION,
 };
 use lattice_planner::steps;
+use lattice_planner::tiled::TiledLanes;
 use lattice_planner::{cusps, length, planner_from_json, Plan, PlanError, Pose};
 use rclrs::*;
 use ros_env::builtin_interfaces::msg::{Duration as DurationMsg, Time};
@@ -182,16 +188,29 @@ fn main() -> Result<()> {
                 }),
                 ..LaneSettings::default()
             };
+            // lanes_from:=tiles: {"lanelet2": ..., "tiles": "<folder>"}; the .osm if the
+            // folder can't give lanes (an older one: no lanes/), with why.
+            let tiled = block["tiles"].as_str().and_then(|dir| {
+                TiledLanes::open(std::path::Path::new(dir))
+                    .map_err(|e| {
+                        log_warn!(
+                            node.logger(),
+                            "lanes_from:=tiles: {e}; the lanes from the .osm, whole, instead"
+                        );
+                    })
+                    .ok()
+            });
             // lane_graph:=lanelet2: {"lanelet2": "<map.osm>"}; else lanes.yaml's roads.
-            Some(Arc::new(match block["lanelet2"].as_str() {
-                Some(osm) => {
+            Some(Arc::new(match (tiled, block["lanelet2"].as_str()) {
+                (Some(tiles), _) => LaneRouter::from_tiles(tiles, settings),
+                (None, Some(osm)) => {
                     let text =
                         std::fs::read_to_string(osm).with_context(|| format!("lanes: {osm}"))?;
                     let map = LaneletMap::from_osm(&text, Origin::default())
                         .map_err(|e| anyhow!("lanes: {osm}: {e}"))?;
                     LaneRouter::from_lanelets(map, settings)
                 }
-                None => LaneRouter::new(
+                (None, None) => LaneRouter::new(
                     roads_from_json(block).map_err(|e| anyhow!("lanes: {e}"))?,
                     settings,
                 ),

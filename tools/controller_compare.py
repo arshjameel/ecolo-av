@@ -298,6 +298,13 @@ STACKS = {
                              'plan_smoothing:=strong', 'map_correction:=slow',
                              'mppi_lag_steer_gamma:=0.05', 'costmap_chunks:=auto',
                              'lane_graph:=lanelet2']),
+    # own_calm_chunks_ll2 with the planner's lanes from the map tiles round the car
+    # (lanes_from:=tiles, 2 Dec, a challenger): the same routes, the lanes loaded as it goes.
+    'own_calm_chunks_ll2_tiles': ('tracker', 'mppi_lag',
+                                  ['planner:=own', 'costmap:=own', 'navigator:=own',
+                                   'plan_smoothing:=strong', 'map_correction:=slow',
+                                   'mppi_lag_steer_gamma:=0.05', 'costmap_chunks:=auto',
+                                   'lane_graph:=lanelet2', 'lanes_from:=tiles']),
     'own_calm_chunks_maps': ('tracker', 'mppi_lag',
                              ['planner:=own', 'costmap:=own', 'navigator:=own',
                               'plan_smoothing:=strong', 'map_correction:=slow',
@@ -315,6 +322,7 @@ STACK_LABELS = {'own': 'all-ours', 'own32': 'all-ours-32',
                 'own_calm_chunks': 'all-ours-calm-chunks',
                 'own_calm_chunks_kerbs': 'all-ours-calm-kerbs',
                 'own_calm_chunks_ll2': 'all-ours-calm-chunks-ll2',
+                'own_calm_chunks_ll2_tiles': 'all-ours-calm-chunks-ll2-tiles',
                 'own_calm_chunks_maps': 'all-ours-calm-chunks-maps',
                 'own_calm_chunks_local': 'all-ours-calm-chunks-local'}
 BOX = 1.0               # m: the bench's obstacle, a cube (aav_sim_models models/obstacle)
