@@ -19,10 +19,11 @@ pixi run map-edit bags/<drive>/map           # the editor on them: no ROS, a lap
 | a drive's map folder | its NDT, 2D map, path, labels; its `chunks/` lanes and objects once saved |
 | either, with `--tiles DIR` | another tiles folder's lanes, stops and objects on top |
 
-!!! warning "Not yet looked at on a screen"
+!!! warning "Looked at on a screen only for the tiles"
     Built 19 Nov. Its logic is tested, and the proof below ran in Ravensim. The window
     itself was only started and closed (the Mac's screen was locked, so its own screenshot
-    came out black). Untested on a real drive.
+    came out black). On 2 Dec its own screenshot of the campus's tiles came out right
+    ([Map tiles](map-tiles.md)); the editing tools there were not tried. Untested on a real drive.
 
 ## What it looks like
 

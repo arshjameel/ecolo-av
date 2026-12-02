@@ -17,6 +17,12 @@ pixi run map-edit maps/campus/chunks --around 300,600 --reach 2    # somewhere e
 The map editor opens the 7 x 7 chunks round `--around` (map metres; 0,0 is the datum, in
 the middle of campus). Tick the **Lanes**, **Stop lines** and **Objects** layers on and off.
 
+![The campus's tiles in the map editor: lanes, stop lines, buildings, trees](img/map-tiles-campus.jpg)
+
+The editor on the campus's tiles (2 Dec, its own `--screenshot`): white lane lines
+(dashed where a lane change is allowed), red stop lines, buildings (orange), trees (green)
+and fences (violet), over the street map and the 64 m chunks.
+
 ## What a tile holds
 
 ```text
