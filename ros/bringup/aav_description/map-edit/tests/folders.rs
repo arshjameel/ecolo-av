@@ -212,6 +212,90 @@ fn an_aligned_save_moves_everything_together() {
     let _ = fs::remove_dir_all(&root);
 }
 
+/// One lanelet along y = 0..3.5, x = 0..40, in the map frame.
+const LANE_MAP: &str = r#"<osm version="0.6">
+  <node id="1" lat="0" lon="0"><tag k="local_x" v="0"/><tag k="local_y" v="0"/></node>
+  <node id="2" lat="0" lon="0"><tag k="local_x" v="40"/><tag k="local_y" v="0"/></node>
+  <node id="3" lat="0" lon="0"><tag k="local_x" v="0"/><tag k="local_y" v="3.5"/></node>
+  <node id="4" lat="0" lon="0"><tag k="local_x" v="40"/><tag k="local_y" v="3.5"/></node>
+  <way id="10"><nd ref="3"/><nd ref="4"/><tag k="type" v="line_thin"/><tag k="subtype" v="dashed"/></way>
+  <way id="11"><nd ref="1"/><nd ref="2"/><tag k="type" v="line_thin"/><tag k="subtype" v="solid"/></way>
+  <relation id="100"><member type="way" role="left" ref="10"/><member type="way" role="right" ref="11"/>
+    <tag k="type" v="lanelet"/></relation>
+</osm>
+"#;
+
+#[test]
+fn a_save_writes_the_labels_and_lanes_into_the_tiles() {
+    let root = scratch("tiles");
+    let source = root.join("map");
+    fs::create_dir_all(&source).expect("source");
+    write_source(&source);
+    fs::write(source.join("lanes.osm"), LANE_MAP).expect("lane map");
+    let mut ed = Editor::new(MapFolder::load(&source).expect("loads"));
+    ed.apply(Edit::Label {
+        class: LabelClass::ParkedCar,
+        region: the_car(),
+        band: Some(HeightBand::new(0.0, 2.0)),
+    })
+    .expect("labelled");
+    let out = root.join("map-edit-1");
+    let saved = ed.save(&out).expect("saved");
+    assert_eq!(saved.layers, [1, 1], "one chunk of objects, one of lanes");
+    assert!(out.join("lanes.osm").exists());
+
+    let tiles = map_tiles::Tiles::open(&out.join("chunks")).expect("opens");
+    assert_eq!(tiles.manifest().version, 2);
+    assert_eq!(
+        tiles.manifest().road_graph.as_deref(),
+        Some(Path::new("../lanes.osm"))
+    );
+    assert_eq!(tiles.manifest().datum, Some([45.386, -75.696]));
+    let loaded = tiles
+        .load(&map_tiles::all_at(
+            tiles.all_keys(),
+            map_chunks::Detail::Coarse,
+        ))
+        .expect("loads");
+    let objects = loaded.objects.expect("objects");
+    assert_eq!(objects.len(), 1);
+    assert_eq!(objects[0].class, map_tiles::ObjectClass::ParkedCar);
+    assert_eq!(objects[0].band_m, Some([0.0, 2.0]));
+    let lanes = loaded.lanes.expect("lanes");
+    assert_eq!(
+        lanes.lanelets().map(|l| l.id).collect::<Vec<_>>(),
+        vec![100]
+    );
+    assert!(loaded.costmap.is_some() && loaded.ndt.is_some());
+
+    // The tiles open again as a map: the same points, the wall on the 2D map, the datum.
+    let opened = MapFolder::from_tiles(&out.join("chunks"), &tiles.all_keys()).expect("opens");
+    assert_eq!(opened.points.len(), 2000);
+    assert_eq!(opened.grid.resolution, 0.25);
+    let wall = opened
+        .grid
+        .index_at(Point::new(10.0, 10.1))
+        .expect("on the map");
+    assert_eq!(opened.grid.cells[wall], Cell::Occupied);
+    assert_eq!(opened.datum(), Some([45.386, -75.696]));
+    let far = std::collections::BTreeSet::from([map_chunks::ChunkKey::new(9, 9)]);
+    assert!(MapFolder::from_tiles(&out.join("chunks"), &far).is_err());
+
+    // Without a lane map: objects only, and no road graph.
+    fs::remove_file(source.join("lanes.osm")).expect("removed");
+    let mut ed = Editor::new(MapFolder::load(&source).expect("loads"));
+    ed.apply(Edit::Align {
+        to: Align::new(0.1, 0.0, 0.0),
+    })
+    .expect("aligned");
+    let out = root.join("map-edit-2");
+    assert_eq!(ed.save(&out).expect("saved").layers, [0, 0]);
+    let tiles = map_tiles::Tiles::open(&out.join("chunks")).expect("opens");
+    assert!(tiles.manifest().road_graph.is_none());
+    assert!(!tiles.manifest().has(map_tiles::Layer::Lanes));
+    let _ = fs::remove_dir_all(&root);
+}
+
 #[test]
 fn a_missing_map_says_which_file() {
     let root = scratch("missing");

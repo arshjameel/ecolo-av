@@ -278,6 +278,11 @@ The whole story, to explain to someone else: [What we decided, 18-19 Nov](decisi
 |---|---|---|
 | **RViz and Foxglove removed** (TODO 305): no `.rviz` layout, `pixi run rviz`, `pixi run view`, `rviz:=`, `radar_rviz:=`, `foxglove:=`, `foxglove.launch.py` or layouts; `foxglove_bridge` out of the environment (RViz stays installed as a stock reference). Their plots, timeline, radar and car-frames views go into the developer window | Ben, asked whether our replacements were all good: "Remove it" (RViz), "Remove it ... Can we add in the extra features?" (Foxglove). Our own screens did their job live on the virtual car that day | Ben |
 | **PR #52 approved and `virtualcar` to main as one pull request** | the full test was green; the team reviews it there | Ben |
+## Decided on 1 December
+
+| Decision | Why | By |
+|---|---|---|
+| **One chunked map format with every layer** ([Map tiles](map-tiles.md), RavenTiles version 2). Each 64 m chunk carries its costmap, NDT points, lanes, stop lines and static objects; `chunks.yaml` gets a `version` and a `layers` list, and names the whole road graph. Lanes are Lanelet2 `.osm`, every lanelet touching the chunk written whole, joined back by id; stops and objects are small YAML. Old folders load unchanged. Built straight away, no design round. No node reads the new layers yet | "we need to create a route format that includes, costmaps, ndt, rodes, lane marking, static ojects, etc all together that is chuncked and loaded as we go". Whole lanelets: our `lanelet-map` reads a chunk with no new code, and any Lanelet2 tool opens it | Ben |
 
 ## Proposed in November: Ben's to decide
 
