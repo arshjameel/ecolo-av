@@ -33,6 +33,9 @@ const HALVINGS: usize = 12;
 const HAIR: f64 = 1e-9;
 /// m/s: how far over a limit a passed point may be from the 20 ms steps' rounding.
 const SLACK: f64 = 1e-4;
+/// s: how long the plan's own acceleration is kept step by step ([`Plan::early`]): longer
+/// than the node's 0.1 s between plans, with room for a late one.
+const EARLY: f64 = 1.0;
 
 /// The limits of the jerk-limited pass (all above 0).
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -54,6 +57,17 @@ pub(super) struct Sample {
     pub v: f64,
     /// m/s².
     pub a: f64,
+}
+
+/// The plan: at each point it reaches, and its acceleration step by step early on.
+#[derive(Debug, Clone, PartialEq, Default)]
+pub(super) struct Plan {
+    /// At each point reached.
+    pub points: Vec<Sample>,
+    /// (s, m/s²) at each 20 ms step of the first [`EARLY`] s (0 once standing): where
+    /// the next plan starts from, a tick on. Between the points the acceleration is not
+    /// linear (a push builds, then holds), so the points alone would read it short.
+    pub early: Vec<(f64, f64)>,
 }
 
 /// The car's motion at one instant.
@@ -308,10 +322,10 @@ impl Planner<'_> {
 /// Ends at the last point, or where the car stands (a stop): the point it stands short of
 /// is added at 0 m/s, with the time it stands. Each point's acceleration is the plan's
 /// there (0 at a stop).
-pub(super) fn plan(s: &[f64], cap: &[f64], v0: f64, a0: f64, b: Bounds) -> Vec<Sample> {
+pub(super) fn plan(s: &[f64], cap: &[f64], v0: f64, a0: f64, b: Bounds) -> Plan {
     let n = s.len().min(cap.len());
     if n == 0 {
-        return Vec::new();
+        return Plan::default();
     }
     let a0 = if v0 > 0.0 {
         a0.clamp(-b.decel, b.accel)
@@ -330,10 +344,18 @@ pub(super) fn plan(s: &[f64], cap: &[f64], v0: f64, a0: f64, b: Bounds) -> Vec<S
         v: v0,
         a: a0,
     }];
+    let mut early = vec![(0.0, a0)];
     let mut next = 1;
     while next < n && k.t < LONGEST {
         let (step, stopped) = planner.choose(k, next).stopping();
         let end = step.end();
+        if end.t <= EARLY + HAIR {
+            if step.from.a != k.a {
+                // The safety rule's jump, at the step's start.
+                early.push((k.t, step.from.a));
+            }
+            early.push((end.t, end.a));
+        }
         while next < n && s[next] <= end.s {
             let at = step.from.after(step.jerk, step.time_at(s[next]));
             out.push(Sample {
@@ -349,6 +371,9 @@ pub(super) fn plan(s: &[f64], cap: &[f64], v0: f64, a0: f64, b: Bounds) -> Vec<S
             ..end
         };
         if standing {
+            if let Some(last) = early.last_mut() {
+                last.1 = 0.0;
+            }
             if let Some(last) = out.last_mut() {
                 if last.v <= 0.0 {
                     last.a = 0.0;
@@ -363,7 +388,7 @@ pub(super) fn plan(s: &[f64], cap: &[f64], v0: f64, a0: f64, b: Bounds) -> Vec<S
             break;
         }
     }
-    out
+    Plan { points: out, early }
 }
 
 #[cfg(test)]
@@ -434,7 +459,7 @@ mod tests {
     fn from_rest_the_push_builds_at_the_jerk() {
         let s: Vec<f64> = (0..41).map(|i| f64::from(i) * 0.5).collect();
         let cap = vec![1.0; 41];
-        let p = plan(&s, &cap, 0.0, 0.0, B);
+        let p = plan(&s, &cap, 0.0, 0.0, B).points;
         assert_eq!(p.len(), 41);
         // The acceleration never rises faster than the jerk, from 0 at the start.
         for w in p.windows(2) {

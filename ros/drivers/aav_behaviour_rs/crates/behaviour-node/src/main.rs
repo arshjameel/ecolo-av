@@ -194,8 +194,8 @@ struct BehaviourNode {
     pub_road: Publisher<RoadAhead>,
     /// With `trajectory`: the trajectory's publisher and the limits it keeps to.
     trajectory: Option<(Publisher<Trajectory>, Limits)>,
-    /// The last trajectory made (map): the next one starts from its push at the car.
-    last_plan: Option<Profile>,
+    /// The last trajectory made (map) and when (s): the next one starts from its push now.
+    last_plan: Option<(Profile, f64)>,
     clock: Clock,
     logger: Logger,
 }
@@ -1078,11 +1078,15 @@ impl BehaviourNode {
         let header = self.header("map");
         // The trajectory, with the same stamp: once the odometry has given a speed.
         if let (Some((publisher, limits)), Some(speed)) = (&self.trajectory, self.speed) {
-            // From the car's speed and heading, and the last plan's push where the car is.
-            let accel = match (&self.last_plan, self.pose) {
-                (Some(last), Some((x, y))) => last.accel_near(x, y),
-                _ => 0.0,
-            };
+            // From the car's speed and heading, and the last plan's push now (by the time
+            // since it was made, not at the point nearest the car: 2 Dec). A plan over 1 s
+            // old (or from a clock that went back) says nothing: from 0.
+            let accel = self
+                .last_plan
+                .as_ref()
+                .map(|(last, made)| (last, now - made))
+                .filter(|(_, since)| (0.0..=1.0).contains(since))
+                .map_or(0.0, |(last, since)| last.accel_at(since));
             let start = Start {
                 speed,
                 accel,
@@ -1098,7 +1102,7 @@ impl BehaviourNode {
             if let Err(e) = publisher.publish(msg) {
                 log_error!(&self.logger, "trajectory: {e}");
             }
-            self.last_plan = Some(plan);
+            self.last_plan = Some((plan, now));
         }
         let msg = road_msg(&strip, header);
         if let Err(e) = self.pub_road.publish(msg) {

@@ -242,6 +242,9 @@ pub struct Trajectory {
     pub time: Vec<f64>,
     /// 1/m, + left.
     pub curvature: Vec<f64>,
+    /// (s, m/s²): with a jerk limit, the plan's acceleration at each 20 ms step of its
+    /// first second, for [`Trajectory::accel_at`]; empty without one.
+    pub early_accel: Vec<(f64, f64)>,
 }
 
 impl Trajectory {
@@ -257,17 +260,62 @@ impl Trajectory {
         self.x.is_empty()
     }
 
-    /// m/s² planned at the point nearest (x, y); 0 with no points. The next plan starts
-    /// from it, so the push carries on smoothly from one plan to the next.
+    /// m/s² planned `time` s after the plan was made: linear in time between the points
+    /// (the jerk is constant between them, to the 20 ms steps), before the first the
+    /// first's, past the last the last's (0 at a stop); 0 with no points. The next plan
+    /// starts from it, so the push carries on smoothly from one plan to the next.
+    ///
+    /// By time, not by the point nearest the car (2 Dec): a plan every 0.1 s moves the car
+    /// a few centimetres, so the nearest point stayed the first, whose push is the last
+    /// plan's own start. Each plan then started from the same push (0 from rest), and the
+    /// car sped up at about `max_jerk` × 0.1 s / 2 = 0.1 m/s² (the league's long legs, 2 Dec).
+    ///
+    /// With a jerk limit, early on (the first second) from the plan's own 20 ms steps
+    /// ([`Trajectory::early_accel`]): between two points the push builds and then holds,
+    /// which a line between them reads short.
     #[must_use]
-    pub fn accel_near(&self, x: f64, y: f64) -> f64 {
-        self.x
-            .iter()
-            .zip(&self.y)
-            .zip(&self.accel)
-            .map(|((&px, &py), &a)| (hypot(px - x, py - y), a))
-            .min_by(|p, q| p.0.total_cmp(&q.0))
-            .map_or(0.0, |(_, a)| a)
+    pub fn accel_at(&self, time: f64) -> f64 {
+        if let (Some(&(first, _)), Some(&(last, _))) =
+            (self.early_accel.first(), self.early_accel.last())
+        {
+            if (first..=last).contains(&time) {
+                return linear(&self.early_accel, time);
+            }
+        }
+        let after = self.time.partition_point(|&t| t <= time);
+        match (after.checked_sub(1), self.time.get(after)) {
+            (None, Some(_)) => self.accel[0],
+            (Some(i), None) => self.accel[i],
+            (Some(i), Some(&far)) => {
+                let span = far - self.time[i];
+                if span > 1e-9 {
+                    let share = (time - self.time[i]) / span;
+                    self.accel[i] + (self.accel[i + 1] - self.accel[i]) * share
+                } else {
+                    self.accel[i + 1]
+                }
+            }
+            (None, None) => 0.0,
+        }
+    }
+}
+
+/// The value at `time` along (time, value) pairs, times rising: linear between them,
+/// the later one where two share a time.
+fn linear(pairs: &[(f64, f64)], time: f64) -> f64 {
+    let after = pairs.partition_point(|&(t, _)| t <= time);
+    match (after.checked_sub(1), pairs.get(after)) {
+        (Some(i), Some(&(t1, v1))) => {
+            let (t0, v0) = pairs[i];
+            if t1 - t0 > 1e-12 {
+                v0 + (v1 - v0) * (time - t0) / (t1 - t0)
+            } else {
+                v1
+            }
+        }
+        (Some(i), None) => pairs[i].1,
+        (None, Some(&(_, v))) => v,
+        (None, None) => 0.0,
     }
 }
 
@@ -364,6 +412,7 @@ pub fn profile_from(strip: &Strip, start: &Start, limits: &Limits) -> Trajectory
         .map(|(&v, &k)| v.max(0.0).min(limits.curve_speed(k)).min(reverse_cap))
         .collect();
 
+    let mut early = Vec::new();
     let (speed, accel, time) = match limits.max_jerk {
         None => baseline(&cap, &ds, speed_now, limits),
         Some(max_jerk) => {
@@ -379,10 +428,11 @@ pub fn profile_from(strip: &Strip, start: &Start, limits: &Limits) -> Trajectory
                 jerk: max_jerk,
             };
             let plan = jerk::plan(&s, &cap, speed_now, start.accel, bounds);
+            early = plan.early;
             (
-                plan.iter().map(|p| p.v).collect(),
-                plan.iter().map(|p| p.a).collect(),
-                plan.iter().map(|p| p.t).collect(),
+                plan.points.iter().map(|p| p.v).collect(),
+                plan.points.iter().map(|p| p.a).collect(),
+                plan.points.iter().map(|p| p.t).collect(),
             )
         }
     };
@@ -398,6 +448,7 @@ pub fn profile_from(strip: &Strip, start: &Start, limits: &Limits) -> Trajectory
         accel,
         time,
         curvature: curvature[..count].to_vec(),
+        early_accel: early,
     }
 }
 
@@ -891,10 +942,10 @@ mod tests {
         let l = smooth();
         let strip = straight(20.0, 0.5, |_| 1.0);
         let first = profile(&strip, 0.0, &l);
-        assert_eq!(first.accel_near(0.0, 0.0), 0.0);
+        assert_eq!(first.accel_at(0.0), 0.0);
         // A plan from where the first has the car at point 1, from its speed and push.
-        let pushing = first.accel_near(0.5, 0.1);
-        assert!(pushing > 0.0);
+        let pushing = first.accel_at(first.time[1]);
+        assert!((pushing - first.accel[1]).abs() < 1e-12 && pushing > 0.0);
         let start = Start {
             speed: first.speed[1],
             accel: pushing,
@@ -903,7 +954,69 @@ mod tests {
         let next = profile_from(&straight(19.5, 0.5, |_| 1.0), &start, &l);
         assert!((next.accel[0] - pushing).abs() < 1e-12);
         assert!(worst_jerk(&next) <= 2.0 + 1e-6);
-        assert_eq!(Trajectory::default().accel_near(0.0, 0.0), 0.0);
+        // Between points: linear in time; past the last, the last's.
+        let mid = 0.5 * (first.time[1] + first.time[2]);
+        let half = 0.5 * (first.accel[1] + first.accel[2]);
+        assert!((first.accel_at(mid) - half).abs() < 1e-12);
+        assert_eq!(first.accel_at(1e3), *first.accel.last().expect("points"));
+        assert_eq!(Trajectory::default().accel_at(0.1), 0.0);
+    }
+
+    /// s between plans: the node's 10 Hz.
+    const TICK: f64 = 0.1;
+
+    /// The car's speed (m/s) after each of `ticks` plans, a plan every [`TICK`] s along a
+    /// straight 40 m road at 2.5 m/s, the car doing exactly what each plan says until the
+    /// next; each plan starts from the last one's push as `push` reads it (from the last
+    /// plan, and the car's x on it).
+    fn replanning(ticks: usize, push: impl Fn(&Trajectory, f64) -> f64) -> Vec<f64> {
+        let l = smooth();
+        let (mut x, mut v, mut a) = (0.0, 0.0, 0.0);
+        let mut speeds = Vec::with_capacity(ticks);
+        for _ in 0..ticks {
+            let mut strip = straight(40.0, 0.5, |_| 2.5);
+            strip.x.iter_mut().for_each(|p| *p += x);
+            let start = Start {
+                speed: v,
+                accel: a,
+                heading: Some(0.0),
+            };
+            let plan = profile_from(&strip, &start, &l);
+            // Where the plan has the car a tick on: its acceleration, stepped by 1 ms.
+            for k in 0..100 {
+                v += plan.accel_at(f64::from(k) * 1e-3 + 5e-4) * 1e-3;
+                x += v * 1e-3;
+            }
+            a = push(&plan, x);
+            speeds.push(v);
+        }
+        speeds
+    }
+
+    #[test]
+    fn replanning_every_tick_still_speeds_up_at_the_limits() {
+        // The push a tick on, by time: from rest to 2.5 m/s at 1 m/s², with 0.5 s of jerk
+        // at each end: 3 s; 4 s is plenty.
+        let by_time = replanning(40, |plan, _| plan.accel_at(TICK));
+        assert!(by_time[39] > 2.5 - 1e-3, "{:?}", &by_time[30..]);
+        // The push carries on from one plan to the next: the speed's change a tick
+        // changes by at most max_jerk × TICK² (and a hair for the 20 ms steps).
+        for w in by_time.windows(3) {
+            let change = (w[2] - w[1]) - (w[1] - w[0]);
+            assert!(change.abs() <= 2.0 * TICK * TICK + 1e-3, "{w:?}");
+        }
+        // The bug of 2 Dec: the push at the point nearest the car. A tick moves the car a
+        // few cm, so the nearest point stays the plan's first, whose push is the plan's
+        // own start: 0 from rest, for ever. The car crept up at max_jerk × TICK / 2.
+        let nearest = |plan: &Trajectory, x: f64| {
+            plan.x
+                .iter()
+                .zip(&plan.accel)
+                .min_by(|p, q| (p.0 - x).abs().total_cmp(&(q.0 - x).abs()))
+                .map_or(0.0, |(_, &a)| a)
+        };
+        let snapped = replanning(40, nearest);
+        assert!(snapped[39] < 0.5, "{:?}", &snapped[30..]);
     }
 
     #[test]
