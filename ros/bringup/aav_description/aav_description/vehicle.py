@@ -1876,6 +1876,33 @@ def check_reference(value, tracker=None, trajectory=None):
     return text
 
 
+# The line mpc_lag_rs follows (2 Dec, a challenger): raw, the planner's path as it comes;
+# smooth, averaged over +-2 m first (the node's mpc_lag.smooth_window), so a lattice's small
+# steps don't become steering. On the pretend car (closed_loop.rs), a lattice's staircase at
+# 2 m/s: sway 0.175 raw, 0.070 smooth.
+MPC_LAG_REFERENCES = ('raw', 'smooth')
+DEFAULT_MPC_LAG_REFERENCE = 'raw'
+
+
+def check_mpc_lag_reference(value):
+    """Return mpc_lag_reference:= checked: raw or smooth (empty: raw)."""
+    text = str(value).strip().lower() or DEFAULT_MPC_LAG_REFERENCE
+    if text not in MPC_LAG_REFERENCES:
+        raise ValueError(f'mpc_lag_reference:={value}: {" or ".join(MPC_LAG_REFERENCES)}')
+    return text
+
+
+def check_mpc_lag_lateral_jerk(value):
+    """Return mpc_lag_lateral_jerk:= checked: the sideways jerk's weight, 0 to 1 (0: off)."""
+    try:
+        weight = float(value)
+    except ValueError:
+        raise ValueError(f'mpc_lag_lateral_jerk:={value}: a weight, such as 0.03') from None
+    if not 0.0 <= weight <= 1.0:
+        raise ValueError(f'mpc_lag_lateral_jerk:={value}: 0 to 1')
+    return weight
+
+
 def check_mpc_lag_corridor(value):
     """Return mpc_lag_corridor:= as a bool: 'true' or 'false' (empty too: off)."""
     text = str(value).strip().lower()

@@ -408,6 +408,25 @@ def test_smooth_sampling_reaches_mppi_lag():
     width = vehicle.load()['vehicle']['body']['width']
     assert walls['corridor.half_width'] == width / 2.0
     assert walls['mpc_lag.tube'] == 0.3
+
+
+def test_calm_switches_reach_mpc_lag_rs():
+    # 2 Dec, challengers: off unless asked (the node's own: raw, no jerk cost).
+    plain = given(nav_nodes(tracker='mpc_lag_rs')['mpc_lag_rs'])
+    assert 'mpc_lag.reference' not in plain
+    assert 'mpc_lag.lateral_jerk' not in plain
+    assert 'mpc_lag.reference' not in given(
+        nav_nodes(tracker='mpc_lag_rs', mpc_lag_reference='raw')['mpc_lag_rs'])
+    calm = given(nav_nodes(tracker='mpc_lag_rs', mpc_lag_reference='smooth',
+                           mpc_lag_lateral_jerk='0.03')['mpc_lag_rs'])
+    assert calm['mpc_lag.reference'] == 'smooth'
+    assert calm['mpc_lag.lateral_jerk'] == 0.03
+    with pytest.raises(ValueError, match='mpc_lag_reference'):
+        nav_nodes(tracker='mpc_lag_rs', mpc_lag_reference='spline')
+    with pytest.raises(ValueError, match='mpc_lag_lateral_jerk'):
+        nav_nodes(tracker='mpc_lag_rs', mpc_lag_lateral_jerk='-1')
+    with pytest.raises(ValueError, match='mpc_lag_lateral_jerk'):
+        nav_nodes(tracker='mpc_lag_rs', mpc_lag_lateral_jerk='lots')
     # No lane map: the tube only.
     alone = given(nav_nodes(tracker='mpc_lag_rs', mpc_lag_corridor='true')['mpc_lag_rs'])
     assert 'corridor.lane_map' not in alone
