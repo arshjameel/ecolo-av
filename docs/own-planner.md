@@ -274,6 +274,65 @@ search.rs (A*) ───┤
 - No `use_quadratic_cost_penalty` or `cache_obstacle_heuristic` (nav2.yaml leaves both
   off).
 
+### A far goal round a bend: the step goes down the road (2 Dec)
+
+The 2 Dec league ([results](league-results-2026-12-02.md)): Hybrid-A* rode the calmest,
+but missed University's "round the bend south" (`lane_route:=false`): "the planner
+failed (error 207): out of time or iterations", 5 times, then the navigator gave up.
+
+**Why.** Not the leg's length, nor nav2.yaml's limits.
+
+| What | Found |
+|---|---|
+| The leg | about 150 m, round a bend |
+| The car's start | 0.7 m north of the second goal, across a chunk line (y = -196) |
+| So | the costmap's chunks start one row further north: the goal is off them |
+| Off the costmap | the planner plans to a step (`steps.rs`): with no lane map, the farthest free point on the **straight line** to the goal |
+| On a bend | that line leaves the road; its step was on the road's edge by the car (cost 227), facing off the road |
+| The search | 1,000,000 iterations on it, no path: 0.64 s on this Mac, the 5 s limit in the sim |
+| Then | no plan, so no route for the costmap, so its chunks never moved toward the goal: every replan the same |
+
+From where the car really stopped, the lattice fails the same way (1.6 s). From the
+goal itself (the offline tour) both plan the whole leg at once: Hybrid-A* 154 m in 1 ms.
+
+**The fix: `far_step`** (`Settings::far_step`, `steps::FarStep`; JSON `far_step`).
+
+```
+  car ══╗           straight: ✕ where the line last meets free ground, on the edge
+        ║ ✕ · · ·
+        ╚══╗    · · · ▶ goal
+           ║          grid: ✱ down the road, the free cell nearest the goal
+           ✱
+```
+
+| `far_step` | The step | Whose |
+|---|---|---|
+| `straight` | on the straight line to the goal (`steps::toward`) | the lattice's, as since 16 Nov |
+| `grid` | the end of the cheapest way over the costmap (Dijkstra on 0.5 m blocks, each as dear as its dearest cell, the obstacle estimate's cost weight) to the free cell nearest the goal, 10 m in from the edge; walked back to a cell cheaper than 128 where the car fits, facing along the way. The straight line's step if none | **Hybrid-A*'s default** |
+
+Only Hybrid-A* changed: the lattice keeps `straight`, and the lane planner (the
+default, `lane_route:=true`) is untouched. nav2.yaml's limits are unchanged: the leg
+needs a few thousand iterations, not more.
+
+**Before and after** (`cargo run --release -p lattice-planner --example steps -- -
+<chunks> --hybrid`, the campus's chunks, M4 Max; the time includes choosing the step):
+
+| Leg, Hybrid-A* | Before | After |
+|---|---|---|
+| round the bend south, from the 2 Dec car's stop | no path, 1,000,000 iterations, 0.64 s | 126 m cut, **7 ms**; then 124 m to the goal, 2 ms |
+| round the bend south, from the second goal | 154 m, 1 ms | the same (goal on the costmap) |
+| campus: along the road (the longest search) | 253 m, 96 ms, 135,387 iterations | the same |
+
+The Orin is perhaps 3-4 times slower: about 30 ms for the stepped leg, 0.4 s for the
+campus's longest. Tests: `tests/hybrid.rs` plans `scenes::long_bend` (a 165 m road, a
+20 m quarter turn) to a goal 40 m off its edge, in steps, under 1 s (1 ms; the straight
+line's step: no path), and the whole bend both ways (166 m, 1 ms).
+
+**Not done:** the simulator (the league's command is in
+[the results](league-results-2026-12-02.md#follow-up-hybrid-a-on-long-legs-2-dec-branch-hybrid-time));
+a failed plan still sends the costmap no route (the lattice's `straight` step can still
+stall the same way with `lane_route:=false`).
+
 ## The staircase and the strong smoother (15 Nov)
 
 TODO 168. The lattice has 16 headings. A road at 8° is planned as steps (0°, 17°,
