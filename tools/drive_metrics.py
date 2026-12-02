@@ -1328,7 +1328,7 @@ RIDE_STEP = 0.2   # s: the true track's spacing for speed, acceleration and jerk
 
 def ride(truth, step=RIDE_STEP):
     """
-    Return the ride's comfort (Ben, 1 Dec: "the less acceleration the better"), from the true track.
+    Return the ride's comfort from the true track (Ben, 1 Dec: "the less acceleration the better").
 
     A dict: accel_rms_mps2 and accel_peak_mps2 (along the road, speeding up or slowing
     down), jerk_rms_mps3 (how suddenly that changes: the lurch), lateral_peak_mps2 (the
