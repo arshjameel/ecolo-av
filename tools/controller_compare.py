@@ -137,6 +137,7 @@ the controller's speed command and its first plan) and each run's launch log.
 """
 
 import argparse
+import collections
 import datetime
 import json
 import math
@@ -444,6 +445,7 @@ class Recorder(Node):
         self.kiss, self.kiss_status, self.local = [], [], []
         self.diffusion = []  # each plan's status, with planner:=diffusion
         self.own_plans = []  # (total ms, cut) from our planner's status (planner:=own)
+        self.own_joins = []  # its "join" (lane plans: how each end met the lane line, 2 Dec)
         self.last_truth = self.glob = None
         self.seen = None     # place_car(): sim_place.move's {'truth', 'global'} while it runs
         self.lock, self.locked, self.states = None, False, set()
@@ -510,7 +512,7 @@ class Recorder(Node):
         self.voxels = []
         self.kiss, self.kiss_status, self.local = [], [], []
         self.diffusion = []
-        self.own_plans = []
+        self.own_plans, self.own_joins = [], []
         self.locked, self.states, self.monitor_stops = False, set(), 0
         self.fence = set()
         self.pose_check = {}
@@ -583,6 +585,8 @@ class Recorder(Node):
                 self.own_plans.append((float(v['total_ms']), v.get('cut') == 'true'))
             except (KeyError, ValueError):
                 pass
+            if 'join' in v:
+                self.own_joins.append(v['join'])
 
     def on_odometry(self, samples, msg):
         if self.recording:
@@ -886,6 +890,10 @@ def drive_leg(rec, pgid, goal, speed, body, obstacle, process='lib/aav_mppi_lag/
         cut = sum(1 for _, c in rec.own_plans if c)
         notes.append(f'planner {ms[len(ms) // 2]:.0f} ms a plan median, {ms[-1]:.0f} worst, '
                      f'{len(ms)} plans, {cut} cut at the costmap edge')
+    if rec.own_joins:
+        counts = collections.Counter(rec.own_joins)
+        notes.append('joins (car, goal): ' +
+                     ', '.join(f'{w} {n}' for w, n in counts.most_common()))
     if rec.locked:
         notes.append('the sensor watchdog stopped the car' +
                      (': ' + '; '.join(sorted(rec.states)) if rec.states else ''))

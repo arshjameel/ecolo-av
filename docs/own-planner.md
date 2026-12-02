@@ -496,6 +496,7 @@ metres, and a car within 0.6 m of its lane goes straight onto it 2 m on.
 | On the lane | within 5 cm and 2°: no join, the car then the line |
 | The goal | the same at the end: off the line from the right place, its heading kept |
 | When it can't | over 7 m off, over 45° turned, the line too short, or the curve on something in the costmap: the lattice joins, as today |
+| Was it used? (2 Dec) | the planner's start-up line says "joined smoothly at … m/s" or "joined by the lattice"; each plan's status says `join`: the car's end and the goal's end (`smooth`, `straight`, `lattice`); `measure controllers` counts them in each leg's notes. The 2 Dec league couldn't tell, so its "no gain" may have been the lattice's join |
 
 | Speed | 1 m off | 3.5 m off (the far lane) |
 |---|---|---|

@@ -78,7 +78,9 @@ use futures::channel::oneshot;
 use lanelet_map::{LaneletMap, Origin};
 use lattice_planner::jerk_pass::JerkSettings;
 use lattice_planner::join::SmoothJoin;
-use lattice_planner::lane::{roads_from_json, How, LaneRouter, LaneSettings, CLOTHOID_TRANSITION};
+use lattice_planner::lane::{
+    roads_from_json, How, JoinedBy, LaneRouter, LaneSettings, CLOTHOID_TRANSITION,
+};
 use lattice_planner::steps;
 use lattice_planner::{cusps, length, planner_from_json, Plan, PlanError, Pose};
 use rclrs::*;
@@ -295,7 +297,7 @@ fn main() -> Result<()> {
                     let r = match &lanes {
                         Some(l) => l
                             .plan(&planner, &grid, &start, &goal, &stop)
-                            .map(|p| (p.plan, Some(p.how), p.cut, (p.route, p.stops))),
+                            .map(|p| (p.plan, Some((p.how, p.joins)), p.cut, (p.route, p.stops))),
                         None => steps::plan_toward(&planner, &grid, &start, &goal, &stop)
                             .map(|(p, cut)| (p, None, cut, (vec![start, goal], Vec::new()))),
                     };
@@ -365,7 +367,7 @@ fn main() -> Result<()> {
                     let r = match &lanes {
                         Some(l) => l
                             .plan_through(&planner, &grid, &start, &goal_poses, &stop)
-                            .map(|p| (p.plan, Some(p.how), p.cut, (p.route, p.stops))),
+                            .map(|p| (p.plan, Some((p.how, p.joins)), p.cut, (p.route, p.stops))),
                         None => planner
                             .plan_through(&grid, &start, &goal_poses, &stop)
                             .map(|p| {
@@ -711,12 +713,13 @@ impl Core {
         Ok((grid, start, goals, stamp))
     }
 
-    /// `how`: with a lane map, the lane or the lattice and why (the status's "how").
+    /// `how`: with a lane map, the lane or the lattice and why (the status's "how"), and
+    /// how each end met the lane line (the status's "join": head, tail).
     /// `cut`: the goal was off the costmap; `route`: the whole way, on its own topic.
     fn succeeded(
         &mut self,
         plan: &Plan,
-        how: Option<How>,
+        how: Option<(How, Option<(JoinedBy, JoinedBy)>)>,
         cut: bool,
         route: &[Pose],
         stops: &[(f64, f64)],
@@ -774,7 +777,10 @@ impl Core {
         if how.is_some() {
             values.push(kv("stops", stops.len().to_string()));
         }
-        match how {
+        if let Some((_, Some((head, tail)))) = how {
+            values.push(kv("join", format!("{} {}", head.word(), tail.word())));
+        }
+        match how.map(|(h, _)| h) {
             Some(How::Lane(m)) => {
                 values.push(kv("how", "lane".into()));
                 values.push(kv("lane_m", format!("{m:.1}")));

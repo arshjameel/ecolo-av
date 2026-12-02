@@ -55,7 +55,10 @@ fn road() -> LaneletMap {
 #[test]
 fn along_the_lanelets_and_the_stop_line_found() {
     let router = LaneRouter::from_lanelets(road(), LaneSettings::default());
-    assert_eq!(router.describe(), "2 lanelets (Lanelet2)");
+    assert_eq!(
+        router.describe(),
+        "2 lanelets (Lanelet2), joined by the lattice"
+    );
     let grid = Grid::new((-20.0, -20.0), scenes::RESOLUTION, 560, 160, 0);
     let planner = scenes::planner(false);
     let start = Pose::new(2.0, 0.0, 0.0);

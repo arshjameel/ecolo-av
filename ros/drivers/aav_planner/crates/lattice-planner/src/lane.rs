@@ -171,6 +171,30 @@ pub enum How {
     Lattice(Fallback),
 }
 
+/// How one end of a lane plan met the lane line (`lane_join:=`; 2 Dec: so a run can tell
+/// whether the smooth join was used or fell back).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum JoinedBy {
+    /// `lane_join:=smooth`'s quintic ease ([`crate::join`]).
+    Smooth,
+    /// Already on the line: a straight step onto it.
+    Straight,
+    /// The lattice's search (the default, or the smooth join didn't fit).
+    Lattice,
+}
+
+impl JoinedBy {
+    /// The word in the planner's status.
+    #[must_use]
+    pub fn word(self) -> &'static str {
+        match self {
+            JoinedBy::Smooth => "smooth",
+            JoinedBy::Straight => "straight",
+            JoinedBy::Lattice => "lattice",
+        }
+    }
+}
+
 /// A path and how it was made.
 #[derive(Debug, Clone)]
 pub struct LanePlan {
@@ -184,6 +208,9 @@ pub struct LanePlan {
     pub route: Vec<Pose>,
     /// The stop lines the route meets (map frame; a Lanelet2 map only), in order.
     pub stops: Vec<(f64, f64)>,
+    /// Along the lane: how the car's end and the goal's end met the line; the lattice's
+    /// plan: none.
+    pub joins: Option<(JoinedBy, JoinedBy)>,
 }
 
 /// Where a pose meets the lane map: a point on one road's centre line, and the way along.
@@ -365,9 +392,13 @@ impl LaneRouter {
     /// What it routes on, for the log: "N roads (lanes.yaml)" or "N lanelets (Lanelet2)".
     #[must_use]
     pub fn describe(&self) -> String {
-        match &self.graph {
+        let graph = match &self.graph {
             Graph::Roads(g) => format!("{} roads (lanes.yaml)", g.roads.len()),
             Graph::Lanelets(m) => format!("{} lanelets (Lanelet2)", m.lanelets().count()),
+        };
+        match self.settings.smooth_join {
+            Some(j) => format!("{graph}, joined smoothly at {:.1} m/s", j.speed),
+            None => format!("{graph}, joined by the lattice"),
         }
     }
 
@@ -748,6 +779,7 @@ impl LaneRouter {
                 cut,
                 route,
                 stops: Vec::new(),
+                joins: None,
             })
         };
         let radius = planner.turning_radius();
@@ -886,6 +918,18 @@ impl LaneRouter {
             search_time: 0.0,
             total_time: 0.0,
         };
+        let joins = (
+            match &smooth_head {
+                Some(_) => JoinedBy::Smooth,
+                None if snap_start => JoinedBy::Straight,
+                None => JoinedBy::Lattice,
+            },
+            match &smooth_tail {
+                Some(t) if t.index == last => JoinedBy::Smooth,
+                _ if snap_goal => JoinedBy::Straight,
+                _ => JoinedBy::Lattice,
+            },
+        );
         let head = match &smooth_head {
             Some(h) => Ok(eased(h)),
             None if snap_start => Ok(straight(start, &entry)),
@@ -924,6 +968,7 @@ impl LaneRouter {
             cut,
             route,
             stops,
+            joins: Some(joins),
         })
     }
 
@@ -959,6 +1004,7 @@ impl LaneRouter {
         let mut cut = false;
         let mut route = Vec::new();
         let mut stops = Vec::new();
+        let mut joins = None;
         for (leg, goal) in goals.iter().enumerate() {
             let p = self
                 .plan(planner, grid, &from, goal, cancelled)
@@ -981,6 +1027,7 @@ impl LaneRouter {
             whole.total_time += p.plan.total_time;
             route.extend(p.route.iter().skip(usize::from(!route.is_empty())));
             stops.extend(p.stops);
+            joins = p.joins.or(joins);
             from = *goal;
             if p.cut {
                 cut = true;
@@ -998,6 +1045,7 @@ impl LaneRouter {
             cut,
             route,
             stops,
+            joins,
         })
     }
 }

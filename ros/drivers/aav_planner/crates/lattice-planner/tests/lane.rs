@@ -7,7 +7,7 @@ use costmap::lanes::EDGE_INSET;
 use costmap::{Grid, Road};
 use lattice_planner::jerk_pass::JerkSettings;
 use lattice_planner::join::SmoothJoin;
-use lattice_planner::lane::{Fallback, How, LaneRouter, LaneSettings};
+use lattice_planner::lane::{Fallback, How, JoinedBy, LaneRouter, LaneSettings};
 use lattice_planner::{scenes, Pose};
 
 /// A free 140 m x 140 m map (0.25 m cells, origin (-20, -20)).
@@ -93,7 +93,8 @@ fn a_car_on_its_lane_is_joined_straight() {
     assert!(gap <= 0.3, "{gap}");
     // The goal on the line's end: joined straight too, so no search either end.
     assert_eq!(got.plan.poses[got.plan.poses.len() - 1], goal);
-    assert_eq!(got.plan.iterations, 0);
+    assert_eq!(got.plan.iterations, 0); // 2 Dec: the plan says so (the planner's status "join": "straight straight").
+    assert_eq!(got.joins, Some((JoinedBy::Straight, JoinedBy::Straight)));
 }
 
 #[test]
@@ -352,6 +353,8 @@ fn the_smooth_join_eases_onto_the_lane_without_the_lattice() {
         .expect("a path");
     assert!(matches!(got.how, How::Lane(_)), "{:?}", got.how);
     assert_eq!(got.plan.iterations, 0);
+    // 2 Dec: the plan says the car's end was eased on (so a run can tell it was used).
+    assert_eq!(got.joins.map(|j| j.0), Some(JoinedBy::Smooth));
     let poses = &got.plan.poses;
     assert_eq!(poses[0], start);
     assert_eq!(poses[poses.len() - 1], goal);
