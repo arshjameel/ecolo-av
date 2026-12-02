@@ -4,8 +4,14 @@
 //! (`ros/bringup/aav_description/map-edit`): this file only draws them and passes them on.
 //!
 //! ```text
-//! map_edit <map folder> [--streets FILE] [--select X0,Y0,X1,Y1] [--seconds S] [--screenshot FILE]
+//! map_edit <map folder or tiles folder> [--tiles DIR] [--around X,Y] [--reach N]
+//!          [--streets FILE] [--select X0,Y0,X1,Y1] [--seconds S] [--screenshot FILE]
 //! ```
+//!
+//! A tiles folder (`maps/campus/chunks`, with its `chunks.yaml`) opens as a map too: the
+//! chunks within `--reach` (3) of `--around` (0,0, the datum) if it has more than 49.
+//! Its lanes, stop lines and objects are drawn as layers (map-tiles, `docs/map-tiles.md`);
+//! a map-drive folder's own `chunks/` too, or another tiles folder with `--tiles`.
 //!
 //! `--streets`: OpenStreetMap's tiles (default `maps/streets/ottawa.pmtiles`). `--select`
 //! starts with a box drawn (map metres). `--seconds` exits after S seconds; `--screenshot`
@@ -28,15 +34,19 @@ use map_core::{
     streets::{Area, LineKind, RoadClass, TileShapes},
     view::{Mode, PixelsPerMetre, ScreenPoint, View, Viewport},
 };
+use map_edit::map_tiles::{ObjectClass, Tiles};
 use map_edit::{
-    chunk_outlines, grid_rgba, next_free, Align, CellFill, Edit, Editor, HeightBand, HeightImage,
-    LabelClass, MapFolder, Point, Region, CHUNK_SIZE,
+    chunk_outlines, grid_rgba, keys_to_open, next_free, Align, CellFill, Edit, Editor, HeightBand,
+    HeightImage, LabelClass, MapFolder, Point, Region, Stroke, TileView, CHUNK_SIZE,
 };
 
 use crate::tool::{Nudge, Tool};
 
-const USAGE: &str = "usage: map_edit <map folder> [--streets FILE] [--select X0,Y0,X1,Y1] \
-                     [--seconds S] [--screenshot FILE]";
+const USAGE: &str = "usage: map_edit <map folder or tiles folder> [--tiles DIR] [--around X,Y] \
+                     [--reach N] [--streets FILE] [--select X0,Y0,X1,Y1] [--seconds S] \
+                     [--screenshot FILE]";
+/// A tiles folder with more chunks than this opens only round `--around`.
+const MOST_CHUNKS: usize = 49;
 /// NDT's points from above: one cell (m), as map-drive thins them.
 const POINT_CELL: f64 = 0.1;
 /// The wheel's zoom: this power of e per point of scroll.
@@ -48,6 +58,9 @@ const SETTLE: f32 = 1.0;
 #[derive(Debug, Clone)]
 struct Options {
     map: PathBuf,
+    tiles: Option<PathBuf>,
+    around: Point,
+    reach: i32,
     streets: PathBuf,
     select: Option<[f64; 4]>,
     seconds: Option<f32>,
@@ -58,6 +71,9 @@ impl Options {
     fn parse(mut args: impl Iterator<Item = String>) -> Result<Self, String> {
         let mut options = Self {
             map: PathBuf::new(),
+            tiles: None,
+            around: Point::new(0.0, 0.0),
+            reach: 3,
             streets: PathBuf::from("maps/streets/ottawa.pmtiles"),
             select: None,
             seconds: None,
@@ -68,6 +84,22 @@ impl Options {
             let mut value = || args.next().ok_or_else(|| format!("{arg} needs a value"));
             match arg.as_str() {
                 "--streets" => options.streets = value()?.into(),
+                "--tiles" => options.tiles = Some(value()?.into()),
+                "--around" => {
+                    let text = value()?;
+                    let v: Vec<f64> = text
+                        .split(',')
+                        .map(|s| s.trim().parse())
+                        .collect::<Result<_, _>>()
+                        .map_err(|_| format!("--around {text}: X,Y in metres"))?;
+                    let [x, y] = v[..] else {
+                        return Err(format!("--around {text}: two numbers"));
+                    };
+                    options.around = Point::new(x, y);
+                }
+                "--reach" => {
+                    options.reach = value()?.parse().map_err(|e| format!("--reach: {e}"))?;
+                }
                 "--select" => {
                     let text = value()?;
                     let v: Vec<f64> = text
@@ -89,7 +121,9 @@ impl Options {
                 other => map = Some(PathBuf::from(other)),
             }
         }
-        options.map = map.ok_or("which map folder? (a map-drive folder: bags/<drive>/map)")?;
+        options.map = map.ok_or(
+            "which map folder? (a map-drive folder: bags/<drive>/map; or tiles: maps/campus/chunks)",
+        )?;
         Ok(options)
     }
 }
@@ -103,6 +137,9 @@ struct Layers {
     chunks: bool,
     labels: bool,
     path: bool,
+    lanes: bool,
+    stops: bool,
+    objects: bool,
 }
 
 /// A picture of one layer, and the editor's version it was made from.
@@ -139,6 +176,10 @@ struct EditorUi {
     points_picture: Option<Picture>,
     grid_picture: Option<Picture>,
     styled: bool,
+    /// The tiles' lanes, stops and objects.
+    tile_view: TileView,
+    /// They are the map's own chunks, so they move with the alignment (not `--tiles`).
+    tiles_own: bool,
 }
 
 impl EditorUi {
@@ -246,8 +287,8 @@ fn main() -> AppExit {
             return AppExit::from_code(2);
         }
     };
-    let map = match MapFolder::load(&options.map) {
-        Ok(map) => map,
+    let (map, tile_view, tiles_own, tiles_note) = match open_map(&options) {
+        Ok(opened) => opened,
         Err(why) => {
             eprintln!("map_edit: {why}");
             return AppExit::from_code(1);
@@ -262,6 +303,7 @@ fn main() -> AppExit {
         map.grid.resolution,
         map.placed_by().unwrap_or_else(|| "nothing (local)".into())
     )];
+    messages.push(tiles_note);
     let (lo, hi) = map.grid.bounds();
     let streets = match map.datum() {
         Some(datum) => match streets::load(&options.streets, datum, bounds(lo, hi)) {
@@ -304,6 +346,9 @@ fn main() -> AppExit {
             chunks: true,
             labels: true,
             path: true,
+            lanes: true,
+            stops: true,
+            objects: true,
         },
         draft: Align::IDENTITY,
         selection,
@@ -319,6 +364,8 @@ fn main() -> AppExit {
         points_picture: None,
         grid_picture: None,
         styled: false,
+        tile_view,
+        tiles_own,
     };
 
     App::new()
@@ -344,6 +391,52 @@ fn main() -> AppExit {
         .add_systems(EguiPrimaryContextPass, draw)
         .add_systems(Update, timer)
         .run()
+}
+
+/// The map, and the tiles' layers to draw over it: (map, view, its own chunks?, a note).
+fn open_map(options: &Options) -> Result<(MapFolder, TileView, bool, String), String> {
+    let is_tiles = |dir: &std::path::Path| dir.join("chunks.yaml").is_file();
+    let tiles_only = !options.map.join("ndt.pcd").exists() && is_tiles(&options.map);
+    let mut opened_keys = None;
+    let map = if tiles_only {
+        let tiles = Tiles::open(&options.map).map_err(|e| e.to_string())?;
+        let keys = keys_to_open(&tiles, options.around, options.reach, MOST_CHUNKS);
+        let map = MapFolder::from_tiles(&options.map, &keys).map_err(|e| e.to_string())?;
+        opened_keys = Some(keys);
+        map
+    } else {
+        MapFolder::load(&options.map).map_err(|e| e.to_string())?
+    };
+    let own = options.map.join("chunks");
+    let (dir, is_own) = match &options.tiles {
+        Some(dir) => (dir.clone(), false),
+        None if tiles_only => (options.map.clone(), true),
+        None if is_tiles(&own) => (own, true),
+        None => return Ok((map, TileView::default(), true, "no tiles".into())),
+    };
+    let tiles = Tiles::open(&dir).map_err(|e| e.to_string())?;
+    let keys = match opened_keys {
+        Some(keys) if is_own => keys,
+        _ => {
+            // The chunks under the map, and `--reach` round its middle at least.
+            let (lo, hi) = map.grid.bounds();
+            let middle = Point::new((lo.x + hi.x) / 2.0, (lo.y + hi.y) / 2.0);
+            let span = (hi.x - lo.x).max(hi.y - lo.y);
+            let reach = (span / CHUNK_SIZE / 2.0).ceil() as i32 + 1;
+            keys_to_open(&tiles, middle, reach.max(options.reach), MOST_CHUNKS)
+        }
+    };
+    let view = TileView::load(&tiles, &keys)?;
+    let note = format!(
+        "tiles {} (version {}): {} chunks, {} lines, {} stops, {} objects",
+        dir.display(),
+        tiles.manifest().version,
+        keys.len(),
+        view.lines.len(),
+        view.stops.len(),
+        view.objects.len()
+    );
+    Ok((map, view, is_own, note))
 }
 
 /// `--seconds` and `--screenshot`.
@@ -487,6 +580,9 @@ fn side_panel(ui: &mut egui::Ui, state: &mut EditorUi) {
         ui.toggle_value(&mut l.chunks, "64 m chunks");
         ui.toggle_value(&mut l.labels, "Labels");
         ui.toggle_value(&mut l.path, "Path");
+        ui.toggle_value(&mut l.lanes, "Lanes");
+        ui.toggle_value(&mut l.stops, "Stop lines");
+        ui.toggle_value(&mut l.objects, "Objects");
     });
     ui.separator();
 
@@ -785,6 +881,11 @@ fn map_panel(ui: &mut egui::Ui, state: &mut EditorUi) {
             quad(&painter, p.texture.id(), p.bounds, &moved, 255);
         }
     }
+    if state.tiles_own {
+        paint_tiles(&painter, state, &moved);
+    } else {
+        paint_tiles(&painter, state, &to);
+    }
     let source = state.editor.source();
     if state.layers.chunks {
         let (origin, w, h) = source.grid.aligned_frame(&align);
@@ -920,6 +1021,65 @@ fn gestures(ui: &egui::Ui, response: &egui::Response, vp: &Viewport, state: &mut
             }
         }
     }
+}
+
+/// The tiles' objects, lanes and stop lines.
+fn paint_tiles(painter: &egui::Painter, state: &EditorUi, place: &impl Fn(Point) -> egui::Pos2) {
+    let view = &state.tile_view;
+    if state.layers.objects {
+        for object in &view.objects {
+            let [r, g, b] = object_rgb(object.class);
+            let ring: Vec<egui::Pos2> = object
+                .ring
+                .iter()
+                .map(|&[x, y]| place(Point::new(x, y)))
+                .collect();
+            painter.add(egui::Shape::closed_line(
+                ring,
+                egui::Stroke::new(1.5, egui::Color32::from_rgb(r, g, b)),
+            ));
+        }
+    }
+    if state.layers.lanes {
+        for (stroke, line) in &view.lines {
+            let points: Vec<egui::Pos2> = line.iter().map(|&p| place(p)).collect();
+            let (width, colour) = match stroke {
+                Stroke::Solid | Stroke::Dashed => (1.5, egui::Color32::from_gray(235)),
+                Stroke::Curb => (2.0, egui::Color32::from_gray(140)),
+                Stroke::StopLine => (3.0, egui::Color32::from_rgb(235, 60, 60)),
+                Stroke::Centre => (
+                    1.0,
+                    egui::Color32::from_rgba_unmultiplied(80, 200, 230, 120),
+                ),
+            };
+            let pen = egui::Stroke::new(width, colour);
+            if *stroke == Stroke::Dashed {
+                painter.extend(egui::Shape::dashed_line(&points, pen, 6.0, 6.0));
+            } else {
+                painter.add(egui::Shape::line(points, pen));
+            }
+        }
+    }
+    if state.layers.stops {
+        for [a, b] in &view.stops {
+            painter.add(egui::Shape::line_segment(
+                [place(*a), place(*b)],
+                egui::Stroke::new(3.0, egui::Color32::from_rgb(235, 60, 60)),
+            ));
+        }
+    }
+}
+
+/// An object's colour: its label class's.
+fn object_rgb(class: ObjectClass) -> [u8; 3] {
+    match class {
+        ObjectClass::Tree => LabelClass::Tree,
+        ObjectClass::Building => LabelClass::Building,
+        ObjectClass::ParkedCar => LabelClass::ParkedCar,
+        ObjectClass::Pole => LabelClass::Pole,
+        ObjectClass::Other => LabelClass::Other,
+    }
+    .rgb()
 }
 
 /// Makes the layers' pictures again when the editor has changed.

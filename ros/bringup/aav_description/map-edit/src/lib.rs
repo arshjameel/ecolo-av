@@ -31,4 +31,7 @@ pub use folder::{Cell, Grid2d, LoadError, MapFolder, Point3, TumPose};
 pub use geom::{Align, HeightBand, Point, Region};
 pub use labels::{Label, LabelClass, LabelSource, LabelsFile};
 pub use layers::{chunk_outlines, grid_rgba, height_rgb, HeightImage};
+/// The tiles crate, for the window (`map_tiles::Tiles`).
+pub use map_tiles;
 pub use save::{next_free, EditLog, SaveError, Saved, CHUNK_SIZE};
+pub use tiles::{keys_to_open, stop_bar, Stroke, TileView};

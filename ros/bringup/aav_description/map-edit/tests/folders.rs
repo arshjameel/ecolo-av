@@ -268,6 +268,19 @@ fn a_save_writes_the_labels_and_lanes_into_the_tiles() {
     );
     assert!(loaded.costmap.is_some() && loaded.ndt.is_some());
 
+    // The tiles open again as a map: the same points, the wall on the 2D map, the datum.
+    let opened = MapFolder::from_tiles(&out.join("chunks"), &tiles.all_keys()).expect("opens");
+    assert_eq!(opened.points.len(), 2000);
+    assert_eq!(opened.grid.resolution, 0.25);
+    let wall = opened
+        .grid
+        .index_at(Point::new(10.0, 10.1))
+        .expect("on the map");
+    assert_eq!(opened.grid.cells[wall], Cell::Occupied);
+    assert_eq!(opened.datum(), Some([45.386, -75.696]));
+    let far = std::collections::BTreeSet::from([map_chunks::ChunkKey::new(9, 9)]);
+    assert!(MapFolder::from_tiles(&out.join("chunks"), &far).is_err());
+
     // Without a lane map: objects only, and no road graph.
     fs::remove_file(source.join("lanes.osm")).expect("removed");
     let mut ed = Editor::new(MapFolder::load(&source).expect("loads"));

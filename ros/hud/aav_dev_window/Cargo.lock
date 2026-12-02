@@ -4202,8 +4202,22 @@ dependencies = [
 name = "map-edit"
 version = "0.1.0"
 dependencies = [
+ "lanelet-map",
+ "map-chunks",
+ "map-tiles",
+ "ndt-core",
+ "serde",
+ "serde_yaml_ng",
+]
+
+[[package]]
+name = "map-tiles"
+version = "0.1.0"
+dependencies = [
+ "lanelet-map",
  "map-chunks",
  "ndt-core",
+ "roxmltree",
  "serde",
  "serde_yaml_ng",
 ]
