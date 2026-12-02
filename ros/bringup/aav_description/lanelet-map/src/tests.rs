@@ -9,6 +9,8 @@
 //!        x=0          x=20         x=40
 //! ```
 
+use std::collections::BTreeMap;
+
 use super::*;
 
 fn road(middle: &str) -> String {
@@ -296,4 +298,151 @@ fn the_stop_lines_between_two_places_are_those_ahead() {
     let short = place(&m, 102, 30.0, 1.5);
     let r = m.route_between(&place(&m, 101, 1.0, 1.5), &short).unwrap();
     assert!(m.stops_between(&r, &short).is_empty());
+}
+
+/// One lanelet for [`joined`]: its id, its centre line, the joint it starts at and the one
+/// it ends at.
+type Joined<'a> = (Id, &'a [(f64, f64)], Id, Id);
+
+/// A map of lanelets given by their centre lines, 1 m wide: each starts at one joint and
+/// ends at another, and lanelets sharing a joint share its two nodes (so they follow).
+fn joined(lanelets: &[Joined]) -> LaneletMap {
+    let mut nodes: Vec<(Id, f64, f64)> = Vec::new();
+    let mut joints: BTreeMap<Id, (Id, Id)> = BTreeMap::new();
+    let (mut ways, mut relations) = (String::new(), String::new());
+    let mut add = |x: f64, y: f64| {
+        let id = Id::try_from(nodes.len()).unwrap() + 1;
+        nodes.push((id, x, y));
+        id
+    };
+    for (k, &(id, centre, from, to)) in lanelets.iter().enumerate() {
+        let n = centre.len();
+        let side = |i: usize, s: f64| {
+            let (a, b) = (centre[i.saturating_sub(1)], centre[(i + 1).min(n - 1)]);
+            let h = (b.1 - a.1).atan2(b.0 - a.0);
+            (centre[i].0 - s * h.sin(), centre[i].1 + s * h.cos())
+        };
+        let (mut left, mut right) = (Vec::new(), Vec::new());
+        for i in 0..n {
+            let joint = if i == 0 {
+                Some(from)
+            } else if i == n - 1 {
+                Some(to)
+            } else {
+                None
+            };
+            let pair = match joint.and_then(|j| joints.get(&j).copied()) {
+                Some(pair) => pair,
+                None => {
+                    let ((lx, ly), (rx, ry)) = (side(i, 0.5), side(i, -0.5));
+                    let pair = (add(lx, ly), add(rx, ry));
+                    if let Some(j) = joint {
+                        joints.insert(j, pair);
+                    }
+                    pair
+                }
+            };
+            left.push(pair.0);
+            right.push(pair.1);
+        }
+        let nds =
+            |ids: &[Id]| -> String { ids.iter().map(|n| format!(r#"<nd ref="{n}"/>"#)).collect() };
+        let k = Id::try_from(k).unwrap();
+        let (lw, rw) = (1_000_000 + 2 * k, 1_000_001 + 2 * k);
+        for (w, ids) in [(lw, &left), (rw, &right)] {
+            ways += &format!(
+                r#"<way id="{w}">{}<tag k="type" v="line_thin"/><tag k="subtype" v="solid"/></way>"#,
+                nds(ids)
+            );
+        }
+        relations += &format!(
+            r#"<relation id="{id}"><member type="way" role="left" ref="{lw}"/><member type="way" role="right" ref="{rw}"/><tag k="type" v="lanelet"/></relation>"#
+        );
+    }
+    let points: String = nodes
+        .iter()
+        .map(|(id, x, y)| {
+            format!(
+                r#"<node id="{id}" lat="0" lon="0"><tag k="local_x" v="{x}"/><tag k="local_y" v="{y}"/></node>"#
+            )
+        })
+        .collect();
+    let text = format!("<osm>{points}{ways}{relations}</osm>");
+    LaneletMap::from_osm(&text, Origin::default()).unwrap()
+}
+
+/// A lane east (1), a dead end's turn-round at x = 40 (2, a half circle 3 m across) onto
+/// the lane back west (3); with `block`, a way round the block (4, about `block` m long)
+/// from the same end to the same lane, its corners 12 m or more apart.
+fn dead_end(block: Option<f64>) -> LaneletMap {
+    let turn: Vec<(f64, f64)> = (0..=8)
+        .map(|k| {
+            let a = -std::f64::consts::FRAC_PI_2 + std::f64::consts::PI * f64::from(k) / 8.0;
+            (40.0 + 1.5 * a.cos(), 1.5 + 1.5 * a.sin())
+        })
+        .collect();
+    // East 12 m, north s, west s, south s - 3, west 12 - s: about 3 s + 12 m in all.
+    let round: Vec<(f64, f64)> = block.map_or_else(Vec::new, |b| {
+        let s = ((b - 12.0) / 3.0).max(12.0);
+        vec![
+            (40.0, 0.0),
+            (52.0, 0.0),
+            (52.0, s),
+            (52.0 - s, s),
+            (52.0 - s, 3.0),
+            (40.0, 3.0),
+        ]
+    });
+    let mut lanelets: Vec<Joined> = vec![
+        (1, &[(0.0, 0.0), (40.0, 0.0)], 1, 2),
+        (2, &turn, 2, 3),
+        (3, &[(40.0, 3.0), (0.0, 3.0)], 3, 4),
+    ];
+    if block.is_some() {
+        lanelets.push((4, &round, 2, 3));
+    }
+    joined(&lanelets)
+}
+
+/// On the lane east 30 m along, and on the lane west 30 m along.
+fn there_and_back(m: &LaneletMap) -> (Place, Place) {
+    (place(m, 1, 30.0, 0.0), place(m, 3, 10.0, 3.0))
+}
+
+#[test]
+fn a_dead_end_turn_round_is_known_by_its_shape() {
+    let m = dead_end(Some(60.0));
+    assert!(m.lanelet(2).unwrap().turns_round());
+    // The lanes, and a loop round a block (it turns round too, but over 60 m).
+    for id in [1, 3, 4] {
+        assert!(!m.lanelet(id).unwrap().turns_round(), "{id}");
+    }
+}
+
+#[test]
+fn a_turn_round_costs_more_than_its_length() {
+    let m = dead_end(None);
+    let (from, to) = there_and_back(&m);
+    let r = m.route_between(&from, &to).unwrap();
+    assert_eq!(r.lanelets, vec![1, 2, 3]);
+    let driven = 10.0 + m.lanelet(2).unwrap().length() + 30.0;
+    assert!(
+        (r.cost - driven - TURN_ROUND_COST).abs() < 1e-6,
+        "{r:?} {driven}"
+    );
+    assert_eq!(m.route(1, 3), Some(vec![1, 2, 3]));
+}
+
+#[test]
+fn a_way_round_the_block_beats_a_turn_round_shorter_than_it_and_its_cost() {
+    // 60 m round the block against a 4.7 m turn-round and its 100 m: the block.
+    let m = dead_end(Some(60.0));
+    let (from, to) = there_and_back(&m);
+    assert_eq!(m.route_between(&from, &to).unwrap().lanelets, vec![1, 4, 3]);
+    assert_eq!(m.route(1, 3), Some(vec![1, 4, 3]));
+    // 150 m round: the turn-round.
+    let m = dead_end(Some(150.0));
+    let (from, to) = there_and_back(&m);
+    assert_eq!(m.route_between(&from, &to).unwrap().lanelets, vec![1, 2, 3]);
+    assert_eq!(m.route(1, 3), Some(vec![1, 2, 3]));
 }

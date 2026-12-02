@@ -623,9 +623,9 @@ The output is the same (`/plan`, `/drivers/nav/planner/route`): a drop-in.
 
 | Part | What |
 |---|---|
-| The map | `maps/campus/campus.osm` (`pixi run campus`, `tools/campus_lanelet.py`): the street router's 517 roads, 998 lanes, 1,903 joins, and 98 stop lines from OpenStreetMap's stop signs |
-| Where a pose meets it | the lanes within 20 m. On a lane: those running the way it faces. Off every lane: any of the 12 nearest, the way to it counted twice (so no loop round a block to reach the lane facing its way) |
-| The route | `lanelet-map` `route_between`: Dijkstra over lanelets, never backwards; a change of lane where the car is, 10 m extra |
+| The map | `maps/campus/campus.osm` (`pixi run campus`, `tools/campus_lanelet.py`): the street router's 517 roads, 998 lanes, 1,903 joins, and 98 stop lines from OpenStreetMap's stop signs; since 1 Dec each lane stops short of a junction (at its stop line's setback, 2 Dec) and the joins curve |
+| Where a pose meets it | the lanes within 20 m. On a lane: those running the way it faces, and (1 Dec) any within 3 m running its way. Off every lane: any of the 12 nearest, the way to it counted twice (so no loop round a block to reach the lane facing its way) |
+| The route | `lanelet-map` `route_between`: Dijkstra over lanelets, never backwards; a change of lane where the car is, 10 m extra; a dead end's turn-round, 100 m extra (1 Dec) |
 | The line | the lanes' centres joined; a lane change eased over 20 m; corners rounded as before (circle arcs; `lane_corners:=clothoid` for clothoids, TODO 211) |
 | The stop lines | those on the route, on `/drivers/nav/planner/route_stops` (PoseArray, map) and `stops` in the status. Nothing reads them yet: next, the road ahead |
 | Off the map | as before: the lattice, and why |
@@ -655,6 +655,80 @@ So **Lanelet2 stays a challenger**: every leg reached, but slower. On the campus
 replans take the service roads round blocks (fixed in part: an off-lane start takes any
 lane near, a loop limit of 1.5 x + 20 m). Next: stop lines into the road ahead (TODO 220),
 clothoid corners for both graphs (TODO 211).
+
+### Why slower, and the fixes (1 Dec)
+
+Ben, 1 Dec: "lanelet2 can we optimize, why is it slower". Measured with no ROS:
+`cargo run --release -p lattice-planner --example lanelets -- maps/campus/campus.osm
+maps/campus/lanes.yaml` drives each leg on both maps, replanning every 10 m.
+
+| Cause | Found | Fix |
+|---|---|---|
+| **Joins stepped backwards** | the lanes ran right to the junction, and a join was one straight step from lane end to lane start. On a turn it pointed up to 177° the wrong way; the line looped at every corner (the campus legs' first lines turned 1,365° and 1,253°) | `campus_lanelet.py`: each lane stops short of a junction ([the rule](#how-far-a-lane-stops-short-2-dec)), and the join curves (a Bezier on each bound): 524° and 570° |
+| **A car in a junction on the wrong join** | standing on the join turning left, the lane straight on 2 m off (not "on" it in the lot's 1.75 m lanes): the route went 606 m round a dead end | `lane.rs`: on a lane its way, any lane within 3 m running its way is a start too (`JUNCTION_REACH`) |
+| **A dead end's turn-round cost its length** | 5 m, but the car needs several moves to turn in a 3.5 m lane | `lanelet-map`: a turn-round costs 100 m more (`TURN_ROUND_COST`) |
+| **`lanelet-route` counted whole lanelets** | the "15-18 % longer" was the unused first and last lanelets (University Drive: 321 m of lanelets, 151 m driven) | it routes between the two places now, as the planner does |
+| Not a cause: time to route | 0.1-1 ms a route (lanes.yaml: under 0.1 ms) | none |
+| Not a cause: service roads | the legs drive the same roads; the car's 2.5 m/s is under every speed limit, so a cost by time is the same as by metres | none |
+| **Stop lines** (since 17 Nov, TODO 220) | Lanelet2 stops 2 s at each stop sign on the route: 3 on the campus legs, 2 on University Drive. `lanes.yaml` has none | none: it is the right driving |
+
+#### How far a lane stops short (2 Dec)
+
+Two setbacks met at each junction. The stop line (26 Nov) stands before the road it
+meets; the first fix (1 Dec) cut every lane a fixed 6 m short, and moved the stop lines
+with it. Then the Lanelet2 line was 1.5 m behind the painted bar and `lanes.yaml`'s stop.
+
+**The rule:** a lane stops short of a junction by its stop line's own setback, everywhere.
+
+| | |
+|---|---|
+| The setback | half the widest road met, and `STOP_MARGIN` (1 m): 4.5 m where two 7 m roads meet (`setbacks`) |
+| At most | a third of the road, so a short road keeps its middle (`set_back`) |
+| With a stop sign | the lane ends **on** its stop line: the line the world paints, the one in `lanes.yaml`'s stops |
+| On a short road | the lane runs on past its line: it is never short of it |
+| At every junction | the lane ends 1 m outside the road it meets, so the join curves forward |
+
+```text
+   the road met
+  ║           ║
+  ║           ║          lane ━━━━━━━━━━┫ the stop line = the lane's end
+  ║  join ╮   ║                   ◄─1 m─►◄── half the road met ──►
+  ║       ╰───╫──────────────────────────╯
+```
+
+On the campus (517 roads, 98 stop lines): every stop line on its lane, 92 at its end, 6
+inside it on short roads; join bounds with a step over 60°: 8 (the 6 m cut: 20; at tight
+kerb corners).
+
+**Metres driven** (the drive above, replanned every 10 m). "Before": the map before 1 Dec
+(stop lines set back, lanes to the junction); "6 m": the first fix; "after": the rule above.
+On a copy of the map made 2 Dec, outside the repo:
+
+| Leg | lanes.yaml | Lanelet2 before | 6 m | Lanelet2 after |
+|---|---|---|---|---|
+| campus: out of the lot | 46 | 51 | 47 | 48 |
+| campus: along the road | 258 | 259 | 254 | 256 |
+| campus: round the bend | 240 | 240 | 231 | 231 |
+| University: onto University Drive | 87 | 88 | 89 | 90 |
+| University: down University Drive | 138 | 134 | 134 | 135 |
+| University: round the bend south | 152 | 152 | 152 | 152 |
+
+The joins have 4.5 m to turn in, not 6 m. Metres of path tighter than the car can turn:
+
+| Leg | 6 m | after |
+|---|---|---|
+| campus: out of the lot | 0.7 | 2.4 |
+| campus: along the road | 4.6 | 4.2 |
+| campus: round the bend | 3.7 | 3.4 |
+| University: onto University Drive | 0.6 | 1.7 |
+
+The routes were never much longer. The loops at the joins and the stops are what the car
+felt. Still to do: score it in Ravensim, after `pixi run campus` remakes the map (the stop
+lines stay where they are painted):
+
+```sh
+pixi run measure controllers --stacks own_calm_chunks own_calm_chunks_ll2 --tours campus university --runs 2 --reversing --launch behaviour:=true lane_route:=true
+```
 
 ## The goal snap (`goal_snap:=line`, 29 Nov): a challenger
 

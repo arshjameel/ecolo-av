@@ -142,6 +142,7 @@ and will do".
 | 231 | **AMCL in Rust** (`aav_amcl_rs`, the default): NDT's recovery | 🟡 ties stock on the lot; left: the campus, more runs |
 | 121 | **NDT's score floor on the campus** (1.5 there, 2.3 in the lot): how high does a wrong pose score? | ⬜ |
 | 175 | **Three levels, fixed chunks**: routes, paths and moves on 64 m chunks | 🔧 20 Nov, scored on the campus (3 runs each): `global_window:=192` ❌ 5 of 9 legs against 9 of 9. "Along the road" failed every run: the planner searches the whole 192 m window, runs out of time (error 207; 87 % CPU, 600 MB) and the car never moves. Kept off. Left: a route level that hands the planner one chunk's stretch at a time, then score it again |
+| — (1 Dec) | **Lanelet2, why slower** (Ben: "lanelet2 can we optimize, why is it slower"): the joins stepped backwards (loops at every turn), a car in a junction started only on the join it sat on, a turn-round cost its 5 m; all three fixed (2 Dec: the lanes end on their stop lines), offline every leg within 3 m of `lanes.yaml` ([own-planner](docs/own-planner.md#why-slower-and-the-fixes-1-dec)) | 🟡 left: `pixi run campus` (the new map), then score `own_calm_chunks` against `own_calm_chunks_ll2` on the campus and University Drive |
 | 191 | **Stops reset the drift**: wheels that read nothing mean the car stands | 🔧 left: the parked yaw creep, before and after (the car) |
 | 94 | **Drive-to-point stops 0.61 m past B** (limit 0.5 m) | 🔧 left: more runs in Ravensim |
 

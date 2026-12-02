@@ -146,3 +146,85 @@ def test_a_stop_sign_gives_each_lane_ending_there_a_stop_line_and_a_rule():
     bound = [r for r in root.iter('relation')
              if any(m.get('role') == 'regulatory_element' for m in r.iter('member'))]
     assert len(bound) == 2                   # the two east lanes, not the north road's
+
+
+def test_a_line_is_trimmed_at_either_end():
+    """Trim cuts metres off each end, or keeps a line too short whole."""
+    line = [(0, 0), (10, 0), (10, 10)]
+    assert campus_lanelet.trim(line, 2.0, 3.0) == [(2.0, 0.0), (10, 0), (10.0, 7.0)]
+    assert campus_lanelet.trim(line, 0.0, 0.0) == line
+    assert campus_lanelet.trim(line, 15.0, 15.0) == line       # too short: kept whole
+
+
+def test_lanes_stop_short_of_a_junction_but_not_of_a_dead_end():
+    """
+    set_back: a lane stops short of a junction by the stop line's setback (2 Dec).
+
+    The helper's first version (1 Dec) cut a fixed 6 m; the stop line stands half the road
+    met and STOP_MARGIN back (4.5 m here), and a lane must reach its line, so the lanes now
+    end there: the line at the lane's end, and the lane outside the road it meets.
+    """
+    assert campus_lanelet.set_back(roads()) == [(4.5, 0.0), (0.0, 4.5)]
+    osm, _ = campus_lanelet.build(roads())
+    where = {n: (x, y) for n, x, y in osm.nodes}
+    ways = {w: nodes for w, nodes, _ in osm.ways}
+    east = [where[n] for n in ways[osm.ways[0][0]]]           # the east road's right edge
+    assert east[0] == pytest.approx((0.0, -3.5))              # the west end: a dead end
+    assert east[-1] == pytest.approx((45.5, -3.5))
+    # A short road gives up at most a third of itself at each end (6 m: 2 m each).
+    short = [{'points': [[0, 0], [6, 0]], 'width': 7.0, 'oneway': True},
+             {'points': [[6, 0], [6, 6]], 'width': 7.0, 'oneway': True},
+             {'points': [[-6, 0], [0, 0]], 'width': 7.0, 'oneway': True}]
+    assert campus_lanelet.set_back(short)[0] == pytest.approx((2.0, 2.0))
+
+
+def test_a_lane_reaches_its_stop_line():
+    """Each stop line lies across its lane's end, never beyond it (the car stops in the lane)."""
+    t = roads()
+    t[0]['stop_at_end'] = True
+    osm, _ = campus_lanelet.build(t)
+    where = {n: (x, y) for n, x, y in osm.nodes}
+    kind = {w: tags['type'] for w, _, tags in osm.ways}
+    ways = {w: nodes for w, nodes, _ in osm.ways}
+    lines = [[where[n] for n in ways[w]] for w in ways if kind[w] == 'stop_line']
+    assert len(lines) == 2
+    ends = {tuple(round(c, 6) for c in where[nodes[-1]])
+            for w, nodes in ways.items() if kind[w] == 'line_thin'}
+    for line in lines:
+        for p in line:
+            assert tuple(round(c, 6) for c in p) in ends
+    # The same place as the painted line (stop_signs, which campus_world.py paints).
+    (stop,) = campus_lanelet.stop_signs(t)
+    assert (stop['x'], stop['y']) == pytest.approx((45.5, 0.0))
+
+
+def test_a_bezier_leaves_and_arrives_along_the_headings():
+    """A join curve starts and ends on its lanes, along them, its points about 1 m apart."""
+    curve = campus_lanelet.bezier((0, 0), 0.0, (6, 6), math.pi / 2)
+    assert curve[0] == pytest.approx((0, 0)) and curve[-1] == pytest.approx((6, 6))
+    assert campus_lanelet.heading(curve[0], curve[1]) == pytest.approx(0.0, abs=0.2)
+    assert campus_lanelet.heading(curve[-2], curve[-1]) == pytest.approx(math.pi / 2, abs=0.2)
+    gaps = [math.dist(a, b) for a, b in zip(curve, curve[1:])]
+    assert max(gaps) <= 1.5 * campus_lanelet.JOIN_SPACING
+
+
+def test_no_join_steps_backwards():
+    """
+    Each join's bounds go on the way the lane coming in went (1 Dec).
+
+    Until then the lanes ran to the junction and the join was one straight step from one
+    lane's end to the next's start: on a turn that step pointed backwards, and the route
+    level's line looped there.
+    """
+    osm, _ = campus_lanelet.build(roads())
+    where = {n: (x, y) for n, x, y in osm.nodes}
+    ways = {w: nodes for w, nodes, _ in osm.ways}
+    joins = [members for _, members, tags in osm.relations if tags.get('turn') == 'yes']
+    assert joins
+    for members in joins:
+        for _, role, ref in members:
+            points = [where[n] for n in ways[ref]]
+            assert len(points) >= 3, 'a curve, not one step'
+            steps = [campus_lanelet.heading(a, b) for a, b in zip(points, points[1:])]
+            for h0, h1 in zip(steps, steps[1:]):
+                assert abs(math.remainder(h1 - h0, math.tau)) < math.radians(60), role

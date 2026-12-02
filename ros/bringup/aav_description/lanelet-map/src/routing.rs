@@ -11,7 +11,9 @@
 //!
 //! A change of lane keeps the car's place: it goes on from the same share of the way along
 //! the lane beside, at [`LANE_CHANGE_COST`] m more, and the line eases across over
-//! [`LANE_CHANGE_LENGTH`] m.
+//! [`LANE_CHANGE_LENGTH`] m. A turn-round (a dead end's turn onto the other way) costs
+//! [`TURN_ROUND_COST`](crate::TURN_ROUND_COST) m more than its length, so a way round the
+//! block wins over it when it is shorter by that.
 
 use std::cmp::Ordering;
 use std::collections::{BinaryHeap, HashMap};
@@ -39,7 +41,8 @@ pub struct Place {
 /// A way by lanes between two places ([`LaneletMap::route_between`]).
 #[derive(Debug, Clone, PartialEq)]
 pub struct Route {
-    /// m driven, each lane change counted as [`LANE_CHANGE_COST`] m more.
+    /// m driven, each lane change counted as [`LANE_CHANGE_COST`] m more, each turn-round
+    /// [`TURN_ROUND_COST`](crate::TURN_ROUND_COST) m more.
     pub cost: f64,
     /// The lanelets in driving order: each one follows, or sits beside, the one before.
     pub lanelets: Vec<Id>,
@@ -237,7 +240,8 @@ impl LaneletMap {
     }
 
     /// The best way by lanes from `from` to `to`, never backwards along a lane: Dijkstra
-    /// over the lanelets, the cost the metres driven plus [`LANE_CHANGE_COST`] a change.
+    /// over the lanelets, the cost the metres driven plus [`LANE_CHANGE_COST`] a change and
+    /// [`TURN_ROUND_COST`](crate::TURN_ROUND_COST) a turn-round.
     /// On one lanelet with `to` ahead: that stretch alone. `None`: no way.
     #[must_use]
     pub fn route_between(&self, from: &Place, to: &Place) -> Option<Route> {
@@ -253,11 +257,12 @@ impl LaneletMap {
         // The start's own lanelet isn't a state: a goal behind on it is reached round.
         let start = -from.along;
         for &n in self.following(from.lanelet) {
-            s.reach(n, start + length(from.lanelet), 0.0, None, to);
+            let cost = start + length(from.lanelet) + self.entering(n);
+            s.reach(n, cost, 0.0, None, to);
         }
         for &n in self.beside(from.lanelet) {
             let at = scaled(from.along, length(from.lanelet), length(n));
-            s.reach(n, LANE_CHANGE_COST - at, at, None, to);
+            s.reach(n, LANE_CHANGE_COST + self.entering(n) - at, at, None, to);
         }
         let mut found = None;
         while let Some(Queued { cost, id, done }) = s.open.pop() {
@@ -275,12 +280,13 @@ impl LaneletMap {
             }
             let here = s.entry.get(&id).copied().unwrap_or(0.0);
             for &n in self.following(id) {
-                s.reach(n, cost + length(id), 0.0, Some(id), to);
+                s.reach(n, cost + length(id) + self.entering(n), 0.0, Some(id), to);
             }
             for &n in self.beside(id) {
                 let at = scaled(here, length(id), length(n));
                 // The cost at n's start: the cost here, the change, less n's part skipped.
-                s.reach(n, cost + here + LANE_CHANGE_COST - at, at, Some(id), to);
+                let change = LANE_CHANGE_COST + self.entering(n);
+                s.reach(n, cost + here + change - at, at, Some(id), to);
             }
         }
         let cost = found?;
