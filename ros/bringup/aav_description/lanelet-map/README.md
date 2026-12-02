@@ -26,6 +26,7 @@ behaviour planner (the stop lines into the road ahead).
 |---|---|
 | `LaneletMap::from_osm(text, Origin)` | read a map; points from `local_x`/`local_y`, or lat/lon east and north of the origin (WGS-84) |
 | `lanelets()`, `lanelet(id)`, `line(id)`, `rule(id)` | the parts |
+| `Lanelet::centre` | the lane's middle: lines drawn in pairs across the lane (as many points, each pair square to it within 11°, as `tools/campus_lanelet.py` draws them), the middle of each pair; else both lines resampled by length, a point every 1 m (2 Dec: by length, on a curve the middle wandered inside the lane, and the campus joins turned tighter than drawn) |
 | `following(id)`, `beside(id)` | the routing graph |
 | `nearest(x, y)` | the lanelet whose centre line passes nearest (an R-tree of the centre lines' segments, `rstar`; of two as near, the smaller id) |
 | `route(from, to)` | A* over lanes: length driven, a lane change counted as 10 m, a turn-round 100 m more; `None` if no way |

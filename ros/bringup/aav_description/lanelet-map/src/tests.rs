@@ -446,3 +446,53 @@ fn a_way_round_the_block_beats_a_turn_round_shorter_than_it_and_its_cost() {
     assert_eq!(m.route_between(&from, &to).unwrap().lanelets, vec![1, 2, 3]);
     assert_eq!(m.route(1, 3), Some(vec![1, 2, 3]));
 }
+
+/// A lane 3.5 m wide: 6 m straight east, then a quarter turn left of 4 m radius, its two
+/// lines drawn in pairs across it (as `tools/campus_lanelet.py` draws a join): (the
+/// centre, the left line, the right line).
+fn straight_then_turn() -> (Vec<Point>, Vec<Point>, Vec<Point>) {
+    let mut poses: Vec<(f64, f64, f64)> = (0..6).map(|k| (f64::from(k) - 6.0, 0.0, 0.0)).collect();
+    poses.extend((0..=8).map(|k| {
+        let a = std::f64::consts::FRAC_PI_2 * f64::from(k) / 8.0;
+        (4.0 * a.sin(), 4.0 - 4.0 * a.cos(), a)
+    }));
+    let side = |s: f64| -> Vec<Point> {
+        poses
+            .iter()
+            .map(|&(x, y, h)| Point::new(x - s * h.sin(), y + s * h.cos()))
+            .collect()
+    };
+    let centre = poses.iter().map(|&(x, y, _)| Point::new(x, y)).collect();
+    (centre, side(1.75), side(-1.75))
+}
+
+#[test]
+fn a_lane_drawn_in_pairs_across_has_its_centre_between_each_pair() {
+    let (centre, left, right) = straight_then_turn();
+    assert!(drawn_across(&left, &right));
+    let worst = |line: &[Point]| {
+        line.iter()
+            .map(|&p| distance_to_line(p, &centre))
+            .fold(0.0, f64::max)
+    };
+    let paired = centre_line(&left, &right);
+    assert!(worst(&paired) < 1e-6, "{}", worst(&paired));
+    // One point a pair, no more: a planner rounding its corners finds them as drawn.
+    assert_eq!(paired.len(), centre.len());
+    // By length, the shorter inner line's points meet the outer's further round: off the
+    // lane's middle (2 Dec: what made the campus joins turn tighter than they were drawn).
+    let mut uneven = left.clone();
+    uneven.remove(3);
+    assert!(!drawn_across(&uneven, &right));
+    assert!(worst(&centre_line(&uneven, &right)) > 0.1);
+}
+
+#[test]
+fn lines_not_drawn_across_are_matched_by_length() {
+    let left = [Point::new(0.0, 3.0), Point::new(20.0, 3.0)];
+    let right = [Point::new(5.0, 0.0), Point::new(25.0, 0.0)];
+    assert!(!drawn_across(&left, &right));
+    let centre = centre_line(&left, &right);
+    assert_eq!(centre.first(), Some(&Point::new(2.5, 1.5)));
+    assert_eq!(centre.last(), Some(&Point::new(22.5, 1.5)));
+}
