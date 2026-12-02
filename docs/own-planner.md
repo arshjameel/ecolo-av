@@ -731,6 +731,63 @@ lines stay where they are painted):
 pixi run measure controllers --stacks own_calm_chunks own_calm_chunks_ll2 --tours campus university --runs 2 --reversing --launch behaviour:=true lane_route:=true
 ```
 
+#### Joins that turn within the radius (2 Dec)
+
+With the lanes 4.5 m back, the Bezier joins turned tighter than the car can
+(`plan_turning_radius`, 3.57 m). A right turn between two 7 m roads has room for a
+**2.75 m** radius only: no curve fits there, however drawn.
+
+**The rule** (`tools/campus_lanelet.py` `turn_join`, `build`):
+
+| Part | What |
+|---|---|
+| The join's middle | circle arcs and straights, the widest that fit, never under 3.57 m: a straight, an arc, a straight (left turns, straight on), or two arcs one each way (an S, or a right turn that swings out and back onto its lane) |
+| No room | the lane **after** the junction starts later, by what the join needs (median 4.6 m, at most 9.3 m). The lane before keeps its end: **the stop lines don't move** (all 91 checked) |
+| A short road after | no room to start later: the widest smaller radius that fits (`tighter` in the report: 32 joins), else a Bezier (1) |
+| The bounds | the middle moved half a lane each side, the points in pairs across the lane: they never cross, the kerb side has no kink |
+| Dead ends | the turn-round stays a Bezier: the car turns round there in several moves (102) |
+
+```text
+   right turn, R = 3.57 m              the lane after starts later
+   ━━━━━━━━┓ stop line                  (its old start: ┄)
+           ╲
+            ╲_                          the join swings out 0.8 m,
+              ╲                         inside its own lane,
+               │ ┄ old start            and lands on the lane
+               │ ━ new start            4.2 m further on
+```
+
+**`lanelet-map`** took a lane's middle by length: on a curve the inner line is shorter, so
+the middle wandered inside the lane and the joins turned tighter than drawn. Lines drawn in
+pairs across the lane now give the middle of each pair (`centre_line`, `drawn_across`).
+
+**The campus's joins** (the 1,801 that aren't turn-rounds; a copy of the map made 2 Dec):
+
+| | Before | After |
+|---|---|---|
+| joins tighter than 3.57 m | 753 | 39 |
+| their metres | 1,471 m | 167 m |
+| the tightest | 0.26 m | 0.48 m |
+| joins with a kink (a step over 25°) | 566 | 17 |
+
+**The legs** (`--example lanelets`, before: the map and `lanelet-map` of 2 Dec; the lane
+line alone, from the drive's first pose on the lanes; then the drive, replanned every 10 m):
+
+| Leg | Lane line tighter than the car | Drive: metres | Drive: tighter | Drive: kinks |
+|---|---|---|---|---|
+| campus: out of the lot | 3.0 → **0.7** m | 48 → 50 | 2.4 → 1.1 m | 1 → 1 |
+| campus: along the road | 7.7 → **5.2** m | 256 → 254 | 4.2 → 2.7 m | 5 → 4 |
+| campus: round the bend | 8.7 → **3.5** m | 231 → 230 | 3.0 → 3.1 m | 3 → 2 |
+| University: onto University Drive | 4.5 → **0.5** m | 90 → 89 | 1.7 → 1.7 m | 1 → 3 |
+| University: down University Drive | 0 → 0 | 134 → 134 | 0.3 → 0.3 m | 0 → 0 |
+| University: round the bend south | 0 → 0.2 m | 152 → 152 | 0.3 → 0.5 m | 0 → 0 |
+
+The lane lines are 24 m tighter than the car before, 10 m after. The drives change less:
+most of their tight metres are the lattice's (the plans marked `o`, `d`, `s`), not the map's.
+What is left on the lane lines: joins onto short roads (no room), and road lanes that bend
+sharply near their ends (OpenStreetMap's own corners). Still to do: remake the map
+(`pixi run campus`) and score both stacks in Ravensim (above).
+
 ## The goal snap (`goal_snap:=line`, 29 Nov): a challenger
 
 On a straight road the lattice swerved about 0.8 m out and back in the last 8 m before
