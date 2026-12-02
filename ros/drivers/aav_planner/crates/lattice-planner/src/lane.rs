@@ -14,7 +14,7 @@
 //! | where on it | the start and the goal on their nearest segment: on the road, the way they face; off it but within [`LaneSettings::reach`], either way |
 //! | the route | Dijkstra, shortest along the centre lines |
 //! | the line | each segment moved right by its lane's centre (`Road::lane`, as the lanes layer and `lane_map.py`), corners rounded at the planner's turning radius: circle arcs, or with `lane_corners:=clothoid` clothoid, arc, clothoid (continuous curvature, [`LaneSettings::transition`]; a challenger, TODO 211) |
-//! | the ends | the lattice, from the car to the line `join` m on, and from `join` m before its end to the goal; a car already on its lane (within [`LaneSettings::snap`]) straight onto the line `ease` m ahead, and a goal on the line's end straight too |
+//! | the ends | the lattice, from the car to the line `join` m on, and from `join` m before its end to the goal; a car already on its lane (within [`LaneSettings::snap`]) straight onto the line `ease` m ahead, and a goal on the line's end straight too. With `lane_join:=smooth` ([`LaneSettings::smooth_join`], a challenger, 1 Dec): a quintic sideways ease over about 3 s at the planned speed ([`crate::join`]), the lattice only where that can't |
 //!
 //! Something parked on the line (Ben, 16 Nov: keep right, leave the lane only to pass):
 //! only the blocked stretch moves left, by the least that clears it, and back
@@ -36,6 +36,7 @@ use costmap::{Grid, Road};
 use lanelet_map::{LaneletMap, Place};
 
 use crate::jerk_pass::{self, JerkSettings};
+use crate::join::{Join, SmoothJoin};
 use crate::pass::{self, PassSettings};
 use crate::steps::{self, EDGE_MARGIN};
 use crate::{curves::wrap, Plan, PlanError, Planner, Pose};
@@ -90,6 +91,11 @@ pub struct LaneSettings {
     /// The pass's shape: None, the half cosine ([`crate::pass`]); Some, the jerk-limited
     /// QP ([`crate::jerk_pass`], TODO 214, a challenger) at this speed (m/s).
     pub pass_jerk: Option<(JerkSettings, f64)>,
+    /// How the car and the goal join the line: None, the lattice (and the straight snap),
+    /// as since 16 Nov; Some, the smooth join ([`crate::join`], `lane_join:=smooth`, a
+    /// challenger, 1 Dec), the lattice only where it can't (too far off or turned, or in
+    /// the way of something).
+    pub smooth_join: Option<SmoothJoin>,
 }
 
 impl Default for LaneSettings {
@@ -113,6 +119,7 @@ impl Default for LaneSettings {
             detour_lanelets: (1.5, 20.0),
             pass: Some(PassSettings::default()),
             pass_jerk: None,
+            smooth_join: None,
         }
     }
 }
@@ -789,6 +796,24 @@ impl LaneRouter {
         let join = self.settings.join.max(s_bend(radius, ONE_LANE) + 2.0);
         let along = arc_lengths(&line);
         let total = along.last().copied().unwrap_or(0.0);
+        // lane_join:=smooth: each end eased onto the line, where it fits the costmap.
+        let clear = |j: &Join| {
+            j.poses.iter().all(|p| {
+                !steps::inside(grid, p.x, p.y, 0.0) || planner.fits(grid, p).unwrap_or(true)
+            })
+        };
+        let spacing = self.settings.spacing;
+        let smooth_head = self
+            .settings
+            .smooth_join
+            .and_then(|j| j.head(&line, &along, start, radius, spacing))
+            .filter(clear);
+        let smooth_tail = self
+            .settings
+            .smooth_join
+            .filter(|_| !cut)
+            .and_then(|j| j.tail(&line, &along, goal, radius, spacing))
+            .filter(clear);
         // On the line already (the car driving its lane, a goal at the lane's centre): a
         // straight join; else the lattice's, `join` m along.
         let (snap_m, snap_yaw) = self.settings.snap;
@@ -797,16 +822,31 @@ impl LaneRouter {
         };
         let snap_start = near(start, &line[0]);
         let snap_goal = cut || near(goal, &line[line.len() - 1]);
-        let head_m = if snap_start { self.settings.ease } else { join };
-        let tail_m = if snap_goal { 0.0 } else { join };
+        let head_m = match &smooth_head {
+            Some(h) => along[h.index],
+            None if snap_start => self.settings.ease,
+            None => join,
+        };
+        let tail_m = match &smooth_tail {
+            Some(t) => total - along[t.index],
+            None if snap_goal => 0.0,
+            None => join,
+        };
         if total - head_m - tail_m < self.settings.min_lane {
             return lattice(Fallback::Short);
         }
-        let first = along.partition_point(|&s| s < head_m);
-        let last = along
-            .partition_point(|&s| s <= total - tail_m)
-            .max(first + 1)
-            - 1;
+        let first = smooth_head
+            .as_ref()
+            .map_or_else(|| along.partition_point(|&s| s < head_m), |h| h.index);
+        let last = smooth_tail.as_ref().map_or_else(
+            || {
+                along
+                    .partition_point(|&s| s <= total - tail_m)
+                    .max(first + 1)
+                    - 1
+            },
+            |t| t.index.max(first + 1),
+        );
         let middle = &line[first..=last];
         let xy: Vec<(f64, f64)> = middle.iter().map(|p| (p.x, p.y)).collect();
         if !grid.blocked_along(&xy, 0).is_empty() {
@@ -829,15 +869,22 @@ impl LaneRouter {
                 total_time: 0.0,
             }
         };
-        let head = if snap_start {
-            Ok(straight(start, &entry))
-        } else {
-            planner.plan(grid, start, &entry, cancelled)
+        let eased = |j: &Join| Plan {
+            raw: j.poses.clone(),
+            poses: j.poses.clone(),
+            iterations: 0,
+            search_time: 0.0,
+            total_time: 0.0,
         };
-        let tail = if snap_goal {
-            Ok(straight(&exit, &target))
-        } else {
-            planner.plan(grid, &exit, goal, cancelled)
+        let head = match &smooth_head {
+            Some(h) => Ok(eased(h)),
+            None if snap_start => Ok(straight(start, &entry)),
+            None => planner.plan(grid, start, &entry, cancelled),
+        };
+        let tail = match &smooth_tail {
+            Some(t) if t.index == last => Ok(eased(t)),
+            _ if snap_goal => Ok(straight(&exit, &target)),
+            _ => planner.plan(grid, &exit, goal, cancelled),
         };
         let (Ok(head), Ok(tail)) = (head, tail) else {
             if cancelled() {

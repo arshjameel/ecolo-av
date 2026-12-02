@@ -51,7 +51,10 @@
 //!             the lattice alone. "lanes"."pass": false (lane_pass:=false): a blocked
 //!             lane line is the lattice's, not passed. "lanes"."corners": "clothoid"
 //!             (lane_corners:=clothoid): the lane line's corners as clothoid, arc,
-//!             clothoid (TODO 211, a challenger); else circle arcs.
+//!             clothoid (TODO 211, a challenger); else circle arcs. "lanes"."join":
+//!             "smooth" (lane_join:=smooth): the car and the goal eased onto the lane
+//!             line over about 3 s at "join_speed" m/s (lattice_planner::join, a
+//!             challenger, 1 Dec); else the lattice joins them.
 //!
 //! A goal off the costmap (a global costmap made of the chunks round the car): the path
 //! goes as far as the way there stays on it (lattice_planner::steps), and the navigator's
@@ -70,6 +73,7 @@ use costmap::{Arrival, Grid};
 use futures::channel::oneshot;
 use lanelet_map::{LaneletMap, Origin};
 use lattice_planner::jerk_pass::JerkSettings;
+use lattice_planner::join::SmoothJoin;
 use lattice_planner::lane::{roads_from_json, How, LaneRouter, LaneSettings, CLOTHOID_TRANSITION};
 use lattice_planner::steps;
 use lattice_planner::{cusps, length, planner_from_json, Plan, PlanError, Pose};
@@ -164,6 +168,12 @@ fn main() -> Result<()> {
                 } else {
                     0.0
                 },
+                // lane_join:=smooth: a quintic ease onto the line over about 3 s at the
+                // planned speed (a challenger, 1 Dec); else the lattice's join.
+                smooth_join: (block["join"].as_str() == Some("smooth")).then(|| SmoothJoin {
+                    speed: block["join_speed"].as_f64().unwrap_or(1.0),
+                    ..SmoothJoin::default()
+                }),
                 ..LaneSettings::default()
             };
             // lane_graph:=lanelet2: {"lanelet2": "<map.osm>"}; else lanes.yaml's roads.
