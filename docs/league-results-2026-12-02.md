@@ -103,6 +103,22 @@ before the first goal.
 
 Not yet scored again. Details: [the trajectories design](designs/2026-11-30_trajectories.md#6a-built-so-far-1-2-dec).
 
+## Follow-up: Hybrid-A* on long legs (2 Dec, branch `hybrid-time`)
+
+| Found | Numbers | Fix |
+|---|---|---|
+| Not the time limit: the step | the car stopped 0.7 m across a chunk line, so the goal was off the costmap; the straight line's step landed on the road's edge by the car (cost 227), facing off it: 1,000,000 iterations, no path (0.64 s here, 5 s in the sim), every replan | `far_step: grid`, Hybrid-A*'s default: the step at the end of the cheapest way over the costmap, down the road. That leg: **7 ms**, then 2 ms |
+
+Not yet scored again. To score it (the same base as `run-next-2dec.sh`):
+
+```sh
+BASE="planner:=own costmap:=own navigator:=own plan_smoothing:=strong map_correction:=slow mppi_lag_steer_gamma:=0.05 costmap_chunks:=auto behaviour:=true things:=true lane_route:=true kerbs:=true"
+pixi run measure controllers --trackers mppi_lag --tours lot university --reversing --runs 2 \
+  --launch $BASE lane_route:=false planner_search:=hybrid --out ~/aav-tests/hybrid-time
+```
+
+Details: [own-planner.md](own-planner.md#a-far-goal-round-a-bend-the-step-goes-down-the-road-2-dec).
+
 ## The MPC's sway: tuning or model? (2 Dec, afternoon)
 
 Ben: "why is mpc have a sway problem. that would be a model probelm correct?"

@@ -55,6 +55,9 @@
 //!             "goal_snap": "line" (goal_snap:=line, a challenger, 29 Nov): a goal less
 //!             than a cell beside the car's line is planned to the point on it
 //!             (lattice_planner::snap); "off" or left out: the asked goal.
+//!             "far_step": a goal off the costmap, off the lane map, is planned to a
+//!             step on the straight line ("straight", the lattice's) or down the road
+//!             ("grid", Hybrid-A*'s; lattice_planner::steps, 2 Dec).
 //!             "lanes"."join":
 //!             "smooth" (lane_join:=smooth): the car and the goal eased onto the lane
 //!             line over about 3 s at "join_speed" m/s (lattice_planner::join, a

@@ -232,6 +232,47 @@ pub fn angled_road(angle: f64, length: f64) -> Grid {
     inflated(grid)
 }
 
+/// The long bend's start ([`long_bend`]): at the top of its road, facing down it.
+pub const BEND_START: Pose = Pose::new(15.0, 145.0, -std::f64::consts::FRAC_PI_2);
+/// The long bend's far goal: on its road's line, 40 m past the map's east edge, so it is
+/// planned in steps (`steps.rs`), the straight line to it never on the road.
+pub const BEND_FAR_GOAL: Pose = Pose::new(140.0, 40.0, 0.0);
+
+/// A long bend, the size of University's "round the bend south" (2 Dec league): a
+/// [`ROAD_WIDTH`] road 85 m south from (15, 145), a quarter turn of 20 m radius left, then
+/// east to the map's edge; walls elsewhere, inflated. 100 x 160 m, about 165 m of road.
+///
+/// ```text
+///   y 145 ┃ start
+///         ┃
+///    60   ┃
+///          ╲___________ east to x 100 (the edge)   ▶ goal (140, 40), off the map
+///    40
+/// ```
+#[must_use]
+pub fn long_bend() -> Grid {
+    let r = RESOLUTION;
+    let mut grid = Grid::new((0.0, 0.0), r, (100.0 / r) as usize, (160.0 / r) as usize, 0);
+    let (cx0, cy0, radius) = (35.0, 60.0, 20.0);
+    for cy in 0..grid.height {
+        for cx in 0..grid.width {
+            let (x, y) = ((cx as f64 + 0.5) * r, (cy as f64 + 0.5) * r);
+            // Distance from the centre line: the straight south, the arc, the straight east.
+            let off = if y >= cy0 {
+                (x - 15.0).abs()
+            } else if x <= cx0 {
+                ((x - cx0).hypot(y - cy0) - radius).abs()
+            } else {
+                (y - (cy0 - radius)).abs()
+            };
+            if off > ROAD_WIDTH / 2.0 || y > 155.0 {
+                grid.set(cx, cy, LETHAL);
+            }
+        }
+    }
+    inflated(grid)
+}
+
 /// One scene: a map, a start, a goal, and whether a path must exist with and without
 /// reversing.
 #[derive(Debug)]

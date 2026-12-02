@@ -136,6 +136,11 @@ pub fn planner_from_json(spec: &Value) -> Result<Planner, LatticeError> {
             Value::String(s) => s.parse().map_err(wrong)?,
             _ => return Err(wrong("goal_snap: off or line".into())),
         },
+        far_step: match &spec["far_step"] {
+            Value::Null => d.far_step,
+            Value::String(s) => s.parse().map_err(wrong)?,
+            _ => return Err(wrong("far_step: straight or grid".into())),
+        },
     };
     let corners: Vec<(f64, f64)> = spec["footprint"]
         .as_array()
@@ -244,6 +249,15 @@ mod tests {
         b["goal_snap"] = json!("line");
         let p = planner_from_json(&b).expect("a planner");
         assert_eq!(p.settings().goal_snap, crate::GoalSnap::Line);
+        // Hybrid-A* steps down the road unless told otherwise.
+        assert_eq!(p.settings().far_step, crate::FarStep::Grid);
+        let mut b = hybrid_block();
+        b["far_step"] = json!("straight");
+        let p = planner_from_json(&b).expect("a planner");
+        assert_eq!(p.settings().far_step, crate::FarStep::Straight);
+        b["far_step"] = json!("sideways");
+        let e = planner_from_json(&b).err().map(|e| e.to_string());
+        assert!(e.is_some_and(|e| e.contains("far_step")));
         let lattice = json!({"footprint": [[1.0, 0.5]], "lattice_filepath": "/no/such.json"});
         assert!(planner_from_json(&lattice).is_err());
     }
