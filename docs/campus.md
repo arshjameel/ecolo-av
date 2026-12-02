@@ -56,6 +56,8 @@ end (85 on the campus), so the camera, the map and the behaviour planner agree.
 | `lanes.yaml`, `stops:` (x, y, heading) | the behaviour planner (`map_stops`, on in `pixi run virtualcar`) |
 
 Until 26 Nov the line sat on the junction's middle (the road crossed), and no sign stood there.
+Since 2 Dec each Lanelet2 lane ends on its stop line (every lane stops short of a junction
+by that same setback, so its join can curve: [own planner](own-planner.md#how-far-a-lane-stops-short-2-dec)).
 
 **The paint (8 Nov):** big roads (trunk to tertiary) have a dashed yellow centre line and a
 solid white line 0.5 m in from each edge, so the lane finder sees both sides of its lane.
