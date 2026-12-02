@@ -14,6 +14,7 @@
   <exec_depend>joy_teleop</exec_depend>
   <exec_depend>aav_safety</exec_depend>   <!-- joy_alive, joy_alive_impl:=python -->
   <exec_depend>aav_joy_alive_rs</exec_depend>   <!-- joy_alive, the default -->
+  <exec_depend>aav_joy_teleop_rs</exec_depend>   <!-- joy_teleop:=ackermann -->
   <exec_depend>aav_description</exec_depend>   <!-- vehicle.py: joy_alive_impl -->
   <exec_depend>teleop_twist_keyboard</exec_depend>
   <exec_depend>std_msgs</exec_depend>

@@ -220,7 +220,7 @@ Outside the capstone's scope (Ben's MASc research, off by default): `aav_mpc_dat
 | Source | Licence | Kind | Where we used it |
 |---|---|---|---|
 | **ROS 2 Jazzy** | Apache-2.0 | runs | everything |
-| twist_mux; teleop_twist_joy and teleop_twist_keyboard | Apache-2.0; BSD | runs; ported (its rule) | the command mux and the locks; the joystick and keyboard. twist_mux's selection rule is rewritten in Rust in `aav_mux_state` (who is driving, TODO 247) |
+| twist_mux; teleop_twist_joy and teleop_twist_keyboard | Apache-2.0; BSD | runs; ported (its rule) | the command mux and the locks; the joystick and keyboard. twist_mux's selection rule is rewritten in Rust in `aav_mux_state` (who is driving, TODO 247); teleop_twist_joy's rules (the deadman, one zero on release, its parameters) in Rust in `aav_joy_teleop_rs`, the joystick as an Ackermann driver (1 Dec; its `PROVENANCE.md`) |
 | **rclrs** (ros2-rust) | Apache-2.0 | runs | our Rust ROS nodes |
 | **rayon** | MIT / Apache-2.0 | runs | each map chunk loaded and built on its own core (`map-chunks` `Store::update`, TODO 195); our global costmap's 64 m tiles and chunks inflated each on its own core (`aav_costmap` `layered.rs`, TODO 175); the things' background: the 3 x 3 chunks read and the walls grown on many cores (`aav_things_rs` `background.rs`, TODO 195) |
 | **proptest** | MIT / Apache-2.0 | tests only | the stop zone's, the map chunks' and the car model's rules checked on thousands of random inputs (`tests/props.rs`, TODO 204) |

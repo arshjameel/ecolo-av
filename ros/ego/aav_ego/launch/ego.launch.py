@@ -15,10 +15,13 @@ road_ahead (false): true holds Nav2's commands to /world/road_ahead's speed limi
 (aav_ego_rs; road_limit.py is the Python yardstick); sim.launch.py sets it with
 behaviour:=true, its writer.
 
-car_command (false): true steers by navigation's car command (/drivers/nav/car_cmd,
-ego's car_cmd_drivers [nav]) while twist_mux passes its twin twist: the angle itself, no
+car_command (false): true steers by a driver's car command (/drivers/<d>/car_cmd, ego's
+car_cmd_drivers [nav, joy, rc]) while twist_mux passes its twin twist: the angle itself, no
 atan, the wheels turning at a standstill too. navigation.launch.py car_command:=true sends
-it (1 Dec; docs/designs/2026-11-30_trajectories.md, option C).
+navigation's (1 Dec; docs/designs/2026-11-30_trajectories.md, option C); people's the same
+day: the joystick with teleop.launch.py joy_teleop:=ackermann, the RC with rc_driver's
+car_command (rc.launch.py, legacy.launch.py car_command:=true). A driver that sends none
+steers by its twists, as before.
 
 speed_loop (default): the spine's speed loop profile the car runs (default, smooth, lqi,
 firm), which the trace's twin assumes (trace_speed_loop, over ego.yaml's); sim.launch.py
@@ -130,8 +133,9 @@ def generate_launch_description():
                               description='true: Nav2 never faster than /world/road_ahead '
                                           'allows (needs the behaviour planner)'),
         DeclareLaunchArgument('car_command', default_value='false',
-                              description="true: steer by navigation's car command "
-                                          '(/drivers/nav/car_cmd) while its twin twist drives'),
+                              description="true: steer by a driver's car command "
+                                          '(/drivers/<nav, joy, rc>/car_cmd) while its twin '
+                                          'twist drives'),
         DeclareLaunchArgument('look_ahead', default_value='true',
                               description='also start look_ahead (the squiggly line)'),
         DeclareLaunchArgument('ego_impl', default_value=vehicle.DEFAULT_EGO_IMPL,

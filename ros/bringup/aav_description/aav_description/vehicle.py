@@ -743,6 +743,61 @@ def camera_stream_runs(impl, detector, decoder):
 JOY_ALIVE_IMPLS = {'rust': 'aav_joy_alive_rs'}
 DEFAULT_JOY_ALIVE_IMPL = 'rust'
 
+# Which joystick driver runs (teleop.launch.py, sim.launch.py, car.launch.py; joy_teleop:=):
+# stock (teleop_twist_joy, the default: the steering stick is a turn rate) or ackermann
+# (aav_joy_teleop_rs, a challenger since 1 Dec: the stick is the wheels' angle, and a car
+# command on /drivers/joy/car_cmd beside each twist). Both read teleop_twist_joy.yaml and
+# run as teleop_twist_joy_node.
+JOY_TELEOPS = {'stock': 'teleop_twist_joy', 'ackermann': 'aav_joy_teleop_rs'}
+JOY_TELEOP_EXECUTABLES = {'stock': 'teleop_node', 'ackermann': 'teleop_ackermann'}
+DEFAULT_JOY_TELEOP = 'stock'
+# teleop_twist_joy.yaml's settings aav_joy_teleop_rs reads (the others are stock's only).
+JOY_TELEOP_KEYS = ('publish_stamped_twist', 'frame', 'require_enable_button', 'enable_button',
+                   'enable_turbo_button', 'axis_linear.x', 'scale_linear.x',
+                   'scale_linear_turbo.x', 'axis_angular.yaw', 'scale_angular.yaw',
+                   'inverted_reverse')
+
+
+def check_joy_teleop(value):
+    """Return joy_teleop:= (lower case; empty: stock), or raise ValueError: what to pick."""
+    name = str(value).strip().lower() or DEFAULT_JOY_TELEOP
+    if name not in JOY_TELEOPS:
+        raise ValueError(f'joy_teleop:={value}: pick one of {", ".join(JOY_TELEOPS)}')
+    return name
+
+
+def _flat(params, prefix=''):
+    """Return nested ROS parameters as one dict of dotted names ({'a': {'x': 1}}: a.x)."""
+    out = {}
+    for key, value in params.items():
+        name = f'{prefix}{key}'
+        if isinstance(value, dict):
+            out.update(_flat(value, f'{name}.'))
+        else:
+            out[name] = value
+    return out
+
+
+def joy_teleop_params(teleop_yaml, cfg):
+    """
+    Return aav_joy_teleop_rs's parameters: teleop_twist_joy.yaml's, and the car's.
+
+    teleop_yaml: the whole of teleop_twist_joy.yaml. Its section is named /**/... for any
+    namespace, which an rclrs node never matches (joy_alive, 18 Nov), so the launch file
+    passes the values themselves. cfg: the whole of vehicle.yaml (max_steering_angle,
+    wheelbase: never copied).
+    """
+    sections = [v['ros__parameters'] for k, v in teleop_yaml.items()
+                if k.rsplit('/', 1)[-1] == 'teleop_twist_joy_node']
+    if len(sections) != 1:
+        raise ValueError('teleop_twist_joy.yaml: one teleop_twist_joy_node section')
+    flat = _flat(sections[0])
+    params = {k: flat[k] for k in JOY_TELEOP_KEYS if k in flat}
+    v = cfg['vehicle']
+    params.update(max_steering_angle=float(v['max_steering_angle']),
+                  wheelbase=float(v['wheelbase']))
+    return params
+
 
 def check_joy_alive_impl(impl):
     """Return joy_alive's language (lower case), or raise ValueError: what to pick."""
@@ -1723,8 +1778,26 @@ def check_mpc_lag_tube(value):
 # itself, so the smoother and ego need no atan, and turn the wheels at a standstill (1 Dec,
 # docs/designs/2026-11-30_trajectories.md, option C).
 CAR_COMMAND_TRACKERS = ('mppi_lag', 'mpc_lag_rs')
-# What a driver's car command is called, for ego's car_cmd_drivers.
-CAR_COMMAND_DRIVERS = ('nav',)
+# The drivers whose car command ego listens for (car_cmd_drivers, /drivers/<d>/car_cmd):
+# navigation, and people too (Ben, 1 Dec: "ackermann all the way down"): the joystick
+# (joy_teleop:=ackermann) and the RC (rc_driver's car_command). A driver that sends none
+# changes nothing: its twists steer as before.
+CAR_COMMAND_DRIVERS = ('nav', 'joy', 'rc')
+
+
+def rc_car_command_params(rc_impl, value):
+    """
+    Return rc_driver's car_command parameter for car_command:= ({} when off).
+
+    Only the Rust rc_driver (aav_rc_rs) sends a car command: with rc_impl python, true is
+    refused, as ego would then listen for one that never comes.
+    """
+    if not check_car_command(value):
+        return {}
+    if check_rc_impl(rc_impl) != 'rust':
+        raise ValueError('car_command:=true needs rc_impl:=rust: only the Rust rc_driver '
+                         'sends a car command')
+    return {'car_command': True}
 
 
 def check_car_command(value, tracker=None):

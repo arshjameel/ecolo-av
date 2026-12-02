@@ -41,14 +41,16 @@ The same as `aav_ego`'s (its README): `/control/cmd_vel` in (TwistStamped, or Tw
 `use_stamped` false); `/vehicle/odom`; `/drivers/<d>/lag_aware` (latched) and
 `/drivers/<d>/cmd_vel`; `/safety/estop`; with `road_ahead` true, `/world/road_ahead` and
 `/localization/odom/global`; with `car_cmd_drivers` (none by default; `ego.launch.py
-car_command:=true`: `[nav]`), `/drivers/<d>/car_cmd`. Out: `/ego/actuator_cmd`, `/ego/trace`,
+car_command:=true`: `[nav, joy, rc]`), `/drivers/<d>/car_cmd`. Out: `/ego/actuator_cmd`, `/ego/trace`,
 `/ego/stop_point`.
 
 **The car command** (1 Dec, `ego-core` `car_command.rs`, a challenger): while the twist
 from twist_mux is a listened driver's car command's twin (the same stamp, not 0, and
 speed), ego steers by that command's angle (`EgoModel::angle`): no `atan`, and the wheels
-turn at a standstill. A person's twist, or one the stop zone changed, has no twin and
-steers as before; twist_mux still decides who drives, with every lock. Rust only, as the
+turn at a standstill. A twist from a driver that sends none, or one the stop zone
+changed, has no twin and steers as before; twist_mux still decides who drives, with every lock. People's drivers
+send one too when asked (the joystick's `joy_teleop:=ackermann`, the RC's `car_command`):
+then the stick turns the wheels standing still. Rust only, as the
 matching is node plumbing; `ackermann.py` has `angle` too, so the vectors still match.
 
 Every parameter of `ego.yaml` and `vehicle.py`'s `ego_params`, the same names and

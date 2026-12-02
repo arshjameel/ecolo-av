@@ -5,11 +5,12 @@
 //!     └────car command (same stamp) ─────────────────► ego: its steering angle
 //! ```
 //!
-//! An automatic driver that knows the car sends, beside each twist, an Ackermann command
-//! with the **same stamp** (`/drivers/<d>/car_cmd`). twist_mux still decides who drives,
-//! with every lock: ego takes a car command's angle only while the twist it obeys is that
-//! command's twin, the same stamp and the same speed. A person's twist, a twist the stop
-//! zone changed, or a twist with stamp 0 has no twin: ego steers from (v, w) as before.
+//! A driver that knows the car sends, beside each twist, an Ackermann command with the
+//! **same stamp** (`/drivers/<d>/car_cmd`): navigation, and people's drivers when asked
+//! (the joystick's and the RC's, 1 Dec). twist_mux still decides who drives, with every
+//! lock: ego takes a car command's angle only while the twist it obeys is that command's
+//! twin, the same stamp and the same speed. A twist from a driver that sends none, a twist
+//! the stop zone changed, or one with stamp 0 has no twin: ego steers from (v, w) as before.
 
 use std::collections::VecDeque;
 

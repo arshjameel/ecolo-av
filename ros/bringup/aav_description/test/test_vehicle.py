@@ -1260,3 +1260,41 @@ def test_the_car_command_is_off_by_default_and_needs_a_follower_that_sends_it():
         vehicle.check_car_command('true', 'mpc_data')
     with pytest.raises(ValueError, match='true or false'):
         vehicle.check_car_command('on')
+
+
+def test_ego_listens_for_peoples_car_commands_too():
+    # Ben, 1 Dec: "ackermann all the way down": navigation, the joystick and the RC.
+    assert vehicle.CAR_COMMAND_DRIVERS == ('nav', 'joy', 'rc')
+
+
+def test_the_rc_sends_its_car_command_only_when_asked_and_only_in_rust():
+    assert vehicle.rc_car_command_params('rust', 'false') == {}
+    assert vehicle.rc_car_command_params('python', '') == {}
+    assert vehicle.rc_car_command_params('rust', 'true') == {'car_command': True}
+    with pytest.raises(ValueError, match='rc_impl:=rust'):
+        vehicle.rc_car_command_params('python', 'true')
+
+
+def test_the_joystick_driver_is_stock_unless_asked():
+    assert vehicle.DEFAULT_JOY_TELEOP == 'stock'
+    assert vehicle.check_joy_teleop('') == 'stock'
+    assert vehicle.check_joy_teleop(' Ackermann ') == 'ackermann'
+    assert vehicle.JOY_TELEOPS == {'stock': 'teleop_twist_joy', 'ackermann': 'aav_joy_teleop_rs'}
+    with pytest.raises(ValueError, match='joy_teleop:=angle'):
+        vehicle.check_joy_teleop('angle')
+
+
+def test_the_joystick_drivers_parameters_are_the_yamls_and_the_cars():
+    teleop = {'/**/teleop_twist_joy_node': {'ros__parameters': {
+        'publish_stamped_twist': True, 'frame': 'base_link', 'require_enable_button': True,
+        'enable_button': 0, 'enable_turbo_button': -1, 'axis_linear': {'x': 1},
+        'scale_linear': {'x': 1.0}, 'axis_angular': {'yaw': 0},
+        'scale_angular': {'yaw': 0.35}, 'inverted_reverse': True, 'something_else': 3}}}
+    cfg = {'vehicle': {'max_steering_angle': 0.5, 'wheelbase': 1.57}}
+    got = vehicle.joy_teleop_params(teleop, cfg)
+    assert got['axis_linear.x'] == 1 and got['scale_angular.yaw'] == 0.35
+    assert got['enable_button'] == 0 and got['inverted_reverse'] is True
+    assert (got['max_steering_angle'], got['wheelbase']) == (0.5, 1.57)
+    assert 'something_else' not in got   # only what the Rust node declares
+    with pytest.raises(ValueError, match='one teleop_twist_joy_node'):
+        vehicle.joy_teleop_params({'/**/joy_node': {'ros__parameters': {}}}, cfg)

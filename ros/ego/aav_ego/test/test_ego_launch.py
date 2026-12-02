@@ -123,10 +123,11 @@ def test_an_unknown_speed_loop_is_refused():
 
 
 def test_ego_steers_by_navigations_car_command_only_when_asked():
-    # 1 Dec (the trajectories design, option C).
+    # 1 Dec (the trajectories design, option C); people's too (joy, rc), the same day.
     (process,) = nodes()
     assert 'car_cmd_drivers' not in rust_params(process)['/ego']['ros__parameters']
     (process,) = nodes(car_command='true')
-    assert rust_params(process)['/ego']['ros__parameters']['car_cmd_drivers'] == ['nav']
+    assert rust_params(process)['/ego']['ros__parameters']['car_cmd_drivers'] == [
+        'nav', 'joy', 'rc']
     with pytest.raises(ValueError, match='car_command:='):
         nodes(car_command='maybe')

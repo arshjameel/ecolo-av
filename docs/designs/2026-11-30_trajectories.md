@@ -230,9 +230,19 @@ The list itself: `ros/bringup/aav_description/config/stacks.yaml`.
 | followers (`car_topic`) | `/drivers/nav/follower/car_cmd`: the speed and their own angle, the twist's stamp |
 | smoother (`car_command`) | reads the car command in the twist's place: no `atan`, the wheels turn at a standstill; `/control/car_cmd_smoothed` beside its twist |
 | stop zone (`car_in`, `car_out`) | passes it on as `/drivers/nav/car_cmd`, at the speed it sent |
-| ego (`car_cmd_drivers [nav]`) | steers by the angle only while the twist from twist_mux is its twin (same stamp and speed): every lock and the person's priority unchanged |
+| ego (`car_cmd_drivers [nav, joy, rc]`) | steers by the angle only while the twist from twist_mux is its twin (same stamp and speed): every lock and the person's priority unchanged |
 
-Not yet: the acceleration in it (the feed-forward, P2); a score in the league.
+**People's car command** (1 Dec, Ben: "ackermann all the way down"): instead of 3.2's
+adapter, the people's drivers send a car command too, beside their twists.
+
+| Driver | Switch (off by default) | The car command |
+|---|---|---|
+| joystick: `aav_joy_teleop_rs` (Rust, in `teleop_twist_joy`'s place, same node name and yaml) | `joy_teleop:=ackermann` | `/drivers/joy/car_cmd`: the stick x `max_steering_angle`; the deadman and the one zero on release as stock |
+| RC via ROS: `rc_driver` (Rust only) | `car_command` (`car.launch.py car_command:=true` passes it) | `/drivers/rc/car_cmd`: the stick's angle; a stop's zeros keep the last angle, speed 0 |
+
+twist_mux still picks from the twists, so a person still outranks the computer.
+
+Not yet: the acceleration in it (the feed-forward, P2); a score in the league; the keyboard.
 
 **The wheel speed to the ESP32**: UART frame version 4 from both bridges (`frame_version: 4`,
 the Rust firmware only; the car stays on 1). TODO 325.

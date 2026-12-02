@@ -4,7 +4,7 @@ The whole stack in a simulator: same nodes and configs as the car, simulated har
   ros2 launch aav_bringup sim.launch.py [setup:=|car] [stack:=ours|best|car|]
       [pose:=] [path:=] [steer:=] [lanes:=]
       [world:=empty|test_lot|road|proving_ground|campus] [nav:=true]
-      [teleop:=false]
+      [teleop:=false] [joy_teleop:=stock]
       [perception:=false] [lane:=false|true] [camera_obstacles:=false] [hud:=false]
       [map:=false] [chase_camera:=true] [cameras:=true]
       [obstacle:=false] [start_x:=0.0] [start_y:=0.0] [start_yaw:=0.0] [lidar:=true] [radar:=true]
@@ -285,6 +285,10 @@ bench's argument names:
   goal_snap:=line     a challenger (29 Nov): the planner plans a goal less than one cell
                       beside the car's line to the point on it, no swerve near the goal;
                       off, the default: the asked goal (navigation.launch.py)
+  joy_teleop:=ackermann  a challenger (1 Dec), with teleop:=true: our joystick driver
+                      (aav_joy_teleop_rs), the stick the wheels' angle, and its car command
+                      beside each twist (ego steers by it with car_command:=true); stock,
+                      the default: teleop_twist_joy (teleop.launch.py)
   car_command:=true   a challenger (1 Dec): Ackermann down the stack - navigation's
                       steering angle beside each twist, ego steers by it (no atan, the
                       wheels turn at a standstill); false, the default: twists only
@@ -976,7 +980,8 @@ def launch_setup(context):
             esp32=(f"ws://127.0.0.1:{arg('esp32_status_port')}/ws"
                    if arg('esp32').lower() == 'true' else '')))
     if flag['teleop']:
-        actions.append(include(context, 'aav_teleop', 'teleop.launch.py', use_sim_time='true'))
+        actions.append(include(context, 'aav_teleop', 'teleop.launch.py', use_sim_time='true',
+                               joy_teleop=vehicle.check_joy_teleop(arg('joy_teleop'))))
     if flag['perception']:
         detector_impl = vehicle.check_detector_impl(arg('detector_impl'))
         why = detector_or_warning(detector_impl,
@@ -1076,6 +1081,10 @@ def generate_launch_description():
         DeclareLaunchArgument('nav', default_value='true'),
         DeclareLaunchArgument('teleop', default_value='false',
                               description='true if a joystick is plugged into this computer'),
+        DeclareLaunchArgument('joy_teleop', default_value=vehicle.DEFAULT_JOY_TELEOP,
+                              description="the joystick's driver: stock (teleop_twist_joy, "
+                                          'the default) or ackermann (aav_joy_teleop_rs: the '
+                                          "stick the wheels' angle, and /drivers/joy/car_cmd)"),
         DeclareLaunchArgument('perception', default_value=setups.CHOSEN,
                               description='the object detector and the stop-sign watcher (the ml '
                                           'environment; world:=road)'),

@@ -58,7 +58,12 @@ topics:
     type: geometry_msgs/msg/TwistStamped
     pub: [teleop_twist_joy_node]
     sub: [twist_mux, language_drive, ego]
-    note: Priority 100. Only while the deadman (trigger) is held.
+    note: Priority 100. Only while the deadman (trigger) is held, then one zero on release. teleop_twist_joy (joy_teleop:=stock, the default) - the steering stick a turn rate; or aav_joy_teleop_rs under the same node name (joy_teleop:=ackermann, a challenger, 1 Dec) - the stick the front wheels' angle, sent as w = v tan(angle) / wheelbase, beside /drivers/joy/car_cmd.
+  /drivers/joy/car_cmd:
+    type: ackermann_msgs/msg/AckermannDriveStamped
+    pub: [teleop_twist_joy_node]
+    sub: [ego]
+    note: Only with teleop.launch.py joy_teleop:=ackermann (aav_joy_teleop_rs, a challenger, 1 Dec; Ben - "ackermann all the way down"). The joystick's car command, the twin of each /drivers/joy/cmd_vel twist - the same stamp and speed, and the steering angle itself (the stick x max_steering_angle), at any speed, so the wheels turn at a standstill. The release's one zero keeps the last angle. Not through twist_mux - the twist still decides who drives, with every lock. ego steers by it only with car_command:=true (car_cmd_drivers [nav, joy, rc]) and only while the twist it obeys is its twin.
   /drivers/keyboard/cmd_vel:
     type: geometry_msgs/msg/TwistStamped
     pub: [teleop_twist_keyboard]
@@ -69,6 +74,11 @@ topics:
     pub: [rc_driver]
     sub: [twist_mux, language_drive, ego]
     note: Priority 95 (proposed, TODO 48) - a person with the RC transmitter, below the joystick's deadman (100), above the keyboard (90). rc_driver (aav_rc) turns /vehicle/rc into a command only while the transmitter's mode switch is on RC via ROS - throttle stick x max_speed (1.0 m/s; reverse 0.5), steering stick x the steering limit, as a turn rate by the bicycle model - at the uplink's 50 Hz, zeros included, so nothing below it drives. It publishes one zero when the switch leaves RC via ROS; if /vehicle/rc goes quiet while on RC via ROS it keeps publishing zeros (a stop) until the uplink comes back. RC direct never comes here - the ESP32 drives from the sticks itself.
+  /drivers/rc/car_cmd:
+    type: ackermann_msgs/msg/AckermannDriveStamped
+    pub: [rc_driver]
+    sub: [ego]
+    note: Only with rc_driver's car_command true (rc.launch.py, legacy.launch.py, car.launch.py car_command:=true; the Rust rc_driver only, a challenger, 1 Dec). The RC's car command, the twin of each /drivers/rc/cmd_vel twist - the same stamp and speed, and the steering stick's angle itself (stick x max_steering_angle), zeros included, so the wheels turn at a standstill. A stop's zeros (leaving RC via ROS, /vehicle/rc quiet) keep the last angle - speed 0. Not through twist_mux. ego steers by it only with car_command:=true and only while the twist it obeys is its twin.
   /drivers/tests/cmd_vel:
     type: geometry_msgs/msg/TwistStamped
     pub: [actuator_test, car_test]

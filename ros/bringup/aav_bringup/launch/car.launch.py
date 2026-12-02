@@ -21,7 +21,11 @@ The real car. One launch file for every machine; a machine file picks the parts.
       [goal_snap:=off]    (line: a challenger, 29 Nov, untested on the car: the planner plans
                            a goal less than one cell beside the car's line to the line)
       [car_command:=false] (true: a challenger, 1 Dec, untested on the car: navigation's
-                           steering angle beside each twist, ego steers by it)
+                           steering angle beside each twist, ego steers by it; the RC's
+                           too, rc_driver's car_command, Rust only)
+      [joy_teleop:=stock]  (ackermann: a challenger, 1 Dec, untested on the car: our
+                           joystick driver, aav_joy_teleop_rs, the stick the wheels' angle,
+                           and its car command; teleop.launch.py)
       [diffusion_trial:=false]
                           (true: the diffusion planner's car trial, planner:=diffusion
                            only. ego, the follower and the geofence are held to max_speed, which
@@ -635,7 +639,8 @@ def launch_setup(context):
                                io_mux_impl=impls['io_mux_impl']))
     if on('teleop'):
         actions.append(include('aav_teleop', 'teleop.launch.py',
-                               joy_alive_impl=impls['joy_alive_impl']))
+                               joy_alive_impl=impls['joy_alive_impl'],
+                               joy_teleop=vehicle.check_joy_teleop(arg('joy_teleop'))))
     if on('scripted'):
         actions.append(include('aav_scripted', 'scripted.launch.py'))
     if on('drive_to_point'):
@@ -807,7 +812,9 @@ def launch_setup(context):
     if uart or encoder:
         actions.append(include('aav_legacy', 'legacy.launch.py', uart=uart, encoder=encoder,
                                legacy_impl=impls['legacy_impl'], rc_impl=impls['rc_impl'],
-                               adaptive_brake=flag('adaptive_brake')))
+                               adaptive_brake=flag('adaptive_brake'),
+                               car_command=str(vehicle.check_car_command(
+                                   arg('car_command'))).lower()))
     if on('mux'):
         # The boot self-test (TODO 255), next to the mux, as the watchdog: every sensor
         # at its rate (the watchdog's word), every actuator answering, every lock alive,
@@ -989,6 +996,11 @@ def generate_launch_description():
                                           'each twist, and ego steers by it (no atan, the '
                                           'wheels turn at a standstill); a challenger, 1 Dec, '
                                           'mppi_lag or mpc_lag_rs only, untested on the car'),
+        DeclareLaunchArgument('joy_teleop', default_value=vehicle.DEFAULT_JOY_TELEOP,
+                              description="the joystick's driver: stock (teleop_twist_joy, "
+                                          'the default) or ackermann (aav_joy_teleop_rs: the '
+                                          "stick the wheels' angle, and /drivers/joy/car_cmd; "
+                                          'a challenger, untested on the car)'),
         DeclareLaunchArgument('goal_snap', default_value=vehicle.DEFAULT_GOAL_SNAP,
                               description="the planner's goal: off (the default) or line (a "
                                           "goal less than one cell beside the car's line "

@@ -3,6 +3,10 @@ The joystick's whole chain, with each joy_alive: a pretend pad drives ego, and s
 
     pretend pad -> /drivers/joy/joy -> joy_alive -> teleop_twist_joy -> twist_mux -> ego
 
+With each joy_teleop: stock (teleop_twist_joy) and ackermann (aav_joy_teleop_rs, 1 Dec),
+which also sends /drivers/joy/car_cmd, each with its twist's stamp and speed; there ego runs
+with car_command:=true, and the steering stick turns the wheels with the car standing still.
+
 It starts teleop.launch.py (joy_device:=false: this test plays the pad), the car's
 twist_mux (no watchdog or geofence here: their locks off) and ego, on their own ROS domain,
 on this computer only. For joy_alive_impl rust (the Python went on 20 Nov): a live hand
@@ -23,6 +27,7 @@ try:
     from ackermann_msgs.msg import AckermannDriveStamped
     from ament_index_python.packages import get_package_prefix, get_package_share_directory
     import rclpy
+    from geometry_msgs.msg import TwistStamped
     from sensor_msgs.msg import Joy
     from std_msgs.msg import String
 except ImportError:
@@ -49,10 +54,10 @@ def start(env, cmd):
                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 
-@pytest.mark.parametrize('impl', ['rust'])
-def test_a_pretend_pad_drives_ego_then_frozen_and_silent_stop_it(impl):
+@pytest.mark.parametrize('impl,joy_teleop', [('rust', 'stock'), ('rust', 'ackermann')])
+def test_a_pretend_pad_drives_ego_then_frozen_and_silent_stop_it(impl, joy_teleop):
     domain = int(os.environ.get('AAV_TEST_DOMAIN')
-                 or 200 + (os.getpid() + (impl == 'python')) % 20)
+                 or 200 + (os.getpid() + (joy_teleop == 'ackermann')) % 20)
     env = dict(os.environ, ROS_DOMAIN_ID=str(domain), ROS_AUTOMATIC_DISCOVERY_RANGE='LOCALHOST')
     # This process too: a test node on another discovery range never meets them.
     os.environ['ROS_AUTOMATIC_DISCOVERY_RANGE'] = 'LOCALHOST'
@@ -60,24 +65,39 @@ def test_a_pretend_pad_drives_ego_then_frozen_and_silent_stop_it(impl):
     mux = os.path.join(get_package_prefix('twist_mux'), 'lib', 'twist_mux', 'twist_mux')
     procs = [
         start(env, ['ros2', 'launch', 'aav_teleop', 'teleop.launch.py', 'joy_device:=false',
-                    'estop_button:=false', f'joy_alive_impl:={impl}']),
+                    'estop_button:=false', f'joy_alive_impl:={impl}',
+                    f'joy_teleop:={joy_teleop}']),
         start(env, [mux, '--ros-args',
                     '--params-file', os.path.join(config, 'twist_mux.yaml'),
                     '--params-file', os.path.join(config, 'no_sensor_lock.yaml'),
                     '--params-file', os.path.join(config, 'no_geofence_lock.yaml'),
                     '-r', 'cmd_vel_out:=/control/cmd_vel']),
-        start(env, ['ros2', 'launch', 'aav_ego', 'ego.launch.py', 'look_ahead:=false']),
+        start(env, ['ros2', 'launch', 'aav_ego', 'ego.launch.py', 'look_ahead:=false',
+                    f'car_command:={str(joy_teleop == "ackermann").lower()}']),
     ]
     rclpy.init(domain_id=domain)
     try:
         ros = rclpy.create_node('joy_chain_test')
-        seen = {'speed': 0.0, 'alive': ''}
-        ros.create_subscription(AckermannDriveStamped, '/ego/actuator_cmd',
-                                lambda m: seen.__setitem__('speed', m.drive.speed), 10)
+        seen = {'speed': 0.0, 'steer': 0.0, 'alive': ''}
+
+        def actuator(m):
+            seen.update(speed=m.drive.speed, steer=m.drive.steering_angle)
+
+        ros.create_subscription(AckermannDriveStamped, '/ego/actuator_cmd', actuator, 10)
         ros.create_subscription(String, '/drivers/joy/alive',
                                 lambda m: seen.__setitem__('alive', m.data), 10)
+        twists, cars = {}, {}
+
+        def stamp(m):
+            return (m.header.stamp.sec, m.header.stamp.nanosec)
+
+        ros.create_subscription(TwistStamped, '/drivers/joy/cmd_vel',
+                                lambda m: twists.__setitem__(stamp(m), m.twist.linear.x), 10)
+        ros.create_subscription(AckermannDriveStamped, '/drivers/joy/car_cmd',
+                                lambda m: cars.__setitem__(stamp(m), m.drive.speed), 10)
         pad = ros.create_publisher(Joy, '/drivers/joy/joy', 10)
-        play = {'stick': 0.0, 'buttons': RELEASED, 'jitter': True, 'on': True, 'i': 0}
+        play = {'stick': 0.0, 'steer': 0.0, 'buttons': RELEASED, 'jitter': True, 'on': True,
+                'i': 0}
 
         def send():
             if not play['on']:
@@ -86,7 +106,7 @@ def test_a_pretend_pad_drives_ego_then_frozen_and_silent_stop_it(impl):
             wobble = 0.004 * ((play['i'] * 7) % 5 - 2) if play['jitter'] else 0.0
             m = Joy()
             m.header.stamp = ros.get_clock().now().to_msg()
-            m.axes = [0.0, play['stick'] + wobble, 0.0, 0.0, 0.0, 0.0]
+            m.axes = [play['steer'], play['stick'] + wobble, 0.0, 0.0, 0.0, 0.0]
             m.buttons = list(play['buttons'])
             pad.publish(m)
 
@@ -103,9 +123,23 @@ def test_a_pretend_pad_drives_ego_then_frozen_and_silent_stop_it(impl):
 
         # Released once (WAITING lets go), then a live hand pushes forward: ego drives.
         wait_for(lambda: seen['alive'].startswith('OK'), 40, 'OK after a release')
+        if joy_teleop == 'ackermann':
+            # The deadman held, no speed, the stick full left: the wheels turn, standing still.
+            play.update(steer=1.0, buttons=HELD)
+            wait_for(lambda: seen['steer'] > 0.2 and abs(seen['speed']) < 1e-3, 10,
+                     'the wheels turn at a standstill')
+            play.update(steer=0.0)
+            wait_for(lambda: abs(seen['steer']) < 0.02, 10, 'the wheels back straight')
         play.update(stick=0.5, buttons=HELD)
         wait_for(lambda: seen['speed'] > 0.1, 15, 'a live hand drives')
         assert seen['alive'] == 'OK - driving'
+        if joy_teleop == 'ackermann':
+            # Each car command is a twist's twin: the same stamp, the same speed.
+            wait_for(lambda: any(s in twists for s in cars), 5, 'a car command')
+            for s in set(cars) & set(twists):
+                assert abs(cars[s] - twists[s]) < 1e-4
+        else:
+            assert not cars
 
         # Frozen while driving (a dead pad's receiver): FROZEN, and ego stops.
         play.update(jitter=False)

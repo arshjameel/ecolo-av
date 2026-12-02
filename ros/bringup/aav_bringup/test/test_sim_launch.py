@@ -1069,3 +1069,12 @@ def test_sim_passes_rc_pad_to_ravensim():
 def test_goal_snap_reaches_navigation_off_by_default():
     assert included(started(SIM))['navigation.launch.py']['goal_snap'] == 'off'
     assert included(started(SIM, goal_snap='line'))['navigation.launch.py']['goal_snap'] == 'line'
+
+
+def test_the_joysticks_driver_is_stock_unless_asked():
+    # 1 Dec: our Ackermann joystick driver is a challenger, passed on to teleop.launch.py.
+    assert included(started(SIM, teleop='true'))['teleop.launch.py']['joy_teleop'] == 'stock'
+    sent = included(started(SIM, teleop='true', joy_teleop='ackermann'))
+    assert sent['teleop.launch.py']['joy_teleop'] == 'ackermann'
+    with pytest.raises(ValueError, match='joy_teleop'):
+        started(SIM, teleop='true', joy_teleop='angle')
