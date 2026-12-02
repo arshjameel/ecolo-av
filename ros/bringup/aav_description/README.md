@@ -195,6 +195,7 @@ and one link per sensor in `vehicle.yaml`. Gazebo's `aav.gazebo.xacro` and
 | [`car-model/`](./car-model/README.md) | the car model's Rust twin |
 | [`map-chunks/`](./map-chunks/README.md) | the map in fixed 64 m chunks |
 | [`lanelet-map/`](./lanelet-map/README.md) | Lanelet2 maps in Rust |
+| [`map-tiles/`](./map-tiles/README.md) | RavenTiles with every layer: costmap, NDT, lanes, stop lines, objects per chunk; one reader (`docs/map-tiles.md`) |
 | [`map-edit/`](./map-edit/README.md) | the map editor's edits, saves and layers (TODO 251) |
 | [`cloud-view/`](./cloud-view/README.md) | a `PointCloud2`'s bytes read by field name: one reader for every Rust crate (TODO 176) |
 

@@ -130,6 +130,8 @@ if command -v cargo >/dev/null; then
   (cd ros/bringup/aav_description/map-edit && cargo test -q --locked)
   section "ros/bringup/aav_description/lanelet-map: Lanelet2 maps in Rust (TODO 175)"
   (cd ros/bringup/aav_description/lanelet-map && cargo test -q --locked)
+  section "ros/bringup/aav_description/map-tiles: RavenTiles with every layer (1 Dec)"
+  (cd ros/bringup/aav_description/map-tiles && cargo test -q --locked)
   section "ros/safety/aav_stop_zone: the stop zone's decision in Rust (TODO 182)"
   (cd ros/safety/aav_stop_zone && cargo test -q --locked -p stop-zone)
   section "ros/localization/aav_ndt: NDT's maths, the filters, LOST; the design's checks"
@@ -209,6 +211,7 @@ if command -v cargo >/dev/null; then
   rust_style ros/bringup/aav_description/map-chunks
   rust_style ros/bringup/aav_description/map-edit
   rust_style ros/bringup/aav_description/lanelet-map
+  rust_style ros/bringup/aav_description/map-tiles
   rust_style ros/safety/aav_stop_zone -p stop-zone
   rust_style ros/safety/aav_safety_filter_rs -p safety-filter
   rust_style ros/localization/aav_ndt -p ndt-core
