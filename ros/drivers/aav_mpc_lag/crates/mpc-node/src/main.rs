@@ -19,6 +19,10 @@
 //!                                         runs: (its set speed, v tan(steer) / wheelbase), to
 //!                                         Nav2's velocity smoother, collision_monitor, then
 //!                                         /drivers/nav/cmd_vel
+//!             car_topic ('' = none; navigation.launch.py car_command:=true: /drivers/nav/follower/car_cmd)
+//!                                         ackermann_msgs/AckermannDriveStamped, beside each
+//!                                         twist with its stamp: the speed and the MPC's own
+//!                                         steering angle (held through a stop; 1 Dec)
 //!             drivers/nav/track/status    diagnostic_msgs/DiagnosticStatus, every tick: the
 //!                                         same keys as aav_track's mpc_lag
 //!             drivers/nav/lag_aware       std_msgs/Bool, reliable, transient local, depth 1:
@@ -67,6 +71,7 @@ use mppi_lag::follower::{GoalCheck, ProgressCheck};
 use mppi_lag::map_correction::{into_map, into_odom, Correction};
 use mppi_lag::{MapCorrection, Pose, SlewLimits};
 use rclrs::*;
+use ros_env::ackermann_msgs::msg::AckermannDriveStamped;
 use ros_env::builtin_interfaces::msg::Time;
 use ros_env::diagnostic_msgs::msg::{DiagnosticStatus, KeyValue};
 use ros_env::geometry_msgs::msg::{Quaternion, Twist, TwistStamped, Vector3};
@@ -138,6 +143,11 @@ fn main() -> Result<()> {
         lag_pub,
         lag_on: false,
         cmd: node.create_publisher(config.cmd_topic.as_str())?,
+        car: if config.car_topic.is_empty() {
+            None
+        } else {
+            Some(node.create_publisher(config.car_topic.as_str())?)
+        },
         status: node.create_publisher(config.status_topic.as_str())?,
         clock: node.get_clock(),
         logger: node.logger().clone(),
@@ -259,6 +269,8 @@ struct Core {
     lag_pub: Publisher<Bool>,
     lag_on: bool,
     cmd: Publisher<TwistStamped>,
+    /// The car command beside each twist (`car_topic`), or none.
+    car: Option<Publisher<AckermannDriveStamped>>,
     status: Publisher<DiagnosticStatus>,
     clock: Clock,
     logger: Logger,
@@ -631,12 +643,24 @@ impl Core {
         });
     }
 
+    /// The twist, and beside it (car_topic) the car command with the same stamp and the
+    /// MPC's steering angle (the last, through a stop).
     fn publish(&self, v: f64, w: f64) {
+        let header = Header {
+            stamp: self.stamp(),
+            frame_id: "base_link".into(),
+        };
+        if let Some(car) = &self.car {
+            let mut msg = AckermannDriveStamped::default();
+            msg.header = header.clone();
+            msg.drive.speed = v as f32;
+            msg.drive.steering_angle = self.steer as f32;
+            if let Err(e) = car.publish(msg) {
+                log_error!(&self.logger, "car command: {e}");
+            }
+        }
         let msg = TwistStamped {
-            header: Header {
-                stamp: self.stamp(),
-                frame_id: "base_link".into(),
-            },
+            header,
             twist: Twist {
                 linear: Vector3 {
                     x: v,
@@ -740,6 +764,8 @@ struct Config {
     odom_timeout: f64,
     transform_tolerance: f64,
     cmd_topic: String,
+    /// The car command's topic; '' = none.
+    car_topic: String,
     status_topic: String,
     lag_aware_topic: String,
     xy_goal_tolerance: f64,
@@ -988,6 +1014,7 @@ impl Config {
             odom_timeout: d.number("odom_timeout", 1.0)?,
             transform_tolerance: d.number("transform_tolerance", 0.5)?,
             cmd_topic: d.text("cmd_topic", "cmd_vel_nav")?,
+            car_topic: d.text("car_topic", "")?,
             status_topic: d.text("status_topic", "/drivers/nav/track/status")?,
             lag_aware_topic: d.text("lag_aware_topic", "/drivers/nav/lag_aware")?,
             xy_goal_tolerance: d.number("xy_goal_tolerance", 1.0)?,

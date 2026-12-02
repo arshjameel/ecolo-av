@@ -2,7 +2,7 @@
 ego: /control/cmd_vel (TwistStamped from twist_mux) -> /ego/actuator_cmd (AckermannDriveStamped).
 
   ros2 launch aav_ego ego.launch.py [use_sim_time:=false] [max_speed:=0.3] [look_ahead:=true]
-                                [road_ahead:=false] [ego_impl:=rust]
+                                [road_ahead:=false] [car_command:=false] [ego_impl:=rust]
                                 [speed_loop:=default]
 
 ego_impl (rust): aav_ego_rs, ego and look_ahead in one Rust process, the default on the
@@ -14,6 +14,11 @@ and the body outline.
 road_ahead (false): true holds Nav2's commands to /world/road_ahead's speed limit
 (aav_ego_rs; road_limit.py is the Python yardstick); sim.launch.py sets it with
 behaviour:=true, its writer.
+
+car_command (false): true steers by navigation's car command (/drivers/nav/car_cmd,
+ego's car_cmd_drivers [nav]) while twist_mux passes its twin twist: the angle itself, no
+atan, the wheels turning at a standstill too. navigation.launch.py car_command:=true sends
+it (1 Dec; docs/designs/2026-11-30_trajectories.md, option C).
 
 speed_loop (default): the spine's speed loop profile the car runs (default, smooth, lqi,
 firm), which the trace's twin assumes (trace_speed_loop, over ego.yaml's); sim.launch.py
@@ -83,6 +88,8 @@ def ego_node(context):
         context.launch_configurations.get('speed_loop', vehicle.DEFAULT_SPEED_LOOP))})
     if context.launch_configurations.get('road_ahead', 'false').strip().lower() == 'true':
         params.append({'road_ahead': True})
+    if vehicle.check_car_command(context.launch_configurations.get('car_command', 'false')):
+        params.append({'car_cmd_drivers': list(vehicle.CAR_COMMAND_DRIVERS)})
     look_ahead = context.launch_configurations.get('look_ahead', 'true').strip().lower() == 'true'
     # rust only since the Python nodes went (22 Nov); the check refuses anything else.
     vehicle.check_ego_impl(context.launch_configurations.get(
@@ -122,6 +129,9 @@ def generate_launch_description():
         DeclareLaunchArgument('road_ahead', default_value='false',
                               description='true: Nav2 never faster than /world/road_ahead '
                                           'allows (needs the behaviour planner)'),
+        DeclareLaunchArgument('car_command', default_value='false',
+                              description="true: steer by navigation's car command "
+                                          '(/drivers/nav/car_cmd) while its twin twist drives'),
         DeclareLaunchArgument('look_ahead', default_value='true',
                               description='also start look_ahead (the squiggly line)'),
         DeclareLaunchArgument('ego_impl', default_value=vehicle.DEFAULT_EGO_IMPL,

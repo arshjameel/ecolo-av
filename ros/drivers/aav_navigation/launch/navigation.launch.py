@@ -34,6 +34,13 @@ lifecycle node: each respawns 1 s after it dies, and while one is down the car s
   stop_zone         the stop zone (aav_stop_zone, a safety lock): /control/cmd_vel_smoothed
                     -> /drivers/nav/cmd_vel, zero for points in the box ahead (behind,
                     reversing) or a silent sensor; its state on /safety/stop_zone/state
+  car_command:=true (false; 1 Dec, the trajectories design's option C, a challenger):
+                    the follower (mppi_lag, mpc_lag_rs) also sends its steering angle
+                    (/drivers/nav/follower/car_cmd) beside each twist with its stamp; the
+                    smoother takes it in the twist's place and sends car_cmd_smoothed
+                    (/control/car_cmd_smoothed); the stop zone passes it
+                    on as /drivers/nav/car_cmd. ego (car_command:=true) steers by it while
+                    twist_mux passes its twin: no atan, the wheels turn at a standstill
   stop_hold         with the stop zone (aav_safety_rs): holds its stops until the zone
                     stays clear for 1 s, through twist_mux's stop_zone lock
   lidar_scan        with lidar:=true (aav_lidar_rs): the roof lidar's cloud ->
@@ -375,6 +382,12 @@ def nodes(context):
     max_speed = float(speed) if speed else None
 
     smoothed = '/control/cmd_vel_smoothed' if stop_zone else '/drivers/nav/cmd_vel'
+    # car_command:=true (1 Dec; the trajectories design, option C): the follower's steering
+    # angle travels beside each twist, the same stamp, to ego through twist_mux's pick.
+    car_command = vehicle.check_car_command(
+        LaunchConfiguration('car_command').perform(context), tracker)
+    smoothed_car = '/control/car_cmd_smoothed' if stop_zone else '/drivers/nav/car_cmd'
+    car_topic = {'car_topic': '/drivers/nav/follower/car_cmd' if car_command else ''}
     # planner:=diffusion: its node answers compute_path_to_pose and publishes /plan; our
     # planner plans beside it, its fallback.
     diffusion = planner == 'diffusion'
@@ -438,6 +451,8 @@ def nodes(context):
                          'state': '/safety/stop_zone/state',
                          'status': '/safety/stop_zone/status',
                          'box': '/safety/stop_zone/box',
+                         'car_in': '/control/car_cmd_smoothed' if car_command else '',
+                         'car_out': '/drivers/nav/car_cmd' if car_command else '',
                          'use_sim_time': use_sim_time}]))
         # Holds the stop zone's stops (aav_safety stop_hold, twist_mux's stop_zone lock):
         # a zone flickers between stop and go at its edge. It locks nothing until the zone
@@ -578,8 +593,10 @@ def nodes(context):
         package='aav_smoother', executable='car_smoother', name='velocity_smoother', namespace='/',
         output='screen', respawn=True, respawn_delay=RESPAWN_DELAY,
         parameters=[params, vehicle.smoother_params(cfg, ego, vehicle.config_path()),
-                    {'use_sim_time': use_sim_time}],
-        remappings=[('cmd_vel', 'cmd_vel_nav'), ('cmd_vel_smoothed', smoothed)]))
+                    {'use_sim_time': use_sim_time, 'car_command': car_command}],
+        remappings=[('cmd_vel', 'cmd_vel_nav'), ('cmd_vel_smoothed', smoothed),
+                    ('cmd_car', car_topic['car_topic'] or 'cmd_car'),
+                    ('car_cmd_smoothed', smoothed_car)]))
     # The follower serves follow_path. Nav2's own numbers (the speed, the checks), so every
     # follower is held to the same.
     # behaviour:=true with a lane map: the road ahead has edges. mppi_lag's LaneCritic
@@ -637,7 +654,7 @@ def nodes(context):
             parameters=[own, vehicle.mpc_lag_rs_params(nav2, cfg, ego, max_speed,
                                                        speed_loop, reversing=reversing),
                         {'use_sim_time': use_sim_time,
-                         'map_correction': slew['map_correction'], **extra}]))
+                         'map_correction': slew['map_correction'], **extra, **car_topic}]))
     elif tracker == 'mpc_data':
         # aav_mpc_data (Rust): a data-driven MPC (DeePC). Outside the capstone's scope: Ben's
         # MASc research; only this switch starts it. The same speed and checks as the rest.
@@ -659,7 +676,8 @@ def nodes(context):
             parameters=[own, vehicle.mppi_lag_params(nav2, cfg, ego, max_speed,
                                                      reversing, lane, speed_loop),
                         {'use_sim_time': use_sim_time,
-                         'costmap_topic': vehicle.COSTMAP_RAW_TOPICS['own'], **slew}]))
+                         'costmap_topic': vehicle.COSTMAP_RAW_TOPICS['own'], **slew,
+                         **car_topic}]))
     else:
         own = FindPackageShare('aav_track').perform(context) + '/config/track.yaml'
         actions.append(Node(
@@ -990,6 +1008,12 @@ def generate_launch_description():
                                           '(default, smooth, lqi, firm): the follower and '
                                           "the behaviour planner's models assume it "
                                           '(mpc_lag, mpc_lag_rs: not lqi)'),
+        DeclareLaunchArgument('car_command', default_value='false',
+                              description='true: the follower (mppi_lag or mpc_lag_rs) '
+                                          'sends its steering angle beside each twist, '
+                                          'through the smoother and the stop zone to ego '
+                                          '(/drivers/nav/car_cmd); ego.launch.py '
+                                          'car_command:=true reads it. A challenger, 1 Dec'),
         DeclareLaunchArgument('tracker', default_value=vehicle.DEFAULT_TRACKER,
                               description='the path follower (mppi_lag: aav_mppi_lag, the '
                                           'default; mpc_lag_rs: aav_mpc_lag; mpc_data: '

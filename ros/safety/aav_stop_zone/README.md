@@ -44,6 +44,10 @@ zone started by hand drives nothing; `navigation.launch.py` passes the live ones
 the `slowdown`, `limit` and `approach` actions (our config uses none); sensors with roll
 or pitch.
 
+With `car_in` and `car_out` (`car_command:=true`, 1 Dec, a challenger; '' by default) it
+passes each car command on beside its twin twist (the same stamp), at the speed it sent:
+0 when it stops. Either may arrive first; it keeps the last 10 of each to pair them.
+
 ## Testing
 
 `cargo test` here (`tools/test.sh` runs it, with `cargo fmt` and `cargo clippy`). `crates/stop-zone/tests/props.rs` checks the lock's rules on thousands of random points and commands (proptest): it only passes or stops, 3 points in the box always stop, points outside never do, more points never clear a stop, a silent sensor always stops, NaN points are dropped.

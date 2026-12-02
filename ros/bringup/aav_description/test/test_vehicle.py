@@ -1246,3 +1246,17 @@ def test_drive_to_point_and_arm_when_open_impls_are_rust():
         vehicle.check_arm_when_open_impl('python')
     with pytest.raises(ValueError, match='arm_when_open_impl:=c'):
         vehicle.check_arm_when_open_impl('c')
+
+
+def test_the_car_command_is_off_by_default_and_needs_a_follower_that_sends_it():
+    # 1 Dec (docs/designs/2026-11-30_trajectories.md, option C): a challenger, off.
+    assert vehicle.check_car_command('') is False
+    assert vehicle.check_car_command('false') is False
+    assert vehicle.check_car_command('true') is True
+    for tracker in vehicle.CAR_COMMAND_TRACKERS:
+        assert vehicle.check_car_command('true', tracker) is True
+    assert vehicle.check_car_command('false', 'mpc_data') is False
+    with pytest.raises(ValueError, match='needs tracker'):
+        vehicle.check_car_command('true', 'mpc_data')
+    with pytest.raises(ValueError, match='true or false'):
+        vehicle.check_car_command('on')

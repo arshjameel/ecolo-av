@@ -36,7 +36,9 @@ The hardware panel's buttons (`/drivers/buttons/cmd_vel`, priority 45) live in `
 
 ## Invariants
 
-- Drivers publish `TwistStamped` only. Ackermann appears only after ego.
+- Drivers publish `TwistStamped` only. Ackermann appears only after ego, except the car
+  command (`car_command:=true`, 1 Dec, a challenger): navigation's angle travels beside its
+  twist to ego, and the twist still decides who drives.
 - Logic modules have no ROS imports and their own tests.
 - On the real car, `aav_drive_to_point` and `aav_actuator_tests` wait for a person to confirm;
   `aav_language`'s `talk` waits for "yes" (its drive server alone doesn't ask). Each caps

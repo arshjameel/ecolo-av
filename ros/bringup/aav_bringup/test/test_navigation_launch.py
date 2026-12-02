@@ -851,3 +851,28 @@ def test_kerbs_run_the_rust_voxels_node_with_its_step_finder():
 def test_the_sim_passes_kerbs_on():
     assert sent_to_navigation(SIM, world='road', kerbs='true')['kerbs'] == 'true'
     assert sent_to_navigation(SIM, world='road', kerbs='false')['kerbs'] == 'false'
+
+
+def test_the_car_command_travels_beside_the_twist_only_when_asked():
+    # 1 Dec (the trajectories design, option C): off, no node sends or reads it.
+    off = nav_nodes(tracker='mppi_lag', radar='true')
+    assert given(off['mppi_lag'])['car_topic'] == ''
+    assert given(off['velocity_smoother'])['car_command'] is False
+    assert given(off['stop_zone'])['car_in'] == ''
+    # On: follower -> smoother -> stop zone -> /drivers/nav/car_cmd, beside the twists.
+    on = nav_nodes(tracker='mppi_lag', radar='true', car_command='true')
+    assert given(on['mppi_lag'])['car_topic'] == '/drivers/nav/follower/car_cmd'
+    assert given(on['velocity_smoother'])['car_command'] is True
+    assert ('cmd_car', '/drivers/nav/follower/car_cmd') in remaps(on['velocity_smoother'])
+    assert ('car_cmd_smoothed', '/control/car_cmd_smoothed') in remaps(on['velocity_smoother'])
+    zone = given(on['stop_zone'])
+    assert (zone['car_in'], zone['car_out']) == ('/control/car_cmd_smoothed',
+                                                 '/drivers/nav/car_cmd')
+    # The Rust MPC sends one too; a follower that doesn't is refused.
+    rs = nav_nodes(tracker='mpc_lag_rs', car_command='true')
+    assert given(rs['mpc_lag_rs'])['car_topic'] == '/drivers/nav/follower/car_cmd'
+    assert ('car_cmd_smoothed', '/drivers/nav/car_cmd') in remaps(rs['velocity_smoother'])
+    with pytest.raises(ValueError, match='car_command:=true needs tracker'):
+        nav_nodes(tracker='mpc_lag', car_command='true')
+    with pytest.raises(ValueError, match='car_command:='):
+        nav_nodes(car_command='yes')

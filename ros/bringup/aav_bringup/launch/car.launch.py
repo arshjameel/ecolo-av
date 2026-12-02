@@ -20,6 +20,8 @@ The real car. One launch file for every machine; a machine file picks the parts.
                            car, Nav2's way)
       [goal_snap:=off]    (line: a challenger, 29 Nov, untested on the car: the planner plans
                            a goal less than one cell beside the car's line to the line)
+      [car_command:=false] (true: a challenger, 1 Dec, untested on the car: navigation's
+                           steering angle beside each twist, ego steers by it)
       [diffusion_trial:=false]
                           (true: the diffusion planner's car trial, planner:=diffusion
                            only. ego, the follower and the geofence are held to max_speed, which
@@ -623,6 +625,8 @@ def launch_setup(context):
                                geofence_impl=impls['geofence_impl']))
     if on('ego'):
         actions.append(include('aav_ego', 'ego.launch.py',
+                               car_command=str(vehicle.check_car_command(
+                                   arg('car_command'))).lower(),
                                ego_impl=impls['ego_impl']))
         # Next to ego: the sensor mux and the output mux. The real backends (spine_bridge,
         # legacy_uart_bridge, on any machine) read only /control/car/actuator_cmd, which
@@ -759,6 +763,8 @@ def launch_setup(context):
                                costmap=vehicle.DEFAULT_COSTMAP,
                                replan_from=vehicle.check_replan_from(arg('replan_from')),
                                goal_snap=vehicle.check_goal_snap(arg('goal_snap')),
+                               car_command=str(vehicle.check_car_command(
+                                   arg('car_command'))).lower(),
                                reversing=reversing))
         # What this run uses, in words, for the cockpit's Algorithms table (aav_run_info).
         # The car has no trial localizers and no trial trackers: mppi_lag, the champion.
@@ -978,6 +984,11 @@ def generate_launch_description():
                               description='where the navigator replans the same goal from: '
                                           'car (the default) or path (keep the line, a '
                                           'challenger, untested on the car)'),
+        DeclareLaunchArgument('car_command', default_value='false',
+                              description='true: navigation sends its steering angle beside '
+                                          'each twist, and ego steers by it (no atan, the '
+                                          'wheels turn at a standstill); a challenger, 1 Dec, '
+                                          'mppi_lag or mpc_lag_rs only, untested on the car'),
         DeclareLaunchArgument('goal_snap', default_value=vehicle.DEFAULT_GOAL_SNAP,
                               description="the planner's goal: off (the default) or line (a "
                                           "goal less than one cell beside the car's line "

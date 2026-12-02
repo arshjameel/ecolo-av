@@ -2,9 +2,10 @@
 
 * **Author:** Ben (the questions), written up 30 Nov 2026
 * **Date:** 2026-11-30
-* **Status:** Proposed, for after the exam break. Nothing here is built or decided. D1-D7
-  below are for Ben and the team; the contract changes (`docs/interfaces.yaml`) need the
-  team's yes first.
+* **Status:** Being built, as challengers (1 Dec). Ben decided D1 (trajectories) and D3
+  (Ackermann all the way down, option C): "lets start building it". The rest of D1-D7 stay
+  open for the team; each new message lands beside today's, off by default, and the
+  contract changes (`docs/interfaces.yaml`) go to the team in the PR.
 * **Builds on:** [the whole car](2026-11-14_the-whole-car.md) (the road ahead, the league),
   [one shape](2026-11-13_one-shape.md) (the levels and their switches).
 
@@ -91,6 +92,8 @@ Nav2 went on 17 Nov; we ported its parts to Rust, each knowing it drives a car:
 | P4 | **The line, not the follower, was most of the sway**: the line moved under the car (fixed: `map_correction:=slow`), and the lattice's 0.8 m swerve near the goal (`goal_snap`, a switch) | [league, 29 Nov](../league-results-2026-11-29.md) |
 | P5 | **Behaviour does two jobs.** It decides the rules *and* enforces a speed cap from the stopping law ("room left − stopping distance ≥ 0"), the same barrier-shaped function the guard checks | `aav_behaviour_rs`, `stop_law` |
 | P6 | **The wrong side of the road** costs more only with a challenger: the lane costs layer (off in the champion), or the lane-centre planner (`path:=lane`, ours) | `stacks.yaml` |
+| P7 | **Slow speeds steer wrong** (Ben, 1 Dec). Ego's angle is `atan(wheelbase × turn ÷ speed)`: below 0.05 m/s the wheels hold where they are; just above it, a small number over a small number, so a little noise swings the wheels. A person on the panel steers only while creeping | `ego-core` `ackermann.rs` (`min_speed_for_steering`) |
+| P8 | **Nothing comes back from the ESP32 today.** The steering and brake positions, faults and the RC switch need the uplink (TX1, TODO 50; H9, H10): off. The only measurement is the wheel speed, on the Orin. Ego steers from a model of the actuators, never checked | `interfaces.yaml` `/vehicle/status`, `/vehicle/steering` |
 
 ## 3. The proposal
 
@@ -111,7 +114,7 @@ the road ahead is most of it already:
 | 1 | behaviour joins the path and its speeds into a trajectory; the follower tracks it (MPPI and MPC already take a reference) | small: the same information, one message |
 | 2 | a space-time planner as a challenger (e.g. a speed planner over the path, then a lattice with time) | larger: new algorithm, scored on rung 7 and `--moving` |
 
-### 3.2 One car command (P2, P3)
+### 3.2 One car command (P2, P3, P7)
 
 The automatic drivers send ego a **car command** (Autoware's `Control` as the idea): the
 steering angle and its rate, the speed, the acceleration. Ego keeps every check it has.
@@ -125,7 +128,27 @@ steering angle and its rate, the speed, the acceleration. Ego keeps every check 
 People (joystick, keyboard, RC via ROS) could keep twists through a small adapter, so the
 "person always outranks the computer" rule and its mux stay as they are.
 
-### 3.3 Who decides what (P5, P6)
+### 3.3 Ego knows the car (P7, P8)
+
+Ego is the one place that knows the car's state, as best it can, uplink or not
+(Ben, 1 Dec: "maybe the ego needs to do all the calculations as best it can anyway"):
+
+| Ego knows | How, today | With the uplink |
+|---|---|---|
+| Speed | **measured**: the front wheel sensors, on the Orin | the same |
+| Steering angle | **modelled**: its twin of the actuator (lag, rate) | measured corrects the model |
+| Brake, throttle | modelled | the brake measured; the throttle never (no sensor) |
+
+The speed also goes down to the ESP32 (UART **frame version 4**, 1 Dec), so the board's
+own overspeed and stop rules run below ROS. Not for control: about 20-40 ms old by then.
+
+```text
+ wheel sensors ─CAN─► Orin: /vehicle/odom ─► ego (the twin)
+                                        └──► Motor Pi: the speed loop (pi)
+                                                └─UART v4─► ESP32: overspeed, stopped
+```
+
+### 3.4 Who decides what (P5, P6)
 
 ```text
  BEHAVIOUR: decides WHAT          PLANNER: makes the trajectory      GUARD: checks, never plans
@@ -142,7 +165,7 @@ People (joystick, keyboard, RC via ROS) could keep twists through a small adapte
 Keeping a speed cap in both behaviour and the guard is defence in depth, as long as the
 guard never trusts behaviour.
 
-### 3.4 The barriers (CBF): where they'd sit
+### 3.5 The barriers (CBF): where they'd sit
 
 **A filter in front of ego, on the automatic drivers only**, not in ego: ego also carries
 the joystick, and a person must always outrank the computer. That is where
@@ -171,24 +194,48 @@ The list itself: `ros/bringup/aav_description/config/stacks.yaml`.
 
 | # | Question | Suggested |
 |---|---|---|
-| D1 | Add the trajectory message (3.1 step 1)? | yes, as a challenger beside path + road ahead |
+| D1 | Add the trajectory message (3.1 step 1)? | **Ben, 1 Dec: yes**, as a challenger beside path + road ahead |
 | D2 | A space-time planner (3.1 step 2)? | after D1, scored on rung 7 and `--moving` |
-| D3 | The car command (3.2): A, B or C? | C, for the automatic drivers; people keep twists |
-| D4 | Move the speed cap from behaviour to the planner (3.3)? | yes, with D1; the guard unchanged |
+| D3 | The car command (3.2): A, B or C? | **Ben, 1 Dec: Ackermann all the way down** ("We shoudln't be converting"): C, for the automatic drivers; people keep twists |
+| D4 | Move the speed cap from behaviour to the planner (3.4)? | yes, with D1; the guard unchanged |
 | D5 | The lane costs: make `ramp` (or `path:=lane`) the champion, so the wrong side costs more on the car? | score `ramp` against `off` on the lot first |
 | D6 | Re-score `mpc_lag_rs` against `mppi_lag` now the line holds still? | yes: cheap, the league as it is |
-| D7 | The barriers stay research (3.4)? | yes, as Ben ruled on 22 Nov |
+| D7 | The barriers stay research (3.5)? | yes, as Ben ruled on 22 Nov |
 
 ## 6. Steps, once decided
 
 | Step | What | Where it's scored |
 |---|---|---|
+| 0 | the wheel speed down to the ESP32 (frame version 4, 3.3) | the bridges' tests; the car on the ground, Rust firmware only |
 | 1 | D6: the followers re-scored, 2 runs each, the `straight` and campus tours | `measure controllers` |
 | 2 | the trajectory message in `interfaces.yaml`, then behaviour writes it | the launch and contract tests |
 | 3 | `mppi_lag` and `mpc_lag_rs` track it (a switch: `reference:=path\|trajectory`) | rung 4, the league |
-| 4 | the car command and ego reading it (a switch); the speed loop's feed-forward | rungs 2-3 (the overshoot), the bench |
+| 4 | the car command and ego reading it (a switch); the speed loop's feed-forward | rungs 2-3 (the overshoot), the bench. **First half built 1 Dec**: `car_command:=true`, below |
 | 5 | a space-time planner as a challenger | rung 7, `sim-check --moving` |
 | 6 | the car, rung by rung, once each wins in the sim | [Before the live car test](../before-the-car.md) |
+
+## 6a. Built so far (1 Dec)
+
+**The car command** (`car_command:=true`; sim, car and navigation launches; off by default):
+
+```text
+ mppi_lag / mpc_lag_rs ─ twist ────────► smoother ─ twist ─► stop zone ─ twist ─► twist_mux ─► ego
+                       └ car command ──►    "     └ car ───►    "      └ car ──────────────────►  ┘
+                         (same stamp)       angle as it is,       speed it sent         angle used while
+                                            at any speed          (0 on a stop)         the twist is its twin
+```
+
+| Part | Change |
+|---|---|
+| followers (`car_topic`) | `/drivers/nav/follower/car_cmd`: the speed and their own angle, the twist's stamp |
+| smoother (`car_command`) | reads the car command in the twist's place: no `atan`, the wheels turn at a standstill; `/control/car_cmd_smoothed` beside its twist |
+| stop zone (`car_in`, `car_out`) | passes it on as `/drivers/nav/car_cmd`, at the speed it sent |
+| ego (`car_cmd_drivers [nav]`) | steers by the angle only while the twist from twist_mux is its twin (same stamp and speed): every lock and the person's priority unchanged |
+
+Not yet: the acceleration in it (the feed-forward, P2); a score in the league.
+
+**The wheel speed to the ESP32**: UART frame version 4 from both bridges (`frame_version: 4`,
+the Rust firmware only; the car stays on 1). TODO 325.
 
 ## 7. Not in this design
 
@@ -199,4 +246,5 @@ The list itself: `ros/bringup/aav_description/config/stacks.yaml`.
 ## Credits
 
 Autoware's `Trajectory` and `Control` message shapes and its planning/control split, as
-ideas only (Apache-2.0, `docs/acknowledgements.md`).
+ideas only (Apache-2.0, `docs/acknowledgements.md`). Ben's words of 1 Dec:
+[messages, 1 Dec](../history/messages-2026-12-01.md).

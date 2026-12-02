@@ -109,6 +109,16 @@ topics:
     pub: [velocity_smoother]
     sub: [stop_zone]
     note: The smoothed command, into the stop zone (aav_stop_zone), where a sensor feeds it. It stops the car for radar or lidar points in its box, or when a sensor goes silent; it only guards navigation.
+  /control/car_cmd_smoothed:
+    type: ackermann_msgs/msg/AckermannDriveStamped
+    pub: [velocity_smoother]
+    sub: [stop_zone]
+    note: Only with navigation.launch.py car_command:=true (a challenger, 1 Dec; docs/designs/2026-11-30_trajectories.md, option C). The smoother's car command, the twin of each /control/cmd_vel_smoothed twist - the same stamp and speed, and the steering angle where the smoother has the wheels (they may turn at a standstill). Into the stop zone where a sensor feeds it, else straight to /drivers/nav/car_cmd.
+  /drivers/nav/car_cmd:
+    type: ackermann_msgs/msg/AckermannDriveStamped
+    pub: [velocity_smoother, stop_zone]
+    sub: [ego]
+    note: Only with car_command:=true (sim.launch.py, car.launch.py, navigation.launch.py; a challenger, 1 Dec). Navigation's car command, the twin of each /drivers/nav/cmd_vel twist - the same stamp, the speed the stop zone sent (0 when it stops), the steering angle. Not through twist_mux - the twist still decides who drives, with every lock. ego (car_cmd_drivers [nav], ego.launch.py car_command:=true) steers by its angle only while the twist it obeys is its twin, the same stamp and speed; a person's twist, or none matching, steers by atan(L w / v) as before.
   /safety/sensor_watchdog/lock:
     type: std_msgs/msg/Bool
     pub: [sensor_watchdog]
@@ -979,6 +989,11 @@ topics:
     pub: [mppi_lag, track, mpc_lag_rs, mpc_data]
     sub: [velocity_smoother]
     note: Nav2's old name - the path follower's command, before the velocity smoother, the stop zone and /drivers/nav/cmd_vel. aav_mppi_lag's mppi_lag publishes it (tracker:=mppi_lag, the default, docs/mppi-lag.md), or aav_track's track node with a trial tracker on (tracker:=pure_pursuit|stanley|lqr|mpc|mpc_full|mpc_lag, docs/trials.md), or aav_mpc_lag's mpc_lag_rs (tracker:=mpc_lag_rs), or aav_mpc_data's mpc_data (tracker:=mpc_data, a data-driven MPC - research outside the capstone's scope, off by default; 10 Hz); one follower at a time.
+  /drivers/nav/follower/car_cmd:
+    type: ackermann_msgs/msg/AckermannDriveStamped
+    pub: [mppi_lag, mpc_lag_rs]
+    sub: [velocity_smoother]
+    note: Only with navigation.launch.py car_command:=true (a challenger, 1 Dec). The follower's car command beside each /cmd_vel_nav twist, with its stamp - the speed and the follower's own steering angle (held through a stop), so nothing after it needs atan(L w / v). The smoother then reads this in the twist's place. mppi_lag and mpc_lag_rs only (car_topic); car_command:=true with another tracker is refused.
   /drivers/nav/diffusion/status:
     type: diagnostic_msgs/msg/DiagnosticStatus
     pub: [diffusion_planner]

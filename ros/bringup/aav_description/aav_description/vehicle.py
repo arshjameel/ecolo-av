@@ -1719,6 +1719,32 @@ def check_mpc_lag_tube(value):
     return tube
 
 
+# The followers that send a car command beside each twist (car_topic): the steering angle
+# itself, so the smoother and ego need no atan, and turn the wheels at a standstill (1 Dec,
+# docs/designs/2026-11-30_trajectories.md, option C).
+CAR_COMMAND_TRACKERS = ('mppi_lag', 'mpc_lag_rs')
+# What a driver's car command is called, for ego's car_cmd_drivers.
+CAR_COMMAND_DRIVERS = ('nav',)
+
+
+def check_car_command(value, tracker=None):
+    """
+    Return car_command:= as a bool: 'true' or 'false' (empty too: off, the default).
+
+    With a tracker, true is refused for one that sends no car command: the smoother would
+    then hear nothing and the car never move.
+    """
+    text = str(value).strip().lower()
+    if text not in ('', 'true', 'false'):
+        raise ValueError(f'car_command:={value}: true or false')
+    on = text == 'true'
+    if on and tracker is not None and tracker not in CAR_COMMAND_TRACKERS:
+        raise ValueError(f'car_command:=true needs tracker:= one of '
+                         f'{", ".join(CAR_COMMAND_TRACKERS)} (not {tracker}): only they '
+                         f'send a car command')
+    return on
+
+
 def check_mpc_lag_corridor(value):
     """Return mpc_lag_corridor:= as a bool: 'true' or 'false' (empty too: off)."""
     text = str(value).strip().lower()
