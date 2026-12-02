@@ -39,6 +39,16 @@ pub struct Snapshot {
     pub ros: Ros,
 }
 
+/// The snapshot and the Drive tab, as the page reads them.
+#[derive(Debug, Clone, Serialize)]
+pub struct WithDrive {
+    /// Everything the read-only tabs show.
+    #[serde(flatten)]
+    pub snapshot: Snapshot,
+    /// The Drive tab.
+    pub drive: crate::drive::DriveView,
+}
+
 /// One sensor or actuator.
 #[derive(Debug, Clone, Serialize)]
 pub struct CarRow {

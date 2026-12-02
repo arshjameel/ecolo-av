@@ -2,7 +2,7 @@
 //! QEMU check drives the emulated Rust ESP32 with what this bridge's `Relay` writes.
 //!
 //! stdin, one line each:  `<speed m/s> <steering rad> <counter 0..255>`
-//! stdout, one line each: the frame's bytes in hex (frame_version 2; `--version 1|2|3`)
+//! stdout, one line each: the frame's bytes in hex (frame_version 2; `--version 1|2|3|4`)
 //!
 //! Each line is ego's command, fresh, with the Orin's counter as it last came: the relay
 //! then writes the frame legacy_uart_bridge would. A bad line ends it with an error.

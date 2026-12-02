@@ -189,3 +189,32 @@ fn the_campus_if_made() {
         t.elapsed()
     );
 }
+
+#[test]
+fn a_visual_the_rays_may_not_see_is_drawn_but_never_hit() {
+    let dir = std::env::temp_dir().join(format!("sim-core-flags-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).expect("a folder");
+    let file = dir.join("flags.sdf");
+    let wall = |name: &str, x: f64, flags: &str| {
+        format!(
+            "<model name=\"{name}\"><static>true</static><pose>{x} 0 1 0 0 0</pose><link \
+             name=\"link\"><visual name=\"v\">{flags}<geometry><box><size>0.2 4 2</size>\
+             </box></geometry></visual></link></model>"
+        )
+    };
+    let sdf = format!(
+        "<?xml version=\"1.0\"?><sdf version=\"1.9\"><world name=\"w\">{}{}</world></sdf>",
+        wall("painted", 5.0, "<visibility_flags>2</visibility_flags>"),
+        wall("solid", 10.0, ""),
+    );
+    std::fs::write(&file, sdf).expect("the world");
+    let world = World::load(&file, &[], Surfaces::Visual).expect("read");
+    std::fs::remove_dir_all(&dir).ok();
+    assert_eq!(world.shapes.len(), 2, "both drawn for the cameras");
+    let hit = distance(&world, Vec3::new(0.0, 0.0, 1.0), Vec3::new(20.0, 0.0, 1.0))
+        .expect("the solid wall");
+    assert!(
+        (hit - 9.9).abs() < 1e-6,
+        "past the painted one to the solid one: {hit}"
+    );
+}

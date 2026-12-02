@@ -7,8 +7,8 @@ A rung's answer, from one run's own files: the verdict, the graphs, the numbers,
     save(rung, folder, entry)     the same as one HTML page in the run's folder
                                   (rung-1-report.html), graphs inline; returns its path
 
-Built for rung 1 (`stands`, a car-test --stands run) here, and rungs 2 to 4 (`speed`,
-`straight`, `navigate`) in tools/rung_ground.py, the same shape: docs/wrap-up.md. A rung
+Built for rung 1 (`stands`, a car-test --stands run) here, and rungs 2 to 4 and 7 (`speed`,
+`straight`, `navigate`, `things`) in tools/rung_ground.py, the same shape: docs/wrap-up.md. A rung
 with no builder has no answer yet (None).
 
 Where every number comes from, for rung 1:
@@ -392,7 +392,8 @@ def verdict(steps, expected, faults):
     return {'state': state, 'words': f'{state}: {words}'}
 
 
-BUILT = ('stands', 'speed', 'straight', 'navigate')   # the rungs with an answer here
+# The rungs with an answer here.
+BUILT = ('stands', 'speed', 'straight', 'navigate', 'painted', 'things')
 
 
 def answer(rung, folder, entry=None, points=SCREEN_POINTS):
@@ -477,14 +478,22 @@ def ticks(low, high, wanted):
 
 
 def svg(g):
-    """Return one graph as an SVG picture: asked for (dashed) against measured (solid)."""
-    values = g['asked'] + g['measured'] + [0.0]
+    """
+    Return one graph as an SVG picture: asked for (dashed) against measured (solid).
+
+    A graph may have `shapes` too: filled polygons under the lines, in the graph's own x and
+    y (rung 5's painted cars and kerbs), each {'points': [[x, y]...], 'fill': colour}.
+    """
+    shapes = g.get('shapes') or []
+    corners = [pt for s in shapes for pt in s['points']]
+    values = g['asked'] + g['measured'] + [0.0] + [y for _, y in corners]
     low, high = min(values), max(values)
     room = max((high - low) * 0.08, 0.01)
     low, high = (low - room if low < 0 else 0.0), high + room
     # The asked line may have x values of its own (a plan under a path): asked_t.
     asked_t = g.get('asked_t') or g['t']
-    t0, t1 = min(g['t'] + asked_t), max(g['t'] + asked_t)
+    xs = g['t'] + asked_t + [x for x, _ in corners]
+    t0, t1 = min(xs), max(xs)
 
     def x(t):
         return LEFT + (W - LEFT - RIGHT) * (t - t0) / ((t1 - t0) or 1.0)
@@ -500,6 +509,9 @@ def svg(g):
            f'height="{H}" role="img" aria-label="{esc(g["title"])}" '
            f'font-family="system-ui, sans-serif" font-size="13">',
            f'<rect width="{W}" height="{H}" fill="{SURFACE}"/>']
+    for s in shapes:
+        pts = ' '.join(f'{x(px):.1f},{y(py):.1f}' for px, py in s['points'])
+        out.append(f'<polygon points="{pts}" fill="{s["fill"]}"/>')
     for v in ticks(low, high, 4):
         out.append(f'<line x1="{LEFT}" x2="{W - RIGHT}" y1="{y(v):.1f}" y2="{y(v):.1f}" '
                    f'stroke="{GRID}"/><text x="{LEFT - 8}" y="{y(v) + 4:.1f}" '

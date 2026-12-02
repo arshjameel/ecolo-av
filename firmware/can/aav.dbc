@@ -101,7 +101,7 @@ CM_ SG_ 256 steer_rate_limit "Largest steering rate. 0 = the firmware default.";
 CM_ SG_ 256 armed "1 = the Orin asks to drive. The hardware e-stop and the RC transmitter still win.";
 CM_ SG_ 384 measured_steering_angle "Measured virtual front wheel angle, positive turns left.";
 CM_ SG_ 384 wheel_ticks "Cumulative encoder edges, wraps at 65536.";
-CM_ SG_ 385 throttle "Throttle output actually applied.";
+CM_ SG_ 385 throttle "Throttle effort applied: percent of the range that moves the car, 0 off, then from where the wheels start to the cap (the spine's calibration).";
 CM_ SG_ 385 brake "Brake output actually applied.";
 CM_ SG_ 385 faults "Bit field, same values as aav_interfaces/VehicleStatus FAULT_*: 1 cmd timeout, 2 bad checksum, 4 bad counter, 8 steering driver, 16 brake driver, 32 throttle DAC, 64 wheel encoder, 128 CAN bus, 256 RC signal lost, 512 overspeed.";
 CM_ SG_ 512 wheel_speed "Speed of the tyre over the ground, from the time between pulses and the wheel radius. 0 after the stale timeout with no pulse. Signed, but only when direction_known is 1.";

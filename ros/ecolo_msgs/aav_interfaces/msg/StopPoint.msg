@@ -6,5 +6,6 @@ uint8 FINAL = 1     # stop and stay: the goal, the fence
 
 float32 along       # m along RoadAhead's line, from its first point
 string reason       # sign, obstacle, fence, goal, moving (something moving near: hold),
-                    # stop_line (a stop line on the route, the map's)
+                    # stop_line (a stop line on the route, the map's),
+                    # person (a person could reach the car's path before it stops)
 uint8 kind          # WAIT or FINAL

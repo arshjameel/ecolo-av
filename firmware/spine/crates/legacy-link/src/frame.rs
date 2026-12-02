@@ -18,7 +18,13 @@ pub const FRAME_LEN: usize = 13;
 pub struct Frame {
     /// -1..1 of full lock. +1 is the Jrk's 3500 (which way that turns: Q2).
     pub steering: f32,
-    /// -1..1 of the throttle cap; the sign is the direction.
+    /// The throttle as a signed effort, -1..1: the sign is the direction, the size the
+    /// share of the range that moves the car (the Rust firmware, 1 Dec: from where the
+    /// wheels start to the cap; 0 is off). The Motor-Pi's open mode sends
+    /// `speed / full_throttle_speed`, the same line as the spine's own open loop, so the
+    /// computer and the RC ask the same throttle for the same speed. The 2025-26 C++ read
+    /// it as a share of the DAC's cap from 0 (`|speed| * 700`). Named `speed` as the C++
+    /// named it, so the frames stay byte for byte.
     pub speed: f32,
     /// -1..1; below -0.05 it is a brake demand, and cuts the throttle.
     pub accel: f32,

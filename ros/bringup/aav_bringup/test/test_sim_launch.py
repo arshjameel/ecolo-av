@@ -145,7 +145,7 @@ OURS = {'planner': 'own', 'controller': 'mppi', 'tracker': 'mppi_lag', 'costmap'
 BEST = {'planner': 'own', 'controller': 'mppi', 'tracker': 'mppi_lag', 'costmap': 'own',
         'navigator': 'own', 'smoother': 'own', 'behaviour': 'false', 'road_ahead': 'false',
         'ndt_ekf': 'false', 'kiss_ekf': 'false', 'lattice_moves': 'nav2',
-        'planner_search': 'lattice', 'plan_smoothing': 'nav2', 'map_correction': 'newest',
+        'planner_search': 'lattice', 'plan_smoothing': 'nav2', 'map_correction': 'slow',
         'mppi_lag_steer_gamma': ''}
 
 
@@ -314,6 +314,12 @@ def test_the_launch_files_defaults_start_what_they_always_have():
     assert nav['map'].endswith(os.path.join('maps', 'empty.yaml'))
     # No RViz (removed 28 Nov): the nav screen is ours (pixi run nav-view, docs/hud.md).
     assert names(actions) == {'goal_leash', 'imu_filter_madgwick', 'run_info'}
+
+
+def test_the_proving_ground_has_its_own_longer_map():
+    # Rung 5's painted road (x = 90 to 170) is past the empty map's east edge (x = 100).
+    nav = included(started(SIM, world='proving_ground'))['navigation.launch.py']
+    assert nav['map'].endswith(os.path.join('maps', 'proving_ground.yaml'))
 
 
 def test_no_rviz_and_no_foxglove_bridge():
@@ -647,6 +653,12 @@ def test_the_cameras_graphics_pass_through():
     sent = included(started(SIM, world='road', graphics='simple'))['ravensim.launch.py']
     assert sent['graphics'] == 'simple'
     assert included(started(SIM, world='road'))['ravensim.launch.py']['graphics'] == 'auto'
+
+
+def test_the_season_passes_through():
+    sent = included(started(SIM, world='road', season='christmas'))['ravensim.launch.py']
+    assert sent['season'] == 'christmas'
+    assert included(started(SIM, world='road'))['ravensim.launch.py']['season'] == 'auto'
 
 
 def test_the_old_simulator_names_are_refused():
@@ -1052,3 +1064,24 @@ def test_sim_passes_rc_pad_to_ravensim():
     sent = included(started(SIM, spine='true', rc_pad='true', rc_pad_mode='low'))
     assert sent['ravensim.launch.py']['rc_pad'] == 'true'
     assert sent['ravensim.launch.py']['rc_pad_mode'] == 'low'
+
+
+def test_goal_snap_reaches_navigation_off_by_default():
+    assert included(started(SIM))['navigation.launch.py']['goal_snap'] == 'off'
+    assert included(started(SIM, goal_snap='line'))['navigation.launch.py']['goal_snap'] == 'line'
+
+
+def test_the_trajectory_reaches_navigation_off_by_default():
+    # 1 Dec: the trajectories design's step 1, a challenger.
+    assert included(started(SIM))['navigation.launch.py']['trajectory'] == 'false'
+    sent = included(started(SIM, trajectory='true'))
+    assert sent['navigation.launch.py']['trajectory'] == 'true'
+
+
+def test_the_joysticks_driver_is_stock_unless_asked():
+    # 1 Dec: our Ackermann joystick driver is a challenger, passed on to teleop.launch.py.
+    assert included(started(SIM, teleop='true'))['teleop.launch.py']['joy_teleop'] == 'stock'
+    sent = included(started(SIM, teleop='true', joy_teleop='ackermann'))
+    assert sent['teleop.launch.py']['joy_teleop'] == 'ackermann'
+    with pytest.raises(ValueError, match='joy_teleop'):
+        started(SIM, teleop='true', joy_teleop='angle')

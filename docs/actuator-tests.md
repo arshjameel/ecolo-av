@@ -38,12 +38,43 @@ slot: below every person (joystick, RC, keyboard), above navigation and every ot
 | `throttle-map` | 4.4 | lot | speed-ups to ¼, ½, ¾ and all of the cap | throttle % → acceleration; `throttle_deadband` |
 | `circles` | 4.5, 4.6 | lot | one full circle per angle, both ways, at 1 m/s | real wheel angle per command; tightest circle |
 | `straight` | 4.7 | lot | 10 m at 0.5 m/s, steering straight | sideways drift; `steer_offset` |
+| `hold` | 4.27 | lot | 1 m/s for 30 s, then 2 m/s (under the cap); a light lane keeper steers ([below](#the-hold-keeps-its-lane)) | how far the speed wanders; no `vehicle.yaml` lines |
 | `actuator-test preflight --stands` | 3.P | stands | speed up, hold, slow, brake; steer left, right, centre; every sensor counted | PASS / FAIL per line, no `vehicle.yaml` lines ([below](#the-preflight-on-stands)) |
 | `wheel-steps` | 3.14 | stands | 0.1, 0.2, 0.3, 0.15 m/s, 4 s each: throttle on free wheels | does the wheel speed follow; no `vehicle.yaml` lines |
 
 The steering tests creep at 0.2 m/s: ego only turns the wheels while the car moves. On
 stands the wheels spin slowly. In the simulator the car crawls in arcs, unless it is
 [on jacks](#the-simulated-car-on-stands-pixi-run-jacks): then its wheels spin and it stays put.
+
+### The hold keeps its lane
+
+`hold` (4.27) drives about 100 m. With the steering held at 0, a 2 deg wander took the
+car off the proving ground's 6 m road (29 Nov). The hold judges the **speed**, so its
+speed-ups and holds now steer gently back to the **start line**: the line through where
+the hold began, along the heading it began on.
+
+```
+  start ●───────────────────────── the start line ─────────────▶
+          ╲___  the car drifts left: steer a little right  ___/
+```
+
+| | |
+|---|---|
+| The law | steering = −(0.14 × metres to the side + 0.75 × heading error), proportional |
+| The limit | ±0.08 rad (4.6 deg): a light touch, never a swerve |
+| The pose | the local odometry (`/localization/odom/local`); none heard: steering 0, as before |
+| Where | `lane_keep.py` (no ROS, tested in `test_lane_keep.py`); `Step.keep_line` |
+| Not in `straight` (4.7) | it still drives open loop: it measures the drift and `steer_offset` |
+| What it changes | nothing in the judgement: the hold's pass mark is the speed's wander, as before |
+
+| Run | Furthest off the start line in ~95 m of holds | Steering asked, worst |
+|---|---|---|
+| Ravensim, 29 Nov 13:59, open loop (before) | 2.94 m | 0 |
+| Ravensim, 29 Nov 17:39 and 17:41, the keeper (`pixi run ladder run 3`, the proving ground) | **0.02 m**, both runs | 0.008 rad |
+| The pretend car, wheels 2 deg off straight (`test_lane_keep.py`) | 0.26 m (open loop: tens of metres) | 0.08 rad |
+
+Measured on the local odometry, as the keeper sees it. On the real car it also keeps the
+car in the lot.
 
 ## In Ravensim
 
@@ -76,7 +107,8 @@ pixi run jacks down --sim           # lower it
 | steering, throttle, brake feedback | as commanded, through the same lags | ✅ |
 | `/vehicle/odom` | "moving": it reads the rear wheels (`speed_wheels:=rear`) | ⚠️ the car the stands test needs (TODO 49b). Today's car reads the **front** wheels: `speed_wheels:=front` gives its 0 |
 | truth, IMU, GPS, lidar, cameras | still, where the car stood | ✅ (no shake from the motor) |
-| the weight on the wheels | gone: the motor moves 20 kg, not 181 kg, so the wheels answer 9 times faster | ⚠️ 20 kg is a **guess** (`free_wheel_mass:=`); `drag` is the ground's |
+| the weight on the wheels | gone: the motor moves 20 kg, not 181 kg, so the wheels answer 9 times faster | ⚠️ 20 kg is a **guess** (`vehicle.yaml` `free_wheel_mass`, `free_wheel_mass:=`); `drag` is the ground's |
+| the Motor Pi bridge's `pi` loop (`esp32:=true esp32_loop:=pi`) | told by the test: `--stands` sets its `speed_loop.on_stands` true for the run, so it inverts the free wheels' model; put back after | ✅ the same on the car: a person says `--stands`, nothing senses it ([why](#the-speed-loop-on-stands)) |
 | the stack | the wheels and the GPS disagree, so the sensor watchdog latches **odom DISAGREE**; the local EKF follows the wheels away | ✅ the same on the car: `pixi run clear watchdog` after |
 | the cameras' pictures | identical frame after frame, so the watchdog says **camera FROZEN** while the wheels turn | ❌ a real camera has noise (TODO 274) |
 
@@ -94,6 +126,31 @@ been on stands with this software yet.**
 The car is not raised: its height stays the ground's. The code: `aav_simulator`'s
 `sim-core/src/jacks.rs` (the rule, which wheels spin), `aav_sim_models/jacks.py` (free
 wheels), `tools/jacks.py`.
+
+### The speed loop on stands
+
+The Motor Pi bridge's `pi` loop turns a wanted acceleration into throttle through a model
+of the car (181 kg). On stands the motor moves only the free wheels (about 20 kg: a
+guess), so the same throttle spins them up 9 times faster (TODO 285, 29 Nov).
+
+```text
+ car's model on free wheels:  asks 0.2 throttle ─▶ 0.3 m/s² meant ─▶ 2.7 m/s² got ─▶ 0.51 m/s, STOP (limit 0.46)
+ free wheels' model:          asks 0.02 throttle ─▶ 0.3 m/s² meant ─▶ 0.3 m/s² got ─▶ 0.39 m/s at most
+```
+
+| What | How |
+|---|---|
+| Who says the car is on stands | a person: `--stands`. `actuator-test --stands` and `car-test --stands` set the bridge's `speed_loop.on_stands` true for their run, and put it back after |
+| What changes | the loop's model: `max_accel` and `max_brake` times `stands_gain` (`vehicle.yaml` `mass / free_wheel_mass`) |
+| What stays | the gains, the limits, the pass marks, the 0.46 m/s stop |
+| Asks below the firmware's 0.03 | sent as a creep (0.031), as the open loop does: on free wheels the loop's asks are that small, and lost to 0 they left the wheels coasting under the speed |
+| Left on by mistake, on the ground | too little throttle, never too much |
+
+| `pixi run ladder all --sim`, wired as the car (`esp32:=true esp32_loop:=pi`) | Preflight's top speed (0.30 asked) | Rung 1 |
+|---|---|---|
+| before (29 Nov, 05:47) | 0.51 m/s: stopped at the 0.46 limit | FAIL |
+| the free wheels' model only | 0.30 m/s, but under 0.285 for 10 s: "speed up did not finish" | FAIL |
+| the model and the creep | 0.39 m/s; held 0.32 | PASS |
 
 ## On the car
 

@@ -1,0 +1,25 @@
+<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<package format="3">
+  <name>aav_joy_teleop_rs</name>
+  <version>0.1.0</version>
+  <description>The joystick as an Ackermann driver in Rust (rclrs), a challenger to stock teleop_twist_joy. Ben, 1 Dec: "ackermann all the way down"; teleop.launch.py joy_teleop:=ackermann starts it. The same node name and teleop_twist_joy.yaml's settings; while the deadman is held, the steering stick is the front wheels' angle (stick x max_steering_angle), sent on /drivers/joy/cmd_vel (TwistStamped) and, with the same stamp, /drivers/joy/car_cmd (AckermannDriveStamped). Released: one zero, then nothing. The rules are the joy-teleop-core crate, with no ROS.</description>
+  <maintainer email="aav-team@todo.invalid">AAV 2026-27 team</maintainer>
+  <license>TODO</license>
+
+  <buildtool_depend>ament_cmake</buildtool_depend>
+
+  <!-- rclrs links rcl; ros-env compiles the Rust message code these packages ship. -->
+  <depend>rcl</depend>
+  <depend>builtin_interfaces</depend>
+  <depend>std_msgs</depend>
+  <depend>sensor_msgs</depend>
+  <depend>geometry_msgs</depend>
+  <depend>ackermann_msgs</depend>
+
+  <test_depend>ament_cmake_test</test_depend>
+
+  <export>
+    <build_type>ament_cmake</build_type>
+  </export>
+</package>

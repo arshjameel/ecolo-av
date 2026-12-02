@@ -99,6 +99,9 @@
     "report": "",
     "report_file": "",
     "override": "",
+    "under_load": false,
+    "load_peak": null,
+    "load_note": "",
     "command": "pixi run car-test --stands --sim --attach --no-manual",
     "blocked_by": []
    },
@@ -109,6 +112,9 @@
     "report": "",
     "report_file": "",
     "override": "",
+    "under_load": false,
+    "load_peak": null,
+    "load_note": "",
     "command": "pixi run car-test --stands",
     "blocked_by": [
      "rung 1 (stands) has not passed in the simulator"
@@ -129,7 +135,7 @@
    "built": true,
    "today": "",
    "how": "docs/proving-it.md",
-   "after": "The car drives on from where it stands, about 80 m forward on open ground (the open simulator is used only if its world is empty or road; else its own, with no picture). In the open simulator the session first puts it at the plane's west end (start).",
+   "after": "The car drives on from where it stands, about 80 m forward on open ground (the open simulator is used only if its world is the proving ground, empty or road; else its own, with no picture). In the open simulator the session first puts it at the plane's west end (start).",
    "tests": [
     {
      "name": "speed-up",
@@ -151,6 +157,9 @@
     "report": "",
     "report_file": "",
     "override": "",
+    "under_load": false,
+    "load_peak": null,
+    "load_note": "",
     "command": "pixi run car-test --lot --sim --attach --rung speed",
     "blocked_by": [
      "rung 1 (stands) has not passed (sim)"
@@ -163,6 +172,9 @@
     "report": "",
     "report_file": "",
     "override": "",
+    "under_load": false,
+    "load_peak": null,
+    "load_note": "",
     "command": "pixi run actuator-test speed-up, then pixi run actuator-test brake (each asks for its name; 1 m/s cap)",
     "blocked_by": [
      "rung 1 (stands) has not passed (car)",
@@ -206,6 +218,9 @@
     "report": "",
     "report_file": "",
     "override": "",
+    "under_load": false,
+    "load_peak": null,
+    "load_note": "",
     "command": "pixi run car-test --lot --sim --attach --rung straight",
     "blocked_by": [
      "rung 2 (speed) has not passed (sim)"
@@ -218,6 +233,9 @@
     "report": "",
     "report_file": "",
     "override": "",
+    "under_load": false,
+    "load_peak": null,
+    "load_note": "",
     "command": "pixi run actuator-test hold, then pixi run actuator-test straight (each asks for its name; 1 m/s cap)",
     "blocked_by": [
      "rung 2 (speed) has not passed (car)",
@@ -239,7 +257,7 @@
    "built": true,
    "today": "",
    "how": "docs/proving-it.md",
-   "after": "The open simulator is used if it has navigation, a route of rung 4's (the road, the dry run's world: 30 m down its lane, stopping 10 m before the stop sign; the campus from the EDC: pixi run virtualcar; the test lot) and its car near the start (the session puts it there); else our own test lot, with no picture. The car stays at the goal.",
+   "after": "The open simulator is used if it has navigation, a route of rung 4's (the proving ground, the dry run's world: a left turn in its lot; the road: 30 m down its lane, stopping 10 m before the stop sign; the campus from the EDC: pixi run virtualcar; the test lot) and its car near the start (the session puts it there); else our own test lot, with no picture. The car stays at the goal.",
    "tests": [],
    "sim": {
     "state": "not run",
@@ -248,6 +266,9 @@
     "report": "",
     "report_file": "",
     "override": "",
+    "under_load": false,
+    "load_peak": null,
+    "load_note": "",
     "command": "pixi run tools/ros.sh --local python3 tools/rung_navigate.py --sim --attach",
     "blocked_by": [
      "rung 3 (straight) has not passed (sim)"
@@ -260,6 +281,9 @@
     "report": "",
     "report_file": "",
     "override": "",
+    "under_load": false,
+    "load_peak": null,
+    "load_note": "",
     "command": "pixi run tools/record.sh rung4, a goal sent from the map window, then pixi run tools/ros.sh python3 tools/score_drive.py bags/<that drive>",
     "blocked_by": [
      "rung 3 (straight) has not passed (car)",
@@ -273,34 +297,46 @@
    "title": "Navigate, a hand-painted obstacle",
    "question": "Does it go round what we drew?",
    "graphs": [
-    "the path driven over the plan, with the obstacle"
+    "the path driven over the plan, from above, with the painted cells",
+    "the room to the nearest painted thing, along the road"
    ],
-   "passes": "never touches; reaches the goal (proposed)",
+   "passes": "On the painted road (tools/ladder/painted.yaml: lethal kerbs, the left half dearer, a parked car in the right lane then one in the left) the navigator says it reached the goal; the body (vehicle.yaml's) never comes within 0.3 m of a painted car or kerb; after it first moves it never stands still for 1 s more than 2 m from the goal; outside the right-lane car's passing zone (12 m before it to 8 m after it) its middle is left of the centre line for at most 10 % of the metres driven.",
    "chapter": "Planning; Following; Safety",
-   "built": false,
-   "today": "a ghost object only; painting a costmap by hand is to build",
-   "how": "docs/wrap-up.md",
-   "after": "",
+   "built": true,
+   "today": "",
+   "how": "docs/proving-it.md",
+   "after": "In the open simulator if it is the proving ground (pixi run dry-run): the car put at the painted road's start, the painting sent to the costmap for the run and taken away after. Else our own Ravensim, the proving ground, with no picture; nothing is left running. The car stays at the goal.",
    "tests": [],
    "sim": {
-    "state": "not built",
+    "state": "not run",
     "when": "",
     "commit": "",
     "report": "",
     "report_file": "",
     "override": "",
-    "command": "",
-    "blocked_by": []
+    "under_load": false,
+    "load_peak": null,
+    "load_note": "",
+    "command": "pixi run tools/ros.sh --local python3 tools/rung_painted.py --sim --attach",
+    "blocked_by": [
+     "rung 4 (navigate) has not passed (sim)"
+    ]
    },
    "car": {
-    "state": "not built",
+    "state": "not run",
     "when": "",
     "commit": "",
     "report": "",
     "report_file": "",
     "override": "",
+    "under_load": false,
+    "load_peak": null,
+    "load_note": "",
     "command": "",
-    "blocked_by": []
+    "blocked_by": [
+     "rung 4 (navigate) has not passed (car)",
+     "rung 5 (painted) has not passed in the simulator"
+    ]
    }
   },
   {
@@ -325,6 +361,9 @@
     "report": "",
     "report_file": "",
     "override": "",
+    "under_load": false,
+    "load_peak": null,
+    "load_note": "",
     "command": "",
     "blocked_by": []
    },
@@ -335,6 +374,9 @@
     "report": "",
     "report_file": "",
     "override": "",
+    "under_load": false,
+    "load_peak": null,
+    "load_note": "",
     "command": "",
     "blocked_by": []
    }
@@ -343,25 +385,29 @@
    "id": "things",
    "number": "7",
    "title": "Things around the car, moving ones too",
-   "question": "Does it find them and follow them?",
+   "question": "Does it find them and follow them, and does it stop for a person who could reach its path, and only then?",
    "graphs": [
-    "each thing's track against the truth"
+    "each case: the car's speed past it, under the behaviour's cap",
+    "each thing's track against the truth, and its place 1 s on"
    ],
-   "passes": "found within 1 s; position within 0.5 m (proposed)",
-   "chapter": "Perception",
-   "built": false,
-   "today": "things are tracked; nothing predicts",
-   "how": "docs/wrap-up.md",
-   "after": "",
+   "passes": "In each of the three cases (a parked box beside the lane, a walker on the sidewalk walking along, a walker crossing ahead) the thing is on /world/things within 1 s of being placed and its mean distance from the truth is under 0.5 m; the car reaches its goal; it never stands still short of the goal for the box or the walker along (no false stop); it keeps 0.3 m or more clear of the crossing walker ahead of its bumper while it moves. The place 1 s on is shown, not judged.",
+   "chapter": "Perception; Behaviour; Safety",
+   "built": true,
+   "today": "",
+   "how": "docs/proving-it.md",
+   "after": "In the open simulator if it is the proving ground (pixi run dry-run): the car put back at the crosswalk's start before each case, the box and the walkers placed there and taken away after. Else three runs of our own Ravensim road world, headless, each on a ROS domain of its own; nothing is left running.",
    "tests": [],
    "sim": {
-    "state": "not built",
+    "state": "not run",
     "when": "",
     "commit": "",
     "report": "",
     "report_file": "",
     "override": "",
-    "command": "",
+    "under_load": false,
+    "load_peak": null,
+    "load_note": "",
+    "command": "pixi run tools/ros.sh --local python3 tools/rung_things.py --sim",
     "blocked_by": []
    },
    "car": {
@@ -371,6 +417,9 @@
     "report": "",
     "report_file": "",
     "override": "",
+    "under_load": false,
+    "load_peak": null,
+    "load_note": "",
     "command": "",
     "blocked_by": []
    }
@@ -397,6 +446,9 @@
     "report": "",
     "report_file": "",
     "override": "",
+    "under_load": false,
+    "load_peak": null,
+    "load_note": "",
     "command": "",
     "blocked_by": []
    },
@@ -407,6 +459,9 @@
     "report": "",
     "report_file": "",
     "override": "",
+    "under_load": false,
+    "load_peak": null,
+    "load_note": "",
     "command": "",
     "blocked_by": []
    }
@@ -433,6 +488,9 @@
     "report": "",
     "report_file": "",
     "override": "",
+    "under_load": false,
+    "load_peak": null,
+    "load_note": "",
     "command": "",
     "blocked_by": []
    },
@@ -443,6 +501,9 @@
     "report": "",
     "report_file": "",
     "override": "",
+    "under_load": false,
+    "load_peak": null,
+    "load_note": "",
     "command": "",
     "blocked_by": []
    }
@@ -469,6 +530,9 @@
     "report": "",
     "report_file": "",
     "override": "",
+    "under_load": false,
+    "load_peak": null,
+    "load_note": "",
     "command": "",
     "blocked_by": []
    },
@@ -479,6 +543,9 @@
     "report": "",
     "report_file": "",
     "override": "",
+    "under_load": false,
+    "load_peak": null,
+    "load_note": "",
     "command": "",
     "blocked_by": []
    }
@@ -492,6 +559,9 @@
    "report": "",
    "report_file": "",
    "override": "",
+   "under_load": false,
+   "load_peak": null,
+   "load_note": "",
    "command": "pixi run bash tools/test.sh",
    "blocked_by": [],
    "id": "code",
@@ -504,6 +574,9 @@
    "report": "",
    "report_file": "",
    "override": "",
+   "under_load": false,
+   "load_peak": null,
+   "load_note": "",
    "command": "pixi run sim-check",
    "blocked_by": [],
    "id": "stack",
@@ -516,6 +589,9 @@
    "report": "",
    "report_file": "",
    "override": "",
+   "under_load": false,
+   "load_peak": null,
+   "load_note": "",
    "command": "pixi run bench-check",
    "blocked_by": [],
    "id": "bench",

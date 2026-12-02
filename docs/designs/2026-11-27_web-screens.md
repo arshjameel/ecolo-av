@@ -29,7 +29,7 @@ cortex and the esp32."
 | Computer | Its page does | Its page never does |
 |---|---|---|
 | **ESP32** | simple controls, LIMP, measurements, the hardware tests; streams its lines | plan, drive a route, keep history |
-| **Orin** | graphs that compare the three hops; the car's status; ROS live or not | send a command (read only) |
+| **Orin** | graphs that compare the three hops; the car's status; ROS live or not; **the Drive tab** (29 Nov, D1: through ROS's buttons slot, with its launch switch) | send a command around ego, the gate or the spine |
 
 Both are HTML5 and JS (plain files, uPlot for graphs), so the same page runs in any browser.
 
@@ -40,7 +40,7 @@ Today's `wifi-status` page (read only) gets three new tabs.
 | Tab | What | Writes? |
 |---|---|---|
 | **Status** | today's page: steering, brake, throttle graphs; health; I2C scan | no |
-| **Drive** (was Controls) | the hardware panel's drive page (28 Nov): SPEED + / − in steps, ◀ ▶ in steps, CENTRE, STOP, BRAKE ON / OFF, **GO held** to move, E-STOP (latched) and RELEASE; asked against measured, live | **yes** |
+| **Drive** (was Controls) | the hardware panel's drive page (28 Nov): SPEED + / − in steps, ◀ ▶ in steps, CENTRE, STOP, BRAKE ON / OFF, **GO held** to move, E-STOP (latched) and RELEASE; asked against measured, live. GO and the heartbeat over one WebSocket, `/drive` (29 Nov, D3) | **yes** |
 | **Calibration** | the panel's calibration page: LIMP, HOLD, STEP, MARK left / centre / right, the limits to copy, the lock-to-lock CHECK | **yes** |
 | **Graphs** | 30 s of speed and steering, asked against measured; FREEZE | no |
 | **Measure** | the panel's MEASURE: the odometer, a tape typed in, the wheel counter's check; and the board's short trace in RAM (10 ms a sample) with each step response (TODO 285) | RESET only |
@@ -72,8 +72,9 @@ turns (about 80 ms a step).
 | Rule | Why |
 |---|---|
 | A separate feature, `wifi-control`, **off by default**, never in the car-day build | as `wifi-update` today |
-| Hold to move: the browser sends a heartbeat every 50 ms; none for 100 ms: STOP | the same 100 ms rule as the Pi link |
-| The page's own heartbeat every 250 ms; none for 1 s: out of the test mode, the calibration ends | a closed tab, a frozen laptop or a lost WiFi lets the car go |
+| Hold to move: the browser sends `go` every 50 ms on the drive socket (`/drive`, D3); none for 100 ms: STOP | the same 100 ms rule as the Pi link |
+| The page's own heartbeat (`alive`) every 250 ms on the same socket; none for 1 s, or the socket closed: out of the test mode, the calibration ends, the asked speed forgotten | a closed tab, a frozen laptop or a lost WiFi lets the car go |
+| The HTTP posts `/go`, `/go/stop`, `/alive` kept | for curl and the tests; the page uses the socket |
 | E-STOP latches on the board; RELEASE only with GO let go | a tap can't be undone by a held button |
 | Only when **stopped and on stands** (a mode the RC switch selects, or no Pi link) | a page can't start the car mid-drive |
 | Speeds capped low (0.4 m/s asked, the test mode's throttle 0.15 and its 0.5 m/s exit); steering clamped 400-3500 counts at 300 counts/s | the spine's test-mode limits, and the calibration page's, reused |
@@ -88,7 +89,18 @@ keeps no history beyond a measurement's buffer (a few seconds; it has 520 KB of 
 
 ## 3. The Orin's page
 
-A Rust program (axum), read only. It reads three things and lines them up in time:
+A Rust program (axum). It reads three things and lines them up in time:
+
+**Changed 29 Nov (D1): no longer read only.** The Drive tab sends the hardware panel's
+buttons through ROS's buttons slot, as `hw_panel` does:
+
+| Rule | How |
+|---|---|
+| Off unless a launch switch turns it on | `aav_web --drive`; `web.launch.py drive:=` (false: the car); `sim.launch.py web_drive:=` (true: the simulator) |
+| Never around ego, the gate or the spine | it publishes only `/drivers/buttons/cmd_vel` (twist_mux 45) and `/safety/estop` (true only) |
+| The panel's rules, its own code | panel-core's `Buttons` and `gate`: speed only on SIM and BENCH; an e-stop, a takeover or a source change zeroes it |
+| GO held | the browser's heartbeat every 50 ms; none for 0.2 s: let go, then 0.5 s of zeros |
+| From the page itself | `POST /api/drive?do=`: an `Origin` must be the page's own host |
 
 | Hop | From |
 |---|---|

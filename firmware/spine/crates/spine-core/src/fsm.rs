@@ -24,6 +24,7 @@
 //!
 //! [`SpeedFeedback`]: crate::spine::SpeedFeedback
 
+use crate::effort::Effort;
 use crate::protocol::Mode;
 
 /// \[1\] Is the spine ready to run at all?
@@ -481,8 +482,8 @@ pub enum TestRequest {
     Steering(f32),
     /// Brake to this position (0..1).
     Brake(f32),
-    /// Throttle to this value (0..1), forward only, capped at [`TEST_MAX_THROTTLE`].
-    Throttle(f32),
+    /// Throttle at this effort, forward only, capped at [`TEST_MAX_THROTTLE`].
+    Throttle(Effort),
 }
 
 impl TestRequest {
@@ -509,8 +510,11 @@ impl TestRequest {
     }
 }
 
-/// The most throttle a test command may ask for (0..1): the wheels are off the ground.
-pub const TEST_MAX_THROTTLE: f32 = 0.15;
+/// The most throttle a test command may ask for: 15 % of the range that moves the car
+/// (on today's car 475 + 0.15 x (700 - 475), about 509 of 1023), so the wheels turn, but
+/// only just: they are off the ground. Until 29 Nov it was 0.15 of the 700 cap, about
+/// 105, under the start (475), so the test mode could never turn the wheels (TODO 295).
+pub const TEST_MAX_THROTTLE: Effort = Effort::new(0.15);
 
 /// Faster than this (m/s, either way) and the spine leaves test mode.
 pub const TEST_MAX_SPEED: f32 = 0.5;
@@ -533,9 +537,9 @@ pub enum Motion {
 impl Motion {
     /// What this tick's outputs and the measured speed show.
     #[must_use]
-    pub fn observe(measured_speed: f32, throttle: f32, reverse: bool) -> Motion {
+    pub fn observe(measured_speed: f32, throttle: Effort, reverse: bool) -> Motion {
         let still = measured_speed.abs() < STANDSTILL_SPEED;
-        if still && throttle == 0.0 {
+        if still && throttle.is_off() {
             Motion::StandstillHold
         } else if reverse {
             Motion::Reverse
@@ -739,15 +743,18 @@ mod tests {
     fn test_requests_that_move_an_actuator_are_active() {
         assert_eq!(TestRequest::Steering(0.1).stage(), TestStage::Active);
         assert_eq!(TestRequest::Brake(0.5).stage(), TestStage::Active);
-        assert_eq!(TestRequest::Throttle(0.1).stage(), TestStage::Active);
+        assert_eq!(
+            TestRequest::Throttle(Effort::new(0.1)).stage(),
+            TestStage::Active
+        );
         assert_eq!(TestRequest::Hold.stage(), TestStage::Armed);
         assert_eq!(TestRequest::Enter.stage(), TestStage::Armed);
     }
 
     #[test]
     fn a_throttle_test_needs_a_wheel_speed() {
-        assert!(TestRequest::Throttle(0.1).allowed(Confidence::Full));
-        assert!(!TestRequest::Throttle(0.1).allowed(Confidence::Degraded));
+        assert!(TestRequest::Throttle(Effort::new(0.1)).allowed(Confidence::Full));
+        assert!(!TestRequest::Throttle(Effort::new(0.1)).allowed(Confidence::Degraded));
         for req in [
             TestRequest::Steering(0.1),
             TestRequest::Brake(0.5),
@@ -759,10 +766,25 @@ mod tests {
 
     #[test]
     fn motion_is_a_standstill_only_when_still_and_without_throttle() {
-        assert_eq!(Motion::observe(0.0, 0.0, false), Motion::StandstillHold);
-        assert_eq!(Motion::observe(0.0, 0.0, true), Motion::StandstillHold);
-        assert_eq!(Motion::observe(0.0, 0.2, false), Motion::Forward);
-        assert_eq!(Motion::observe(-0.3, 0.0, true), Motion::Reverse);
-        assert_eq!(Motion::observe(1.0, 0.0, false), Motion::Forward);
+        assert_eq!(
+            Motion::observe(0.0, Effort::new(0.0), false),
+            Motion::StandstillHold
+        );
+        assert_eq!(
+            Motion::observe(0.0, Effort::new(0.0), true),
+            Motion::StandstillHold
+        );
+        assert_eq!(
+            Motion::observe(0.0, Effort::new(0.2), false),
+            Motion::Forward
+        );
+        assert_eq!(
+            Motion::observe(-0.3, Effort::new(0.0), true),
+            Motion::Reverse
+        );
+        assert_eq!(
+            Motion::observe(1.0, Effort::new(0.0), false),
+            Motion::Forward
+        );
     }
 }

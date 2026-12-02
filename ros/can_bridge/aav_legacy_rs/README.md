@@ -9,8 +9,9 @@ this again later". The same node name, topics, QoS, parameters and frames.
 
 ```
 /control/car/actuator_cmd ─┐
-/control/car/heartbeat ────┼─> legacy_uart_bridge ──frames (v1, v2, v3)──> ESP32 (UART)
-/safety/estop ─────────────┘          │  ▲
+/control/car/heartbeat ────┼─> legacy_uart_bridge ──frames (v1-v4)──> ESP32 (UART)
+/safety/estop ─────────────┤          │  │
+/vehicle/odom (pi, or v4) ─┘          │  ▲
                                       │  └── uplink frames (uplink: true)
             /vehicle/status, /vehicle/rc, /vehicle/steering, ... <─┘
             /safety/legacy_uart_bridge/lock, /control/car/link_frame, /system/source
@@ -42,7 +43,7 @@ The same as the Python's (`aav_legacy`'s README): every topic, QoS, parameter an
 |---|---|---|
 | `mapping` | `Mapping`, `to_legacy`, `from_pedals`, `stop_command`, `clamp1` | `legacy_protocol.py` |
 | `relay` | `Relay` (each tick's frame), `FrameVersion`, `CalWhere`, `CalMode`, `CalRefusal`, `programs_locked` | `uart_relay.py` |
-| `speed` | `SpeedControl`, `SpeedConfig`, `Pedals` | `speed_control.py` |
+| `speed` | `SpeedControl`, `SpeedConfig`, `Pedals`, `Stance` (on the ground, or on stands: the free wheels' model) | `speed_control.py` |
 | `uplink` | `UplinkParser`, `UplinkReader`, `status`, `rc`, `raw`, `calibration_line`, `Health` | `legacy_protocol.py`, `uplink_reader.py` |
 | `link` | `LinkReport`, `frame_fields` | `link_report.py` |
 
@@ -50,7 +51,8 @@ The same as the Python's (`aav_legacy`'s README): every topic, QoS, parameter an
 
 - **The same answers as the Python, exactly**: `tests/vectors.rs` reads `vectors.json`,
   which `gen_vectors.py` writes by running the Python modules: every frame byte for byte
-  (versions 1, 2, 3; open and pi; the calibration on stands), every pedal, every uplink
+  (versions 1, 2, 3, 4; open and pi; the calibration on stands; version 4's wheel speed fresh, stale and never heard), every pedal (the pi loop on
+  the ground and on stands), every uplink
   field, every word of the calibration line. Change one, change both, then
   `pixi run python ros/can_bridge/aav_legacy_rs/gen_vectors.py`.
 - The bridge only relays the Orin's counter, never makes one up.
@@ -71,4 +73,4 @@ cd ros/can_bridge/aav_legacy_rs && cargo test -p legacy-bridge   # tools/test.sh
 
 The process itself: `aav_legacy`'s chain tests run each test with both bridges
 (`test_heartbeat_chain.py` with the Rust muxes too, `test_uplink_chain.py` with the Rust
-`rc_driver`, `test_no_timeout_lock.py`, `test_steering_calibration_chain.py`).
+`rc_driver`, `test_no_timeout_lock.py`, `test_steering_calibration_chain.py`, `test_wheel_speed_chain.py`).

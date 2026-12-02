@@ -326,6 +326,20 @@ def test_joy_alive_is_rust_by_default_and_python_one_switch_away():
         started(CAR, machine='motor_pi_alone', joy_alive_impl='python')
 
 
+def test_peoples_car_commands_are_off_unless_asked():
+    # Ben, 1 Dec: "ackermann all the way down". The joystick's driver stays stock and the
+    # RC sends no car command unless asked; car_command:=true reaches rc_driver too.
+    sent = included(started(CAR, machine='motor_pi_alone'))
+    assert sent['teleop.launch.py']['joy_teleop'] == 'stock'
+    assert sent['legacy.launch.py']['car_command'] == 'false'
+    sent = included(started(CAR, machine='motor_pi_alone', joy_teleop='ackermann',
+                            car_command='true'))
+    assert sent['teleop.launch.py']['joy_teleop'] == 'ackermann'
+    assert sent['legacy.launch.py']['car_command'] == 'true'
+    with pytest.raises(ValueError, match='joy_teleop'):
+        started(CAR, machine='motor_pi_alone', joy_teleop='angle')
+
+
 def test_stop_sign_watcher_is_rust_and_the_python_is_refused():
     # Ben, 17 Nov: the Motor Pi alone's stop_signs part in Rust too (stop_sign_impl).
     def watcher(**args):
@@ -466,9 +480,9 @@ def test_the_car_passes_its_bridge_choice_to_the_spine(monkeypatch, socketcan):
 # Orin, with the wheel sensors on it (docs/can-plan.md).
 
 # legacy.launch.py's languages, by default: Rust since 17 Nov (Ben, "Rust tomorrow"); the
-# port and frame empty, so legacy.yaml's.
+# port and frame empty, so legacy.yaml's; no car command.
 RUST_LEGACY = {'legacy_impl': 'rust', 'rc_impl': 'rust', 'adaptive_brake': 'false',
-               'port': '', 'frame_version': ''}
+               'port': '', 'frame_version': '', 'car_command': 'false'}
 
 
 def test_the_car_as_wired_today(socketcan):
@@ -521,7 +535,9 @@ def test_the_udp_encoder_never_runs_beside_the_can_wheels(monkeypatch, socketcan
 
 
 def test_no_socketcan_skips_the_can_bus(monkeypatch):
-    monkeypatch.setattr(CAR, 'installed', lambda p: p != 'ros2_socketcan')
+    # Everything else as it really is: a package that isn't here can't be included.
+    real = CAR.installed
+    monkeypatch.setattr(CAR, 'installed', lambda p: p != 'ros2_socketcan' and real(p))
     sent = included(started(CAR, machine='orin'))
     assert 'spine.launch.py' not in sent
 
@@ -862,6 +878,21 @@ def test_the_dash_starts_the_two_screens_and_nothing_that_drives():
     assert not nodes(actions)
 
 
+def test_the_orin_serves_its_web_page_to_the_car_network(monkeypatch):
+    """TODO 310: the Orin's page, read only, on every address, judged as the car."""
+    real = CAR.installed
+    # aav_bringup doesn't depend on aav_hud, so colcon's own test run can't see it (as
+    # the dash's test): there the part is skipped with a warning.
+    if real('aav_hud'):
+        web = included(started(CAR, machine='orin'))['web.launch.py']
+        assert (web['bind'], web['port'], web['profile']) == ('0.0.0.0', '8780', 'car')
+        assert web.get('drive', 'false') == 'false'    # no Drive tab on the car
+        alone = included(started(CAR, machine='orin', web_bind='127.0.0.1'))
+        assert alone['web.launch.py']['bind'] == '127.0.0.1'
+    monkeypatch.setattr(CAR, 'installed', lambda p: p != 'aav_hud' and real(p))
+    assert 'web.launch.py' not in included(started(CAR, machine='orin'))
+
+
 def test_a_camera_pi_starts_nothing_in_ros_and_the_battery_pi_only_the_sensors():
     assert not included(started(CAR, machine='camera_pi'))
     assert set(included(started(CAR, machine='battery_pi'))) == {'sensors.launch.py'}
@@ -873,3 +904,17 @@ def test_the_joystick_runs_on_the_motor_pi_where_it_is_plugged_in():
     assert 'teleop.launch.py' in included(started(CAR, machine='motor_pi'))
     assert 'teleop.launch.py' not in included(started(CAR, machine='orin'))
     assert 'teleop.launch.py' not in included(started(CAR, machine='localization'))
+
+
+def test_goal_snap_reaches_navigation_off_by_default():
+    assert included(started(CAR, machine='orin'))['navigation.launch.py']['goal_snap'] == 'off'
+    sent = included(started(CAR, machine='orin', goal_snap='line'))
+    assert sent['navigation.launch.py']['goal_snap'] == 'line'
+
+
+def test_the_trajectory_reaches_navigation_off_by_default():
+    # 1 Dec: the trajectories design's step 1, a challenger, untested on the car.
+    assert included(started(CAR, machine='orin'))['navigation.launch.py']['trajectory'] == \
+        'false'
+    sent = included(started(CAR, machine='orin', trajectory='true'))
+    assert sent['navigation.launch.py']['trajectory'] == 'true'

@@ -14,13 +14,15 @@ lane_source:=camera|both, and /perception/lane/geometry -> the same costs from t
 costmap_chunks:= a chunks folder, and /drivers/nav/planner/route -> the global one holds
   only the 64 m chunks round the car and along the route ahead, not /map (TODO 175)
 local_chunks:=true -> the local one stamps its window from the 3 x 3 chunks round the car too
+/drivers/nav/costmap/painted -> the painted layer: lethal cells in both, soft ones on the global
+  one (rung 5; nobody publishes it but the rung)
 ```
 
 ## Overview
 
 | Part | What it is |
 |---|---|
-| `crates/costmap` | the maths, no ROS: grid, static map, obstacle layers, inflation, the layered costmap (a fixed one in 64 m tiles, each on its own core: rayon); `lanes.rs`, the lanes layer (ours, TODO 148); `camera_lanes.rs`, the same costs from the camera's lines (TODO 264); `chunked.rs`, the global costmap from map chunks (ours, TODO 175) |
+| `crates/costmap` | the maths, no ROS: grid, static map, obstacle layers, inflation, the layered costmap (a fixed one in 64 m tiles, each on its own core: rayon); `lanes.rs`, the lanes layer (ours, TODO 148); `camera_lanes.rs`, the same costs from the camera's lines (TODO 264); `chunked.rs`, the global costmap from map chunks (ours, TODO 175); `painted.rs`, costs drawn by hand (ours, rung 5) |
 | `crates/costmap-node` | the ROS node, binary `costmap` (rclrs): messages in and out only |
 
 ```sh
@@ -35,7 +37,7 @@ pixi run sim-check --costmap own --tracker mppi_lag --lidar-obstacle --plan-arou
 
 | Item | What |
 |---|---|
-| Subscribes | `/map` (transient local; not when every costmap is made of chunks); `/localization/odom/local`; `/tf` (map -> odom); `/tf_static` (sensor mounts); each layer's sources from nav2.yaml (`/sensors/lidar/scan`; the radar, cubes, camera points and ghost where they run), best effort; `/plan` (`route_topic`) only with a lanes block; `/perception/lane/geometry` (the block's `camera.topic`) only with a lanes block whose `source` is `camera` or `both`; `/drivers/nav/planner/route` (`ahead_topic`) only with a chunks block |
+| Subscribes | `/map` (transient local; not when every costmap is made of chunks); `/localization/odom/local`; `/tf` (map -> odom); `/tf_static` (sensor mounts); each layer's sources from nav2.yaml (`/sensors/lidar/scan`; the radar, cubes, camera points and ghost where they run), best effort; `/plan` (`route_topic`) only with a lanes block; `/perception/lane/geometry` (the block's `camera.topic`) only with a lanes block whose `source` is `camera` or `both`; `/drivers/nav/planner/route` (`ahead_topic`) only with a chunks block; `/drivers/nav/costmap/painted` (`painted_topic`; reliable, transient local): a hand-painted grid, map frame |
 | Publishes | `/drivers/nav/costmap/local`, `/global` (OccupancyGrid); `/drivers/nav/costmap/local_raw`, `/global_raw` (nav2_msgs/Costmap); `/drivers/nav/costmap/status` (DiagnosticStatus) |
 | Serves | `/drivers/nav/costmap/clear_entirely_local`, `_global` (nav2_msgs/srv/ClearEntireCostmap): forget every mark. The navigator calls them in its recoveries |
 | Parameters | `local`, `global`: one JSON block each, made by `aav_description`'s `vehicle.costmap_params` from the tuned nav2.yaml; the global one may hold `lanes` (`lane_map.costmap_block`, from `navigation.launch.py lane_costs:=<lanes.yaml>`) and `chunks` (`vehicle.costmap_chunks_block`: `dir`, `ahead` 100 m, `margin` 1 chunk; from `costmap_chunks:=<folder>`); the local one may hold `chunks` too (`ahead` 0, `margin` 0: the 3 x 3 round the car, its static layer stamped from them; `local_chunks:=true`); `odom_topic`, `map_topic`, `base_frame`, `route_topic`, the topic names |
@@ -74,6 +76,8 @@ are never lowered.
 - The same input as Nav2's was: the launch file builds them from the tuned nav2.yaml.
 - Nav2's cost codes and its 0-100 table; Nav2's message types on `*_raw`.
 - The lanes layer only raises free and inflated cells, and never to inscribed.
+- The painted layer only adds: lethal cells, and soft costs that never reach inscribed. A
+  clear never takes it away; only an empty painting does.
 - No ROS in `crates/costmap`; no maths in the node.
 - Each costmap updates and publishes on its own thread, so the local one never waits
   for the global one. The global one is worked out whole only when its map comes or it is

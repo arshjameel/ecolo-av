@@ -21,6 +21,7 @@ use crate::{
     process::{self, Answer, Running, Signal},
     report::{self, Report, StepRow},
     research::{Watch, WatchButton},
+    screen,
     show::{self, RunButton, RunsIn, WhyNot},
 };
 
@@ -59,6 +60,18 @@ impl Notice {
             text: text.into(),
         }
     }
+}
+
+/// The rung running now, from this window's run or a `ladder all --sim` session (one
+/// typed in a terminal too): the tests screen highlights it, and its step.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct NowRunning<'a> {
+    /// The rung's id.
+    pub rung: &'a str,
+    /// The test it is on (`SingleTest::name`), when its step line names one.
+    pub step: Option<&'a str>,
+    /// That test's short title: `hold a speed`.
+    pub step_title: Option<&'a str>,
 }
 
 /// The run in progress, for the screen.
@@ -125,6 +138,10 @@ pub struct Session {
     /// The "Open the report" call in progress, and what the tool last said to one.
     opening: Option<Pending>,
     opened: Option<Notice>,
+    /// The selection follows the rung and step running now, until a person clicks one.
+    follow: bool,
+    /// The step picked in the middle column; `None`: the rung itself.
+    picked_step: Option<String>,
 }
 
 impl Session {
@@ -157,6 +174,8 @@ impl Session {
             which: Which::default(),
             opening: None,
             opened: None,
+            follow: true,
+            picked_step: None,
         };
         if session.source == Source::Pretend {
             session.jacks = Jacks::Pretend;
@@ -173,6 +192,7 @@ impl Session {
         self.take_jacks(now);
         self.take_report();
         self.take_opened();
+        self.keep_following();
         let Source::Tool { root } = &self.source else {
             if self.report_now {
                 self.report_now = false;
@@ -233,6 +253,7 @@ impl Session {
 
     pub fn select(&mut self, id: &str) {
         if self.selected.as_deref() != Some(id) {
+            self.picked_step = None;
             self.selected = Some(id.to_owned());
             self.recorded = None;
             self.opened = None;
@@ -294,6 +315,82 @@ impl Session {
             step: report::current_step(self.console.iter().map(String::as_str)),
             stop_asked: run.stop_asked,
         })
+    }
+
+    /// The rung running now and its step: this window's run of a rung, else a
+    /// `ladder all --sim` session that is going. A research watch or a check is no rung.
+    #[must_use]
+    pub fn now_running(&self) -> Option<NowRunning<'_>> {
+        let ladder = self.ladder.as_ref()?;
+        let (rung, line, test) = match (&self.run, self.live()) {
+            (Some(run), _) if !run.research && ladder.rung(&run.rung).is_some() => (
+                ladder.rung(&run.rung)?,
+                report::current_step(self.console.iter().map(String::as_str)),
+                run.test.as_deref(),
+            ),
+            (_, Some(live)) if live.state.is_going() => {
+                let id = &live.rung.as_ref()?.id;
+                (ladder.rung(id)?, Some(live.step.as_str()), None)
+            }
+            _ => return None,
+        };
+        let test = test
+            .and_then(|name| rung.test(name))
+            .or_else(|| line.and_then(|line| screen::test_of(rung, line)));
+        Some(NowRunning {
+            rung: &rung.id,
+            step: test.map(|t| t.name.as_str()),
+            step_title: test.map(|t| screen::short(&t.title)),
+        })
+    }
+
+    /// Whether the selection follows the run.
+    #[must_use]
+    pub fn following(&self) -> bool {
+        self.follow
+    }
+
+    /// Follow the run again: the rung and step running now are shown.
+    pub fn follow_again(&mut self) {
+        self.follow = true;
+        self.keep_following();
+    }
+
+    /// A person clicked a rung: show it, and stop following the run.
+    pub fn pick_rung(&mut self, id: &str) {
+        self.follow = false;
+        self.select(id);
+        self.picked_step = None;
+    }
+
+    /// A person clicked a step of the selected rung: show it, and stop following.
+    pub fn pick_step(&mut self, name: &str) {
+        self.follow = false;
+        self.picked_step = Some(name.to_owned());
+        self.select_step(name);
+    }
+
+    /// The step shown on the right; `None`: the rung itself.
+    #[must_use]
+    pub fn picked_step(&self) -> Option<&str> {
+        self.picked_step.as_deref()
+    }
+
+    fn keep_following(&mut self) {
+        if !self.follow {
+            return;
+        }
+        let Some((rung, step)) = self
+            .now_running()
+            .map(|now| (now.rung.to_owned(), now.step.map(str::to_owned)))
+        else {
+            return;
+        };
+        self.select(&rung);
+        if let Some(step) = &step {
+            self.select_step(step);
+        }
+        self.picked_step = step;
     }
 
     /// The run's last lines, oldest first.
@@ -806,14 +903,37 @@ mod tests {
     fn pretend_data_is_there_at_once_and_opens_on_the_work() {
         let session = Session::new(Source::Pretend);
         assert_eq!(session.ladder().map(|l| l.rungs.len()), Some(10));
-        assert_eq!(session.selected().map(|r| r.id.as_str()), Some("speed"));
+        assert_eq!(session.selected().map(|r| r.id.as_str()), Some("straight"));
         assert!(session.problem().is_none());
+    }
+
+    #[test]
+    fn the_selection_follows_the_run_until_a_person_clicks() {
+        let mut session = Session::new(Source::Pretend);
+        session.tick(Instant::now());
+        let now = session.now_running().expect("pretend rung 3 runs");
+        assert_eq!((now.rung, now.step), ("straight", Some("hold")));
+        assert_eq!(now.step_title, Some("hold a speed"));
+        assert!(session.following());
+        assert_eq!(session.picked_step(), Some("hold"), "its step is shown");
+        // A click on another rung: it stays there, the run goes on.
+        session.pick_rung("stands");
+        session.tick(Instant::now());
+        assert!(!session.following());
+        assert_eq!(session.selected().map(|r| r.id.as_str()), Some("stands"));
+        assert_eq!(session.picked_step(), None, "the rung itself");
+        session.pick_step("estop");
+        assert_eq!(session.picked_step(), Some("estop"));
+        // Follow the run again.
+        session.follow_again();
+        assert_eq!(session.selected().map(|r| r.id.as_str()), Some("straight"));
+        assert_eq!(session.picked_step(), Some("hold"));
     }
 
     #[test]
     fn pretend_data_shows_a_session_with_a_step_to_read() {
         let mut session = Session::new(Source::Pretend);
-        session.select("stands");
+        session.pick_rung("stands");
         assert!(session.report().is_none(), "not read until the next tick");
         session.tick(Instant::now());
         let report = session.report().expect("the pretend stands session");
@@ -823,7 +943,7 @@ mod tests {
         session.select_step("estop");
         assert_eq!(session.step().map(|s| s.name.as_str()), Some("estop"));
         // Another rung: its own session, or none; never the last rung's.
-        session.select("speed");
+        session.pick_rung("speed");
         session.tick(Instant::now());
         assert!(session.report().is_none() && session.step().is_none());
     }

@@ -112,7 +112,7 @@ pub struct VehicleStatus {
     pub armed: bool,
     /// An e-stop is on.
     pub estop_active: bool,
-    /// %, 0..100.
+    /// The throttle's effort, %, 0..100: of the range that moves the car ([`crate::Effort`]).
     pub throttle: f32,
     /// %, 0..100.
     pub brake: f32,

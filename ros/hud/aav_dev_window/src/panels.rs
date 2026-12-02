@@ -378,6 +378,8 @@ pub struct WorldNews {
     ndt_status: Option<NdtStatus>,
     ndt_pose: Option<Pose>,
     pub picture_size: Option<[u32; 2]>,
+    /// The picture's rate and the car's last move, for the scene's title (29 Nov).
+    pub scene: crate::scene::SceneWatch,
     pub plan: Vec<Point>,
     /// The road ahead, on the map (drawn with the plan, key P).
     pub road_ahead: feed::RoadAhead,
@@ -862,7 +864,8 @@ pub fn draw(
         return Ok(());
     }
     panel(&mut root, picture_rect, |ui| {
-        picture_panel(ui, picture_id, state.world.picture_size);
+        let words = state.world.scene.words(Instant::now());
+        picture_panel(ui, picture_id, state.world.picture_size, &words);
     });
     panel(&mut root, console_rect, |ui| console_panel(ui, state));
     cubes_panel(&mut root, cubes_rect, state);
@@ -1050,8 +1053,20 @@ fn title(ui: &mut egui::Ui, words: &str) {
     );
 }
 
-fn picture_panel(ui: &mut egui::Ui, picture_id: egui::TextureId, size: Option<[u32; 2]>) {
-    title(ui, "THE SCENE");
+fn picture_panel(
+    ui: &mut egui::Ui,
+    picture_id: egui::TextureId,
+    size: Option<[u32; 2]>,
+    (words, fresh): &(String, crate::scene::Freshness),
+) {
+    ui.horizontal(|ui| {
+        title(ui, "THE SCENE");
+        let colour = match fresh {
+            crate::scene::Freshness::Live => egui::Color32::from_gray(150),
+            _ => egui::Color32::from_rgb(235, 90, 70),
+        };
+        ui.label(egui::RichText::new(words).color(colour));
+    });
     let Some([width, height]) = size else {
         ui.centered_and_justified(|ui| {
             ui.label("no picture yet: is the chase camera on? (chase_camera:=true)");

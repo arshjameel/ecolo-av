@@ -77,6 +77,7 @@ The direction output is pin P00 of the PCA9555, not an ESP32 pin.
 | `src/update.rs` | the update over WiFi (`wifi-update`); its checks are the `app-update` crate |
 | `partitions-ota.csv` | the flash layout with two OTA slots, for `wifi-update` |
 | `page.html` | the status page `wifi-status` serves: graphs of steering, brake and throttle |
+| `web/` (29 Nov) | the AAV pages' one look: `aav.css`, `raven.svg` (our own raven), `aav.js` (the header's words, SUN); 5.3 KB together. The bench page (the virtual ESP32's today, `wifi-control` later) and the Orin's page put them in; `page.html` does not yet |
 | `src/wifi_secrets.rs.example` | copy it to `src/wifi_secrets.rs` (git ignores it) for `wifi-status`; `UPDATE_PASSWORD` for `wifi-update` |
 | `build.rs` | the build's commit and features for the `hb` line; the WiFi credentials' copy |
 | `rust-toolchain.toml` | the `esp` toolchain |
@@ -174,7 +175,7 @@ copy. Today's default build:
 | | `steer_counts_per_rad`, `steer_max_rad`, `steer_rate_rad_s` | 3100, 0.5 rad, 2.2 rad/s | the calibration; `SpineConfig` (`MAX_STEERING_ANGLE`); `STEER_RATE` here: the steering motor's own speed, filmed 27 Nov (spine-core's default is 0.6) |
 | | `steer_cal_rate`, `steer_cal_timeout_ms`, `steer_on_stop` | 300 counts/s, 100 ms, `hold` | `legacy_link::CAL_RATE`, `CAL_TIMEOUT_MS`; `ESTOP_STEERING` |
 | Speed | `max_speed`, `max_reverse_speed` | 1.0, 0.5 m/s | `MAX_SPEED`, `MAX_REVERSE_SPEED` |
-| | `throttle_cap_code`, `reverse_cap_code` | 550, 554 of 1023 | `SpineConfig::open_loop_throttle_cap`, the code the spine caps at: the open loop from `THROTTLE_START_CODE` (475) and `THROTTLE_START_REVERSE_CODE` (525), where the wheels start (Arsh, 27 Nov) |
+| | `throttle_cap_code`, `reverse_cap_code` | 550, 554 of 1023 | `SpineConfig::open_loop_throttle_cap`, the code the spine caps at: the open loop's effort at each limit, through `Calibration::TODAY`'s throttle, from where the wheels start, 475 and 525 (Arsh, 27 Nov; `start_code`, `reverse_start_code` on the line) |
 | | `throttle_full_code`, `frame_dac_cap`, `dac_rise_per_s` | 700, 700, 600 codes/s | the calibration (`full_code`, the DAC's own limit); `legacy_link::DAC_CAP` |
 | | `full_throttle_speed`, `max_accel`, `max_decel`, `overspeed_margin` | 3.0 m/s, 1.5, 2.5 m/s², 0.25 m/s | `FULL_THROTTLE_SPEED`; `SpineConfig` |
 | Brake | `brake_released`, `brake_full` | 400, 3500 counts | the calibration |

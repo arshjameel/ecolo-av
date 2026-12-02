@@ -16,6 +16,12 @@
 //! Leaving RC via ROS: one zero, then nothing. `/vehicle/rc` quiet while on RC via ROS:
 //! zeros, a stop, until it comes back. The steering stick becomes a turn rate by the
 //! bicycle model, as ego expects.
+//!
+//! Each command also carries the stick's steering angle itself (`Command::angle`), for the
+//! car command (`car_command`, 1 Dec; Ben: "ackermann all the way down"): the node sends
+//! it on `/drivers/rc/car_cmd` beside the twist, with the same stamp. A stop's zeros
+//! (leaving RC via ROS, `/vehicle/rc` quiet) keep the last angle: speed 0, the wheels
+//! left where they are.
 #![warn(missing_docs, clippy::must_use_candidate)]
 
 /// Where the transmitter's mode switch is (`RcSticks.mode_switch`).
@@ -104,6 +110,28 @@ pub struct Twist {
     pub w: f64,
 }
 
+/// One tick's command: the twist, and the steering angle it came from.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Command {
+    /// m/s, + forward.
+    pub v: f64,
+    /// rad/s, + left: the bicycle model's turn rate.
+    pub w: f64,
+    /// rad, + left: the front wheels' angle (the car command's).
+    pub angle: f64,
+}
+
+impl Command {
+    /// The twist alone.
+    #[must_use]
+    pub fn twist(&self) -> Twist {
+        Twist {
+            v: self.v,
+            w: self.w,
+        }
+    }
+}
+
 /// `x` within -1..1; NaN is 0.
 fn clamp1(x: f64) -> f64 {
     if x.is_nan() {
@@ -118,9 +146,15 @@ fn clamp1(x: f64) -> f64 {
     }
 }
 
-/// The sticks' command: the bicycle model's turn rate.
+/// The steering stick's angle (rad, + left): the stick x `max_steering_angle`.
 #[must_use]
-pub fn twist(s: &Sticks, lim: &Limits) -> Twist {
+pub fn steering_angle(s: &Sticks, lim: &Limits) -> f64 {
+    clamp1(s.steering) * lim.max_steering_angle
+}
+
+/// The sticks' command: the bicycle model's turn rate, and the angle itself.
+#[must_use]
+pub fn command(s: &Sticks, lim: &Limits) -> Command {
     let throttle = if s.brake { 0.0 } else { clamp1(s.throttle) };
     let v = throttle
         * if throttle >= 0.0 {
@@ -128,20 +162,28 @@ pub fn twist(s: &Sticks, lim: &Limits) -> Twist {
         } else {
             lim.max_reverse_speed
         };
-    let angle = clamp1(s.steering) * lim.max_steering_angle;
-    Twist {
+    let angle = steering_angle(s, lim);
+    Command {
         v,
         w: v * angle.tan() / lim.wheelbase,
+        angle,
     }
 }
 
-/// The driver's state: the latest sticks, and whether it was driving.
+/// The sticks' command as a twist: the bicycle model's turn rate.
+#[must_use]
+pub fn twist(s: &Sticks, lim: &Limits) -> Twist {
+    command(s, lim).twist()
+}
+
+/// The driver's state: the latest sticks, whether it was driving, the last angle sent.
 #[derive(Debug, Clone)]
 pub struct RcDrive {
     /// Its limits.
     pub limits: Limits,
     heard: Option<(Sticks, f64)>,
     driving: bool,
+    angle: f64,
 }
 
 impl RcDrive {
@@ -152,6 +194,7 @@ impl RcDrive {
             limits,
             heard: None,
             driving: false,
+            angle: 0.0,
         }
     }
 
@@ -172,9 +215,13 @@ impl RcDrive {
         self.heard.map(|(_, at)| at)
     }
 
-    /// This tick's command, or None: publish nothing.
-    pub fn command(&mut self, now: f64) -> Option<Twist> {
-        let zero = Twist { v: 0.0, w: 0.0 };
+    /// This tick's command, or None: publish nothing. A stop's zeros keep the last angle.
+    pub fn command(&mut self, now: f64) -> Option<Command> {
+        let zero = Command {
+            v: 0.0,
+            w: 0.0,
+            angle: self.angle,
+        };
         let fresh = self
             .heard
             .filter(|(_, at)| now - at <= self.limits.stale)
@@ -185,7 +232,9 @@ impl RcDrive {
         };
         if sticks.switch == Switch::RcViaRos {
             self.driving = true;
-            return Some(twist(&sticks, &self.limits));
+            let cmd = command(&sticks, &self.limits);
+            self.angle = cmd.angle;
+            return Some(cmd);
         }
         if self.driving {
             self.driving = false;
@@ -224,5 +273,49 @@ mod tests {
         d.heard(sticks(Switch::RcViaRos), 0.0);
         let _ = d.command(0.0);
         assert_eq!(d.command(1.0).map(|t| t.v), Some(0.0));
+    }
+
+    fn steer(switch: Switch, throttle: f64, steering: f64) -> Sticks {
+        Sticks {
+            switch,
+            throttle,
+            steering,
+            brake: false,
+        }
+    }
+
+    #[test]
+    fn the_angle_is_the_stick_times_the_limit_even_standing_still() {
+        let lim = Limits::default();
+        let mut d = RcDrive::new(lim);
+        d.heard(steer(Switch::RcViaRos, 0.0, 0.5), 0.0);
+        let c = d.command(0.0).expect("driving");
+        assert_eq!((c.v, c.w), (0.0, 0.0)); // no speed: no turn rate
+        assert_eq!(c.angle, 0.5 * lim.max_steering_angle); // the wheels still turn
+        d.heard(steer(Switch::RcViaRos, 1.0, -2.0), 0.02); // past the end: clamped
+        let c = d.command(0.02).expect("driving");
+        assert_eq!(c.angle, -lim.max_steering_angle);
+        assert_eq!(c.twist(), twist(&steer(Switch::RcViaRos, 1.0, -2.0), &lim));
+        assert!((c.w - c.v * c.angle.tan() / lim.wheelbase).abs() < 1e-15);
+        d.heard(steer(Switch::RcViaRos, 0.5, f64::NAN), 0.04); // NaN: straight
+        assert_eq!(d.command(0.04).map(|c| c.angle), Some(0.0));
+    }
+
+    #[test]
+    fn a_stop_is_speed_0_and_keeps_the_last_angle() {
+        let lim = Limits::default();
+        let mut d = RcDrive::new(lim);
+        d.heard(steer(Switch::RcViaRos, 0.8, 0.4), 0.0);
+        let angle = d.command(0.0).expect("driving").angle;
+        // Quiet on RC via ROS: zeros, the wheels where they were.
+        let quiet = d.command(1.0).expect("a stop");
+        assert_eq!((quiet.v, quiet.w, quiet.angle), (0.0, 0.0, angle));
+        // Leaving RC via ROS: one zero, the same angle; then nothing.
+        d.heard(steer(Switch::RcViaRos, 0.8, -0.4), 1.1);
+        let angle = d.command(1.1).expect("driving").angle;
+        d.heard(steer(Switch::Computer, 0.8, 0.9), 1.12);
+        let leave = d.command(1.12).expect("one zero");
+        assert_eq!((leave.v, leave.w, leave.angle), (0.0, 0.0, angle));
+        assert_eq!(d.command(1.14), None);
     }
 }

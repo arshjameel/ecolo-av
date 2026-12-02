@@ -11,6 +11,10 @@
 //!                               d in lag_aware_drivers: is a lag-aware driver driving?
 //!             drivers/<d>/cmd_vel for each d in pedal_drivers, and safety/estop
 //!                               (std_msgs/Bool): the pedal, off during an e-stop
+//!             drivers/<d>/car_cmd  ackermann_msgs/AckermannDriveStamped, for each d in
+//!                               car_cmd_drivers (none by default): while the twist ego
+//!                               obeys is one's twin (the same stamp and speed), its
+//!                               steering angle steers, without atan, at any speed
 //!             world/road_ahead  aav_interfaces/RoadAhead (map), and
 //!             localization/odom/global  nav_msgs/Odometry (map): only with road_ahead true.
 //!                               An automatic driver's forward speed (road_ahead_drivers) is

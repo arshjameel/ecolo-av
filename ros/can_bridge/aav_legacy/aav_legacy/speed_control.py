@@ -32,6 +32,12 @@ step 1):
   - With smooth_stop_speed 0, today's stop: brake at least `hold_brake` until stopped,
     then hold it. Never coast to a stop: the loop alone would ask for a feather of brake.
   - Without a wheel speed: feed-forward only.
+  - On stands (`on_stands`, said by a person: actuator-test --stands sets the bridge's
+    speed_loop.on_stands): the motor and the brake move only the free wheels, so the same
+    throttle spins them up stands_gain times faster (vehicle.yaml mass / free_wheel_mass,
+    a guess). The model inverted is then the free wheels': with the car's, the
+    feed-forward alone asks 9 times the push it means and the wheels shoot past the speed
+    (TODO 285). A change forgets the past, which was learnt against the other model.
 
 Credit: the smooth stop follows the design of Autoware's pid_longitudinal_controller
 (the Autoware Foundation, Apache-2.0: its smooth stop, weak then strong deceleration near
@@ -81,6 +87,9 @@ class SpeedControlConfig:
     max_accel: float = 1.5       # m/s^2 at full throttle
     max_brake: float = 3.0       # m/s^2 at full brake
     drag: float = 0.1            # 1/s: m/s lost per second per m/s, coasting
+    # On stands, the throttle and brake move the free wheels this many times faster than
+    # the car: vehicle.yaml mass / free_wheel_mass (181 / 20; the 20 kg is a GUESS).
+    stands_gain: float = 181.0 / 20.0
 
 
 @dataclass(frozen=True)
@@ -103,6 +112,7 @@ class SpeedControl:
 
     def __init__(self, cfg: SpeedControlConfig = SpeedControlConfig()):
         self.cfg = cfg
+        self.on_stands = False    # the wheels off the ground: the free wheels' model
         self.integral = 0.0
         self.feedforward = 0.0
         self.last_target: Optional[float] = None
@@ -123,6 +133,12 @@ class SpeedControl:
         self.rolling = 0.0
         self.stop_decel = None
         self.last_accel = self.last_brake = 0.0
+
+    def set_on_stands(self, on_stands: bool) -> None:
+        """Switch the model: the wheels went on stands or came down; forget the past."""
+        if bool(on_stands) != self.on_stands:
+            self.on_stands = bool(on_stands)
+            self.reset()
 
     def update(self, target: float, measured: Optional[float], dt: float) -> Pedals:
         """
@@ -224,10 +240,11 @@ class SpeedControl:
     def pedals(self, accel: float, speed: float):
         """Invert the model: the throttle or brake that gives `accel` at `speed`."""
         c = self.cfg
+        gain = c.stands_gain if self.on_stands else 1.0
         # Coasting already slows the car by drag x speed: the pedals make up the rest.
         push = accel + c.drag * speed
         if push > c.dead_band:
-            return clamp(push / c.max_accel, 0.0, 1.0), 0.0
+            return clamp(push / (c.max_accel * gain), 0.0, 1.0), 0.0
         if push < -c.dead_band:
-            return 0.0, clamp(-push / c.max_brake, 0.0, 1.0)
+            return 0.0, clamp(-push / (c.max_brake * gain), 0.0, 1.0)
         return 0.0, 0.0

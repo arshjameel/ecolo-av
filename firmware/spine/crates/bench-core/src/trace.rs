@@ -17,7 +17,7 @@ pub struct Sample {
     pub brake_asked: f32,
     /// The brake actuator's position, 0..1 (NaN: no feedback).
     pub brake: f32,
-    /// The throttle asked for, 0..1.
+    /// The throttle's effort asked for, 0..1 of the range that moves the car.
     pub throttle: f32,
     /// The measured speed, m/s (NaN: none).
     pub speed: f32,

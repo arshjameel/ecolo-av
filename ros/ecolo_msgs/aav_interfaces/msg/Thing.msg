@@ -24,3 +24,4 @@ builtin_interfaces/Time last_seen   # when the lidar last saw it
 uint32 seen                 # how many clouds it was seen in
 bool radar                  # its speed came from the radar too
 bool coasting               # not seen in the last cloud: moved on its speed (the blind zone)
+ThingAhead[] ahead           # where it will be 0.5, 1, 2 and 3 s on, the doubt growing (rung 7)

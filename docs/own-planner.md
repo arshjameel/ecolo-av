@@ -618,6 +618,52 @@ replans take the service roads round blocks (fixed in part: an off-lane start ta
 lane near, a loop limit of 1.5 x + 20 m). Next: stop lines into the road ahead (TODO 220),
 clothoid corners for both graphs (TODO 211).
 
+## The goal snap (`goal_snap:=line`, 29 Nov): a challenger
+
+On a straight road the lattice swerved about 0.8 m out and back in the last 8 m before
+the goal. Three causes, all in Nav2's lattice as we ported it:
+
+| Cause | When it bites | The fix under `goal_snap:=line` |
+|---|---|---|
+| the search must reach the goal's **cell**; its moves shift no less than about 0.55 m in an S | the goal is one cell row over from the car's line (a goal on a cell edge, the car 1 cm the other side) | plan to the point **on the car's line** beside the goal (`snap.rs`) |
+| the curve estimate measures from a node's cell **corner** to the goal's **exact** point, rounded (Nav2's `getHeuristicCost`) | the goal sits more than half a cell across its row: every node on the straight reads one row off, and an S wins | measure from the goal's cell corner too, for a snapped goal only (`search.rs`, the lattice only): a plan the snap leaves alone is Nav2's, pose for pose |
+| the straight moves step whole cells, so they can hop over the goal's cell | a long leg (the league's 105 m west leg), even with the car on the goal's line | when the goal faces the car's own heading bin and the car fits all along it, the plan **is** the straight line: no search (`Planner::plan`) |
+
+```text
+  car ●━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━ ◆ planned to: on the car's line
+  ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ─ ◇ the asked goal (under a cell beside)
+                                              a cell edge (0.25 m cells)
+```
+
+The snap only applies when the goal faces within one heading bin of the car, lies
+ahead, and is less than one cell (the planner's own cells) beside the car's line. The
+line runs along the car's heading **bin**, not its yaw: 1.3 degrees off over 105 m is
+2.4 m. A box on the line sends it back to the search. The navigator still judges arrival against the asked goal (1.0 m), so the car stops up to one
+cell beside it. More than a cell over is a lane change: the lattice's own S.
+
+**The start** needs no snap of its own: the search starts at the car's exact pose, so a
+start on an edge with the goal mid-cell is the same case mirrored. Snapping the start's
+cell would plan from where the car is not.
+
+Offline (`cargo run --release -p lattice-planner --example goal_snap`): the empty road;
+the worst metres off the car's line in the last 15 m before the goal.
+
+| Leg | Car at y = | Goal at y = | off | line | Cause |
+|---|---:|---:|---:|---:|---|
+| east 40 m | 0.00 | 0.00 | 0.00 | 0.00 | |
+| east 40 m | 0.24 | 0.00 | 0.00 | 0.00 | |
+| east 40 m | -0.01 | 0.00 | **0.80** | 0.00 | 1: a row over |
+| east 40 m | -0.10 | 0.00 | **0.80** | 0.00 | 1 |
+| east 40 m | 0.30 | 0.00 | 0.80 | 0.80 | over a cell: not snapped |
+| east 40 m | -0.01 | -0.01 | **0.80** | 0.00 | 2: the estimate |
+| east 40 m | -0.30 | -0.30 | **0.80** | 0.00 | 2 |
+| east 40 m | 0.74 | 0.74 | **0.80** | 0.00 | 2 |
+| west 105 m | 0.00 | 0.00 | **0.80** | 0.00 | 3: the hop |
+| west 105 m, the car 1.3 deg off west | -0.09 | 0.00 | **0.93** | 0.00 | 1-3 |
+| west 55 m | 0.00 | 0.00 | 0.00 | 0.00 | |
+
+The scores in the simulator: [league results, 29 Nov](league-results-2026-11-29.md#the-goal-snap-29-nov-late).
+
 ## What's missing
 
 - **Hybrid-A*** (the forward-only default on the car): ported 14 Nov

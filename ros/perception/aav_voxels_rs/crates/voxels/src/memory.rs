@@ -14,10 +14,18 @@
 //! A point under every beam (inside [`Blind`], round the lidar) can be neither seen again
 //! nor seen gone, so its clock stands still there (TODO 219): a car that stood before a
 //! kerb for longer than `keep` forgot it before, and the stop zone let it on.
+//!
+//! Out of that circle, a held point the lidar sees through is forgotten at once
+//! ([`StepMemory::forget_seen_gone`], TODO 319): beams that reached the road past its
+//! spot went over the spot lower than its top. A real kerb would have stopped them, so it
+//! stays; no such beams is no news, and keeps it. Without this, a kerb taken away (or a false
+//! step) while the car stood before it held the car for good: backing up showed the
+//! lidar the empty spot, but driving on brought the point back under every beam, its
+//! clock stopped again (sim-check --kerb, 30 Nov: 2 of 2 goals aborted).
 
 use std::collections::HashMap;
 
-use crate::Point;
+use crate::{Point, Road};
 
 /// Where `base_link` is in `odom`: metres and radians.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -80,6 +88,51 @@ impl Blind {
     }
 }
 
+/// When the lidar shows a held point gone: a beam that reached the road past its spot
+/// went over the spot lower than the point (a kerb there would have stopped it).
+///
+/// ```text
+///   lidar ●
+///          ╲  beam
+///           ╲          the beam passes the held point's spot below its top:
+///   ▪ held   ╲         nothing stands there now
+///   ─────────●─────    a road return past it
+/// ```
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct SeenGone {
+    /// m, in `base_link`: where the beams start.
+    pub lidar: [f64; 3],
+    /// m, flat: a beam counts if it passes this close to the point's spot.
+    pub width: f64,
+    /// m over the road: a return this close to the road is road.
+    pub road: f64,
+    /// m: the beam must pass at least this much under the point's top.
+    pub under: f64,
+    /// m, flat: the road return must be at least this far past the spot. A beam to the
+    /// road just before a kerb's face lands, with the range noise, a few cm "past" it.
+    pub past: f64,
+    /// Beams needed to say "gone".
+    pub min_beams: usize,
+}
+
+impl SeenGone {
+    /// The lidar at `lidar` (`base_link`). 5 cm wide, so a beam beside the kerb never
+    /// counts (at 6 m the VLP-16's beams are 2 cm apart round the ring); road within 5 cm,
+    /// half the smallest step and over the sim's 3 cm noise; 5 cm under the point's top;
+    /// 3 beams, so one stray return says nothing.
+    #[must_use]
+    pub fn new(lidar: [f64; 3]) -> Self {
+        Self {
+            lidar,
+            width: 0.05,
+            road: 0.05,
+            under: 0.05,
+            past: 0.15,
+            min_beams: 3,
+        }
+    }
+}
+
 /// The step points of the last [`StepMemory::keep`] seconds, one per `cell` square in
 /// `odom` (the newest); those under every beam ([`Blind`]) kept while they stay there.
 #[derive(Clone, Debug)]
@@ -130,6 +183,67 @@ impl StepMemory {
     /// Forget everything (odometry jumped, or went back in time).
     pub fn clear(&mut self) {
         self.held.clear();
+    }
+
+    /// Forget the held points this cloud shows gone ([`SeenGone`]): out of the blind
+    /// circle, beams to the road past their spot went under them. `points`: the cloud, in
+    /// `base_link` (the car at `pose`); `road`: its fitted road. Returns how many went.
+    /// Call it before [`StepMemory::update`], so a step found in the same cloud stays.
+    pub fn forget_seen_gone(
+        &mut self,
+        pose: Pose2,
+        points: &[Point],
+        road: &Road,
+        gone: SeenGone,
+    ) -> usize {
+        if self.held.is_empty() {
+            return 0;
+        }
+        let plane = road.plane();
+        let [lx, ly, lz] = gone.lidar;
+        // The road returns, by bearing from the lidar (0.25 degree bins): (bearing, flat
+        // distance, z).
+        const BIN: f64 = 0.25 * std::f64::consts::PI / 180.0;
+        let bin = |a: f64| (a / BIN).floor() as i64;
+        let mut beams: HashMap<i64, Vec<(f64, f64, f64)>> = HashMap::new();
+        for p in points {
+            if (p.z - plane.height(p.x, p.y)).abs() > gone.road {
+                continue;
+            }
+            let (dx, dy) = (p.x - lx, p.y - ly);
+            let a = dy.atan2(dx);
+            beams
+                .entry(bin(a))
+                .or_default()
+                .push((a, dx.hypot(dy), p.z));
+        }
+        let before = self.held.len();
+        let blind = self.blind;
+        self.held.retain(|_, (_, o)| {
+            let here = pose.to_base(o);
+            if blind.is_some_and(|b| b.holds(&here)) {
+                return true;
+            }
+            let (dx, dy) = (here.x - lx, here.y - ly);
+            let d = dx.hypot(dy);
+            if d <= gone.width {
+                return true;
+            }
+            let a = dy.atan2(dx);
+            let spread = (gone.width / d).asin();
+            let top = here.z - gone.under;
+            let passed_under = (bin(a - spread)..=bin(a + spread))
+                .filter_map(|k| beams.get(&k))
+                .flatten()
+                .filter(|&&(b, r, z)| {
+                    // Past the spot, beside it within `width`, and under its top there.
+                    let off = (b - a).sin() * d;
+                    r > d + gone.past && off.abs() <= gone.width && lz + (z - lz) * d / r < top
+                })
+                .count();
+            passed_under < gone.min_beams
+        });
+        before - self.held.len()
     }
 
     /// Keep this cloud's steps (`found`, in `base_link`, the car at `pose` at `stamp` s),

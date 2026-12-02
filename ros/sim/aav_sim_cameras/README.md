@@ -28,9 +28,11 @@ no distortion. The chase camera: 70 degrees across.
 
 | File | What it is |
 |---|---|
-| `crates/camera-core/` | no Bevy, no ROS: lenses and camera_info (`lens.rs`), what `graphics:=pretty` adds (`pretty.rs`: surfaces, their grain, the sky), mounts and topics (`rig.rs`), the shared world type (`world.rs`), the core's world as that type (`core_world.rs`), OBJ meshes (`obj.rs`), when each camera is due (`schedule.rs`), pictures (`frame.rs`), the `CameraRenderer` trait and `Cameras` (`lib.rs`) |
+| `crates/camera-core/` | no Bevy, no ROS: lenses and camera_info (`lens.rs`), what `graphics:=pretty` adds (`pretty.rs`: surfaces, their grain, the sky; `lawn.rs`: where grass blades grow; `season.rs`: Christmas's date, the crowns, their snow caps, the bulbs and their twinkle), mounts and topics (`rig.rs`), the shared world type (`world.rs`), the core's world as that type (`core_world.rs`), OBJ meshes (`obj.rs`), when each camera is due (`schedule.rs`), pictures (`frame.rs`), the `CameraRenderer` trait and `Cameras` (`lib.rs`) |
 | `src/lib.rs` | `BevyRenderer`: the trait in Bevy, offscreen, stepped by hand |
-| `src/scene.rs` | a `SimWorld` as Bevy's meshes, materials, sky and sun |
+| `src/scene.rs` | a `SimWorld` as Bevy's meshes, materials, sky and sun, under one root turned from ROS's z-up to Bevy's y-up |
+| `src/grass.rs` | the grass blades (GEMI's `bevy_grass`, MIT) on the lawn, and their wind on sim time |
+| `src/christmas.rs` | `season:=christmas`: snow, frosted blades, snow caps, the trees' lights and their twinkle |
 | `src/main.rs` | the program `sim_cameras`: the timing check, `--bench`, `--save`, `--ros` |
 | `src/ros.rs` | the node `sim_cameras` (feature `ros`). Its docstring lists its topics |
 | `config/cameras.yaml` | each camera's lens, rate, topic and frame |
@@ -50,9 +52,22 @@ pixi run sim-cameras --world maps/campus/campus.sdf --at 49,-71,0 --save /tmp/pi
 pixi run sim-cameras --world W --cameras front_left --poses p.csv --save DIR
                                              # one picture per camera at each x,y,yaw
                                              # line, then stop (tools/lane_data.py)
-pixi run sim-cameras --graphics simple       # the plain look; pretty: grain, sky, haze
+pixi run sim-cameras --graphics simple       # the plain look; pretty: grain, sky, haze,
+                                             # grass blades, the season
                                              # (auto, the default: pretty on a GPU)
+pixi run sim-cameras --graphics pretty --grass off      # no blades (light: fewer on the car's)
+pixi run sim-cameras --season christmas      # snow, lights on the trees; none: no season
+                                             # (auto, the default: Christmas 25 Nov to 6 Jan)
 ```
+
+| Switch | Default | Tests pin |
+|---|---|---|
+| `--graphics` (`graphics:=`) | `auto`: pretty on a GPU, simple in software | `simple` |
+| `--season` (`season:=`) | `auto`: Christmas from 25 Nov to 6 Jan | `none` |
+| `--grass` | `full` (pretty only) | - |
+
+How they look: [Grass blades](../../../docs/own-simulator.md#grass-blades-29-nov),
+[Christmas](../../../docs/own-simulator.md#christmas-seasonchristmas-29-nov).
 
 `pixi run sim` (ours is the default) starts it with `--ros --pose truth --world <the world>`
 (`aav_sim_models` `worlds.sim_cameras_command`). With `--ros` it also reads

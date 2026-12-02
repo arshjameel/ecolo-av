@@ -14,11 +14,13 @@ Subscribes  control/car/actuator_cmd  ackermann_msgs/AckermannDriveStamped: ego'
                               person on the hardware panel asks for the steering
                               actuator limp or jogged (10 Hz while held; dropped after
                               0.5 s). Passed on only as uart_relay's rules allow:
-                              steering_calibration stands or bench, frame_version 3, a
+                              steering_calibration stands or bench, frame_version 3 or 4, a
                               fresh uplink, no e-stop, ego not driving, the car still
-            vehicle/odom      nav_msgs/Odometry, only with speed_loop.mode pi: the wheel speed
-                              the loop closes on (twist.linear.x). Older than
-                              speed_loop.odom_timeout: feed-forward alone
+            vehicle/odom      nav_msgs/Odometry, only with speed_loop.mode pi or frame_version
+                              4: the wheel speed (twist.linear.x) the loop closes on, and
+                              version 4 sends on to the ESP32. Older than
+                              speed_loop.odom_timeout: feed-forward alone, and unknown (NaN)
+                              in the frame
 Publishes   system/source     aav_interfaces/DataSource, latched: the actuators are REAL
             safety/legacy_uart_bridge/lock  std_msgs/Bool, latched and again at 5 Hz:
                               true with frame_version 1 (no firmware timeout), so
@@ -49,6 +51,9 @@ Reads       uplink frames on the same serial port (uplink_reader, legacy_protoco
             uplink true. Off by default: GPIO17 to the Pi's RX is the hardware lead's to
             confirm, and the firmware needs --features uplink
 Writes      frames at rate_hz on the serial port (uart_relay, legacy_protocol):
+            frame_version 4   24 bytes: version 3, and the wheel speed from vehicle/odom
+                              (NaN when stale), for the Rust firmware's overspeed and
+                              lost-speed rules (1 Dec)
             frame_version 3   20 bytes: version 2, and the steering calibration's mode
                               (limp, jog to a target): for the Rust firmware of 1 Nov on
             frame_version 2   17 bytes, with the Orin's counter, armed and e-stop flags and
@@ -73,6 +78,12 @@ vehicle.yaml's actuators: through legacy.launch.py. adaptive_brake (false; pi on
 loop and the brake: harder when the car slows less than the model, never above
 brake.safe_max; the stops (stale, e-stop) never pass through it. adaptive_brake.* and
 brake.* come from vehicle.yaml through legacy.launch.py.
+
+speed_loop.on_stands (false; the only live parameter, pi only): the wheels are off the
+ground, so the pi loop inverts the free wheels' model (speed_loop.stands_gain times the
+car's push, vehicle.yaml mass / free_wheel_mass). Nothing on the car senses it: a person
+says so, and actuator-test --stands and car-test --stands set it for their run and put it
+back after. Left true on the ground, the car gets too little throttle, never too much.
 
 The bridge only relays the counter, never makes one: when ego or the output mux go quiet
 it keeps sending its stale-stop frames (brake, no throttle), with the last counter
@@ -138,6 +149,10 @@ class LegacyUartBridge(Node):
             loop = SpeedControl(SpeedControlConfig(**{
                 k: float(self.declare_parameter(f'speed_loop.{k}', float(v)).value)
                 for k, v in vars(SpeedControlConfig()).items()}))
+        self.declare_parameter('speed_loop.on_stands', False)
+        if loop and not loop.cfg.stands_gain > 0.0:
+            raise ValueError(f'speed_loop.stands_gain {loop.cfg.stands_gain}: above 0 '
+                             '(vehicle.yaml mass / free_wheel_mass)')
         self.relay = Relay(mapping, timeout, version, loop, odom_timeout, calibration,
                            adaptive_brake=self.adaptive_brake(loop))
         self.relay.uplink_timeout = uplink_timeout
@@ -146,9 +161,14 @@ class LegacyUartBridge(Node):
                 f'steering_calibration {calibration}: the hardware panel may make the steering '
                 'actuator limp or jog it. Only with the hardware lead, the car on stands or '
                 'the ESP32 on the bench')
-        if loop:
+        if loop or version == 4:
             self.create_subscription(Odometry, 'vehicle/odom', self.on_odom, 10)
+        if loop:
             self.get_logger().info(f'speed_loop.mode pi: closed on /vehicle/odom, {loop.cfg}')
+        if version == 4:
+            self.get_logger().info(
+                'frame_version 4: sending the wheel speed from /vehicle/odom to the ESP32 '
+                f'(unknown when older than {odom_timeout} s)')
         self.link = LinkReport(self.declare_parameter('link_frame_rate_hz', 10.0).value)
         self.link_pub = self.create_publisher(LinkFrame, 'control/car/link_frame', 10)
         self.serial = None
@@ -287,7 +307,20 @@ class LegacyUartBridge(Node):
             self.get_logger().error(f'serial port {self.port}: {e}; trying again every second',
                                     throttle_duration_sec=10.0)
 
+    def stance(self):
+        """Give the pi loop the stance a person set (speed_loop.on_stands), on a change."""
+        loop = self.relay.loop
+        on = bool(self.get_parameter('speed_loop.on_stands').value)
+        if loop is None or on == loop.on_stands:
+            return
+        loop.set_on_stands(on)
+        self.get_logger().warning(
+            "speed_loop.on_stands true: the wheels are off the ground, the free wheels' "
+            f'model ({loop.cfg.stands_gain:.2f} x the push). Never on the ground' if on else
+            'speed_loop.on_stands false: the car on the ground, its own model')
+
     def tick(self):
+        self.stance()
         if self.serial is None:
             if self.now() - self.last_open >= 1.0:
                 self.open_port()

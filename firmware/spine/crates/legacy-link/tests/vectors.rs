@@ -3,8 +3,8 @@
 // bytes, and sends the devices the targets, as the C++ did.
 
 use legacy_link::{
-    CalRequest, CalState, Counts, DriveMode, Flags, Frame, FrameError, FrameV2, FrameV3,
-    ModeSwitch, Parser, ParserV2, ParserV3, Refusal, Sticks, Targets, Throttle, Uplink,
+    CalRequest, CalState, Counts, DriveMode, Flags, Frame, FrameError, FrameV2, FrameV3, FrameV4,
+    ModeSwitch, Parser, ParserV2, ParserV3, Refusal, Sticks, Targets, Throttle, Uplink, WheelSpeed,
 };
 
 #[test]
@@ -1057,6 +1057,202 @@ fn v3_a_stream_of_both_versions_with_noise() {
         ),
     ];
     assert_eq!(found, expected);
+}
+
+#[test]
+fn v4_drive_fresh_speed() {
+    // relay v4: heartbeat 21, to_legacy(1.5, 0.25), odom 1.2 m/s
+    let bytes = [
+        0xa5, 0x04, 0x00, 0x00, 0x00, 0x3f, 0x00, 0x00, 0x00, 0x3f, 0x00, 0x00, 0x00, 0x00, 0x15,
+        0x01, 0x00, 0x00, 0x00, 0x9a, 0x99, 0x99, 0x3f, 0x23,
+    ];
+    let frame = FrameV4::decode(&bytes).expect("a valid frame");
+    assert_eq!(frame.command.counter, 21);
+    assert_eq!(
+        frame.command.flags,
+        Flags {
+            armed: true,
+            estop: false
+        }
+    );
+    assert_eq!(frame.command.calibration, CalRequest::Off);
+    assert_eq!(
+        frame.wheel_speed,
+        WheelSpeed::Known(f32::from_bits(0x3f99999a))
+    );
+    assert_eq!(frame.encode(), bytes);
+    assert_eq!(
+        frame.command.values.check().expect("in range").targets(),
+        Targets {
+            steering: 2725,
+            brake: 400,
+            throttle: Throttle::Drive {
+                code: 350,
+                reverse: false
+            }
+        }
+    );
+}
+
+#[test]
+fn v4_drive_reversing() {
+    // relay v4: heartbeat 22, to_legacy(-0.4, 0.0), odom -0.35 m/s
+    let bytes = [
+        0xa5, 0x04, 0x00, 0x00, 0x00, 0x00, 0x89, 0x88, 0x08, 0xbe, 0x00, 0x00, 0x00, 0x00, 0x16,
+        0x01, 0x00, 0x00, 0x00, 0x33, 0x33, 0xb3, 0xbe, 0x5a,
+    ];
+    let frame = FrameV4::decode(&bytes).expect("a valid frame");
+    assert_eq!(frame.command.counter, 22);
+    assert_eq!(
+        frame.command.flags,
+        Flags {
+            armed: true,
+            estop: false
+        }
+    );
+    assert_eq!(frame.command.calibration, CalRequest::Off);
+    assert_eq!(
+        frame.wheel_speed,
+        WheelSpeed::Known(f32::from_bits(0xbeb33333))
+    );
+    assert_eq!(frame.encode(), bytes);
+    assert_eq!(
+        frame.command.values.check().expect("in range").targets(),
+        Targets {
+            steering: 1950,
+            brake: 400,
+            throttle: Throttle::Drive {
+                code: 93,
+                reverse: true
+            }
+        }
+    );
+}
+
+#[test]
+fn v4_stale_speed() {
+    // relay v4: heartbeat 23, odom 0.31 s old: unknown (NaN)
+    let bytes = [
+        0xa5, 0x04, 0x00, 0x00, 0x00, 0x00, 0xab, 0xaa, 0xaa, 0x3e, 0x00, 0x00, 0x00, 0x00, 0x17,
+        0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0xc0, 0x7f, 0x72,
+    ];
+    let frame = FrameV4::decode(&bytes).expect("a valid frame");
+    assert_eq!(frame.command.counter, 23);
+    assert_eq!(
+        frame.command.flags,
+        Flags {
+            armed: true,
+            estop: false
+        }
+    );
+    assert_eq!(frame.command.calibration, CalRequest::Off);
+    assert_eq!(frame.wheel_speed, WheelSpeed::Unknown);
+    assert_eq!(frame.encode(), bytes);
+    assert_eq!(
+        frame.command.values.check().expect("in range").targets(),
+        Targets {
+            steering: 1950,
+            brake: 400,
+            throttle: Throttle::Drive {
+                code: 233,
+                reverse: false
+            }
+        }
+    );
+}
+
+#[test]
+fn v4_no_speed_heard() {
+    // relay v4: heartbeat 24, no odom ever: unknown (NaN)
+    let bytes = [
+        0xa5, 0x04, 0x00, 0x00, 0x00, 0x00, 0xab, 0xaa, 0xaa, 0x3e, 0x00, 0x00, 0x00, 0x00, 0x18,
+        0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0xc0, 0x7f, 0x5b,
+    ];
+    let frame = FrameV4::decode(&bytes).expect("a valid frame");
+    assert_eq!(frame.command.counter, 24);
+    assert_eq!(
+        frame.command.flags,
+        Flags {
+            armed: true,
+            estop: false
+        }
+    );
+    assert_eq!(frame.command.calibration, CalRequest::Off);
+    assert_eq!(frame.wheel_speed, WheelSpeed::Unknown);
+    assert_eq!(frame.encode(), bytes);
+    assert_eq!(
+        frame.command.values.check().expect("in range").targets(),
+        Targets {
+            steering: 1950,
+            brake: 400,
+            throttle: Throttle::Drive {
+                code: 233,
+                reverse: false
+            }
+        }
+    );
+}
+
+#[test]
+fn v4_jog_with_speed() {
+    // relay v4: heartbeat 25, the panel asks for a jog to 2300, odom 0
+    let bytes = [
+        0xa5, 0x04, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x80, 0xbf, 0x19,
+        0x00, 0x02, 0xfc, 0x08, 0x00, 0x00, 0x00, 0x00, 0xa5,
+    ];
+    let frame = FrameV4::decode(&bytes).expect("a valid frame");
+    assert_eq!(frame.command.counter, 25);
+    assert_eq!(
+        frame.command.flags,
+        Flags {
+            armed: false,
+            estop: false
+        }
+    );
+    assert_eq!(frame.command.calibration, CalRequest::Jog(2300));
+    assert_eq!(
+        frame.wheel_speed,
+        WheelSpeed::Known(f32::from_bits(0x00000000))
+    );
+    assert_eq!(frame.encode(), bytes);
+    assert_eq!(
+        frame.command.values.check().expect("in range").targets(),
+        Targets {
+            steering: 1950,
+            brake: 3500,
+            throttle: Throttle::Cut
+        }
+    );
+}
+
+#[test]
+fn v4_bad_crc() {
+    // GOOD_V4 with its CRC flipped
+    let bytes = [
+        0xa5, 0x04, 0xcd, 0xcc, 0xcc, 0x3d, 0xcd, 0xcc, 0x4c, 0x3e, 0x00, 0x00, 0x00, 0x00, 0x09,
+        0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x40, 0x3f, 0x61,
+    ];
+    assert_eq!(FrameV4::decode(&bytes), Err(FrameError::Checksum));
+}
+
+#[test]
+fn v4_infinite_speed() {
+    // GOOD_V4 with an infinite speed, its CRC right
+    let bytes = [
+        0xa5, 0x04, 0xcd, 0xcc, 0xcc, 0x3d, 0xcd, 0xcc, 0x4c, 0x3e, 0x00, 0x00, 0x00, 0x00, 0x09,
+        0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x80, 0x7f, 0xae,
+    ];
+    assert_eq!(FrameV4::decode(&bytes), Err(FrameError::Field));
+}
+
+#[test]
+fn v4_mode_3() {
+    // GOOD_V4 with mode 3, its CRC right
+    let bytes = [
+        0xa5, 0x04, 0xcd, 0xcc, 0xcc, 0x3d, 0xcd, 0xcc, 0x4c, 0x3e, 0x00, 0x00, 0x00, 0x00, 0x09,
+        0x01, 0x03, 0x00, 0x00, 0x00, 0x00, 0x40, 0x3f, 0x79,
+    ];
+    assert_eq!(FrameV4::decode(&bytes), Err(FrameError::Field));
 }
 
 #[test]

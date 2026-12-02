@@ -47,3 +47,24 @@ def test_teleop_reads_only_what_joy_alive_passes():
     launch = (ROOT / 'ros' / 'drivers' / 'aav_teleop' / 'launch' / 'teleop.launch.py').read_text()
     assert re.search(r"remappings=\[\('joy', 'joy_checked'\)\]", launch)
     assert "executable='joy_alive'" in launch
+
+
+def test_our_joystick_driver_reads_the_same_file():
+    # joy_teleop:=ackermann (aav_joy_teleop_rs, 1 Dec): the yaml's values, passed by the
+    # launch file (rclrs never matches /**/), and the car's steering limit and wheelbase.
+    sys.path.insert(0, str(ROOT / 'ros' / 'bringup' / 'aav_description'))
+    from aav_description import vehicle
+    car_yaml = ROOT / 'ros' / 'bringup' / 'aav_description' / 'config' / 'vehicle.yaml'
+    doc = yaml.safe_load((CONFIG / 'teleop_twist_joy.yaml').read_text())
+    got = vehicle.joy_teleop_params(doc, vehicle.load(car_yaml))
+    teleop = params('teleop_twist_joy.yaml', 'teleop_twist_joy_node')
+    # What the Rust node refuses to start without: a stamp and a deadman.
+    assert got['publish_stamped_twist'] is True and got['require_enable_button'] is True
+    assert got['enable_button'] == teleop['enable_button'] >= 0
+    assert got['axis_linear.x'] == teleop['axis_linear']['x']
+    assert got['axis_angular.yaw'] == teleop['axis_angular']['yaw']
+    assert got['scale_linear.x'] == teleop['scale_linear']['x']
+    car = vehicle.load(car_yaml)['vehicle']
+    assert got['max_steering_angle'] == float(car['max_steering_angle'])
+    assert got['wheelbase'] == float(car['wheelbase'])
+    assert set(got) <= set(vehicle.JOY_TELEOP_KEYS) | {'max_steering_angle', 'wheelbase'}

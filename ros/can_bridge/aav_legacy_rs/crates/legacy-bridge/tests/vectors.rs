@@ -5,7 +5,7 @@ use legacy_bridge::mapping::{from_pedals, to_legacy, Mapping};
 use legacy_bridge::uplink::{self, UplinkReader};
 use legacy_bridge::{
     programs_locked, CalMode, CalRefusal, CalWhere, FrameVersion, LinkReport, Relay, RelaySettings,
-    SpeedConfig, SpeedControl,
+    SpeedConfig, SpeedControl, Stance,
 };
 use serde_json::Value;
 
@@ -88,6 +88,9 @@ fn the_speed_loop_matches_tick_by_tick() {
             cfg.set(name, f(value)).expect("a setting");
         }
         let mut loop_ = SpeedControl::new(cfg);
+        if run["on_stands"].as_bool().expect("on_stands") {
+            loop_.set_stance(Stance::OnStands);
+        }
         for (i, s) in run["steps"].as_array().expect("steps").iter().enumerate() {
             let p = loop_
                 .update(f(&s["target"]), num(&s["measured"]), f(&s["dt"]))
@@ -110,8 +113,8 @@ fn the_relay_writes_the_same_bytes() {
     let m = mapping(&v["mapping"]);
     let mut frames = 0;
     for run in v["relay_runs"].as_array().expect("runs") {
-        let version =
-            FrameVersion::try_from(run["version"].as_i64().expect("version")).expect("1, 2 or 3");
+        let version = FrameVersion::try_from(run["version"].as_i64().expect("version"))
+            .expect("1, 2, 3 or 4");
         let calibration: CalWhere = run["calibration"]
             .as_str()
             .expect("where")

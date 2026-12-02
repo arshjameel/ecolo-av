@@ -13,7 +13,10 @@
 # the output mux, the hardware screen's buttons and the mux's choice show who drove and
 # whether the heartbeat ran (20 Nov: the laptop as the Orin).
 #
-# usage: tools/record.sh [--lidar] [name]   -> bags/<date>_<name>/ (MCAP, Jazzy's default)
+# usage: tools/record.sh [--lidar] [--video] [name]   -> bags/<date>_<name>/ (MCAP, Jazzy's default)
+#   --video  also the front cameras' H.264 streams from the camera Pi, undecoded, into the
+#            bag's video/ folder (tools/record_video.sh): a few MB a minute each, for offline
+#            work (naming things, taking what can move out of the map: TODO 312)
 #   --lidar  also the lidar's cloud, to build the NDT map at home (pixi run ndt-map build):
 #            about 9 MB/s, so 10 min is about 5 GB (docs/tests.md, 4.19)
 #   --mapping [options]  a mapping drive instead: every raw sensor at full rate, checked
@@ -28,18 +31,28 @@ if [[ "${1:-}" == --mapping ]]; then
   done
   exec tools/ros.sh python3 tools/record_drive.py "$@"
 fi
-lidar=()
-if [[ "${1:-}" == --lidar ]]; then
-  lidar=(/sensors/lidar/points)
+lidar=() video=0
+while [[ "${1:-}" == --lidar || "${1:-}" == --video ]]; do
+  [[ "$1" == --lidar ]] && lidar=(/sensors/lidar/points)
+  [[ "$1" == --video ]] && video=1
   shift
-fi
+done
 name="${1:-drive}"
 out="bags/$(date +%Y-%m-%d_%H%M%S)_${name}"
 mkdir -p bags
 # Through tools/ros.sh, which sources the workspace last: on a Mac, starting this script
 # (/usr/bin/env bash) drops DYLD_LIBRARY_PATH, and then ros2 bag can't load our own
 # messages (/vehicle/status).
-exec tools/ros.sh ros2 bag record -o "$out" --include-hidden-topics --topics \
+if [[ $video == 1 ]]; then
+  # The cameras' H.264 as it comes, beside the bag: <out>/video/<camera>.ts (TODO 312).
+  # Its own process group's child: stopped with this script (Ctrl-C reaches both).
+  tools/record_video.sh "$out/video" &
+  trap 'kill -TERM $! 2>/dev/null || true; wait' EXIT
+  run=(tools/ros.sh)
+else
+  run=(exec tools/ros.sh)
+fi
+"${run[@]}" ros2 bag record -o "$out" --include-hidden-topics --topics \
   /vehicle/odom /vehicle/status /vehicle/joint_states /vehicle/wheels \
   /vehicle/steering /vehicle/throttle /vehicle/brake /vehicle/sim/truth /system/source \
   /sensors/imu/data_raw /sensors/imu/data /sensors/imu/mag /sensors/gps/fix /sensors/gps/fix_velocity /vehicle/battery \
@@ -54,7 +67,7 @@ exec tools/ros.sh ros2 bag record -o "$out" --include-hidden-topics --topics \
   /perception/lane/geometry /perception/radar/clusters /perception/voxels/cubes /perception/voxels/status \
   /safety/sensor_watchdog/lock /safety/sensor_watchdog/state /safety/stop_zone/state \
   /safety/stop_hold/lock /safety/geofence/lock /safety/geofence/state /safety/output_mux/state \
-  /world/road_ahead /drivers/nav/behaviour/state /drivers/nav/local_plan \
+  /world/road_ahead /world/trajectory /drivers/nav/behaviour/state /drivers/nav/local_plan \
   /drivers/point/plan /drivers/nav/track/status /drivers/nav/navigator/status /drivers/nav/planner/status \
   /drivers/nav/costmap/status /drivers/nav/route/path /drivers/nav/route/status \
   /ego/trace /ego/stop_point /ego/ahead /localization/ndt/pose /localization/ndt/status \

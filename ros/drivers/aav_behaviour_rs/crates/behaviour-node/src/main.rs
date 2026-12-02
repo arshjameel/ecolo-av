@@ -28,7 +28,15 @@
 //!                                      obstacle stop only for a thing that moves; with
 //!                                      moving_hold, a moving thing within moving_radius m
 //!                                      or on the road ahead within moving_within s holds
-//!                                      the car (WAIT, reason moving)
+//!                                      the car (WAIT, reason moving); with people, a
+//!                                      person (named person or bicycle, or anything
+//!                                      unnamed that moves) whose reachable circle meets
+//!                                      the car's path before it could stop is a person
+//!                                      speed limit (APPROACH, reason person: Mobileye
+//!                                      RSS's worst case): the fastest speed at which
+//!                                      nobody could, or a stop short of them if even
+//!                                      the floor is too fast; the 10 m hold is then for
+//!                                      named vehicles only
 //!             goal_status_topics       action_msgs/GoalStatusArray: a goal running, or aborted
 //!             /tf, /tf_static          the sign's camera in odom
 //! Publishes   /drivers/nav/behaviour/state   diagnostic_msgs/DiagnosticStatus, state_rate_hz:
@@ -39,6 +47,12 @@
 //!                                      lane_map, the lane's centre and its edges; while
 //!                                      something moving holds the car, a moving stop at
 //!                                      0 m (the road ends at the car)
+//!             /world/trajectory        aav_interfaces/Trajectory (map; reliable, depth 1),
+//!                                      with trajectory true: with each road ahead and its
+//!                                      stamp, the line with a planned speed, acceleration
+//!                                      and time at each point (behaviour_core::trajectory,
+//!                                      the trajectories design's step 1); none until the
+//!                                      local odometry gives a speed
 //! Parameters  behaviour_node.py's, the same names and defaults (README). vehicle_yaml '':
 //!             aav_description's vehicle.yaml, found on AMENT_PREFIX_PATH. map_stops '':
 //!             a lanes.yaml whose `stops` (the map's stop lines, each with its way) are
@@ -58,6 +72,7 @@ use std::time::Duration;
 
 use anyhow::{bail, Context as _, Result};
 use behaviour_core::ego_core::car_model::{ActuatorConfig, SpeedLoopProfile};
+use behaviour_core::ego_core::dynamics::Body;
 use behaviour_core::ego_core::fmt_g;
 use behaviour_core::ego_core::frames::Transform;
 use behaviour_core::ego_core::stop_law::{StopCurve, INPUT_DELAY};
@@ -71,12 +86,14 @@ use behaviour_core::paths::{
     active_plan, along_until, kerb_ahead, lane_ahead, moving_ahead, moving_near, path_left, Car,
     Crossing, MovingFor, Nearby, Point, Seen, Whose, MOVING, REACH,
 };
+use behaviour_core::people::{self, Braking, Person, Reach, SafeSpeed, Seconds, Speed, Who};
 use behaviour_core::py_min;
 use behaviour_core::road::{build, capped, BuildOptions, Strip};
 use behaviour_core::stop_lines::{StopLineSettings, StopLines};
 use behaviour_core::tf::Buffer;
+use behaviour_core::trajectory::{self, Limits, Trajectory as Profile};
 use rclrs::*;
-use ros_env::aav_interfaces::msg::{RoadAhead, StopPoint, Things};
+use ros_env::aav_interfaces::msg::{RoadAhead, StopPoint, Things, Trajectory};
 use ros_env::action_msgs::msg::{GoalStatus, GoalStatusArray};
 use ros_env::builtin_interfaces::msg::Time;
 use ros_env::diagnostic_msgs::msg::{DiagnosticStatus, KeyValue};
@@ -115,6 +132,10 @@ struct Params {
     road_spacing: f64,
     /// s: a kerb older than this is none (TODO 219).
     kerbs_timeout: f64,
+    /// With things: the stop for people (29 Nov), or `None`.
+    people: Option<Reach>,
+    /// m: the person stop this far short of where their circle meets the path.
+    person_gap: f64,
 }
 
 struct BehaviourNode {
@@ -143,6 +164,8 @@ struct BehaviourNode {
     road_line: Vec<Point>,
     /// m to the nearest moving thing that holds the car (infinity: none).
     near_moving: f64,
+    /// m `left` of the person stop (infinity: nobody could reach the path in time).
+    person: f64,
     /// The things that have moved long enough to count.
     moving_for: MovingFor,
     /// The nearest scan point in the lane, x in base_link (m).
@@ -165,6 +188,8 @@ struct BehaviourNode {
     said: HashSet<String>,
     pub_state: Publisher<DiagnosticStatus>,
     pub_road: Publisher<RoadAhead>,
+    /// With `trajectory`: the trajectory's publisher and the limits it keeps to.
+    trajectory: Option<(Publisher<Trajectory>, Limits)>,
     clock: Clock,
     logger: Logger,
 }
@@ -220,6 +245,18 @@ fn start(node: &Node) -> Result<Vec<Box<dyn Any>>> {
     let release_hold = d.number("release_hold", 1.0)?;
     let max_deceleration = d.number("max_deceleration", 2.0)?;
     let max_jerk = d.number("max_jerk", 2.0)?;
+    // The trajectory (1 Dec, a challenger, off): ego's other limits and the body's numbers
+    // for the sideways one (vehicle.behaviour_params passes ego.yaml's and vehicle.yaml's).
+    let trajectory_on = d.flag("trajectory", false)?;
+    let max_acceleration = d.number("max_acceleration", 1.0)?;
+    let b = Body::default();
+    let body = Body {
+        track: d.number("track", b.track)?,
+        cg_height: d.number("cg_height", b.cg_height)?,
+        tyre_grip: d.number("tyre_grip", b.tyre_grip)?,
+        max_lateral_accel: d.number("max_lateral_accel", b.max_lateral_accel)?,
+        ..b
+    };
     let vehicle_yaml = d.text("vehicle_yaml", "")?;
     let speed_loop = d.text("speed_loop", "default")?;
     let stop_distance = d.number("stop_distance_m", 4.7)?;
@@ -255,6 +292,15 @@ fn start(node: &Node) -> Result<Vec<Box<dyn Any>>> {
         ..Nearby::default()
     };
     let moving_settle = d.number("moving_settle", 1.5)?;
+    // With things: the stop for people (Ben, 29 Nov: "a max distance they can travel ...
+    // make sure we stop"): Mobileye RSS's reachable set, behaviour_core::people.
+    let people_on = d.flag("people", true)?;
+    let walker = d.number("people_walker", 2.5)?;
+    let cyclist = d.number("people_cyclist", 7.0)?;
+    let reaction = d.number("people_reaction", 0.5)?;
+    // 0: the softer of vehicle.yaml's max_brake and ego's max_deceleration.
+    let people_braking = d.number("people_braking", 0.0)?;
+    let person_gap = d.number("person_gap", 0.5)?;
     let p = Params {
         base_speed,
         stop_distance,
@@ -270,6 +316,8 @@ fn start(node: &Node) -> Result<Vec<Box<dyn Any>>> {
         road_length,
         road_spacing,
         kerbs_timeout,
+        people: None,
+        person_gap,
     };
     let goal_topics = d.names("goal_status_topics", &["/navigate_to_pose/_action/status"])?;
     for (name, hz) in [
@@ -290,6 +338,21 @@ fn start(node: &Node) -> Result<Vec<Box<dyn Any>>> {
     };
     let car = ActuatorConfig::from_vehicle_yaml(&path)
         .with_context(|| format!("vehicle_yaml {}", path.display()))?;
+    let braking = if people_braking > 0.0 {
+        people_braking
+    } else {
+        car.max_brake.min(max_deceleration)
+    };
+    let mut p = p;
+    if people_on {
+        p.people = Some(Reach {
+            walker: Speed(walker),
+            cyclist: Speed(cyclist),
+            reaction: Seconds(reaction),
+            braking: Braking(braking),
+            floor: Speed(floor),
+        });
+    }
     let profile: SpeedLoopProfile = speed_loop
         .parse()
         .map_err(|e| anyhow::anyhow!("speed_loop:={speed_loop}: {e}"))?;
@@ -301,6 +364,27 @@ fn start(node: &Node) -> Result<Vec<Box<dyn Any>>> {
         Some(&profile.config()),
     )?;
     let logger = node.logger().clone();
+    let trajectory = if trajectory_on {
+        // The softer of ego's and the car model's: what the car can do and ego allows.
+        let limits = Limits::new(
+            max_acceleration.min(car.max_accel),
+            max_deceleration.min(car.max_brake),
+            body.lateral_limit(),
+        )?;
+        log_info!(
+            &logger,
+            "trajectory on /world/trajectory: {} m/s^2 up, {} m/s^2 down, {} m/s^2 sideways",
+            fmt_g(limits.max_acceleration()),
+            fmt_g(limits.max_deceleration()),
+            fmt_g(limits.max_lateral_accel())
+        );
+        Some((
+            node.create_publisher("/world/trajectory".keep_last(1).reliable())?,
+            limits,
+        ))
+    } else {
+        None
+    };
     let lanes = if lane_map.is_empty() {
         None
     } else {
@@ -343,6 +427,17 @@ fn start(node: &Node) -> Result<Vec<Box<dyn Any>>> {
         fmt_g(base_speed)
     );
 
+    if let Some(r) = &p.people {
+        log_info!(
+            &logger,
+            "people: a walker {} m/s, a cyclist {} m/s, reaction {} s, braking {} m/s^2: \
+             the car slows until nobody could reach its path before it stops",
+            fmt_g(r.walker.0),
+            fmt_g(r.cyclist.0),
+            fmt_g(r.reaction.0),
+            fmt_g(r.braking.0)
+        );
+    }
     let state = BehaviourNode {
         p,
         curve,
@@ -364,6 +459,7 @@ fn start(node: &Node) -> Result<Vec<Box<dyn Any>>> {
         pose_yaw: 0.0,
         road_line: Vec::new(),
         near_moving: f64::INFINITY,
+        person: f64::INFINITY,
         moving_for: MovingFor::new(moving_settle, nearby.moving),
         ahead: f64::INFINITY,
         kerb: f64::INFINITY,
@@ -381,6 +477,7 @@ fn start(node: &Node) -> Result<Vec<Box<dyn Any>>> {
         said: HashSet::new(),
         pub_state: node.create_publisher("/drivers/nav/behaviour/state")?,
         pub_road: node.create_publisher("/world/road_ahead")?,
+        trajectory,
         clock: node.get_clock(),
         logger,
     };
@@ -619,14 +716,81 @@ impl BehaviourNode {
             speed,
             Some(Crossing::default()),
         );
+        let road = self.road_here();
+        // Who is a person (29 Nov): named so, or unnamed and moving long enough.
+        let who: Vec<Option<Who>> = msg
+            .things
+            .iter()
+            .map(|t| Who::of(&t.kind, self.moving_for.is_sure(t.id)))
+            .collect();
+        self.person = match &self.p.people {
+            Some(reach) => {
+                let people: Vec<Person> = msg
+                    .things
+                    .iter()
+                    .zip(&who)
+                    .filter_map(|(t, w)| {
+                        w.map(|who| Person {
+                            x: f64::from(t.x),
+                            y: f64::from(t.y),
+                            size: f64::from(t.length.max(t.width)) / 2.0
+                                + f64::from(t.position_sigma),
+                            who,
+                        })
+                    })
+                    .collect();
+                // RSS's proper response: the fastest speed at which nobody could reach the
+                // path before the car could stop, as a stop that far on (the stopping
+                // law's S(v): its cap is that speed); a stop short of them if even the
+                // floor is too fast.
+                match people::safe_speed(
+                    &people,
+                    car,
+                    &road,
+                    self.p.front,
+                    self.p.half_width,
+                    self.p.base_speed,
+                    reach,
+                ) {
+                    SafeSpeed::Free => f64::INFINITY,
+                    SafeSpeed::Slow(v) => self.curve.distance(v.0),
+                    SafeSpeed::Stop(m) => m.along - self.p.front - self.p.person_gap,
+                }
+            }
+            None => f64::INFINITY,
+        };
         self.near_moving = if self.p.moving_hold {
-            moving_near(
-                &sure,
-                car,
-                self.p.front,
-                &self.road_here(),
-                self.p.half_width,
-                self.p.nearby,
+            // With people on, their 10 m hold is the person stop's: only what moves onto
+            // the road ahead holds the car for them (Nearby's radius 0).
+            let (persons, others): (Vec<Seen>, Vec<Seen>) = if self.p.people.is_some() {
+                let mut persons = Vec::new();
+                let mut others = Vec::new();
+                for ((t, s), w) in msg.things.iter().zip(&seen).zip(&who) {
+                    if !self.moving_for.is_sure(t.id) {
+                        continue;
+                    }
+                    if w.is_some() {
+                        persons.push(*s);
+                    } else {
+                        others.push(*s);
+                    }
+                }
+                (persons, others)
+            } else {
+                (Vec::new(), sure.clone())
+            };
+            let near = |things: &[Seen], nearby: Nearby| {
+                moving_near(things, car, self.p.front, &road, self.p.half_width, nearby)
+            };
+            py_min(
+                near(&others, self.p.nearby),
+                near(
+                    &persons,
+                    Nearby {
+                        radius: 0.0,
+                        ..self.p.nearby
+                    },
+                ),
             )
         } else {
             f64::INFINITY
@@ -749,6 +913,12 @@ impl BehaviourNode {
                 StopReason::Obstacle,
                 ahead - self.p.front - self.p.stop_gap,
             ));
+        }
+        if self.person.is_finite()
+            && self.p.things
+            && now - self.things_time <= self.p.things_timeout
+        {
+            found.push(Stop::new(StopReason::Person, self.person));
         }
         found.extend(
             self.line_lefts
@@ -892,7 +1062,15 @@ impl BehaviourNode {
             .copied()
             .zip(strip.y.iter().copied())
             .collect();
-        let msg = road_msg(&strip, self.header("map"));
+        let header = self.header("map");
+        // The trajectory, with the same stamp: once the odometry has given a speed.
+        if let (Some((publisher, limits)), Some(speed)) = (&self.trajectory, self.speed) {
+            let plan = trajectory::profile(&strip, speed, limits);
+            if let Err(e) = publisher.publish(trajectory_msg(&plan, header.clone())) {
+                log_error!(&self.logger, "trajectory: {e}");
+            }
+        }
+        let msg = road_msg(&strip, header);
         if let Err(e) = self.pub_road.publish(msg) {
             log_error!(&self.logger, "road_ahead: {e}");
         }
@@ -987,5 +1165,22 @@ fn road_msg(strip: &Strip, header: Header) -> RoadAhead {
         end: strip.end as f32,
         state: strip.state.clone(),
         reason: strip.reason.clone(),
+    }
+}
+
+/// The message for a trajectory.
+fn trajectory_msg(plan: &Profile, header: Header) -> Trajectory {
+    let narrow = |v: &[f64]| v.iter().map(|&x| x as f32).collect::<Vec<f32>>();
+    Trajectory {
+        header,
+        spacing: plan.spacing as f32,
+        x: narrow(&plan.x),
+        y: narrow(&plan.y),
+        heading: narrow(&plan.heading),
+        speed: narrow(&plan.speed),
+        accel: narrow(&plan.accel),
+        time: narrow(&plan.time),
+        curvature: narrow(&plan.curvature),
+        source: "behaviour".into(),
     }
 }

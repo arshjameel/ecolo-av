@@ -74,12 +74,19 @@ class Out:
         self.f.flush()
 
 
-def start_own(folder, say):
-    """Start our own Ravensim (the test lot) in its own process group; return the Popen."""
+def start_own(folder, say, world=rm.OWN_WORLD, extra=()):
+    """
+    Start our own Ravensim (the test lot) in its own process group; return the Popen.
+
+    world, extra: another world and more launch arguments (rung 5's: the proving ground,
+    the car at its start).
+    """
     from aav_io_mux.domains import free_domain
     domain = os.environ.get('AAV_SIM_DOMAIN') or str(free_domain())
     os.environ['ROS_DOMAIN_ID'] = domain
-    command = ['ros2', 'launch', 'aav_bringup', 'sim.launch.py', f'world:={rm.OWN_WORLD}']
+    # Plain pictures, no season: the same pictures whatever the date (29 Nov).
+    command = ['ros2', 'launch', 'aav_bringup', 'sim.launch.py', f'world:={world}',
+               'graphics:=simple', 'season:=none', *extra]
     say(f'Starting our own simulator on ROS domain {domain} (this computer only): '
         + ' '.join(command))
     log = open(os.path.join(folder, 'sim-launch.log'), 'w')
@@ -112,8 +119,13 @@ def stop_own(launch, say):
     say(f'Our simulator (process group {launch.pid}) did not stop: see ps.')
 
 
-def make_node():
-    """Return the recorder node: the truth, the plans, the locks, the navigator's client."""
+def make_node(own_sigint=False):
+    """
+    Return the recorder node: the truth, the plans, the locks, the navigator's client.
+
+    own_sigint: leave Ctrl-C to Python (KeyboardInterrupt), not rclpy's handler, which
+    ends the node's context at once: rung 5 still has to take its painting away.
+    """
     from diagnostic_msgs.msg import DiagnosticArray
     from nav2_msgs.action import NavigateToPose
     from nav_msgs.msg import Odometry, Path
@@ -174,7 +186,11 @@ def make_node():
             self.spin_for(seconds, future.done)
             return future.result() if future.done() else None
 
-    rclpy.init()
+    if own_sigint:
+        from rclpy.signals import SignalHandlerOptions
+        rclpy.init(signal_handler_options=SignalHandlerOptions.NO)
+    else:
+        rclpy.init()
     return Recorder()
 
 

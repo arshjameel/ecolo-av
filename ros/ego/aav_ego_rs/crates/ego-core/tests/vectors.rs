@@ -236,6 +236,7 @@ fn ego_steps_as_the_python() {
         let mut lead = lead(&run["lead"]);
         let the_pedal = pedal(&run["pedal"]);
         let wheels = run["wheels"].as_array();
+        let angles = run["angles"].as_array();
         for (i, (step, out)) in run["steps"]
             .as_array()
             .unwrap()
@@ -253,6 +254,7 @@ fn ego_steps_as_the_python() {
             }
             model.pedal = the_pedal.filter(|_| c.is_some());
             model.wheel_speed = wheels.and_then(|w| of(&w[i]));
+            model.angle = angles.and_then(|a| of(&a[i]));
             let got = model.step(c, dt, if on { lead.as_mut() } else { None });
             let what = format!("{name} step {i}");
             w.check(got.speed, f(&out[0]), &what);

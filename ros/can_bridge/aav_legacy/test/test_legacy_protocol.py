@@ -1,6 +1,7 @@
 import importlib.util
 import json
 from pathlib import Path
+import struct
 
 from aav_legacy import legacy_protocol as lp
 from aav_legacy.legacy_protocol import (
@@ -195,6 +196,51 @@ def test_rust_v3_vectors_are_what_this_module_sends_and_reads():
     assert [len(f) for f in doc['v3_stream_frames']] == [20, 17, 20, 17, 20]
 
 
+@pytest.mark.skipif(not VECTORS.exists(), reason='not in a full checkout')
+def test_rust_v4_vectors_are_what_this_module_sends_and_reads():
+    gen = load_generator()
+    doc = json.loads(VECTORS.read_text())
+    assert [c['bytes'] for c in doc['v4_cases']] == [list(f) for _, _, f, _ in gen.V4_CASES]
+    for case in doc['v4_cases']:
+        frame = bytes(case['bytes'])
+        if case['error']:
+            with pytest.raises(ValueError):
+                lp.unpack_frame_v4(frame)
+            continue
+        f = lp.unpack_frame_v4(frame)
+        assert (f.counter, f.armed, f.estop, f.cal_mode, f.jog_target, f.wheel_speed) == (
+            case['counter'], case['armed'], case['estop'], case['cal_mode'],
+            case['jog_target'], case['wheel_speed']), case['name']
+    speeds = {c['name']: c.get('wheel_speed') for c in doc['v4_cases']}
+    assert speeds['v4_stale_speed'] is None and speeds['v4_no_speed_heard'] is None
+    assert speeds['v4_drive_fresh_speed'] == pytest.approx(1.2)
+
+
+def test_v4_layout_is_version_3_and_the_wheel_speed():
+    frame = lp.pack_frame_v4(0.1, 0.2, -0.3, 12, True, False, lp.CAL_MODE_JOG, 2048,
+                             wheel_speed=1.5)
+    assert len(frame) == lp.FRAME_V4_LEN == 24
+    assert frame[:2] == bytes([0xA5, 4])
+    v3 = lp.pack_frame_v3(0.1, 0.2, -0.3, 12, True, False, lp.CAL_MODE_JOG, 2048)
+    assert frame[2:19] == v3[2:19]
+    assert frame[19:23] == struct.pack('<f', 1.5)
+    assert frame[23] == lp.crc8(frame[1:23])
+    f = lp.unpack_frame_v4(frame)
+    assert (f.counter, f.armed, f.cal_mode, f.jog_target, f.wheel_speed) == (
+        12, True, lp.CAL_MODE_JOG, 2048, 1.5)
+    unknown = lp.pack_frame_v4(0, 0, -1, 1, False, False)
+    assert unknown[19:23] == lp.UNKNOWN_SPEED
+    assert lp.unpack_frame_v4(unknown).wheel_speed is None
+    for bad in (frame[:-1] + bytes([frame[-1] ^ 1]), frame[:20], v3):
+        with pytest.raises(ValueError):
+            lp.unpack_frame_v4(bad)
+    inf = bytearray(unknown)
+    inf[19:23] = struct.pack('<f', float('inf'))
+    inf[23] = lp.crc8(bytes(inf[1:23]))
+    with pytest.raises(ValueError):
+        lp.unpack_frame_v4(bytes(inf))
+
+
 def test_v3_layout_and_calibration_requests():
     frame = lp.pack_frame_v3(0.0, 0.0, -1.0, 7, False, False, lp.CAL_MODE_JOG, 0x0123)
     assert len(frame) == lp.FRAME_V3_LEN == 20
@@ -373,7 +419,9 @@ def test_from_pedals_throttle_is_the_speed_number_and_never_with_the_brake():
     from aav_legacy.legacy_protocol import from_pedals
     m = LegacyMapping()
     assert from_pedals(0.0, 0.4, 0.0, m)[1:] == (0.4, 0.0)
-    assert from_pedals(0.0, 0.02, 0.0, m)[1:] == (0.0, 0.0)   # the firmware would ignore it
+    # The firmware would ignore 0.02: a creep instead (TODO 285)
+    assert from_pedals(0.0, 0.02, 0.0, m)[1:] == (pytest.approx(0.031), 0.0)
+    assert from_pedals(0.0, 0.0, 0.0, m)[1:] == (0.0, 0.0)
     assert from_pedals(0.0, 0.4, 0.2, m)[1] == 0.0             # a brake wins
 
 

@@ -243,7 +243,7 @@ pub fn config(cal: &Calibration, config: &SpineConfig, frame_version: u8) -> Con
             released: b.released,
             full: b.full,
         },
-        throttle_full_code: cal.throttle.full_code,
+        throttle_full_code: cal.throttle.full_code(),
         last_reset: LAST_RESET,
         steering_more: status_lines::SteeringSettings {
             counts_per_rad: s.counts_per_rad,
@@ -269,10 +269,12 @@ pub fn config(cal: &Calibration, config: &SpineConfig, frame_version: u8) -> Con
             max_reverse: config.max_reverse_speed,
             cap_code: config
                 .open_loop_throttle_cap(false)
-                .map(|cap| cal.throttle.code(cap)),
+                .map(|cap| cal.throttle.code(cap, false)),
             reverse_cap_code: config
                 .open_loop_throttle_cap(true)
-                .map(|cap| cal.throttle.code(cap)),
+                .map(|cap| cal.throttle.code(cap, true)),
+            start_code: cal.throttle.forward.start,
+            reverse_start_code: cal.throttle.reverse.start,
             frame_dac_cap: Some(legacy_link::DAC_CAP),
             rise_per_s: cal.throttle.rise_per_s,
             max_accel: config.max_accel,

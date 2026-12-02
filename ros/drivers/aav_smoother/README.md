@@ -27,6 +27,7 @@ Ours keeps Nav2's speed limits, timeout, deadband and feedback, and steers like 
 | Subscribes | `cmd_vel` (TwistStamped; remapped to `cmd_vel_nav`); `odom_topic` (Odometry) only with `feedback: CLOSED_LOOP` |
 | Publishes | `cmd_vel_smoothed` (TwistStamped; remapped to `/drivers/nav/cmd_vel` or `/control/cmd_vel_smoothed`) |
 | Nav2's parameters | `smoothing_frequency`, `feedback`, `max_velocity`, `min_velocity`, `max_accel`, `max_decel`, `deadband_velocity`, `velocity_timeout`, `odom_topic`, `enable_stamped_cmd_vel` (true only), `stamp_smoothed_velocity_with_smoothing_time` |
+| The car command | `car_command` (false; 1 Dec, a challenger): reads `cmd_car` (AckermannDriveStamped, the follower's angle) in `cmd_vel`'s place, takes the angle as it is (no `atan`) and turns the wheels at any speed, a standstill too; sends `car_cmd_smoothed` beside each twist, the same stamp and speed |
 | The car's | `vehicle_yaml` (read through the car model, `car-model`), `steering_rate` (rad/s: the tighter of `actuators.steer_rate` and ego's `max_steering_rate`), `min_speed_for_steering` (ego's) — `vehicle.smoother_params()` |
 
 | Crate | What |
@@ -40,7 +41,7 @@ Ours keeps Nav2's speed limits, timeout, deadband and feedback, and steers like 
 - `|w| <= |v| tan(max_steering) / L`, always; the wheels move at most `steering_rate`.
 - A command older than `velocity_timeout`: slow to a stop, then publish nothing (Nav2's).
 - Closed loop: odometry older than `velocity_timeout` is not used; the last speed sent stands in (Nav2's keeps the last reading for ever).
-- Below `min_speed_for_steering` the wheels hold, as ego holds them.
+- Below `min_speed_for_steering` the wheels hold, as ego holds them (a twist; a car command turns them at any speed).
 - On the car too since 17 Nov (`car.launch.py`); untested there.
 
 ## Side Effects

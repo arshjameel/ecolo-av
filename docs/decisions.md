@@ -376,4 +376,16 @@ From tonight's audits and the Mac work. They're small, but someone has to say ye
 | **The website: Carleton red (#E91C24), our own raven**; ask University Communications about the official marks | Ben: "a good looking webiste like using carletons themes"; the marks are the university's |
 | **The web page's GO over a WebSocket** | late HTTP heartbeats braked the car mid-run on a busy computer (28 Nov) |
 | **The speed loop stays on the Pi**; the ESP32 stays open loop | the wheel sensors' CAN goes to the Orin, not the ESP32 |
+| **The ladder's rungs on the ground run the car as wired** (`esp32:=true`: the Motor Pi bridge's `pi` loop, the ESP32 stand-in), not the plain simulator's spine stand-in; the spine's `default` gains are unchanged (TODO 308) | Ben: "find the real cause ... and fix it properly". Rung 3's hold failed on a loop no car runs; the car's own loop holds within 0.012 m/s. The pass mark is unchanged |
 | **Throttle in percent** (0-100 % of the range that moves the car; 475, 525, 700 only in the board's calibration): built on branch `effort`, for Arsh to review | Ben: "the controllers should say 0 to 100 percent ro something not these weird nubmers" |
+| **Rung 7's stop for people stays on by default** (`people:=true`, the car too) | Ben, 29 Nov: "Keep it on"; it only adds stops |
+| **The car tries the Motor Pi's `pi` speed loop on the next car day**: rung 1 on stands, then rungs 2-3 on the ground; `legacy.yaml`'s default changes only if they pass | Ben, 29 Nov; rung 3 proved `pi` in the simulator (hold 0.011 m/s) |
+| **The follower corrects its line slowly** (`map_correction:=slow`), the default in the simulator and on the car | Ben, 29 Nov: "Sim and car now". The straight-line wander fell 3 to 4 times (0.63 to 0.18 m RMS); every leg on the lot and the box. Not yet driven on the car |
+| **The goal snap** (a goal less than one 0.25 m cell beside the car's line is planned on that line): built as a switch, scored, then Ben picks | Ben, 29 Nov: "Yes, as a switch, then score" |
+| **The website's look: tentative** until Ben has seen it; a team member asks University Communications about the official raven | Ben, 29 Nov: "Looks good, ask", noting "i havent' seen it yet" |
+
+## Decided on 30 November
+
+| What | Why |
+|---|---|
+| **A held car backs up and looks** (TODO 319): the navigator's back up is long enough for the lidar to see the spot again (4.86 m, was 1 m), and a kept kerb the lidar sees through is forgotten; a real kerb stays. The sim and the car | Ben, 30 Nov: "Back up and look", over "forget after a time" (a real kerb would then be driven into) and "ask a person" (later, if needed). `sim-check --kerb` 0 to 2 of 2. Not yet on the car |

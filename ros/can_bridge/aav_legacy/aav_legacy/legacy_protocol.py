@@ -50,6 +50,13 @@ calibration, for finding its ends and centre (docs/actuator-tests.md). 20 bytes:
     no fresh frame (a new counter) asking for it for 100 ms ends it, and holds there
     until fresh frames come again.
 
+Version 4 (1 Dec sender; legacy-link's FrameV4, 6 Nov): version 3 and the car's wheel
+speed, so the Rust ESP32 gets its overspeed and lost-speed rules (it has no wheel sensor of
+its own). 24 bytes: bytes 0..18 as version 3 but byte 1 is 4, bytes 19..22 the wheel speed
+in m/s (float32 LE, + forward; NaN: not known), then CRC-8/SAE-J1850 of bytes 1..22. The
+speed is /vehicle/odom's (the Orin's front wheel sensors), so it is ~20-40 ms old: a
+safety check's input, not a control loop's. Only the Rust firmware reads it.
+
 The uplink (TODO 50, 48; legacy-link's Uplink): ESP32 -> Motor Pi on the ESP32's TX1
 (GPIO17), 50 Hz, only with the firmware's `uplink` feature (the wire is the hardware
 lead's to confirm). Version 2, 35 bytes:
@@ -99,6 +106,7 @@ BRAKE_RELEASED = 400
 BRAKE_FULL = 3500
 # The firmware ignores a speed number below this (it ramps the throttle to 0).
 THROTTLE_MIN = 0.03
+CREEP = 0.031                  # what a crawl becomes: just above THROTTLE_MIN
 
 
 @dataclass
@@ -127,8 +135,8 @@ def to_legacy(speed: float, steering: float, m: LegacyMapping) -> Tuple[float, f
     if abs(speed) < m.stop_speed:
         return s, 0.0, -abs(m.hold_brake)
     v = clamp1(speed / m.full_throttle_speed)
-    if abs(v) < 0.031:            # the firmware ignores |v| < 0.03; creep instead
-        v = math.copysign(0.031, v)
+    if abs(v) < CREEP:            # the firmware ignores |v| < 0.03; creep instead
+        v = math.copysign(CREEP, v)
     return s, v, 0.0
 
 
@@ -139,14 +147,18 @@ def from_pedals(steering: float, throttle: float, brake: float,
 
     throttle (0..1) is the speed number itself: the firmware's DAC is that x its cap, open
     loop, so the loop on the Orin sets the throttle directly. Below THROTTLE_MIN the
-    firmware would ignore it: 0. brake (0..1) spreads over the brake Jrk's travel, so any
+    firmware would ignore it, so any throttle at all is at least a creep (CREEP, as
+    to_legacy): a small ask lost to 0 left free wheels on stands (9 x the push, TODO 285)
+    coasting below the speed, as the loop asks less than the firmware takes. On the ground
+    the loop never asks so little (its dead band / max_accel is above it). brake (0..1)
+    spreads over the brake Jrk's travel, so any
     brake at all lands past the firmware's -0.05 threshold and its 400 floor.
     """
     s = steering_value(steering, m)
     if brake > 0.0:
         travel = BRAKE_RELEASED + min(brake, 1.0) * (BRAKE_FULL - BRAKE_RELEASED)
         return s, 0.0, -travel / BRAKE_FULL
-    return s, (throttle if throttle >= THROTTLE_MIN else 0.0), 0.0
+    return s, (max(throttle, CREEP) if throttle > 0.0 else 0.0), 0.0
 
 
 def stop_command(m: LegacyMapping, steering_hold: float = 0.0) -> Tuple[float, float, float]:
@@ -262,6 +274,65 @@ def unpack_frame_v3(frame: bytes) -> FrameV3:
     steering, speed, accel = struct.unpack('<fff', frame[2:14])
     return FrameV3(steering, speed, accel, frame[14], bool(frame[15] & FLAG_ARMED),
                    bool(frame[15] & FLAG_ESTOP), mode, target)
+
+
+# --- Version 4: the wheel speed ---
+
+FRAME_V4_LEN = 24
+VERSION_4 = 4
+# The wheel speed not known: a float32 quiet NaN, the same bytes as Rust's f32::NAN.
+UNKNOWN_SPEED = bytes([0x00, 0x00, 0xC0, 0x7F])
+
+
+@dataclass(frozen=True)
+class FrameV4:
+    """One version 4 frame's contents: version 3's, and the wheel speed."""
+
+    steering: float
+    speed: float
+    accel: float
+    counter: int
+    armed: bool
+    estop: bool
+    cal_mode: int
+    jog_target: int
+    wheel_speed: Optional[float]   # m/s, + forward; None: the sender doesn't know it
+
+
+def speed_bytes(wheel_speed: Optional[float]) -> bytes:
+    """Return bytes 19..22: the speed as float32 LE, or NaN if None or not finite as f32."""
+    if wheel_speed is None or not math.isfinite(wheel_speed):
+        return UNKNOWN_SPEED
+    try:
+        return struct.pack('<f', wheel_speed)
+    except OverflowError:   # past float32's range: the firmware would turn an inf down
+        return UNKNOWN_SPEED
+
+
+def pack_frame_v4(steering: float, speed: float, accel: float, counter: int, armed: bool,
+                  estop: bool, cal_mode: int = CAL_MODE_OFF, jog_target: int = 0,
+                  wheel_speed: Optional[float] = None) -> bytes:
+    """Return a version 4 frame: version 3's bytes, version 4, and the wheel speed (m/s)."""
+    v3 = pack_frame_v3(steering, speed, accel, counter, armed, estop, cal_mode, jog_target)
+    body = bytes([VERSION_4]) + v3[2:FRAME_V3_LEN - 1] + speed_bytes(wheel_speed)
+    return bytes([SYNC]) + body + bytes([crc8(body)])
+
+
+def unpack_frame_v4(frame: bytes) -> FrameV4:
+    """Decode a version 4 frame (for tests and bench tools). Raises ValueError if invalid."""
+    if len(frame) != FRAME_V4_LEN or frame[0] != SYNC:
+        raise ValueError('not a version 4 frame')
+    if crc8(frame[1:23]) != frame[23]:
+        raise ValueError('bad CRC')
+    if frame[1] != VERSION_4:
+        raise ValueError('unknown version')
+    (wheel_speed,) = struct.unpack('<f', frame[19:23])
+    if math.isinf(wheel_speed):
+        raise ValueError('an infinite wheel speed')
+    body = bytes([VERSION_3]) + frame[2:19]
+    f = unpack_frame_v3(bytes([SYNC]) + body + bytes([crc8(body)]))
+    return FrameV4(f.steering, f.speed, f.accel, f.counter, f.armed, f.estop, f.cal_mode,
+                   f.jog_target, None if math.isnan(wheel_speed) else wheel_speed)
 
 
 # --- The uplink: the ESP32's status ---

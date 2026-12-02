@@ -40,7 +40,19 @@ point) and `spine-core` (the speed loop): reused, not copied.
 The same as `aav_ego`'s (its README): `/control/cmd_vel` in (TwistStamped, or Twist with
 `use_stamped` false); `/vehicle/odom`; `/drivers/<d>/lag_aware` (latched) and
 `/drivers/<d>/cmd_vel`; `/safety/estop`; with `road_ahead` true, `/world/road_ahead` and
-`/localization/odom/global`. Out: `/ego/actuator_cmd`, `/ego/trace`, `/ego/stop_point`.
+`/localization/odom/global`; with `car_cmd_drivers` (none by default; `ego.launch.py
+car_command:=true`: `[nav, joy, rc]`), `/drivers/<d>/car_cmd`. Out: `/ego/actuator_cmd`, `/ego/trace`,
+`/ego/stop_point`.
+
+**The car command** (1 Dec, `ego-core` `car_command.rs`, a challenger): while the twist
+from twist_mux is a listened driver's car command's twin (the same stamp, not 0, and
+speed), ego steers by that command's angle (`EgoModel::angle`): no `atan`, and the wheels
+turn at a standstill. A twist from a driver that sends none, or one the stop zone
+changed, has no twin and steers as before; twist_mux still decides who drives, with every lock. People's drivers
+send one too when asked (the joystick's `joy_teleop:=ackermann`, the RC's `car_command`):
+then the stick turns the wheels standing still. Rust only, as the
+matching is node plumbing; `ackermann.py` has `angle` too, so the vectors still match.
+
 Every parameter of `ego.yaml` and `vehicle.py`'s `ego_params`, the same names and
 defaults. Live: `max_steering_rate`, `payload`, `lag_lead` (checked when set); the rest
 read only.
@@ -78,6 +90,7 @@ name (`/ego:`, `/look_ahead:`): both have a `rate_hz`, and a plain dict would re
 | `road_ahead` | `Strip`, `along_of`, `room_at`, `limit_at`; `allowed`, `cap` | `road_ahead.py` (readers), `road_limit.py` |
 | `trace` | `Twin`, `ego_commands`, `trace` → `Pose`s | `trace_ahead.py` |
 | `stop_ahead` | `stop_point` → `StopPoint` | `stop_ahead.py` |
+| `car_command` | `CarCommands` (`sent`, `twin`), `CarCommand::twin_of`: the car command whose twist ego obeys | new (1 Dec) |
 | `look_ahead` | `crop_ahead`, `cut`, `gap`, `grade` → `Level`, `to_goal`, `Grid`, `extend`, `first_hit`, `describe`, `road`, `Frame2D` | `look_ahead.py`, `look_ahead_node.py` |
 | `frames` | `Tree`, `Transform`: the newest of each TF link, looked up through the common root | new |
 | `hypot` | Python's own `math.hypot` (CPython's `vector_norm`) | new |
@@ -101,7 +114,7 @@ name (`/ego:`, `/look_ahead:`): both have a `rate_hz`, and a plain dict would re
 
 | Part | Numbers | Largest difference |
 |---|---|---|
-| ego's step: speed, steering, accel (8 runs: plain, body and jerk, loaded, three pedals (one with wheel speeds), the lead, unfiltered) | 8,100 | 0 |
+| ego's step: speed, steering, accel (9 runs: plain, body and jerk, loaded, three pedals (one with wheel speeds), the lead, unfiltered, car commands' angles) | 9,000 | 0 |
 | the pedal's slowing; may it shift | 200; 100 | 0; the same |
 | the body's limits, and its log lines (as text) | 64 | 0 |
 | the stopping law (3 cars × 4 speed loops × 3 limit sets) | 474 | 0 |

@@ -368,6 +368,18 @@ def test_nav2_yaml_is_forward_only_until_the_launch_file_says():
     assert grid['motion_model_for_search'] == 'DUBIN'
 
 
+def test_the_bridges_pi_loop_gets_the_car_and_the_free_wheels():
+    car = vehicle.load(CONFIG)
+    v, model = car['vehicle'], vehicle.speed_loop_model(car)
+    assert model['speed_loop.max_accel'] == car['actuators']['max_accel']
+    assert model['speed_loop.stands_gain'] == v['mass'] / v['free_wheel_mass']
+    assert model['speed_loop.stands_gain'] > 1.0   # free wheels answer faster than the car
+    bad = copy.deepcopy(car)
+    bad['vehicle']['free_wheel_mass'] = 0.0
+    with pytest.raises(ValueError):
+        vehicle.speed_loop_model(bad)
+
+
 def test_ego_gets_the_reverse_speed_and_the_body():
     car = vehicle.load(CONFIG)
     v, params = car['vehicle'], vehicle.ego_params(car)
@@ -494,7 +506,22 @@ def test_trackers_sit_beside_the_controllers_and_mppi_lag_is_the_default():
     assert vehicle.check_tracker('mppi_lag', reversing=True) == 'mppi_lag'
     assert vehicle.check_tracker('mpc_full', reversing=True) == 'mpc_full'
     assert vehicle.check_tracker('mpc_lag_rs', reversing=True) == 'mpc_lag_rs'
-    assert set(vehicle.FORWARD_ONLY_TRACKERS) == set()
+    # mpc_data (research, off by default) drives forward only.
+    assert set(vehicle.FORWARD_ONLY_TRACKERS) == {'mpc_data'}
+    assert vehicle.check_tracker('mpc_data') == 'mpc_data'
+    with pytest.raises(ValueError, match='forwards only'):
+        vehicle.check_tracker('mpc_data', reversing=True)
+
+
+def test_mpc_data_params_are_the_followers_own_terms():
+    nav2 = yaml.safe_load(NAV2_YAML.read_text())
+    cfg = vehicle.load(CONFIG)
+    ego = yaml.safe_load(EGO_YAML.read_text())['ego']['ros__parameters']
+    p = vehicle.mpc_data_params(nav2, cfg, ego, max_speed=2.5)
+    track = vehicle.track_params(nav2, cfg, ego, 2.5)
+    assert set(p) == set(vehicle.MPC_DATA_KEYS)
+    assert all(p[k] == track[k] for k in p)
+    assert p['cruise_speed'] == 2.5 and p['wheelbase'] == cfg['vehicle']['wheelbase']
 
 
 def test_track_params_are_nav2s_own_checks_and_speeds():
@@ -592,6 +619,11 @@ def test_behaviour_params_from_nav2_the_body_and_ego():
     assert p['half_width'] == pytest.approx(zone[0][1])
     assert p['front'] + p['stop_gap'] == pytest.approx(zone[0][0])
     assert p['max_deceleration'] == ego['max_deceleration'] and p['max_jerk'] == ego['max_jerk']
+    # The trajectory's limits (1 Dec): ego's, and the body's for the sideways one.
+    assert p['max_acceleration'] == ego['max_acceleration']
+    assert p['max_lateral_accel'] == ego['max_lateral_accel']
+    body = vehicle.ego_params(cfg)
+    assert all(p[k] == body[k] for k in ('track', 'cg_height', 'tyre_grip'))
 
 
 def test_mppi_lag_params_are_nav2s_mppi_and_the_cars_lag():
@@ -1107,6 +1139,51 @@ def test_the_navigator_replans_at_replan_hz_and_once_at_zero():
         vehicle.navigator_params(v, False, replan_hz=-1)
 
 
+def test_the_navigator_replans_from_the_car_unless_asked_to_keep_the_line():
+    v = vehicle.load(CONFIG)['vehicle']
+    p = vehicle.navigator_params(v, False)
+    assert p['replan_from'] == 'car' == vehicle.DEFAULT_REPLAN_FROM
+    p = vehicle.navigator_params(v, False, replan_from='path')
+    assert (p['replan_from'], p['rejoin_ahead'], p['rejoin_max_gap'],
+            p['rejoin_max_detour']) == ('path', 2.0, 1.5, 2.0)
+    assert vehicle.check_replan_from('') == 'car'
+    with pytest.raises(ValueError, match='car, path'):
+        vehicle.check_replan_from('goal')
+
+
+def test_a_held_car_backs_up_until_the_lidar_sees_what_held_it():
+    # TODO 319: something 1 m past the bumper (the stop zone's reach) out of the lidar's
+    # blind circle (1.52 m / tan 15 deg = 5.67 m) by 0.5 m.
+    cfg = vehicle.load(CONFIG)
+    v, lidar = cfg['vehicle'], cfg['sensors']['lidar_link']['xyz']
+    d = vehicle.backup_distance(v, lidar)
+    front = v['body']['length'] - v['body']['rear_overhang']
+    blind = lidar[2] / math.tan(math.radians(15.0))
+    assert front + vehicle.STOP_ZONE_AHEAD + d - lidar[0] == pytest.approx(blind + 0.5, abs=0.01)
+    assert d == pytest.approx(3.86)
+    assert vehicle.backup_distance(v) == 1.0
+    with_lidar = vehicle.navigator_params(v, True, lidar_xyz=lidar)['backup']
+    assert with_lidar['distance'] == d
+    assert vehicle.navigator_params(v, True)['backup']['distance'] == 1.0
+    assert vehicle.navigator_params(v, False, lidar_xyz=lidar)['backup'] is None
+    # The follower ends a path up to its goal tolerance short: that much more.
+    nav2 = yaml.safe_load(NAV2_YAML.read_text())
+    assert vehicle.follower_stops_short(nav2) == 1.0
+    assert vehicle.backup_distance(v, lidar, 1.0) == pytest.approx(4.86)
+
+
+def test_the_planner_snaps_its_goal_only_when_asked():
+    nav2 = yaml.safe_load(NAV2_YAML.read_text())
+    v = vehicle.load(CONFIG)['vehicle']
+    tuned = vehicle.nav2_tuned(nav2, v, reversing=False, planner='own',
+                               lattice_file='/x/l.json')
+    assert vehicle.planner_params(tuned, v)['goal_snap'] == 'off' == vehicle.DEFAULT_GOAL_SNAP
+    assert vehicle.planner_params(tuned, v, goal_snap='line')['goal_snap'] == 'line'
+    assert vehicle.check_goal_snap('') == 'off'
+    with pytest.raises(ValueError, match='off, line'):
+        vehicle.check_goal_snap('lane')
+
+
 def test_rewrite_follows_rewrittenyamls_rules():
     # Nav2's RewrittenYaml, ours (no ROS): a leaf name everywhere, a dotted path once.
     cfg = {'a': {'footprint': 'x', 'b': {'footprint': 'y', 'n': 1}}, 'c': [{'footprint': 'z'}]}
@@ -1174,3 +1251,55 @@ def test_drive_to_point_and_arm_when_open_impls_are_rust():
         vehicle.check_arm_when_open_impl('python')
     with pytest.raises(ValueError, match='arm_when_open_impl:=c'):
         vehicle.check_arm_when_open_impl('c')
+
+
+def test_the_car_command_is_off_by_default_and_needs_a_follower_that_sends_it():
+    # 1 Dec (docs/designs/2026-11-30_trajectories.md, option C): a challenger, off.
+    assert vehicle.check_car_command('') is False
+    assert vehicle.check_car_command('false') is False
+    assert vehicle.check_car_command('true') is True
+    for tracker in vehicle.CAR_COMMAND_TRACKERS:
+        assert vehicle.check_car_command('true', tracker) is True
+    assert vehicle.check_car_command('false', 'mpc_data') is False
+    with pytest.raises(ValueError, match='needs tracker'):
+        vehicle.check_car_command('true', 'mpc_data')
+    with pytest.raises(ValueError, match='true or false'):
+        vehicle.check_car_command('on')
+
+
+def test_ego_listens_for_peoples_car_commands_too():
+    # Ben, 1 Dec: "ackermann all the way down": navigation, the joystick and the RC.
+    assert vehicle.CAR_COMMAND_DRIVERS == ('nav', 'joy', 'rc')
+
+
+def test_the_rc_sends_its_car_command_only_when_asked_and_only_in_rust():
+    assert vehicle.rc_car_command_params('rust', 'false') == {}
+    assert vehicle.rc_car_command_params('python', '') == {}
+    assert vehicle.rc_car_command_params('rust', 'true') == {'car_command': True}
+    with pytest.raises(ValueError, match='rc_impl:=rust'):
+        vehicle.rc_car_command_params('python', 'true')
+
+
+def test_the_joystick_driver_is_stock_unless_asked():
+    assert vehicle.DEFAULT_JOY_TELEOP == 'stock'
+    assert vehicle.check_joy_teleop('') == 'stock'
+    assert vehicle.check_joy_teleop(' Ackermann ') == 'ackermann'
+    assert vehicle.JOY_TELEOPS == {'stock': 'teleop_twist_joy', 'ackermann': 'aav_joy_teleop_rs'}
+    with pytest.raises(ValueError, match='joy_teleop:=angle'):
+        vehicle.check_joy_teleop('angle')
+
+
+def test_the_joystick_drivers_parameters_are_the_yamls_and_the_cars():
+    teleop = {'/**/teleop_twist_joy_node': {'ros__parameters': {
+        'publish_stamped_twist': True, 'frame': 'base_link', 'require_enable_button': True,
+        'enable_button': 0, 'enable_turbo_button': -1, 'axis_linear': {'x': 1},
+        'scale_linear': {'x': 1.0}, 'axis_angular': {'yaw': 0},
+        'scale_angular': {'yaw': 0.35}, 'inverted_reverse': True, 'something_else': 3}}}
+    cfg = {'vehicle': {'max_steering_angle': 0.5, 'wheelbase': 1.57}}
+    got = vehicle.joy_teleop_params(teleop, cfg)
+    assert got['axis_linear.x'] == 1 and got['scale_angular.yaw'] == 0.35
+    assert got['enable_button'] == 0 and got['inverted_reverse'] is True
+    assert (got['max_steering_angle'], got['wheelbase']) == (0.5, 1.57)
+    assert 'something_else' not in got   # only what the Rust node declares
+    with pytest.raises(ValueError, match='one teleop_twist_joy_node'):
+        vehicle.joy_teleop_params({'/**/joy_node': {'ros__parameters': {}}}, cfg)

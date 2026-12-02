@@ -21,13 +21,13 @@ use bevy::{
         Extent3d, TextureDimension, TextureFormat, TextureViewDescriptor, TextureViewDimension,
     },
 };
-use camera_core::{pretty, Geometry, Graphics, Look, Shape, SimWorld, Surface, TriMesh};
+use camera_core::{pretty, Geometry, Graphics, Look, Season, Shape, SimWorld, Surface, TriMesh};
 use std::path::Path;
 
 use crate::{transform, CarRoot, RenderError};
 
 /// The exposure every camera uses (Bevy's default, Blender's), as a multiplier.
-fn exposure() -> f32 {
+pub(crate) fn exposure() -> f32 {
     Exposure::BLENDER.exposure()
 }
 
@@ -41,14 +41,17 @@ const SKY_PIXELS: u32 = 64;
 const FOG_START: f32 = 50.0;
 const FOG_END: f32 = 600.0;
 
-/// Spawns the world; returns every entity, to remove them when the world changes.
-/// `cameras` get the sky and fog with [`Graphics::Pretty`] (and lose them with simple).
+/// Spawns the world under `root` (ROS's axes in Bevy's); returns every entity, to remove
+/// them when the world changes. `cameras` get the sky and fog with [`Graphics::Pretty`]
+/// (and lose them with simple).
 pub(crate) fn spawn(
     ecs: &mut World,
     world: &SimWorld,
     car_layer: usize,
     graphics: Graphics,
     cameras: &[Entity],
+    root: Entity,
+    season: Season,
 ) -> Result<Vec<Entity>, RenderError> {
     let pretty = graphics == Graphics::Pretty;
     let sky = Color::linear_rgb(world.sky.r, world.sky.g, world.sky.b);
@@ -109,6 +112,7 @@ pub(crate) fn spawn(
                 // A directional light shines along its -z.
                 Transform::default().looking_to(dir, Vec3::Z),
                 RenderLayers::from_layers(&[0, car_layer]),
+                ChildOf(root),
             ))
             .id();
         out.push(id);
@@ -118,13 +122,19 @@ pub(crate) fn spawn(
             ecs,
             shape,
             RenderLayers::layer(0),
-            None,
+            Some(root),
             graphics,
+            season == Season::Christmas && crate::christmas::snowy(shape),
         )?);
     }
     if !world.car.is_empty() {
         let root = ecs
-            .spawn((CarRoot, Transform::default(), Visibility::default()))
+            .spawn((
+                CarRoot,
+                Transform::default(),
+                Visibility::default(),
+                ChildOf(root),
+            ))
             .id();
         out.push(root);
         for shape in &world.car {
@@ -134,6 +144,7 @@ pub(crate) fn spawn(
                 RenderLayers::layer(car_layer),
                 Some(root),
                 graphics,
+                false,
             )?;
         }
     }
@@ -166,7 +177,8 @@ fn sky_and_fog(ecs: &mut World, world: &SimWorld, pretty: bool, cameras: &[Entit
                     image: Some(cube.clone()),
                     // The picture's linear colour comes out as it is.
                     brightness: 1.0 / exposure(),
-                    rotation: Quat::IDENTITY,
+                    // Bevy looks the sky up in its own axes; the cube is in ROS's.
+                    rotation: crate::grass::ros_to_bevy(),
                 },
                 DistanceFog {
                     color: haze,
@@ -232,6 +244,7 @@ fn spawn_shape(
     layers: RenderLayers,
     parent: Option<Entity>,
     graphics: Graphics,
+    snow: bool,
 ) -> Result<Entity, RenderError> {
     let pretty = graphics == Graphics::Pretty;
     let flat = matches!(
@@ -250,7 +263,11 @@ fn spawn_shape(
     }
     let bumps = pretty && shape.look.normal_map.is_some() && mesh.generate_tangents().is_ok();
     let mesh = ecs.resource_mut::<Assets<Mesh>>().add(mesh);
-    let material = material(ecs, &shape.look, surface, bumps)?;
+    let material = if snow {
+        snow_material(ecs, &shape.look, bumps)?
+    } else {
+        material(ecs, &shape.look, surface, bumps)?
+    };
     let mut e = ecs.spawn((
         Mesh3d(mesh),
         MeshMaterial3d(material),
@@ -416,6 +433,28 @@ fn octagon(across: f32, thickness: f32) -> Mesh {
     .with_inserted_attribute(Mesh::ATTRIBUTE_NORMAL, normals)
     .with_inserted_attribute(Mesh::ATTRIBUTE_UV_0, uvs)
     .with_inserted_indices(Indices::U32(indices))
+}
+
+/// Christmas's snow on a shape: snow-white, no picture, its own bumps kept.
+fn snow_material(
+    ecs: &mut World,
+    look: &Look,
+    bumps: bool,
+) -> Result<Handle<StandardMaterial>, RenderError> {
+    let normal_map = match (&look.normal_map, bumps) {
+        (Some(path), true) => Some(load_tiled(ecs, path, TextureFormat::Rgba8Unorm)?),
+        _ => None,
+    };
+    let [r, g, b] = crate::christmas::SNOW;
+    Ok(ecs
+        .resource_mut::<Assets<StandardMaterial>>()
+        .add(StandardMaterial {
+            base_color: Color::linear_rgb(r, g, b),
+            normal_map_texture: normal_map,
+            perceptual_roughness: 0.8,
+            reflectance: 0.2,
+            ..default()
+        }))
 }
 
 /// A shape's material. `surface`: its grain and roughness (pretty), or

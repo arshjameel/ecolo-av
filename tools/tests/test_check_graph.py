@@ -47,3 +47,12 @@ def test_a_simulator_is_never_asked_for_the_car_s_commands():
     assert not cg.must_be_live(TOPICS['/control/car/actuator_cmd'], 'virtual')
     assert cg.must_be_live(TOPICS['/control/car/actuator_cmd'], 'car')
     assert cg.must_be_live(TOPICS['/safety/self_test/status'], 'virtual')
+
+
+def test_the_rc_pad_s_topics_are_never_required_since_no_profile_starts_it():
+    # rc_pad.launch.py runs only on request (pixi run rc-pad, sim rc_pad:=true): bench
+    # never starts it, so bench-check's graph check failed on every run (30 Nov).
+    launch = cg.ROOT / 'ros' / 'bringup' / 'aav_bringup' / 'launch'
+    assert 'rc_pad' not in (launch / 'bench.launch.py').read_text()
+    for name in ('/drivers/rc_pad/joy', '/vehicle/bench/rc_channels'):
+        assert not any(cg.must_be_live(TOPICS[name], p) for p in cg.PROFILES), name

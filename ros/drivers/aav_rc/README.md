@@ -61,7 +61,10 @@ Modules:
   comes back.
 - The left stick in its brake band: zero speed (a stop through ego, not the ESP32's full brake). NaN sticks count as 0; sticks clamp to -1..1.
 - Steering becomes a turn rate by the bicycle model, `w = v tan(angle) / wheelbase`.
-  So the car can't steer standing still (ego holds the wheels below 0.05 m/s).
+  So the car can't steer standing still (ego holds the wheels below 0.05 m/s). The Rust
+  `rc_driver` (`aav_rc_rs`) can also send the angle itself, the **car command**
+  (`car_command:=true`, 1 Dec, off): then it can. This Python one doesn't, and
+  `rc.launch.py` refuses `car_command:=true` with `rc_impl:=python`.
 - Positive steering = left; metres, radians, seconds.
 - RC direct never comes here: the ESP32 drives from the sticks itself.
 - Channels and calibration stay in the firmware (`ibus` `RcMap`); ROS never sees them.

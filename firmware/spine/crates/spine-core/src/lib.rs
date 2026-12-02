@@ -10,6 +10,7 @@
 // too, and a pure function's value never dropped.
 #![warn(missing_docs, clippy::missing_errors_doc, clippy::must_use_candidate)]
 
+pub mod effort;
 pub mod encoder;
 pub mod fsm;
 pub mod limits;
@@ -18,6 +19,7 @@ pub mod speed_loop;
 pub mod spine;
 pub mod watchdog;
 
+pub use effort::Effort;
 pub use fsm::{
     Authority, Confidence, DriveMode, Lifecycle, Motion, Overspeed, Pedal, RcHold, RcOwner,
     RightStick, Safety, State, TestRequest, TestStage, ECO_ACCEL, ECO_REVERSE_SPEED, ECO_SPEED,

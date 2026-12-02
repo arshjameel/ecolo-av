@@ -35,7 +35,9 @@ sources ─▶ localization, perception ─▶ drivers ─▶ command_mux ─▶
 - Topic names start with their area: `/<area>/<device or node>/<thing>`.
   `docs/interfaces.yaml` is the contract; change it first.
 - Drivers publish `TwistStamped` on `/drivers/<driver>/cmd_vel`. Ackermann appears only
-  after ego (`/ego/actuator_cmd`). Exactly one backend runs at a time.
+  after ego (`/ego/actuator_cmd`), except the car command beside a twist: navigation's,
+  the joystick's and the RC's (`car_command:=true`, `joy_teleop:=ackermann`; challengers
+  since 1 Dec). Exactly one backend runs at a time.
 - REP-103 and REP-105: metres, radians, seconds; x forward, y left; positive steering = left.
 - A node's maths lives in a module with no ROS imports, with its own tests.
 - Each node's module docstring lists what it subscribes, publishes, serves and calls.

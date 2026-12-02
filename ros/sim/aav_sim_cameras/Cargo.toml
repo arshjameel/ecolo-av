@@ -41,6 +41,9 @@ bevy = { version = "0.20", default-features = false, features = [
 ] }
 # Bevy's own wgpu, for the adapter's kind (GPU or software) and Vulkan on a Mac.
 wgpu = { version = "30", default-features = false }
+# Grass blades (graphics:=pretty, TODO 280): GEMI's bevy_grass, MIT, built for Bevy 0.20.
+# Compute shaders build the blades near each camera on the GPU; nothing is stored.
+bevy_grass = "0.20.6"
 image = { version = "0.25", default-features = false, features = ["png"] }
 rclrs = { version = "0.8", optional = true }
 ros-env = { version = "0.3", optional = true }

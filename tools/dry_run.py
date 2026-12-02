@@ -72,9 +72,13 @@ SIM_LOG = os.path.join(LOG_DIR, 'sim-launch.log')
 SIM_GROUP = os.path.join(LOG_DIR, 'sim-launch.pgid')   # car_test.attached_launch reads it
 # The one world every rung's test can use (the tests' own headless simulators differ:
 # car-test --stands takes the road world, --hallway the empty one with no cameras):
-#   world:=road             the stands test waits for a camera's picture and needs
-#                           something for the lidar to see; the picture shows a road;
-#                           rung 4 has a route down its lane (rung_measures.ROUTES)
+#   world:=proving_ground   the ladder's own world (tools/proving_ground.py, 29 Nov): a
+#                           station per rung down one road, posts every 5 m, trees,
+#                           parked cars, so the car is seen to move. The stands test
+#                           waits for a camera's picture and needs something for the
+#                           lidar to see; rung 4 has a route in its lot
+#                           (rung_measures.ROUTES), rung 7 its crosswalk (world:=road
+#                           until 29 Nov: "only one thing in the distance", Ben)
 #   nav:=true               rung 4 drives with the navigator (28 Nov). It drives only on a
 #                           goal, at twist_mux's priority 20, under the tests' 60: rungs 1
 #                           to 3 pass beside it (the ladder's all --sim run of 28 Nov)
@@ -82,9 +86,13 @@ SIM_GROUP = os.path.join(LOG_DIR, 'sim-launch.pgid')   # car_test.attached_launc
 #   sim_speed:=3            ego's cap, so brake and speed-up reach 2 and 3 m/s (the lot)
 #   start_x:=-180           the far west end of the 400 m plane: rungs 1 to 3 start here
 #                           (tools/ladder/rungs.yaml start:), 370 m of flat ground ahead
-#   geofence_radius:=370    the fence ends 10 m before the ground does (x = 190 of 200)
-SIM_ARGS = ('world:=road', 'nav:=true', 'faults:=true', 'sim_speed:=3',
-            'start_x:=-180', 'geofence_radius:=370')
+#   geofence_radius:=370    a circle round the start: it ends at x = 190, before the road's
+#                           end hall (x = 223) and the grass's edge (x = 245)
+#   esp32:=true esp32_loop:=pi   wired as the car (car_test.LOT_CAR, TODO 308): the ESP32's
+#                           stand-in and the Motor Pi bridge's own speed loop, so rungs 2
+#                           and 3 attach here instead of starting a simulator of their own
+SIM_ARGS = ('world:=proving_ground', 'nav:=true', 'faults:=true', 'sim_speed:=3',
+            'esp32:=true', 'esp32_loop:=pi', 'start_x:=-180', 'geofence_radius:=370')
 SIM_UP = 180.0      # s for the simulator to announce itself
 STOP_WAIT = 20.0    # s for a group to end after SIGINT, and again after SIGTERM
 

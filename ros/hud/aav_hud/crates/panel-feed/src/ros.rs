@@ -2,6 +2,9 @@
 //! thread, as the HUD's. Or a listener ([`RosSource::listen`], the Orin's web page): the
 //! same subscriptions under its own name, **no publisher and no timer that sends**, and
 //! once a second the graph's topics, their types and publishers ([`RosSource::topics`]).
+//! Or the web page's driver ([`RosSource::listen_and_drive`], `aav_web --drive`, D1): the
+//! listener, plus the buttons' command and the E-STOP under the same rules below (no
+//! alive count, no calibration request).
 //!
 //! Callbacks turn each message into a panel_core `Update`, sent over a channel. The
 //! other way, the window hands over two things: the frame count and the buttons' latest
@@ -94,11 +97,13 @@ pub struct TopicSeen {
     pub publishers: usize,
 }
 
-/// What the node is: the panel's, which sends the buttons; or a listener, which never sends.
+/// What the node is: the panel's, which sends the buttons; a listener, which never sends;
+/// or the web page's driver: a listener that sends the buttons and the E-STOP too (D1).
 #[derive(Debug, Clone)]
 enum Role {
     Panel,
     Listener(String),
+    WebDriver(String),
 }
 
 /// How often a listener reads the graph.
@@ -131,6 +136,20 @@ impl RosSource {
         name: &str,
     ) -> Result<(Self, PanelConfig)> {
         Self::start_as(args, config, Role::Listener(name.to_owned()))
+    }
+
+    /// A listener named `name` that also drives (the web page's Drive tab, D1): the
+    /// listener's subscriptions and graph, plus the buttons' command (only while
+    /// [`DataSource::frame_drawn`] keeps being called, hud-core's heartbeat) and the
+    /// E-STOP's burst. No alive count, no calibration request.
+    ///
+    /// [`DataSource::frame_drawn`]: crate::source::DataSource::frame_drawn
+    pub fn listen_and_drive(
+        args: Vec<String>,
+        config: PanelConfig,
+        name: &str,
+    ) -> Result<(Self, PanelConfig)> {
+        Self::start_as(args, config, Role::WebDriver(name.to_owned()))
     }
 
     /// The graph's topics, as last read (a listener only; None before the first read,
@@ -249,7 +268,7 @@ fn spin(
     let mut executor = context.create_basic_executor();
     let node = executor.create_node(match role {
         Role::Panel => NODE_NAME,
-        Role::Listener(name) => name.as_str(),
+        Role::Listener(name) | Role::WebDriver(name) => name.as_str(),
     })?;
     let (_params, config) = Params::declare(&node, config)?;
     let topic = |t: Topic| config.topic(t).to_owned();
@@ -430,99 +449,148 @@ fn spin(
             }
         })?;
 
-    // The panel's publishers and its sending timer; a listener has neither.
-    let _timer = match role {
-        Role::Panel => {
-            let estop_pub: Publisher<Bool> =
-                node.create_publisher(topic(Topic::Estop).as_str().qos(reliable10))?;
-            let alive_pub: Publisher<UInt64> =
-                node.create_publisher(topic(Topic::ScreenAlive).as_str().qos(reliable10))?;
-            let buttons_pub: Publisher<TwistStamped> =
-                node.create_publisher(topic(Topic::Buttons).as_str().qos(reliable10))?;
-            let calibration_pub: Publisher<SteeringCalibration> =
-                node.create_publisher(topic(Topic::SteeringCalibration).as_str().qos(reliable10))?;
-            node.create_timer_repeating(TICK, {
-                let node = Arc::clone(&node);
-                let shared = Arc::clone(shared);
-                let mut heartbeat = Heartbeat::default();
-                let mut button = EstopButton::default();
-                let mut presses_seen = 0;
-                let mut failed = false;
-                let mut cal_failed = false;
-                move || {
-                    let now = Instant::now();
-                    // The buttons: only while the window draws.
-                    let drawn = Frames(shared.frames.load(Ordering::Relaxed));
-                    if let Some(Frames(count)) = heartbeat.poll(now, drawn) {
-                        let _ = alive_pub.publish(UInt64 { data: count });
-                        let command = *shared
-                            .command
-                            .lock()
-                            .unwrap_or_else(PoisonError::into_inner);
-                        if let Some(c) = command {
-                            match buttons_pub.publish(twist(c)) {
-                                Ok(()) => failed = false,
-                                Err(e) if !failed => {
-                                    failed = true;
-                                    log_error!(
-                                        node.logger(),
-                                        "the buttons' command wasn't published: {e}"
-                                    );
-                                }
-                                Err(_) => {}
-                            }
-                        }
-                        let calibration = *shared
-                            .calibration
-                            .lock()
-                            .unwrap_or_else(PoisonError::into_inner);
-                        if let Some(r) = calibration {
-                            match calibration_pub.publish(steering_calibration(r)) {
-                                Ok(()) => cal_failed = false,
-                                Err(e) if !cal_failed => {
-                                    cal_failed = true;
-                                    log_error!(
-                                        node.logger(),
-                                        "the calibration request wasn't published: {e}"
-                                    );
-                                }
-                                Err(_) => {}
-                            }
-                        }
-                    }
-                    // The E-STOP: true 5 times, never false.
-                    let presses = shared.estop_presses.load(Ordering::SeqCst);
-                    if presses != presses_seen {
-                        presses_seen = presses;
-                        log_warn!(
-                            node.logger(),
-                            "e-stop pressed on the hardware panel: publishing true"
-                        );
-                        button.press(now);
-                    }
-                    if button.poll(now).is_some() {
-                        let sent = match estop_pub.publish(Bool { data: true }) {
-                            Ok(()) => Some(estop_pub.get_subscription_count().unwrap_or(0)),
-                            Err(e) => {
-                                log_error!(node.logger(), "the e-stop wasn't published: {e}");
-                                None
-                            }
-                        };
-                        send(&tx, Update::EstopSent(sent));
-                    }
-                }
-            })?
-        }
-        // A listener sends nothing: it only reads the graph.
-        Role::Listener(_) => graph_timer(&node, shared)?,
+    // The panel's publishers and its sending timer; a listener has neither (it only
+    // reads the graph); the web page's driver (D1) has the buttons and the E-STOP, and
+    // the listener's graph timer.
+    let _timers: Vec<Timer> = match role {
+        Role::Panel => vec![sending_timer(&node, shared, &tx, &config, true)?],
+        Role::Listener(_) => vec![graph_timer(&node, shared)?],
+        Role::WebDriver(_) => vec![
+            sending_timer(&node, shared, &tx, &config, false)?,
+            graph_timer(&node, shared)?,
+        ],
     };
 
     if let Some(r) = ready.take() {
         r.send(Ok((config, Arc::clone(executor.commands()))))
             .map_err(|_| anyhow!("the window closed while the node started"))?;
     }
-    executor.spin(SpinOptions::default()).first_error()?;
-    Ok(())
+    // rcl_wait can wake for a timer a moment before the timer counts as ready and then
+    // say RCL_RET_TIMEOUT (seen 29 Nov: aav_web stopped after a few minutes, its 10 ms
+    // sending timer on). That is no failure: spin again. Halted (Ctrl-C): no errors, stop.
+    loop {
+        let errors = executor.spin(SpinOptions::default());
+        if errors.is_empty() || shared.stopped.load(Ordering::SeqCst) {
+            return Ok(());
+        }
+        if let Some(e) = errors.into_iter().find(|e| !is_timeout(e)) {
+            return Err(e.into());
+        }
+    }
+}
+
+/// rcl's "the wait timed out", which a wait with no timeout of its own can still give.
+fn is_timeout(e: &RclrsError) -> bool {
+    matches!(
+        e,
+        RclrsError::RclError {
+            code: RclReturnCode::Timeout,
+            ..
+        }
+    )
+}
+
+/// The sending timer: the buttons' command under hud-core's heartbeat and the E-STOP's
+/// burst; with `panel`, also the window's alive count and the calibration page's request
+/// (the hardware panel's). The web page's driver (`panel` false) sends only the buttons
+/// and the E-STOP, through the same rules.
+fn sending_timer(
+    node: &Node,
+    shared: &Arc<Shared>,
+    tx: &SyncSender<Update>,
+    config: &PanelConfig,
+    panel: bool,
+) -> Result<Timer> {
+    let topic = |t: Topic| config.topic(t).to_owned();
+    let reliable10 = QoSProfile::topics_default().reliable().keep_last(10);
+    let tx = tx.clone();
+    let estop_pub: Publisher<Bool> =
+        node.create_publisher(topic(Topic::Estop).as_str().qos(reliable10))?;
+    // The panel's window says it draws, and sends the calibration page's request; the web
+    // page's driver sends neither.
+    let alive_pub: Option<Publisher<UInt64>> = panel
+        .then(|| node.create_publisher(topic(Topic::ScreenAlive).as_str().qos(reliable10)))
+        .transpose()?;
+    let buttons_pub: Publisher<TwistStamped> =
+        node.create_publisher(topic(Topic::Buttons).as_str().qos(reliable10))?;
+    let calibration_pub: Option<Publisher<SteeringCalibration>> = panel
+        .then(|| node.create_publisher(topic(Topic::SteeringCalibration).as_str().qos(reliable10)))
+        .transpose()?;
+    Ok(node.create_timer_repeating(TICK, {
+        let node = Arc::clone(node);
+        let shared = Arc::clone(shared);
+        let mut heartbeat = Heartbeat::default();
+        let mut button = EstopButton::default();
+        let mut presses_seen = 0;
+        let mut failed = false;
+        let mut cal_failed = false;
+        move || {
+            let now = Instant::now();
+            // The buttons: only while the window draws.
+            let drawn = Frames(shared.frames.load(Ordering::Relaxed));
+            if let Some(Frames(count)) = heartbeat.poll(now, drawn) {
+                if let Some(alive) = &alive_pub {
+                    let _ = alive.publish(UInt64 { data: count });
+                }
+                let command = *shared
+                    .command
+                    .lock()
+                    .unwrap_or_else(PoisonError::into_inner);
+                if let Some(c) = command {
+                    match buttons_pub.publish(twist(c)) {
+                        Ok(()) => failed = false,
+                        Err(e) if !failed => {
+                            failed = true;
+                            log_error!(node.logger(), "the buttons' command wasn't published: {e}");
+                        }
+                        Err(_) => {}
+                    }
+                }
+                let calibration = *shared
+                    .calibration
+                    .lock()
+                    .unwrap_or_else(PoisonError::into_inner);
+                if let (Some(r), Some(calibration_pub)) = (calibration, &calibration_pub) {
+                    match calibration_pub.publish(steering_calibration(r)) {
+                        Ok(()) => cal_failed = false,
+                        Err(e) if !cal_failed => {
+                            cal_failed = true;
+                            log_error!(
+                                node.logger(),
+                                "the calibration request wasn't published: {e}"
+                            );
+                        }
+                        Err(_) => {}
+                    }
+                }
+            }
+            // The E-STOP: true 5 times, never false.
+            let presses = shared.estop_presses.load(Ordering::SeqCst);
+            if presses != presses_seen {
+                presses_seen = presses;
+                log_warn!(
+                    node.logger(),
+                    "e-stop pressed on {}: publishing true",
+                    if panel {
+                        "the hardware panel"
+                    } else {
+                        "the web page"
+                    }
+                );
+                button.press(now);
+            }
+            if button.poll(now).is_some() {
+                let sent = match estop_pub.publish(Bool { data: true }) {
+                    Ok(()) => Some(estop_pub.get_subscription_count().unwrap_or(0)),
+                    Err(e) => {
+                        log_error!(node.logger(), "the e-stop wasn't published: {e}");
+                        None
+                    }
+                };
+                send(&tx, Update::EstopSent(sent));
+            }
+        }
+    })?)
 }
 
 /// A listener's timer: once a second, the graph's topics, their types and publishers.
@@ -746,6 +814,61 @@ mod tests {
             .filter(|t| t != "/rosout" && t != "/parameter_events")
             .collect();
         assert!(its_own.is_empty(), "the listener publishes {its_own:?}");
+        Ok(())
+    }
+
+    /// The web page's driver (D1) publishes only the buttons' command and the e-stop: no
+    /// alive count, no calibration request; and the command only while it is fed.
+    /// Needs ROS sourced; this computer only, on ROS_DOMAIN_ID (95 unless set).
+    #[test]
+    fn the_web_driver_publishes_only_the_buttons_and_the_estop() -> Result<()> {
+        if std::env::var_os("ROS_DOMAIN_ID").is_none() {
+            std::env::set_var("ROS_DOMAIN_ID", "95");
+        }
+        std::env::set_var("ROS_AUTOMATIC_DISCOVERY_RANGE", "LOCALHOST");
+        let name = format!("web_driver_test_{}", std::process::id());
+        let buttons = format!("/{name}/buttons");
+        let mut config = PanelConfig::default();
+        config.set_topic(Topic::Buttons, buttons.clone());
+        config.set_topic(Topic::Estop, format!("/{name}/estop"));
+        let (mut driver, config) = RosSource::listen_and_drive(vec![name.clone()], config, &name)?;
+
+        let context = Context::default_from_env()?;
+        let mut executor = context.create_basic_executor();
+        let ear = executor.create_node(format!("{name}_ear").as_str())?;
+        let heard = Arc::new(AtomicUsize::new(0));
+        let _sub = ear.create_subscription(buttons.as_str().reliable().keep_last(10), {
+            let heard = Arc::clone(&heard);
+            move |_: TwistStamped| {
+                heard.fetch_add(1, Ordering::SeqCst);
+            }
+        })?;
+        let go = Command {
+            speed: 0.3,
+            yaw_rate: 0.0,
+        };
+        // Fed every 5 ms for 2 s, as aav_web's loop: about 10 commands a second.
+        for _ in 0..400 {
+            driver.frame_drawn(Some(go), None);
+            executor.spin(SpinOptions::default().timeout(Duration::from_millis(5)));
+        }
+        let fed = heard.load(Ordering::SeqCst);
+        assert!((10..=25).contains(&fed), "{fed} commands in 2 s");
+        // Not fed: nothing more.
+        executor.spin(SpinOptions::default().timeout(Duration::from_millis(500)));
+        let settled = heard.load(Ordering::SeqCst);
+        executor.spin(SpinOptions::default().timeout(Duration::from_millis(1000)));
+        assert_eq!(heard.load(Ordering::SeqCst), settled, "sent while not fed");
+
+        let mut its_own: Vec<String> = ear
+            .get_publisher_names_and_types_by_node(&name, "/")?
+            .into_keys()
+            .filter(|t| t != "/rosout" && t != "/parameter_events")
+            .collect();
+        its_own.sort();
+        let mut expected = vec![buttons, config.topic(Topic::Estop).to_owned()];
+        expected.sort();
+        assert_eq!(its_own, expected);
         Ok(())
     }
 

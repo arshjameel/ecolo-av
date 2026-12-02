@@ -497,8 +497,15 @@ LOT_NAMES = tuple(s.name for s in LOT_STEPS)
 # tests, into its own folder, <time>-<rung>-sim, which the ladder reads.
 GROUND_RUNGS = {'speed': ('speed-up', 'brake'), 'straight': ('hold', 'straight')}
 # The worlds with room ahead for a rung on the ground: up to about 250 m driven forward,
-# flat, nothing in the way (the campus has buildings round its lots).
-ROOMY_WORLDS = ('empty', 'road')
+# flat, nothing in the way (the campus has buildings round its lots). The proving ground
+# (29 Nov): its straight, posts every 5 m beside it, the lane clear for 215 m.
+ROOMY_WORLDS = ('empty', 'road', 'proving_ground')
+# The pretend lot is the car as it is wired (TODO 308; decided 29 Nov: the speed loop on the
+# Motor Pi, the ESP32 open loop): the car's own legacy_uart_bridge with its pi loop, writing
+# its frames to the ESP32 stand-in. Without it the plain simulator's car runs the spine's
+# speed loop stand-in, which no car runs, and a hold judged that loop, not the car's.
+CAR_LOOP = 'pi'          # legacy_uart_bridge's speed_loop.mode
+LOT_CAR = ('esp32:=true', f'esp32_loop:={CAR_LOOP}')
 
 
 def world_name(world: str) -> str:
@@ -510,20 +517,29 @@ def world_name(world: str) -> str:
     return os.path.splitext(os.path.basename(world.strip()))[0]
 
 
-def attach_world(world: str) -> Tuple[bool, str]:
+def attach_world(world: str, loop: str) -> Tuple[bool, str]:
     """
-    Decide whether a rung on the ground may use the simulator that is open, by its world.
+    Decide whether a rung on the ground may use the simulator that is open.
 
-    world: the open simulator's `world` parameter ('' when it would not say). False: run
-    in our own simulator instead (its own ROS domain: the open one is left alone).
+    world: the open simulator's `world` parameter ('' when it would not say). loop: its
+    legacy_uart_bridge's speed_loop.mode ('' with no bridge: the plain simulator's car).
+    Only a roomy world wired as the car (LOT_CAR) will do. False: run in our own simulator
+    instead (its own ROS domain: the open one is left alone).
     """
-    if world in ROOMY_WORLDS:
-        return True, f"the open simulator's world is {world}: room ahead, using it"
-    said = f'is {world}' if world else 'did not say'
-    return False, (f"the open simulator's world {said}: not one with room ahead for "
-                   f'this rung ({", ".join(ROOMY_WORLDS)}); running in our own simulator '
-                   '(the empty world, its own ROS domain, no picture). The open one is '
-                   'left as it was')
+    own = ('running in our own simulator (the empty world, wired as the car, its own ROS '
+           'domain, no picture). The open one is left as it was')
+    if world not in ROOMY_WORLDS:
+        said = f'is {world}' if world else 'did not say'
+        return False, (f"the open simulator's world {said}: not one with room ahead for "
+                       f'this rung ({", ".join(ROOMY_WORLDS)}); {own}')
+    if loop != CAR_LOOP:
+        has = (f"its Motor Pi bridge's speed loop is {loop}" if loop
+               else 'it has no Motor Pi bridge (no esp32:=true), so its car runs the '
+               "spine's speed loop stand-in")
+        return False, (f"the open simulator's world is {world}, but {has}, not the car's "
+                       f'{CAR_LOOP} loop; {own}')
+    return True, (f"the open simulator's world is {world}, wired as the car (the "
+                  f'{CAR_LOOP} loop on the Motor Pi bridge): room ahead, using it')
 
 
 def lot_plan(only: Sequence[str], rung: str = '') -> List[Tuple[Step, Optional[str]]]:
@@ -544,9 +560,9 @@ def lot_args(step: Step, out: str) -> List[str]:
 
 
 def lot_launch_args() -> Tuple[str, ...]:
-    """sim.launch.py's arguments for a pretend lot: flat, empty, ego allowed LOT_SPEED."""
+    """sim.launch.py's arguments for a pretend lot: flat, empty, LOT_SPEED, the car as wired."""
     return ('world:=empty', 'nav:=false', 'cameras:=false', 'lidar:=false',
-            'radar:=false', 'start_x:=-180', f'sim_speed:={LOT_SPEED:g}')
+            'radar:=false', 'start_x:=-180', f'sim_speed:={LOT_SPEED:g}') + LOT_CAR
 
 
 def lot_result(code: int, yaml: str) -> Tuple[Status, str]:

@@ -29,10 +29,13 @@
 //!                    status lines, as sim_esp32's
 //!               GET  /bench, /bench.json, /live.json, /trace.json   Drive, Calibration,
 //!                    Graphs, Measure, Tests (the hardware panel's features, bench-core's)
+//!               GET  /drive   the drive socket (a WebSocket): the page's GO and heartbeat,
+//!                    text "go", "up", "alive"; closed or a second quiet: the page is gone
+//!                    (out of the test mode, the asked speed forgotten)
 //!               POST /press?button=, /go, /go/stop, /alive, /cal?press=, /leave,
 //!                    /measure/reset, /measure/tape?m=, /test/start?name=, /test/heartbeat,
 //!                    /test/stop
-//!                    the bench's writes: only from this computer (Host, Origin) and only on
+//!                    the bench's writes (and /drive): only from this computer (Host, Origin) and only on
 //!                    the simulator's clock; otherwise 403 (virtual_esp32::page)
 //! Calls       nothing
 //! Parameters  port (47000), status_port (8766), frame_version (1: today's 13-byte frames;
@@ -58,7 +61,8 @@ use ros_env::aav_interfaces::msg::{ActuatorState, SpineOutputs, WheelSpeeds};
 use ros_env::builtin_interfaces::msg::Time;
 use ros_env::std_msgs::msg::Bool;
 use virtual_esp32::page::{Latest, Page, Reply, Request};
-use virtual_esp32::ws::text_frame;
+use virtual_esp32::ws::{pong_frame, read_frame, text_frame, Incoming, CLOSE_FRAME};
+use virtual_esp32::Beat;
 use virtual_esp32::{FrameVersion, Measured, Settings, VirtualEsp32};
 
 /// The board's tick (ms).
@@ -69,6 +73,9 @@ const MAX_CATCH_UP: i64 = 10;
 const UPLINK_KEEP: usize = 4096;
 /// Status lines queued for one slow WebSocket reader; more are dropped, as on the board.
 const STREAM_QUEUE: usize = 64;
+/// The drive socket quiet this long: closed, as bench-core's own page timeout
+/// (`PAGE_MS`), so a frozen laptop ends the test mode even with its socket open.
+const DRIVE_QUIET: Duration = Duration::from_millis(1000);
 
 /// Everything the threads share.
 struct Shared {
@@ -417,10 +424,68 @@ fn answer(mut stream: TcpStream, state: &State, page: Page) -> std::io::Result<(
             lock(state).streams.push(tx);
             stream_lines(stream, &rx)
         }
+        Reply::Drive(accept) => {
+            stream.write_all(
+                format!(
+                    "HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\n\
+                     Connection: Upgrade\r\nSec-WebSocket-Accept: {accept}\r\n\r\n"
+                )
+                .as_bytes(),
+            )?;
+            let ended = drive_socket(&mut stream, state);
+            // However it ended (closed, quiet, broken): the page is gone.
+            let mut s = lock(state);
+            let now_ms = s.now_ms;
+            s.esp.page_closed(now_ms);
+            drop(s);
+            let _ = stream.write_all(&CLOSE_FRAME);
+            ended
+        }
         body => match body.http() {
             Some(bytes) => stream.write_all(&bytes),
             None => Ok(()),
         },
+    }
+}
+
+/// The drive socket (D3): the page's `go`, `up` and `alive`, each a beat on the board's
+/// clock, until it closes, breaks or goes [`DRIVE_QUIET`]. The caller then closes the page.
+fn drive_socket(stream: &mut TcpStream, state: &State) -> std::io::Result<()> {
+    stream.set_read_timeout(Some(DRIVE_QUIET))?;
+    let mut buf: Vec<u8> = Vec::with_capacity(256);
+    let mut chunk = [0u8; 256];
+    loop {
+        let n = match stream.read(&mut chunk) {
+            Ok(0) => return Ok(()),
+            Ok(n) => n,
+            // A second with nothing: the page is gone.
+            Err(e) if matches!(e.kind(), ErrorKind::WouldBlock | ErrorKind::TimedOut) => {
+                return Ok(())
+            }
+            Err(e) => return Err(e),
+        };
+        buf.extend_from_slice(&chunk[..n]);
+        loop {
+            let (frame, used) = match read_frame(&buf) {
+                Ok(Some(f)) => f,
+                Ok(None) => break,
+                // Not what the page sends: closed.
+                Err(_) => return Ok(()),
+            };
+            buf.drain(..used);
+            match frame {
+                Incoming::Text(text) => {
+                    if let Some(beat) = Beat::from_name(&text) {
+                        let mut s = lock(state);
+                        let now_ms = s.now_ms;
+                        s.esp.beat(beat, now_ms);
+                    }
+                }
+                Incoming::Ping(data) => stream.write_all(&pong_frame(&data))?,
+                Incoming::Close => return Ok(()),
+                Incoming::Other => {}
+            }
+        }
     }
 }
 

@@ -363,3 +363,101 @@ fn a_walker_crossing_under_every_beam_leaves_no_kerb_behind() {
         "the old way kept nothing: the test shows nothing"
     );
 }
+
+/// TODO 319: one drive past a kerb, in odom: up to it, standing before it, backing up
+/// `back` m and on to it again, standing a minute. The kerb's face `BUMPER + 1.25` m ahead
+/// of where the car stands (sim-check --kerb stopped 1.23-1.29 m before it); there until
+/// `gone_at` s (None: for good). Each cloud: what the lidar shows gone, then the steps.
+/// Returns the points held at the end, and how many the lidar showed gone while the kerb
+/// was still there.
+fn drive_to_a_kerb(
+    h: f64,
+    depth: f64,
+    back: f64,
+    gone_at: Option<f64>,
+    seen_gone: bool,
+) -> (Vec<Point>, usize) {
+    let face = BUMPER + 1.25;
+    let blind = crate::Blind::under(LIDAR, crate::LOWEST_BEAM);
+    let mut memory = crate::StepMemory::new(10.0, 12.0, 0.1).with_blind(blind);
+    // (time, the car's x in odom), every 0.25 s.
+    let mut track = Vec::new();
+    let mut t = 0.0;
+    let mut go = |track: &mut Vec<(f64, f64)>, from: f64, to: f64, speed: f64| {
+        let n = ((to - from).abs() / (speed * 0.25)).ceil().max(1.0) as usize;
+        for k in 1..=n {
+            t += 0.25;
+            track.push((t, from + (to - from) * k as f64 / n as f64));
+        }
+    };
+    go(&mut track, -6.0, 0.0, 1.0); // up to it at 1 m/s
+    go(&mut track, 0.0, 0.0, 1.0 / 80.0); // standing 20 s: the controller's patience
+    go(&mut track, 0.0, -back, 0.25); // backing up (half max_reverse_speed)
+    go(&mut track, -back, 0.0, 0.5); // on to it again, slowly
+    go(&mut track, 0.0, 0.0, 1.0 / 240.0); // standing a minute
+    let mut wrongly = 0;
+    let mut held = Vec::new();
+    for (t, x) in track {
+        let there = gone_at.is_none_or(|g| t < g);
+        let ground = kerb_across(face - x, h, depth);
+        let cloud = cast(|a, b| if there { ground(a, b) } else { 0.0 }, 0.03);
+        let shape = crate::CubeShape::default();
+        let good = crate::usable(&cloud, &shape);
+        let road = crate::cubes(&cloud, &shape).road;
+        let pose = crate::Pose2 {
+            x,
+            ..crate::Pose2::default()
+        };
+        if seen_gone {
+            let went = memory.forget_seen_gone(pose, &good, &road, crate::SeenGone::new(LIDAR));
+            if there {
+                wrongly += went;
+            }
+        }
+        held = memory.update(t, pose, &kerbs_in(&cloud));
+    }
+    (held, wrongly)
+}
+
+#[test]
+fn a_kerb_taken_away_is_forgotten_once_the_car_backs_up_and_looks() {
+    // Taken away 5 s into the stand, under every beam: kept while the car stands (it can't
+    // know), forgotten once the back up shows the lidar the empty road.
+    for (h, depth) in [(0.3, 0.3), (0.3, f64::INFINITY), (0.15, f64::INFINITY)] {
+        let (held, _) = drive_to_a_kerb(h, depth, 3.9, Some(11.0), true);
+        assert!(
+            held.is_empty(),
+            "{h} m kerb: {} points still hold the car",
+            held.len()
+        );
+    }
+    // The old way, ageing only: driving on brought it back under every beam, for good.
+    let (old, _) = drive_to_a_kerb(0.3, 0.3, 3.9, Some(11.0), false);
+    assert!(
+        !old.is_empty(),
+        "the old way forgot it too: the test shows nothing"
+    );
+}
+
+#[test]
+fn a_kerb_still_there_is_never_seen_gone() {
+    // A kerb 0.3 m deep (a parking stop) and one with a pavement behind it; backing up
+    // 2 to 6 m, so the lidar sees it from every distance it can.
+    for h in [0.3, 0.15] {
+        for depth in [0.3, f64::INFINITY] {
+            for back in [2.0, 3.9, 6.0] {
+                let (held, wrongly) = drive_to_a_kerb(h, depth, back, None, true);
+                let what = format!("{h} m kerb, {depth} m deep, backing {back} m");
+                assert_eq!(wrongly, 0, "{what}: {wrongly} of its points seen gone");
+                assert!(!held.is_empty(), "{what}: forgotten before the car");
+            }
+        }
+    }
+}
+
+#[test]
+fn backing_up_too_little_never_shows_the_lidar_the_spot() {
+    // The navigator's old 1 m: the kerb's spot stays under every beam.
+    let (held, _) = drive_to_a_kerb(0.3, 0.3, 1.0, Some(11.0), true);
+    assert!(!held.is_empty(), "1 m was enough after all");
+}

@@ -1,0 +1,12 @@
+[workspace]
+resolver = "2"
+# joy-teleop-core: the joystick's rules without ROS: cargo test -p joy-teleop-core
+# joy-teleop-node: the ROS node (rclrs), binary `teleop_ackermann`. colcon builds it through
+#   CMakeLists.txt.
+members = ["crates/joy-teleop-core", "crates/joy-teleop-node"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "TODO"
+publish = false

@@ -11,16 +11,19 @@
 //! counter as it last came: the relay never makes one up, so when the Orin goes quiet the
 //! counter stays where it was and the Rust ESP32 brakes 100 ms later. Version 3 also
 //! carries the hardware panel's steering calibration (limp, jog), only as
-//! [`Relay::cal_refusal`] allows; while it does, every frame is a stop.
+//! [`Relay::cal_refusal`] allows; while it does, every frame is a stop. Version 4 is
+//! version 3 and the car's wheel speed (/vehicle/odom): known when no older than
+//! `odom_timeout`, otherwise unknown (NaN), for the Rust ESP32's overspeed and lost-speed
+//! rules.
 
 use core::fmt;
 use core::str::FromStr;
 
 use adaptive_brake::{AdaptiveBrake, BrakeOut};
-use legacy_link::{CalRequest, Flags, Frame, FrameV2, FrameV3, COUNTS_MAX};
+use legacy_link::{CalRequest, Flags, Frame, FrameV2, FrameV3, FrameV4, WheelSpeed, COUNTS_MAX};
 
 use crate::mapping::{from_pedals, stop_command, to_legacy, Mapping, Values};
-use crate::speed::{Pedals, SpeedControl};
+use crate::speed::{Pedals, SpeedControl, Stance};
 
 /// s: the panel asks again at 10 Hz while its person holds.
 pub const CAL_REQUEST_TIMEOUT: f64 = 0.5;
@@ -40,23 +43,32 @@ pub enum FrameVersion {
     V2,
     /// 20 bytes: version 2 and the steering calibration's mode and jog target.
     V3,
+    /// 24 bytes: version 3 and the car's wheel speed (m/s; NaN: not known).
+    V4,
 }
 
 impl FrameVersion {
     /// True if the firmware that reads this version brakes by itself when the frames or
-    /// the Orin's counter stop (2 and 3, the Rust firmware, 100 ms).
+    /// the Orin's counter stop (2, 3 and 4, the Rust firmware, 100 ms).
     #[must_use]
     pub fn has_timeout(self) -> bool {
         !matches!(self, FrameVersion::V1)
     }
 
-    /// The version's number: 1, 2 or 3.
+    /// True if this version carries the steering calibration (3 and 4).
+    #[must_use]
+    pub fn has_calibration(self) -> bool {
+        matches!(self, FrameVersion::V3 | FrameVersion::V4)
+    }
+
+    /// The version's number: 1, 2, 3 or 4.
     #[must_use]
     pub fn number(self) -> u8 {
         match self {
             FrameVersion::V1 => 1,
             FrameVersion::V2 => 2,
             FrameVersion::V3 => 3,
+            FrameVersion::V4 => 4,
         }
     }
 }
@@ -69,6 +81,7 @@ impl TryFrom<i64> for FrameVersion {
             1 => Ok(FrameVersion::V1),
             2 => Ok(FrameVersion::V2),
             3 => Ok(FrameVersion::V3),
+            4 => Ok(FrameVersion::V4),
             other => Err(SettingError::FrameVersion(other)),
         }
     }
@@ -109,7 +122,7 @@ impl FromStr for CalWhere {
 /// A setting the relay can't take.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum SettingError {
-    /// `frame_version` isn't 1, 2 or 3.
+    /// `frame_version` isn't 1, 2, 3 or 4.
     FrameVersion(i64),
     /// `steering_calibration` isn't none, stands or bench.
     CalWhere(String),
@@ -121,7 +134,7 @@ impl fmt::Display for SettingError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             SettingError::FrameVersion(n) => {
-                write!(f, "frame_version {n}: use 1 (the C++ firmware), 2 or 3")
+                write!(f, "frame_version {n}: use 1 (the C++ firmware), 2, 3 or 4")
             }
             SettingError::CalWhere(s) => {
                 write!(f, "steering_calibration '{s}': use none, stands or bench")
@@ -164,7 +177,7 @@ impl TryFrom<u8> for CalMode {
 pub enum CalRefusal {
     /// `steering_calibration` is none.
     NotHere,
-    /// The frame version isn't 3.
+    /// The frame version isn't 3 or 4.
     Version(FrameVersion),
     /// No fresh uplink frame: nothing to read the position with.
     NoUplink,
@@ -184,7 +197,7 @@ impl fmt::Display for CalRefusal {
             ),
             CalRefusal::Version(v) => write!(
                 f,
-                "frame_version {v}: the calibration needs 3 (the Rust firmware)"
+                "frame_version {v}: the calibration needs 3 or 4 (the Rust firmware)"
             ),
             CalRefusal::NoUplink => {
                 f.write_str("no uplink from the ESP32: nothing to read the position with")
@@ -320,6 +333,24 @@ impl Relay {
         self.cmd
     }
 
+    /// Where the speed loop thinks the wheels are; None without one (`open`).
+    #[must_use]
+    pub fn stance(&self) -> Option<Stance> {
+        self.speed_loop.as_ref().map(SpeedControl::stance)
+    }
+
+    /// The wheels went on stands or came down (a person says so: `speed_loop.on_stands`).
+    /// Returns whether a speed loop took it: `open` has no model to change.
+    pub fn set_stance(&mut self, stance: Stance) -> bool {
+        match self.speed_loop.as_mut() {
+            Some(l) => {
+                l.set_stance(stance);
+                true
+            }
+            None => false,
+        }
+    }
+
     /// The speed loop's last output, to log.
     #[must_use]
     pub fn pedals(&self) -> Option<Pedals> {
@@ -387,7 +418,7 @@ impl Relay {
         if s.calibration == CalWhere::Nowhere {
             return Some(CalRefusal::NotHere);
         }
-        if s.version != FrameVersion::V3 {
+        if !s.version.has_calibration() {
             return Some(CalRefusal::Version(s.version));
         }
         if self.uplink_at.is_none_or(|at| now - at > s.uplink_timeout) {
@@ -437,7 +468,12 @@ impl Relay {
                 CalMode::Limp => CalRequest::Limp,
                 CalMode::Jog => CalRequest::Jog(jog_counts(ask.target)),
             };
-            return pack_v3(values, self.counter, flags(false, self.estop), calibration);
+            let flags = flags(false, self.estop);
+            let speed = self.sent_speed(now);
+            return match self.settings.version {
+                FrameVersion::V4 => pack_v4(values, self.counter, flags, calibration, speed),
+                _ => pack_v3(values, self.counter, flags, calibration),
+            };
         }
         let command = self.fresh_command(now).filter(|_| !self.estop);
         let values = match command {
@@ -455,15 +491,29 @@ impl Relay {
                 stop_command(&self.settings.mapping, self.last_steering)
             }
         };
-        self.pack(values, command.is_some())
+        let speed = self.sent_speed(now);
+        self.pack(values, command.is_some(), speed)
     }
 
-    /// A stale-stop frame, for leaving the car braked.
+    /// The wheel speed a version 4 frame carries at `now`: known if no older than
+    /// `odom_timeout` and finite as an `f32`, otherwise unknown (NaN on the wire).
+    #[must_use]
+    pub fn sent_speed(&self, now: f64) -> WheelSpeed {
+        self.measured
+            .filter(|(_, at)| now - at <= self.settings.odom_timeout)
+            // f64 to the frame's f32: the nearest, as Python's struct.pack('<f').
+            .map(|(speed, _)| speed as f32)
+            .filter(|s| s.is_finite())
+            .map_or(WheelSpeed::Unknown, WheelSpeed::Known)
+    }
+
+    /// A stale-stop frame, for leaving the car braked (version 4: the speed unknown).
     #[must_use]
     pub fn stop_frame(&self) -> Vec<u8> {
         self.pack(
             stop_command(&self.settings.mapping, self.last_steering),
             false,
+            WheelSpeed::Unknown,
         )
     }
 
@@ -515,7 +565,7 @@ impl Relay {
         }
     }
 
-    fn pack(&self, values: Values, armed: bool) -> Vec<u8> {
+    fn pack(&self, values: Values, armed: bool, speed: WheelSpeed) -> Vec<u8> {
         let flags = flags(armed, self.estop);
         match self.settings.version {
             FrameVersion::V1 => frame_of(values).encode().to_vec(),
@@ -527,6 +577,7 @@ impl Relay {
             .encode()
             .to_vec(),
             FrameVersion::V3 => pack_v3(values, self.counter, flags, CalRequest::Off),
+            FrameVersion::V4 => pack_v4(values, self.counter, flags, CalRequest::Off, speed),
         }
     }
 }
@@ -552,6 +603,26 @@ fn pack_v3(values: Values, counter: u8, flags: Flags, calibration: CalRequest) -
         counter,
         flags,
         calibration,
+    }
+    .encode()
+    .to_vec()
+}
+
+fn pack_v4(
+    values: Values,
+    counter: u8,
+    flags: Flags,
+    calibration: CalRequest,
+    wheel_speed: WheelSpeed,
+) -> Vec<u8> {
+    FrameV4 {
+        command: FrameV3 {
+            values: frame_of(values),
+            counter,
+            flags,
+            calibration,
+        },
+        wheel_speed,
     }
     .encode()
     .to_vec()
@@ -672,9 +743,82 @@ mod tests {
         assert!(programs_locked(FrameVersion::V1, false));
         assert!(!programs_locked(FrameVersion::V1, true));
         assert!(!programs_locked(FrameVersion::V2, false));
+        assert!(!programs_locked(FrameVersion::V4, false));
+        assert_eq!(FrameVersion::try_from(4), Ok(FrameVersion::V4));
+        let five = FrameVersion::try_from(5);
+        assert_eq!(five, Err(SettingError::FrameVersion(5)));
         assert_eq!(
-            FrameVersion::try_from(4),
-            Err(SettingError::FrameVersion(4))
+            five.map_err(|e| e.to_string()),
+            Err("frame_version 5: use 1 (the C++ firmware), 2, 3 or 4".to_string())
+        );
+    }
+
+    fn v4(frame: &[u8]) -> FrameV4 {
+        let bytes: [u8; legacy_link::FRAME_V4_LEN] = frame.try_into().expect("24 bytes");
+        FrameV4::decode(&bytes).expect("a good version 4 frame")
+    }
+
+    #[test]
+    fn version_four_carries_a_fresh_wheel_speed() {
+        let mut r = relay(FrameVersion::V4);
+        r.command(0.6, 0.0, 0.0);
+        r.heartbeat(9);
+        r.wheel_speed(0.55, 0.0);
+        let f = v4(&r.frame(0.1));
+        assert_eq!(f.wheel_speed, WheelSpeed::Known(0.55));
+        assert_eq!(f.command.counter, 9);
+        assert!(f.command.flags.armed);
+        assert_eq!(f.command.calibration, CalRequest::Off);
+    }
+
+    #[test]
+    fn version_four_sends_a_stale_or_missing_speed_as_unknown() {
+        let mut r = relay(FrameVersion::V4);
+        r.command(0.6, 0.0, 0.0);
+        assert_eq!(v4(&r.frame(0.0)).wheel_speed, WheelSpeed::Unknown);
+        r.wheel_speed(0.4, 0.0);
+        r.command(0.6, 0.0, 0.31);
+        let bytes = r.frame(0.31);
+        assert_eq!(v4(&bytes).wheel_speed, WheelSpeed::Unknown);
+        assert_eq!(bytes[19..23], f32::NAN.to_le_bytes());
+        // A speed past f32's range would be infinite, which the firmware turns down.
+        r.wheel_speed(1e300, 0.31);
+        assert_eq!(v4(&r.frame(0.32)).wheel_speed, WheelSpeed::Unknown);
+        assert_eq!(v4(&r.stop_frame()).wheel_speed, WheelSpeed::Unknown);
+    }
+
+    #[test]
+    fn version_four_carries_the_calibration_and_the_speed() {
+        let mut r = Relay::new(
+            RelaySettings {
+                version: FrameVersion::V4,
+                calibration: CalWhere::Stands,
+                ..RelaySettings::default()
+            },
+            None,
+        );
+        r.uplink_seen(1.0);
+        r.wheel_speed(0.0, 1.0);
+        r.calibrate(CalMode::Jog, 2300, 1.0);
+        assert_eq!(r.cal_refusal(1.0), None);
+        let f = v4(&r.frame(1.0));
+        assert_eq!(f.command.calibration, CalRequest::Jog(2300));
+        assert!(!f.command.flags.armed);
+        assert_eq!(f.wheel_speed, WheelSpeed::Known(0.0));
+        // Version 2 still refuses it.
+        let mut r2 = Relay::new(
+            RelaySettings {
+                version: FrameVersion::V2,
+                calibration: CalWhere::Stands,
+                ..RelaySettings::default()
+            },
+            None,
+        );
+        r2.uplink_seen(1.0);
+        r2.calibrate(CalMode::Limp, 0, 1.0);
+        assert_eq!(
+            r2.cal_refusal(1.0),
+            Some(CalRefusal::Version(FrameVersion::V2))
         );
     }
 }

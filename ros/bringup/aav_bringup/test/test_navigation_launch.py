@@ -97,6 +97,9 @@ def test_reversing_plans_follows_and_backs_up_at_the_cars_reverse_speed():
     assert s['velocity_smoother']['min_velocity'] == pytest.approx([-REVERSE, 0.0, -1.0])
     backup = json.loads(given(nav_nodes(reversing='true')['navigator'])['settings'])['backup']
     assert backup['speed'] == pytest.approx(REVERSE / 2)
+    # TODO 319: far enough that the lidar sees what held the car, though the follower
+    # stops up to its 1 m goal tolerance short (3.86 + 1.0 m on today's car).
+    assert backup['distance'] == pytest.approx(4.86)
 
 
 def test_a_faster_follower_keeps_reversing_slow():
@@ -302,16 +305,17 @@ def test_bad_trackers_and_reversing_trackers_are_refused():
 
 def test_map_correction_newest_turns_the_followers_slew_off():
     # TODO 186: a switch of its own (a rate set here would lose to the node's own file).
+    # slow is the default since 29 Nov (Ben: the straight-line wander cut 3 to 4 times).
     for tracker, name in (('mppi_lag', 'mppi_lag'), ('mpc', 'track')):
         p = given(nav_nodes(tracker=tracker)[name])
-        assert p['map_correction'] is False and 'map_correction_speed' not in p
-        p = given(nav_nodes(tracker=tracker, map_correction='slow')[name])
         assert p['map_correction'] is True
+        p = given(nav_nodes(tracker=tracker, map_correction='newest')[name])
+        assert p['map_correction'] is False and 'map_correction_speed' not in p
     with pytest.raises(ValueError, match='slow or newest'):
         nav_nodes(tracker='mpc', map_correction='fast')
-    # The sim's stack picks it (15 Nov, TODO 168): ours slow, best newest; by hand wins.
+    # The sim's stack picks it (15 Nov, TODO 168): slow for both since 29 Nov; by hand wins.
     assert sent_to_navigation(SIM)['map_correction'] == 'slow'
-    assert sent_to_navigation(SIM, stack='best')['map_correction'] == 'newest'
+    assert sent_to_navigation(SIM, stack='best')['map_correction'] == 'slow'
     assert sent_to_navigation(SIM, map_correction='newest')['map_correction'] == 'newest'
     assert sent_to_navigation(SIM, stack='best',
                               map_correction='slow')['map_correction'] == 'slow'
@@ -430,6 +434,15 @@ def test_the_steering_gamma_and_the_strong_smoother_reach_their_nodes():
     assert s['smoother'] == vehicle.PLAN_SMOOTHINGS['strong']
     with pytest.raises(ValueError, match='plan_smoothing'):
         nav_nodes(planner='own', plan_smoothing='soft')
+
+
+def test_goal_snap_reaches_our_planner_off_by_default():
+    s = json.loads(given(nav_nodes(planner='own')['planner'])['settings'])
+    assert s['goal_snap'] == 'off'
+    s = json.loads(given(nav_nodes(planner='own', goal_snap='line')['planner'])['settings'])
+    assert s['goal_snap'] == 'line'
+    with pytest.raises(ValueError, match='goal_snap:='):
+        nav_nodes(planner='own', goal_snap='lane')
 
 
 def test_the_behaviour_planner_slows_for_the_kerbs_with_kerbs_on():
@@ -579,6 +592,11 @@ def test_our_navigator_serves_nav2s_action_names():
     assert s['replan_period'] == pytest.approx(1.0)
     once = json.loads(given(nav_nodes(replan_hz='0')['navigator'])['settings'])
     assert once['replan_period'] == pytest.approx(1.0 / vehicle.REPLAN_ONCE_HZ)
+    assert s['replan_from'] == 'car'
+    kept = json.loads(given(nav_nodes(replan_from='path')['navigator'])['settings'])
+    assert kept['replan_from'] == 'path'
+    with pytest.raises(ValueError, match='replan_from:='):
+        nav_nodes(replan_from='goal')
     with pytest.raises(ValueError, match='navigator:='):
         nav_nodes(navigator='nav2')
     # Nav2's names: no goal sender knows the navigator changed.
@@ -833,3 +851,28 @@ def test_kerbs_run_the_rust_voxels_node_with_its_step_finder():
 def test_the_sim_passes_kerbs_on():
     assert sent_to_navigation(SIM, world='road', kerbs='true')['kerbs'] == 'true'
     assert sent_to_navigation(SIM, world='road', kerbs='false')['kerbs'] == 'false'
+
+
+def test_the_car_command_travels_beside_the_twist_only_when_asked():
+    # 1 Dec (the trajectories design, option C): off, no node sends or reads it.
+    off = nav_nodes(tracker='mppi_lag', radar='true')
+    assert given(off['mppi_lag'])['car_topic'] == ''
+    assert given(off['velocity_smoother'])['car_command'] is False
+    assert given(off['stop_zone'])['car_in'] == ''
+    # On: follower -> smoother -> stop zone -> /drivers/nav/car_cmd, beside the twists.
+    on = nav_nodes(tracker='mppi_lag', radar='true', car_command='true')
+    assert given(on['mppi_lag'])['car_topic'] == '/drivers/nav/follower/car_cmd'
+    assert given(on['velocity_smoother'])['car_command'] is True
+    assert ('cmd_car', '/drivers/nav/follower/car_cmd') in remaps(on['velocity_smoother'])
+    assert ('car_cmd_smoothed', '/control/car_cmd_smoothed') in remaps(on['velocity_smoother'])
+    zone = given(on['stop_zone'])
+    assert (zone['car_in'], zone['car_out']) == ('/control/car_cmd_smoothed',
+                                                 '/drivers/nav/car_cmd')
+    # The Rust MPC sends one too; a follower that doesn't is refused.
+    rs = nav_nodes(tracker='mpc_lag_rs', car_command='true')
+    assert given(rs['mpc_lag_rs'])['car_topic'] == '/drivers/nav/follower/car_cmd'
+    assert ('car_cmd_smoothed', '/drivers/nav/car_cmd') in remaps(rs['velocity_smoother'])
+    with pytest.raises(ValueError, match='car_command:=true needs tracker'):
+        nav_nodes(tracker='mpc_lag', car_command='true')
+    with pytest.raises(ValueError, match='car_command:='):
+        nav_nodes(car_command='yes')

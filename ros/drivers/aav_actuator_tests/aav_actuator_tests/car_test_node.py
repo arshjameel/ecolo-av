@@ -21,8 +21,9 @@ SKIPPED. An e-stop an earlier test left set stays set, as on the car: the sessio
 refused until a person clears it (pixi run clear estop --sim). --lot --sim (LotTest): the
 lot's simulator twin, every stage-4 test that is not a hallway pass, up to 3 m/s.
 --lot --sim --rung speed|straight: only that rung of the ladder's tests (car_test.
-GROUND_RUNGS), into <time>-<rung>-sim; with --attach, the open simulator only when its
-world has room ahead (car_test.attach_world), else our own.
+GROUND_RUNGS), into <time>-<rung>-sim, in a simulator wired as the car (car_test.LOT_CAR:
+esp32:=true, the Motor Pi bridge's pi loop; TODO 308); with --attach, the open simulator
+only when its world has room ahead and it is wired so (car_test.attach_world), else our own.
 
 --hallway (HallwayTest): asks the hallway's measured length (or --length) and works out
 its top speed (safety.hallway_limits: speed up + stop + margin, within 1.0 m/s); then each
@@ -151,7 +152,9 @@ class SimLaunch:
         self.say(f'Starting Ravensim on ROS domain {os.environ["ROS_DOMAIN_ID"]} '
                  f'(this computer only): {" ".join(self.args)}')
         log = open(self.log_path, 'w')
+        # Plain pictures, no season: the same pictures whatever the date (29 Nov).
         self.proc = subprocess.Popen(['ros2', 'launch', 'aav_bringup', 'sim.launch.py',
+                                      'graphics:=simple', 'season:=none',
                                       *self.args], stdout=log, stderr=subprocess.STDOUT,
                                      start_new_session=True)
 
@@ -271,6 +274,7 @@ class CarTest:
         self.inputs = watchdog_inputs()
         self.still_since = None
         self.on_stands = False     # --sim: our Ravensim's car, once it has said so
+        self.stands_before = None  # the bridge's speed_loop.on_stands before this run
 
     # --- before -----------------------------------------------------------------------
 
@@ -307,6 +311,13 @@ class CarTest:
         if not d.allowed:
             return d.reason
         self.cap, self.real = d.cap, d.real
+        before, why = node.tell_stands(True)
+        if why is None:
+            self.stands_before = before
+            self.say('Stands: the speed loop told the wheels are off the ground '
+                     '(speed_loop.on_stands true, until the end)')
+        else:
+            self.say(f'Stands: the speed loop not told ({why})')
         self.say(f'Driving: {d.reason} ({kind.value}); every step on stands, capped at '
                  f'{d.cap:g} m/s; the faults roll at {min(ct.ROLL, d.cap):g} m/s')
         if d.real:
@@ -414,6 +425,14 @@ class CarTest:
         The car has been stopped (stop_car). Ravensim refuses while the wheels spin or a
         speed is commanded: that would be the car leaping off the stands, so it is noted.
         """
+        if self.stands_before is not None:
+            before, self.stands_before = self.stands_before, None
+            _, why = self.node.tell_stands(before)
+            if why is None:
+                self.say(f'Stands: speed_loop.on_stands back to {str(before).lower()}')
+            else:
+                self.notes.append(f'speed_loop.on_stands is STILL TRUE ({why}): set it false '
+                                  'before the car goes on the ground')
         if not self.sim or not self.on_stands:
             return
         ok, word = self.jacks(False)
@@ -1216,6 +1235,18 @@ def simulator_world():
     return ct.world_name(said.split('value is:', 1)[-1]) if 'value is' in said else ''
 
 
+def bridge_loop():
+    """--attach: the open simulator's legacy_uart_bridge speed_loop.mode, or '' (none)."""
+    try:
+        said = subprocess.run(['ros2', 'param', 'get', '/legacy_uart_bridge',
+                               'speed_loop.mode'],
+                              capture_output=True, text=True, timeout=20.0).stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return ''
+    # "String value is: pi"
+    return said.split('value is:', 1)[-1].strip() if 'value is' in said else ''
+
+
 def main(argv=None):
     args = ct.parse(sys.argv[1:] if argv is None else argv)
     if args.analyse:
@@ -1230,7 +1261,7 @@ def main(argv=None):
             return 1
         attach = choice is ct.Attach.ATTACH
         if attach and args.rung:
-            attach, why = ct.attach_world(simulator_world())
+            attach, why = ct.attach_world(simulator_world(), bridge_loop())
             print(why, flush=True)
     now = datetime.datetime.now()
     phase = ('hallway' if args.hallway else (args.rung or 'lot') if args.lot else 'stands')

@@ -12,8 +12,10 @@ pub const BRAKE_RELEASED: f64 = 400.0;
 pub const BRAKE_FULL: f64 = 3500.0;
 /// The firmware ignores a speed number below this (it ramps the throttle to 0).
 pub const THROTTLE_MIN: f64 = 0.03;
-/// What `to_legacy` sends for a creep: just above the firmware's dead band.
+/// What `to_legacy` and `from_pedals` send for a creep: just above the firmware's dead
+/// band ([`THROTTLE_MIN`]).
 const CREEP: f64 = 0.031;
+const _: () = assert!(CREEP > THROTTLE_MIN);
 
 /// How ego's metres and radians become the frame's -1..1 (the bridge's parameters).
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -106,7 +108,9 @@ pub fn to_legacy(speed: f64, steering: f64, m: &Mapping) -> Values {
 /// The frame's numbers for a speed loop's pedals (0..1 each), forward only.
 ///
 /// The throttle is the speed number itself (the firmware's DAC is that times its cap, open
-/// loop); below [`THROTTLE_MIN`] the firmware would ignore it, so 0. The brake spreads over
+/// loop); below [`THROTTLE_MIN`] the firmware would ignore it, so any throttle at all is at
+/// least a creep, as in [`to_legacy`]: a small ask lost to 0 left free wheels on stands
+/// coasting below the speed (TODO 285). The brake spreads over
 /// the brake Jrk's travel, so any brake at all lands past the firmware's -0.05 threshold.
 #[must_use]
 pub fn from_pedals(steering: f64, throttle: f64, brake: f64, m: &Mapping) -> Values {
@@ -121,8 +125,8 @@ pub fn from_pedals(steering: f64, throttle: f64, brake: f64, m: &Mapping) -> Val
     }
     Values {
         steering: s,
-        speed: if throttle >= THROTTLE_MIN {
-            throttle
+        speed: if throttle > 0.0 {
+            crate::py_max(throttle, CREEP)
         } else {
             0.0
         },
@@ -158,5 +162,13 @@ mod tests {
         assert_eq!(v.speed, CREEP);
         let v = to_legacy(-0.06, 0.0, &Mapping::default());
         assert_eq!(v.speed, -CREEP);
+    }
+
+    #[test]
+    fn any_throttle_from_the_loop_is_at_least_a_creep() {
+        let m = Mapping::default();
+        assert_eq!(from_pedals(0.0, 0.004, 0.0, &m).speed, CREEP);
+        assert_eq!(from_pedals(0.0, 0.0, 0.0, &m).speed, 0.0);
+        assert_eq!(from_pedals(0.0, 0.2, 0.0, &m).speed, 0.2);
     }
 }

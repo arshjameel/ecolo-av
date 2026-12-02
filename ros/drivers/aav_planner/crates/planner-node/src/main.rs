@@ -52,6 +52,9 @@
 //!             lane line is the lattice's, not passed. "lanes"."corners": "clothoid"
 //!             (lane_corners:=clothoid): the lane line's corners as clothoid, arc,
 //!             clothoid (TODO 211, a challenger); else circle arcs.
+//!             "goal_snap": "line" (goal_snap:=line, a challenger, 29 Nov): a goal less
+//!             than a cell beside the car's line is planned to the point on it
+//!             (lattice_planner::snap); "off" or left out: the asked goal.
 //!
 //! A goal off the costmap (a global costmap made of the chunks round the car): the path
 //! goes as far as the way there stays on it (lattice_planner::steps), and the navigator's

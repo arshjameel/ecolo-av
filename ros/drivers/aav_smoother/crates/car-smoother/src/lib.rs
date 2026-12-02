@@ -26,6 +26,11 @@
 //!    moves at `min_speed_for_steering` (ego holds them below it).
 //! 6. Out: `(v, v tan(steer) / L)`, each under its deadband sent as 0.
 //!
+//! A **car command** ([`Smoother::car_command`], 1 Dec; the trajectories design's option
+//! C) asks the steering angle itself: step 2 takes it as it is (within full lock), with no
+//! `atan`, and step 5 turns the wheels at any speed, a standstill too. The node sends
+//! [`Out::steer`] on beside the twist, so ego can steer where a twist can't say how.
+//!
 //! Units: m, s, rad. Positive steering and turn rate = left (REP-103).
 //!
 //! ```
@@ -298,13 +303,36 @@ pub struct Out {
     pub lock_limited: bool,
 }
 
+/// What the follower asked: a twist, or a car command (speed and steering angle).
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Asked {
+    /// m/s and rad/s: the angle from `atan(L w / v)`, held near a standstill.
+    Twist(Motion),
+    /// m/s and rad: the angle as it is, at any speed.
+    Car {
+        /// m/s, + forward.
+        v: f64,
+        /// rad, + left.
+        steer: f64,
+    },
+}
+
+impl Asked {
+    fn v(&self) -> f64 {
+        match *self {
+            Asked::Twist(m) => m.v,
+            Asked::Car { v, .. } => v,
+        }
+    }
+}
+
 /// The smoother: settings, the car, and what it last sent.
 #[derive(Debug, Clone)]
 pub struct Smoother {
     settings: Settings,
     car: Car,
     /// The command, and when it came (s).
-    command: Option<(Motion, f64)>,
+    command: Option<(Asked, f64)>,
     /// What went out last, before the deadband (open loop's "now").
     last: Motion,
     /// rad: where the wheels are, as far as the smoother knows.
@@ -375,7 +403,22 @@ impl Smoother {
         if !(v.is_finite() && w.is_finite() && at.is_finite()) {
             return Err(NotFinite);
         }
-        self.command = Some((Motion { v, w }, at));
+        self.command = Some((Asked::Twist(Motion { v, w }), at));
+        Ok(())
+    }
+
+    /// A new car command: speed `v` (m/s) and steering angle `steer` (rad, + left), arrived
+    /// or stamped at `at` s. The angle is taken as it is, within full lock, and the wheels
+    /// turn toward it at any speed.
+    ///
+    /// # Errors
+    ///
+    /// [`NotFinite`] for a NaN or an infinity: the command is ignored.
+    pub fn car_command(&mut self, v: f64, steer: f64, at: f64) -> Result<(), NotFinite> {
+        if !(v.is_finite() && steer.is_finite() && at.is_finite()) {
+            return Err(NotFinite);
+        }
+        self.command = Some((Asked::Car { v, steer }, at));
         Ok(())
     }
 
@@ -389,8 +432,8 @@ impl Smoother {
                 self.stopped = true;
                 return None;
             }
-            // Stale: aim for a stop, from now on.
-            asked = Motion::default();
+            // Stale: aim for a stop, from now on, the wheels where they are.
+            asked = Asked::Twist(Motion::default());
             self.command = Some((asked, now));
         }
         self.stopped = false;
@@ -402,19 +445,25 @@ impl Smoother {
             _ => self.last.v,
         };
 
-        // Where the command wants the wheels; held when it hardly moves.
-        let (steer_asked, lock_limited) = if asked.v.abs() >= STILL {
-            let raw = (car.wheelbase * asked.w / asked.v).atan();
-            (
-                car.steer_for(asked.w / asked.v),
-                raw.abs() > car.max_steering + 1e-9,
-            )
-        } else {
-            (self.steer, false)
+        // Where the command wants the wheels; a twist's held when it hardly moves.
+        let (steer_asked, lock_limited) = match asked {
+            Asked::Twist(m) if m.v.abs() >= STILL => {
+                let raw = (car.wheelbase * m.w / m.v).atan();
+                (
+                    car.steer_for(m.w / m.v),
+                    raw.abs() > car.max_steering + 1e-9,
+                )
+            }
+            Asked::Twist(_) => (self.steer, false),
+            Asked::Car { steer, .. } => (
+                steer.clamp(-car.max_steering, car.max_steering),
+                steer.abs() > car.max_steering + 1e-9,
+            ),
         };
+        let any_speed = matches!(asked, Asked::Car { .. });
 
         // The speed: within the limits, slowed for a turn the car may not take faster.
-        let mut target = asked.v.clamp(s.min_speed, s.max_speed);
+        let mut target = asked.v().clamp(s.min_speed, s.max_speed);
         let bend = car
             .curvature(steer_asked)
             .abs()
@@ -431,8 +480,8 @@ impl Smoother {
             dt,
         );
 
-        // The wheels: only as fast as they turn, and only once the car moves.
-        if v.abs() >= car.min_speed_for_steering {
+        // The wheels: only as fast as they turn, and (a twist) only once the car moves.
+        if any_speed || v.abs() >= car.min_speed_for_steering {
             let step = car.steering_rate * dt;
             self.steer += (steer_asked - self.steer).clamp(-step, step);
         }
@@ -606,6 +655,56 @@ mod tests {
         s.command(0.0, 0.0, 1.0).unwrap();
         run(&mut s, 1.0, 1.0);
         assert_eq!(s.steer(), held);
+    }
+
+    #[test]
+    fn a_car_command_turns_the_wheels_at_a_standstill() {
+        let car = Car::default();
+        let mut s = Smoother::new(Settings::default(), car).unwrap();
+        // A twist at 0 m/s can't: the wheels hold.
+        s.command(0.0, 0.3, 0.0).unwrap();
+        assert_eq!(s.tick(0.05, None).unwrap().steer, 0.0);
+        // The car command can, at the steering rate, the speed still 0.
+        let dt = 1.0 / Settings::default().frequency;
+        s.car_command(0.0, 0.25, 0.05).unwrap();
+        let out = s.tick(0.05 + dt, None).unwrap();
+        assert!((out.steer - car.steering_rate * dt).abs() < 1e-12);
+        assert_eq!((out.v, out.w), (0.0, 0.0));
+        let mut t = 0.05 + dt;
+        for _ in 0..200 {
+            t += dt;
+            s.car_command(0.0, 0.25, t).unwrap();
+            s.tick(t, None);
+        }
+        assert!((s.steer() - 0.25).abs() < 1e-12);
+        // Past full lock: held there, and said.
+        s.car_command(0.5, 2.0, t).unwrap();
+        let out = s.tick(t + dt, None).unwrap();
+        assert_eq!(out.steer_asked, car.max_steering);
+        assert!(out.lock_limited);
+        assert!(s.car_command(f64::NAN, 0.1, t).is_err());
+    }
+
+    #[test]
+    fn a_car_command_needs_no_atan_while_moving() {
+        // The same bend as a twist asks at speed: the same wheels.
+        let car = Car::default();
+        let (mut a, mut b) = (
+            Smoother::new(Settings::default(), car).unwrap(),
+            Smoother::new(Settings::default(), car).unwrap(),
+        );
+        let steer = 0.2;
+        let w = 0.5 * car.curvature(steer);
+        let dt = 1.0 / Settings::default().frequency;
+        let mut t = 0.0;
+        for _ in 0..100 {
+            a.command(0.5, w, t).unwrap();
+            b.car_command(0.5, steer, t).unwrap();
+            let (x, y) = (a.tick(t, None).unwrap(), b.tick(t, None).unwrap());
+            assert!((x.v - y.v).abs() < 1e-12);
+            t += dt;
+        }
+        assert!((a.steer() - steer).abs() < 1e-9 && (b.steer() - steer).abs() < 1e-12);
     }
 
     #[test]

@@ -108,6 +108,8 @@ if command -v cargo >/dev/null; then
   (cd ros/safety/aav_safety_filter_rs && cargo test -q --locked -p safety-filter)
   section "ros/drivers/aav_rc_rs: rc_driver's rules in Rust, rc_drive.py's answers"
   (cd ros/drivers/aav_rc_rs && cargo test -q --locked -p rc-core)
+  section "ros/drivers/aav_joy_teleop_rs: the joystick as an Ackermann driver, its rules"
+  (cd ros/drivers/aav_joy_teleop_rs && cargo test -q --locked -p joy-teleop-core)
   section "ros/safety/aav_joy_alive_rs: joy_alive's rules in Rust, joy_alive.py's answers"
   (cd ros/safety/aav_joy_alive_rs && cargo test -q --locked -p joy-alive-core)
   section "ros/safety/aav_safety_rs: the geofence, stop hold and leash in Rust, the Python's answers"
@@ -163,6 +165,9 @@ if command -v cargo >/dev/null; then
     section "ros/drivers/aav_mpc_lag: the lag-aware MPC in Rust, against the Python's vectors; closed loop"
     (cd ros/drivers/aav_mpc_lag && cargo test -q --locked -p mpc-lag)
   fi
+  # Outside the capstone's scope (Ben's MASc research, off by default): the data-driven MPC.
+  section "ros/drivers/aav_mpc_data: the data-driven MPC (DeePC, research): the rank check, the QP, the pretend car"
+  (cd ros/drivers/aav_mpc_data && cargo test -q --locked -p data-mpc)
   section "ros/drivers/aav_costmap: our own costmap's layers and hand-made scenes"
   (cd ros/drivers/aav_costmap && cargo test -q --locked -p costmap)
   section "ros/drivers/aav_planner: our own planner's curves and hand-made maps"
@@ -209,6 +214,7 @@ if command -v cargo >/dev/null; then
   rust_style ros/can_bridge/aav_spine_bridge -p spine-bridge
   rust_style ros/can_bridge/aav_legacy_rs -p legacy-bridge
   rust_style ros/drivers/aav_rc_rs -p rc-core
+  rust_style ros/drivers/aav_joy_teleop_rs -p joy-teleop-core
   rust_style ros/safety/aav_joy_alive_rs -p joy-alive-core
   rust_style ros/safety/aav_safety_rs -p safety-core
   rust_style ros/localization/aav_gps_heading_rs -p gps-heading-core
@@ -228,6 +234,7 @@ if command -v cargo >/dev/null; then
   rust_style ros/sim/aav_spine_sim -p bench-car -p virtual-esp32
   rust_style ros/drivers/aav_mppi_lag -p mppi-lag --features shared
   rust_style ros/drivers/aav_mpc_lag -p mpc-lag
+  rust_style ros/drivers/aav_mpc_data -p data-mpc
   rust_style ros/drivers/aav_costmap -p costmap
   rust_style ros/drivers/aav_planner -p lattice-planner
   rust_style ros/drivers/aav_navigator -p navigator

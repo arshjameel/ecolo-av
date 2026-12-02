@@ -131,6 +131,11 @@ pub fn planner_from_json(spec: &Value) -> Result<Planner, LatticeError> {
         lookup_table_size: number("lookup_table_size", d.lookup_table_size)?,
         smooth_path: flag("smooth_path", d.smooth_path)?,
         smoother: smoother(&spec["smoother"], d.smoother)?,
+        goal_snap: match &spec["goal_snap"] {
+            Value::Null => d.goal_snap,
+            Value::String(s) => s.parse().map_err(wrong)?,
+            _ => return Err(wrong("goal_snap: off or line".into())),
+        },
     };
     let corners: Vec<(f64, f64)> = spec["footprint"]
         .as_array()
@@ -231,6 +236,14 @@ mod tests {
         let mut b = hybrid_block();
         b["minimum_turning_radius"] = Value::Null;
         assert!(planner_from_json(&b).is_err());
+        let mut b = hybrid_block();
+        b["goal_snap"] = json!("lane");
+        let e = planner_from_json(&b).err().map(|e| e.to_string());
+        assert!(e.is_some_and(|e| e.contains("goal_snap")));
+        let mut b = hybrid_block();
+        b["goal_snap"] = json!("line");
+        let p = planner_from_json(&b).expect("a planner");
+        assert_eq!(p.settings().goal_snap, crate::GoalSnap::Line);
         let lattice = json!({"footprint": [[1.0, 0.5]], "lattice_filepath": "/no/such.json"});
         assert!(planner_from_json(&lattice).is_err());
     }

@@ -237,6 +237,22 @@ def ego_params(cfg):
     }
 
 
+def speed_loop_model(cfg):
+    """
+    Return the bridge's pi loop's car model from vehicle.yaml (the whole file).
+
+    The car's push and brake and its drag (actuators:), and on stands how many times faster
+    the free wheels answer: mass / free_wheel_mass (speed_loop.stands_gain; TODO 285).
+    """
+    v, act = cfg['vehicle'], cfg['actuators']
+    free = float(v['free_wheel_mass'])
+    if not free > 0.0:
+        raise ValueError(f'vehicle.yaml free_wheel_mass {free}: above 0 kg')
+    model = {f'speed_loop.{k}': float(act[k]) for k in ('max_accel', 'max_brake', 'drag')}
+    model['speed_loop.stands_gain'] = float(v['mass']) / free
+    return model
+
+
 def centre_of_mass(v, front, rear, front_lifted=None, lift=None):
     """
     Return the centre of mass from the scales: (x ahead of the rear axle, height), m.
@@ -313,6 +329,43 @@ def final_approach(v):
 REPLAN_HZ = 1.0
 REPLAN_ONCE_HZ = 1e-4
 
+# Where the navigator's replan for the same goal starts (replan_from:=, 29 Nov): car, from
+# the car (Nav2's trees, the default); path, from the old path 2 m ahead of the car
+# (REJOIN_AHEAD), while the car is within REJOIN_MAX_GAP of it, so a follower's error is
+# taken out, not kept (docs/league-results-2026-11-29.md, "Straight lines").
+REPLAN_FROM = ('car', 'path')
+DEFAULT_REPLAN_FROM = 'car'
+REJOIN_AHEAD = 2.0
+REJOIN_MAX_GAP = 1.5
+# m: a plan from the old path that is longer than the old path's rest by more than this
+# (a loop to make the goal's heading, from 2 m on) is dropped for one from the car.
+REJOIN_MAX_DETOUR = 2.0
+
+
+def check_replan_from(name):
+    """Return replan_from:= checked: car or path; empty gives DEFAULT_REPLAN_FROM."""
+    name = (name or DEFAULT_REPLAN_FROM).strip().lower()
+    if name not in REPLAN_FROM:
+        raise ValueError(f'replan_from:={name}: one of {", ".join(REPLAN_FROM)}')
+    return name
+
+
+# The planner's goal snap (goal_snap:=, 29 Nov): off, the asked goal (Nav2's way, the
+# default); line, a challenger: a goal ahead, facing the car's way and less than one cell
+# beside the car's line is planned to the point on that line, so the lattice doesn't
+# swerve near it (aav_planner's snap.rs; docs/league-results-2026-11-29.md, "The goal
+# snap"). The navigator still judges arrival against the asked goal.
+GOAL_SNAPS = ('off', 'line')
+DEFAULT_GOAL_SNAP = 'off'
+
+
+def check_goal_snap(name):
+    """Return goal_snap:= checked: off or line; empty gives DEFAULT_GOAL_SNAP."""
+    name = (name or DEFAULT_GOAL_SNAP).strip().lower()
+    if name not in GOAL_SNAPS:
+        raise ValueError(f'goal_snap:={name}: one of {", ".join(GOAL_SNAPS)}')
+    return name
+
 
 # The follower's tuning block in nav2.yaml (controller_server's FollowPath): mppi, Nav2's
 # MPPI block, which mppi_lag and the trackers read. Nav2's controller_server, and with it
@@ -332,14 +385,17 @@ TUNED_CONTROLLERS = ('rpp', 'mppi')
 # (Rust): aav_track's mpc_lag ported, a challenger beside it (TODO 132, 199). The rest are
 # aav_track's (Python). 'none' (Nav2's controller_server) went with Nav2; pure_pursuit,
 # stanley and lqr on 26 Nov (Ben: "aren't used really at all"; git tag
-# save/trackers-stanley-lqr-pp-2026-11-26).
-TRACKERS = ('mpc', 'mpc_full', 'mpc_lag', 'mppi_lag', 'mpc_lag_rs')
+# save/trackers-stanley-lqr-pp-2026-11-26). mpc_data is aav_mpc_data's node (Rust): a
+# data-driven MPC (DeePC), outside the capstone's scope (Ben's MASc research), never a
+# default: only tracker:=mpc_data starts it.
+TRACKERS = ('mpc', 'mpc_full', 'mpc_lag', 'mppi_lag', 'mpc_lag_rs', 'mpc_data')
 DEFAULT_TRACKER = 'mppi_lag'
 # The trackers that drive forwards only: refused with reversing:=true. None since 20 Nov:
 # mppi_lag reverses as Nav2's MPPI does (Ben, 14 Nov: "The car can reverse"); aav_track's
 # since 19 Nov (TODO 174: each backwards stretch mirrored, aav_track gears.py); mpc_lag_rs
-# since 20 Nov (TODO 213, the same, in aav_mpc_lag's gears.rs). Kept for a challenger.
-FORWARD_ONLY_TRACKERS = ()
+# since 20 Nov (TODO 213, the same, in aav_mpc_lag's gears.rs). mpc_data (research) drives
+# forward only.
+FORWARD_ONLY_TRACKERS = ('mpc_data',)
 
 
 def check_tracker(tracker, reversing=False):
@@ -687,6 +743,61 @@ def camera_stream_runs(impl, detector, decoder):
 JOY_ALIVE_IMPLS = {'rust': 'aav_joy_alive_rs'}
 DEFAULT_JOY_ALIVE_IMPL = 'rust'
 
+# Which joystick driver runs (teleop.launch.py, sim.launch.py, car.launch.py; joy_teleop:=):
+# stock (teleop_twist_joy, the default: the steering stick is a turn rate) or ackermann
+# (aav_joy_teleop_rs, a challenger since 1 Dec: the stick is the wheels' angle, and a car
+# command on /drivers/joy/car_cmd beside each twist). Both read teleop_twist_joy.yaml and
+# run as teleop_twist_joy_node.
+JOY_TELEOPS = {'stock': 'teleop_twist_joy', 'ackermann': 'aav_joy_teleop_rs'}
+JOY_TELEOP_EXECUTABLES = {'stock': 'teleop_node', 'ackermann': 'teleop_ackermann'}
+DEFAULT_JOY_TELEOP = 'stock'
+# teleop_twist_joy.yaml's settings aav_joy_teleop_rs reads (the others are stock's only).
+JOY_TELEOP_KEYS = ('publish_stamped_twist', 'frame', 'require_enable_button', 'enable_button',
+                   'enable_turbo_button', 'axis_linear.x', 'scale_linear.x',
+                   'scale_linear_turbo.x', 'axis_angular.yaw', 'scale_angular.yaw',
+                   'inverted_reverse')
+
+
+def check_joy_teleop(value):
+    """Return joy_teleop:= (lower case; empty: stock), or raise ValueError: what to pick."""
+    name = str(value).strip().lower() or DEFAULT_JOY_TELEOP
+    if name not in JOY_TELEOPS:
+        raise ValueError(f'joy_teleop:={value}: pick one of {", ".join(JOY_TELEOPS)}')
+    return name
+
+
+def _flat(params, prefix=''):
+    """Return nested ROS parameters as one dict of dotted names ({'a': {'x': 1}}: a.x)."""
+    out = {}
+    for key, value in params.items():
+        name = f'{prefix}{key}'
+        if isinstance(value, dict):
+            out.update(_flat(value, f'{name}.'))
+        else:
+            out[name] = value
+    return out
+
+
+def joy_teleop_params(teleop_yaml, cfg):
+    """
+    Return aav_joy_teleop_rs's parameters: teleop_twist_joy.yaml's, and the car's.
+
+    teleop_yaml: the whole of teleop_twist_joy.yaml. Its section is named /**/... for any
+    namespace, which an rclrs node never matches (joy_alive, 18 Nov), so the launch file
+    passes the values themselves. cfg: the whole of vehicle.yaml (max_steering_angle,
+    wheelbase: never copied).
+    """
+    sections = [v['ros__parameters'] for k, v in teleop_yaml.items()
+                if k.rsplit('/', 1)[-1] == 'teleop_twist_joy_node']
+    if len(sections) != 1:
+        raise ValueError('teleop_twist_joy.yaml: one teleop_twist_joy_node section')
+    flat = _flat(sections[0])
+    params = {k: flat[k] for k in JOY_TELEOP_KEYS if k in flat}
+    v = cfg['vehicle']
+    params.update(max_steering_angle=float(v['max_steering_angle']),
+                  wheelbase=float(v['wheelbase']))
+    return params
+
 
 def check_joy_alive_impl(impl):
     """Return joy_alive's language (lower case), or raise ValueError: what to pick."""
@@ -857,7 +968,46 @@ def navigator_action(action):
     return '/' + action
 
 
-def navigator_params(v, reversing, waypoints='pass_through', replan_hz=None):
+# The navigator's BackUp recovery (TODO 319, Ben 30 Nov: "back up and look"). The roof
+# lidar's lowest beam (15 degrees down) meets the road lidar height / tan 15 deg out
+# (5.67 m): nearer, nothing is seen, and aav_voxels_rs keeps a kerb there for as long as
+# it stays (TODO 219). A car held before something there must back up until the spot
+# is in view again: then the lidar sees a real kerb once more, or sees through the spot
+# and forgets it. Without a lidar place, Nav2's own 1 m.
+LIDAR_LOWEST_BEAM = math.radians(15.0)
+BACKUP_MARGIN = 0.5      # m past the blind circle's edge
+BACKUP_DEFAULT = 1.0     # m: Nav2's back up, with no lidar to see past
+
+
+def backup_distance(v, lidar_xyz=None, stops_short=0.0):
+    """
+    Return the BackUp recovery's distance (m): far enough for the lidar to look again.
+
+    Something the car stopped for, at most STOP_ZONE_AHEAD past the bumper, leaves the
+    lidar's blind circle by BACKUP_MARGIN. v: vehicle.yaml's vehicle block; lidar_xyz:
+    its sensors.lidar_link.xyz (None: BACKUP_DEFAULT). stops_short (m): the follower ends
+    a path up to this short (its goal checker's xy_goal_tolerance: sim-check --kerb,
+    30 Nov, backed 3.2 m of 3.86 asked).
+    Today's car: 5.67 - (1.80 + 1.0 - 0.49) + 0.5 = 3.86 m, + 1.0 short = 4.86 m.
+    """
+    if lidar_xyz is None:
+        return BACKUP_DEFAULT
+    x, _, z = (float(a) for a in lidar_xyz)
+    body = v['body']
+    front = body['length'] - body['rear_overhang']
+    blind = z / math.tan(LIDAR_LOWEST_BEAM)
+    out = blind - (front + STOP_ZONE_AHEAD - x) + BACKUP_MARGIN + float(stops_short)
+    return round(max(BACKUP_DEFAULT, out), 2)
+
+
+def follower_stops_short(nav2):
+    """Return the follower's goal tolerance (m): it ends a path up to this short."""
+    server = nav2['controller_server']['ros__parameters']
+    return float(server[server['goal_checker_plugins'][0]]['xy_goal_tolerance'])
+
+
+def navigator_params(v, reversing, waypoints='pass_through', replan_hz=None,
+                     replan_from=DEFAULT_REPLAN_FROM, lidar_xyz=None, stops_short=0.0):
     """
     Return aav_navigator's settings (navigator:=own) as a dict, for its JSON parameter.
 
@@ -865,11 +1015,16 @@ def navigator_params(v, reversing, waypoints='pass_through', replan_hz=None):
     keeps a valid path up to 10 s (keep_path_age: the trees since 14 Nov, TODO 149; here
     since 15 Nov, TODO 168) (through-poses 0.333 Hz), the final approach
     (final_approach(v), TODO 17), 6 recoveries, Wait 5 s,
-    BackUp 1 m at half max_reverse_speed only with reversing, RemovePassedGoals' 1 m.
+    BackUp at half max_reverse_speed only with reversing, far enough for the lidar to see
+    what held the car (backup_distance(v, lidar_xyz, stops_short), TODO 319; 1 m without
+    lidar_xyz; stops_short: the follower's xy_goal_tolerance),
+    RemovePassedGoals' 1 m.
     waypoints: pass_through (ours: one through-poses goal, TODO 140) or stop_at_each
     (Nav2's waypoint_follower). The time limits, so a server that dies mid-goal fails it:
     plan_timeout, twice nav2.yaml's max_planning_time (5 s); follow_timeout, the
     follower's silence, Nav2's bond_timeout (4 s); recovery_timeout, a costmap clear.
+    replan_from: car (the default) or path, where a replan for the same goal starts
+    (check_replan_from; rejoin_ahead, rejoin_max_gap, rejoin_max_detour).
     """
     hz = REPLAN_HZ if replan_hz is None else float(replan_hz)
     if hz < 0.0:
@@ -880,9 +1035,13 @@ def navigator_params(v, reversing, waypoints='pass_through', replan_hz=None):
            'path_max_age': 20.0, 'keep_path_age': 10.0, 'retries': 6, 'wait': 5.0,
            'pass_radius': 1.0, 'on_path': 2.0, 'waypoints': waypoints, 'stop_on_failure': False,
            'replan_failures': 3, 'backup': None,
-           'plan_timeout': 10.0, 'follow_timeout': 4.0, 'recovery_timeout': 5.0}
+           'plan_timeout': 10.0, 'follow_timeout': 4.0, 'recovery_timeout': 5.0,
+           'replan_from': check_replan_from(replan_from),
+           'rejoin_ahead': REJOIN_AHEAD, 'rejoin_max_gap': REJOIN_MAX_GAP,
+           'rejoin_max_detour': REJOIN_MAX_DETOUR}
     if reversing:
-        out['backup'] = {'distance': 1.0, 'speed': 0.5 * float(v['max_reverse_speed'])}
+        out['backup'] = {'distance': backup_distance(v, lidar_xyz, stops_short),
+                         'speed': 0.5 * float(v['max_reverse_speed'])}
     return out
 
 
@@ -1127,6 +1286,25 @@ def mpc_lag_rs_params(nav2, cfg, ego=None, max_speed=None, speed_loop=DEFAULT_SP
     return params
 
 
+# The keys of track_params that aav_mpc_data's node (mpc_data) declares.
+MPC_DATA_KEYS = ('odom_topic', 'cruise_speed', 'acceleration', 'deceleration',
+                 'transform_tolerance', 'xy_goal_tolerance', 'yaw_goal_tolerance',
+                 'progress_radius', 'progress_angle', 'progress_time', 'wheelbase',
+                 'max_steering_angle', 'max_steering_rate', 'stamped')
+
+
+def mpc_data_params(nav2, cfg, ego=None, max_speed=None):
+    """
+    Return aav_mpc_data's parameters (tracker:=mpc_data): track_params' MPC_DATA_KEYS.
+
+    Outside the capstone's scope (Ben's MASc research; off by default). The same speed,
+    ramps, checks and steering limits as the other followers get, so they race on the
+    same terms; the data-driven MPC's own settings are in its config/mpc_data.yaml.
+    """
+    params = track_params(nav2, cfg, ego, max_speed)
+    return {key: params[key] for key in MPC_DATA_KEYS}
+
+
 # nav2.yaml's MPPI settings it takes under the same name, and their types.
 MPPI_LAG_SAME = {'time_steps': int, 'model_dt': float, 'batch_size': int,
                  'iteration_count': int, 'temperature': float, 'gamma': float,
@@ -1271,7 +1449,8 @@ OWN_HYBRID_KEYS = ('angle_quantization_bins', 'allow_primitive_interpolation',
                    'downsample_obstacle_heuristic')
 
 
-def planner_params(tuned, v, costmap='own', search='lattice', nav2=None):
+def planner_params(tuned, v, costmap='own', search='lattice', nav2=None,
+                   goal_snap=DEFAULT_GOAL_SNAP):
     """
     Return aav_planner's settings (planner:=own) as a dict, from the tuned nav2.yaml.
 
@@ -1283,9 +1462,11 @@ def planner_params(tuned, v, costmap='own', search='lattice', nav2=None):
     block (`nav2`, the file as loaded: nav2_tuned keeps only the lattice's), as
     nav2_rewrites writes it for planner:=hybrid: the planning radius
     (plan_turning_radius), and REEDS_SHEPP when the lattice may reverse, else DUBIN; and
-    the global costmap's cells, which its moves are made for.
+    the global costmap's cells, which its moves are made for. goal_snap (GOAL_SNAPS): off,
+    or line, the goal snap (check_goal_snap).
     """
     search = check_planner_search(search)
+    goal_snap = check_goal_snap(goal_snap)
     block = tuned['planner_server']['ros__parameters']['GridBased']
     gc = tuned['global_costmap']['global_costmap']['ros__parameters']
     if search == 'hybrid':
@@ -1300,6 +1481,7 @@ def planner_params(tuned, v, costmap='own', search='lattice', nav2=None):
         out['resolution'] = float(gc.get('resolution', 0.05))
     else:
         out = {k: block[k] for k in OWN_PLANNER_KEYS if k in block}
+    out['goal_snap'] = goal_snap
     out['footprint'] = footprint_points(v)
     out['footprint_padding'] = float(gc.get('footprint_padding', 0.01))
     out['costmap_timeout'] = costmap_timeout(tuned['planner_server']['ros__parameters'], gc)
@@ -1393,6 +1575,8 @@ def behaviour_params(nav2, cfg, ego=None, max_speed=None, controller=DEFAULT_CON
     half_width are the body's front bumper and half its width plus the stop zone's margin;
     stop_gap is the stop zone's reach (STOP_ZONE_AHEAD): the obstacle's final stop.
     speed_loop: the spine's profile the stopping law's lag comes from (check_speed_loop).
+    The trajectory (trajectory:=true) keeps to ego's limits too, and to the body's
+    sideways one (track, cg_height, tyre_grip: ego_params's, as ego reads them).
     """
     server = nav2['controller_server']['ros__parameters']
     if max_speed:
@@ -1408,9 +1592,11 @@ def behaviour_params(nav2, cfg, ego=None, max_speed=None, controller=DEFAULT_CON
            'half_width': float(body['width'] / 2.0 + STOP_ZONE_MARGIN),
            'stop_gap': float(STOP_ZONE_AHEAD),
            'speed_loop': check_speed_loop(speed_loop)}
-    for key in ('max_deceleration', 'max_jerk'):
+    for key in ('max_deceleration', 'max_jerk', 'max_acceleration', 'max_lateral_accel'):
         if ego and key in ego:
             out[key] = float(ego[key])
+    body_keys = ('track', 'cg_height', 'tyre_grip')
+    out.update({k: val for k, val in ego_params(cfg).items() if k in body_keys})
     return out
 
 
@@ -1590,6 +1776,50 @@ def check_mpc_lag_tube(value):
     if not 0.0 <= tube <= 1.0:
         raise ValueError(f'mpc_lag_tube:={value}: 0 to 1 m')
     return tube
+
+
+# The followers that send a car command beside each twist (car_topic): the steering angle
+# itself, so the smoother and ego need no atan, and turn the wheels at a standstill (1 Dec,
+# docs/designs/2026-11-30_trajectories.md, option C).
+CAR_COMMAND_TRACKERS = ('mppi_lag', 'mpc_lag_rs')
+# The drivers whose car command ego listens for (car_cmd_drivers, /drivers/<d>/car_cmd):
+# navigation, and people too (Ben, 1 Dec: "ackermann all the way down"): the joystick
+# (joy_teleop:=ackermann) and the RC (rc_driver's car_command). A driver that sends none
+# changes nothing: its twists steer as before.
+CAR_COMMAND_DRIVERS = ('nav', 'joy', 'rc')
+
+
+def rc_car_command_params(rc_impl, value):
+    """
+    Return rc_driver's car_command parameter for car_command:= ({} when off).
+
+    Only the Rust rc_driver (aav_rc_rs) sends a car command: with rc_impl python, true is
+    refused, as ego would then listen for one that never comes.
+    """
+    if not check_car_command(value):
+        return {}
+    if check_rc_impl(rc_impl) != 'rust':
+        raise ValueError('car_command:=true needs rc_impl:=rust: only the Rust rc_driver '
+                         'sends a car command')
+    return {'car_command': True}
+
+
+def check_car_command(value, tracker=None):
+    """
+    Return car_command:= as a bool: 'true' or 'false' (empty too: off, the default).
+
+    With a tracker, true is refused for one that sends no car command: the smoother would
+    then hear nothing and the car never move.
+    """
+    text = str(value).strip().lower()
+    if text not in ('', 'true', 'false'):
+        raise ValueError(f'car_command:={value}: true or false')
+    on = text == 'true'
+    if on and tracker is not None and tracker not in CAR_COMMAND_TRACKERS:
+        raise ValueError(f'car_command:=true needs tracker:= one of '
+                         f'{", ".join(CAR_COMMAND_TRACKERS)} (not {tracker}): only they '
+                         f'send a car command')
+    return on
 
 
 def check_mpc_lag_corridor(value):

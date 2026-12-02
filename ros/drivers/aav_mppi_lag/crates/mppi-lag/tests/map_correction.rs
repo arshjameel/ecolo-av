@@ -69,6 +69,9 @@ struct Case {
     /// corrected at `bias_until` s (a real offset the follower must take out).
     bias: f64,
     bias_until: f64,
+    /// m/s: the odometry drifts sideways from the truth this fast (odom's true pose in map
+    /// moves), as the proving ground's local EKF did on 29 Nov (0.2-0.4 m in 100 m at 3 m/s).
+    drift: f64,
     seed: u64,
 }
 
@@ -80,6 +83,7 @@ impl Case {
             limits,
             bias: 0.0,
             bias_until: 0.0,
+            drift: 0.0,
             seed: 7,
         }
     }
@@ -199,7 +203,7 @@ fn run(case: &Case, poses: &[Pose]) -> Score {
     let mut follower = Follower::new(truth, ego, mppi, critics(), follow, Vec::new());
     // odom's true pose in map: odom started 30 m south-west and turned, so a turn of map
     // -> odom about odom's origin is not about the car.
-    let odom_true = Pose::new(-30.0, -20.0, 0.3);
+    let odom_start = Pose::new(-30.0, -20.0, 0.3);
     let mut car = plant.at_rest(poses[0], 0.0);
     let judge = GlobalPath::new(poses.to_vec()).expect("a path");
     let mut correction = MapCorrection::new(case.limits);
@@ -213,6 +217,7 @@ fn run(case: &Case, poses: &[Pose]) -> Score {
     let mut yaw = poses[0].yaw;
     while t < 150.0 {
         let in_map = plant.pose(&car);
+        let odom_true = Pose::new(odom_start.x, odom_start.y + case.drift * t, odom_start.yaw);
         let in_odom = into_odom(&in_map, &odom_true);
         if let Some(n) = case.noise {
             if t >= next_fix {
@@ -461,6 +466,36 @@ fn a_real_offset_is_still_taken_out() {
     // It followed the biased path: 0.5 m right of the true one.
     assert!((was + 0.5).abs() < 0.1, "{was}");
     assert!(s.settle < 8.0, "{:.1} s", s.settle);
+}
+
+/// One plan, never replanned (the straight tour's plan held, 29 Nov), and odometry that
+/// drifts 1 cm/s sideways. The old way puts the path into odom once, so the drift carries
+/// the car off the line in map: 1 m in 100 s. The held map -> odom follows the global EKF
+/// at up to 0.1 m/s and keeps the car on the line.
+#[test]
+fn a_held_plan_stays_on_the_line_as_the_odometry_drifts() {
+    let road = straight(150.0);
+    let held = |limits| Case {
+        drift: 0.01,
+        ..Case::new(None, 1000.0, limits)
+    };
+    let old = run(&held(SlewLimits::OFF), &road);
+    let new = run(&held(SlewLimits::default()), &road);
+    let worst = |s: &Score| {
+        s.trace
+            .iter()
+            .filter(|(t, _)| *t > 10.0)
+            .map(|(_, x)| x.abs())
+            .fold(0.0, f64::max)
+    };
+    println!(
+        "held plan, drifting odometry: old {:.2} m worst, new {:.2} m",
+        worst(&old),
+        worst(&new)
+    );
+    assert!(old.reached && new.reached);
+    assert!(worst(&old) > 0.4, "{:.2}", worst(&old));
+    assert!(worst(&new) < 0.1, "{:.2}", worst(&new));
 }
 
 /// A relocalisation (3 m) is taken at once, not slewed for 30 s.
