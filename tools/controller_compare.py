@@ -845,10 +845,33 @@ def drive_leg(rec, pgid, goal, speed, body, obstacle, process='lib/aav_mppi_lag/
     start = rec.now()
     reached = False
     handle = rec.send_route(route) if route else rec.send(x, y, yaw)
+    tries, result = 0, None
+    while handle is not None and not route:
+        # 2 Dec: the follower may hear map -> odom a moment after this runner did; a goal
+        # refused for that, before the car moved, goes again (frames_ready).
+        result = handle.get_result_async()
+        sent = rec.now()
+        while not result.done() and rec.now() < sent + frames_ready.RETRY_WITHIN:
+            rclpy.spin_once(rec, timeout_sec=0.05)
+        if not result.done():
+            break
+        done = result.result()
+        why = getattr(done.result, 'error_msg', '') or ''
+        p = rec.last_truth.pose.pose.position
+        if done.status == GoalStatus.STATUS_SUCCEEDED or not frames_ready.refused_before_ready(
+                why, rec.now() - sent, math.hypot(p.x - here.x, p.y - here.y), tries):
+            break
+        tries += 1
+        notes.append(f'goal refused before the follower had map -> odom ({why}): sent again')
+        pause = rec.now() + 2.0
+        while rec.now() < pause:
+            rclpy.spin_once(rec, timeout_sec=0.05)
+        handle = rec.send(x, y, yaw)
     if handle is None:
         notes.append('the navigator refused the goal')
     else:
-        result = handle.get_result_async()
+        if result is None:
+            result = handle.get_result_async()   # (the retry's future, if it asked)
         # The simulator's time for the limit, and twice that in wall time in case it stalls.
         end_wall = time.monotonic() + 2.0 * timeout + 30.0
         still_since = None

@@ -55,3 +55,21 @@ class FramesHeard:
         if now - stamp > self.max_age:
             return [f'{what} is {now - stamp:.1f} s old']
         return []
+
+
+RETRY_WITHIN = 2.0   # s: a goal refused this soon, the car not moved, is the start-up race
+RETRY_MOVED = 0.2    # m: moved less than this is not moved
+RETRIES = 5          # goals sent again at most, 2 s apart
+
+
+def refused_before_ready(why, seconds, moved_m, tries):
+    """
+    Return True if a goal's failure is the follower not yet having map -> odom (2 Dec).
+
+    The runner's own wait (FramesHeard) can hear /tf a moment before the follower does;
+    then each goal comes back in a fraction of a second with "error 102" (TF_ERROR) or
+    "no map -> odom". Such a failure, before the car moved, is sent again (at most RETRIES
+    times); any other failure is the run's own and stands.
+    """
+    early = seconds < RETRY_WITHIN and moved_m < RETRY_MOVED and tries < RETRIES
+    return early and ('error 102' in why or 'no map -> odom' in why)

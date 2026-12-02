@@ -37,3 +37,14 @@ def test_too_old_is_missing_and_other_frames_are_ignored():
     heard.transform('map', 'odom', 8.0)
     assert heard.missing(10.0) == []
     assert heard.missing(10.0 + frames_ready.MAX_AGE + 0.1)[0].startswith('map -> odom is')
+
+
+def test_a_goal_refused_for_map_to_odom_before_moving_is_sent_again():
+    race = 'FollowPath refused: no map -> odom yet (error 102)'
+    assert frames_ready.refused_before_ready(race, 0.1, 0.0, 0)
+    assert frames_ready.refused_before_ready('error 102', 1.0, 0.05, 4)
+    # Too late, moved, too many tries, or another failure: the run's own.
+    assert not frames_ready.refused_before_ready(race, 3.0, 0.0, 0)
+    assert not frames_ready.refused_before_ready(race, 0.1, 1.0, 0)
+    assert not frames_ready.refused_before_ready(race, 0.1, 0.0, frames_ready.RETRIES)
+    assert not frames_ready.refused_before_ready('no valid path (error 204)', 0.1, 0.0, 0)
