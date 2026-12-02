@@ -45,6 +45,10 @@ use crate::rng::Rng;
 use crate::smoothing::{savitzky_golay, History};
 use crate::trajectory::SpeedReference;
 
+/// m/s: a trajectory's cap above this plans the car forward (below it, rounding at a
+/// stop).
+pub const CREEP: f64 = 1e-3;
+
 /// How each sample's steering noise is drawn.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Sampling {
@@ -423,13 +427,23 @@ impl<M: CarModel> Optimizer<M> {
     /// model). With `caps` (m/s a step, the trajectory's), each step's speed is held under
     /// its cap too where that is lower than `vx_max` (never under `vx_min`); past the
     /// caps' end, `vx_max`.
+    ///
+    /// A step whose cap plans the car forward (above [`CREEP`]) is never backwards
+    /// either (2 Dec): the samples above a low cap are cut to it and the ones below kept,
+    /// so with reversing on their weighted mean came out backwards, and the car crept back
+    /// from a stop line it was creeping up to. A cap of 0 (the trajectory stands) leaves
+    /// `vx_min`: a cusp's reverse leg starts from a stop.
     pub fn constrain(settings: &Settings, caps: Option<&[f64]>, controls: &mut [Command]) {
         for (t, c) in controls.iter_mut().enumerate() {
-            let top = caps
-                .and_then(|caps| caps.get(t))
-                .map_or(settings.vx_max, |&cap| cap.min(settings.vx_max))
+            let cap = caps.and_then(|caps| caps.get(t)).copied();
+            let top = cap
+                .map_or(settings.vx_max, |cap| cap.min(settings.vx_max))
                 .max(settings.vx_min);
-            c.speed = c.speed.clamp(settings.vx_min, top);
+            let floor = match cap {
+                Some(cap) if cap > CREEP => settings.vx_min.max(0.0).min(top),
+                _ => settings.vx_min,
+            };
+            c.speed = c.speed.clamp(floor, top);
             c.steer = c.steer.clamp(-settings.max_steer, settings.max_steer);
         }
     }
@@ -827,6 +841,74 @@ mod tests {
             assert!(plan.command.speed <= 0.6 + 1e-9, "{:?}", plan.command);
         }
         assert!(opt.sequence().iter().all(|c| c.speed <= 0.6 + 1e-9));
+    }
+
+    /// The commands of 10 ticks at rest on a straight path, reversing allowed (vx_min
+    /// -0.4), under a trajectory whose speed at `t` s from now is `at(t)`.
+    fn from_rest_under(at: impl Fn(f64) -> f64) -> Vec<f64> {
+        let model = Driven {
+            ego: Ego::default(),
+            car: LagModel::default(),
+        };
+        let settings = Settings {
+            batch_size: 500,
+            threads: 2,
+            vx_max: 2.5,
+            vx_min: -0.4,
+            ..Settings::default()
+        };
+        let (steps, dt) = (settings.time_steps, settings.model_dt);
+        let mut opt = Optimizer::new(model, settings, critics());
+        let path = straight();
+        let reference = SpeedReference {
+            speeds: (0..steps).map(|k| at((k as f64 + 1.0) * dt)).collect(),
+            commands: (0..steps)
+                .map(|k| at((k as f64 + 1.0) * dt + 0.3))
+                .collect(),
+        };
+        let scene = Scene {
+            path: &path,
+            goal: Pose::new(30.0, 0.0, 0.0),
+            costmap: None,
+            footprint: &[],
+            tracking_unknown: false,
+            lane: None,
+            speed: Some(&reference),
+        };
+        let state = model.at_rest(Pose::default(), 0.0);
+        opt.reset(Command::new(0.0, 0.0));
+        (0..10)
+            .map(|_| opt.evaluate(&state, &scene).expect("a plan").command.speed)
+            .collect()
+    }
+
+    #[test]
+    fn a_trajectory_standing_backs_the_car_up_one_pushing_never_does() {
+        // A push building from rest at 2 m/s³ (j t² / 2), up to a creep toward a stop
+        // line or on: never backwards. Before 2 Dec's fix, under a creep of 0.1 m/s or
+        // less the samples above the cap were cut to it and the ones below kept, and
+        // their weighted mean was backwards: -0.03 m/s under 0.1, -0.1 under 0.02. The
+        // car crept back from a stop line and never stood its 2 s (the 2 Dec league).
+        for creep in [0.02, 0.05, 0.1, 2.5] {
+            let pushing = from_rest_under(|t| (t * t).min(creep));
+            assert!(pushing.iter().all(|&v| v >= 0.0), "{creep}: {pushing:?}");
+        }
+        // A trajectory that stands (0 all along) still lets it back up, as it was (about
+        // -0.07 m/s from that weighted mean): a cusp's reverse leg starts from a stop.
+        // So the trajectory must not plan a stop that isn't there (behaviour-core's
+        // `a_creeping_car_is_not_stopped_by_its_last_push`).
+        let standing = from_rest_under(|_| 0.0);
+        assert!(standing[0] < -0.03, "{standing:?}");
+        let mut c = vec![Command::new(-0.3, 0.0); 2];
+        Optimizer::<IdealModel>::constrain(
+            &Settings {
+                vx_min: -0.4,
+                ..Settings::default()
+            },
+            Some(&[0.2, 0.0]),
+            &mut c,
+        );
+        assert_eq!((c[0].speed, c[1].speed), (0.0, -0.3));
     }
 
     #[test]
