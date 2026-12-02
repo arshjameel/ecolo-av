@@ -295,7 +295,7 @@ can be, sway first.
 |---|---|---|
 | The method | step the car in time (20 ms); each step take the most jerk after which a jerk-limited brake still meets every limit ahead (Haschke et al., IROS 2008; Reflexxes' idea) | time-optimal under the jerk limit, and simple to check |
 | The jerk | ego's `max_jerk` (`ego.yaml`, 2 m/s³), which behaviour already reads for the stopping law | no new number |
-| From one plan to the next | each starts from the last plan's acceleration at the car (`accel_near`) | a plan every 0.1 s from 0 would never let the push build |
+| From one plan to the next | each starts from the last plan's acceleration **a tick on, by time** (`accel_at`, from the plan's own 20 ms steps over its first second); under 0.05 m/s the car starts from rest | a plan every 0.1 s from 0 would never let the push build. Until 2 Dec it was the acceleration at the point nearest the car: a tick moves the car a few cm, so that was always the plan's first point, and the push never built (below) |
 | A stop too close | **the full brake wins**: the acceleration jumps to the least braking that meets the stop (at most `max_deceleration`) | a jerk limit must never make the car stop later; the stopping law's caps are kept at every point |
 | The acceleration sent | the plan's at each point (it was each step's mean) | the jerk between points is then at most `max_jerk` |
 | Cost | 0.25 ms a plan (40 m, a stop at 35 m, release build) | at 10 Hz, nothing |
@@ -304,9 +304,22 @@ Tests (`behaviour-core`, 9 new): the jerk never above the limit (4 roads); a sto
 stopping law's distance at every point; a stop too close gets the full brake; unchanged where
 already within the limit (cruising, and before a far stop's slowing); the next plan carries on
 the last push; a cusp is a stop; a reverse leg capped; the brake's distance against a stepped
-one. Not yet scored in Ravensim: `pixi run measure controllers --trackers mppi_lag mpc_lag_rs
---tours lot university_box --reversing --launch behaviour:=true trajectory:=true
-reference:=trajectory`.
+one.
+
+**Why it was slow on long legs** (2 Dec league: "down University Drive" 157 s against 73 s
+without the jerk limit; the run's `results.json` tracks):
+
+| What the car did | Cause | Fix |
+|---|---|---|
+| sped up at 0.18 m/s² (0 to 2.2 m/s in 14 s; 0.3 m/s² without the jerk limit) | each plan started from the push at the point nearest the car: always the last plan's first, so the push was 0 every 0.1 s (about `max_jerk` × 0.1 s / 2 = 0.1 m/s²) | the push a tick on, by time (`accel_at`) |
+| at a stop line, crept **back** at 0.07 m/s for 17 s, forward, back again: 78 s and 62 s lost; the line wants 2 s standing under 0.05 m/s | the trajectory planned the car standing (a few mm/s of odometry and the last plan's braking) or creeping (under 0.1 m/s); with reversing on, `mppi_lag` cut its samples above that cap and kept those below, and their mean came out backwards | under 0.05 m/s a plan starts from rest; `mppi_lag` never backs up under a cap above 0 (a cap of 0 still may: a cusp's reverse leg) |
+| cruised at 2.35 m/s, as without the jerk limit | - | the road ahead's end (40 m) was not the cause |
+
+Tests: `behaviour-core` `replanning_every_tick_still_speeds_up_at_the_limits` (a plan every
+0.1 s: 2.5 m/s in about 3 s; the old way 0.36 m/s after 4 s) and
+`a_creeping_car_is_not_stopped_by_its_last_push`; `mppi-lag`
+`a_trajectory_standing_backs_the_car_up_one_pushing_never_does`. Not yet scored again in
+Ravensim.
 
 **The followers track it** (step 3; `reference:=trajectory`, needs `trajectory:=true` and
 behaviour; sim, car and navigation launches; off by default: `path`, as before).

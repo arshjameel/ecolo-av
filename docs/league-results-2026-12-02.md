@@ -92,3 +92,13 @@ Scores, not gates (Ben, 19 Nov). **No default was changed.**
 
 The start-up race is the test runner's: `controller_compare.py` should wait for `map -> odom`
 before the first goal.
+
+## Follow-up (2 Dec, branch `traj-speed`)
+
+| Found | Numbers | Fix |
+|---|---|---|
+| The jerk-limited trajectory sped up slowly | 0.18 m/s² (0.3 without the limit): each plan's push restarted from 0 | the next plan starts from the last one's push a tick on, by time |
+| It lost 78 s and 62 s at a stop line | the car crept back at 0.07 m/s, then forward, and never stood 2 s still | `mppi_lag` never backs up under a planned speed above 0; a car under 0.05 m/s plans from rest |
+| The start-up race | goals before `map -> odom` | `controller_compare.py` waits for `map -> odom -> base_link` and the odometry (60 s, then says what is missing) |
+
+Not yet scored again. Details: [the trajectories design](designs/2026-11-30_trajectories.md#6a-built-so-far-1-2-dec).

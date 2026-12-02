@@ -62,7 +62,7 @@ speed reference changes, from the flat `vx_max` to the trajectory's planned spee
 
 | Case | Speed reference |
 |---|---|
-| a fresh trajectory (under `road_ahead_timeout`, 0.5 s) | its planned speed, step by step (never above `vx_max`) |
+| a fresh trajectory (under `road_ahead_timeout`, 0.5 s) | its planned speed, step by step (never above `vx_max`); a step whose planned speed is above 0 is never backwards either (2 Dec: with reversing on, the samples cut at a low cap averaged backwards, and the car crept back from a stop line); 0 still allows `vx_min` (a cusp) |
 | none, stale, empty, or no map -> odom | `vx_max`, as before; logged once on each change |
 | the car command | `acceleration`: the trajectory's at the foot (ego ignores it until step 4) |
 
