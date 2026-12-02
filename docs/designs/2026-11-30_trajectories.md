@@ -214,7 +214,7 @@ The list itself: `ros/bringup/aav_description/config/stacks.yaml`.
 | 5 | a space-time planner as a challenger | rung 7, `sim-check --moving` |
 | 6 | the car, rung by rung, once each wins in the sim | [Before the live car test](../before-the-car.md) |
 
-## 6a. Built so far (1 Dec)
+## 6a. Built so far (1-2 Dec)
 
 **The car command** (`car_command:=true`; sim, car and navigation launches; off by default):
 
@@ -259,13 +259,54 @@ each road ahead, with its stamp. Nothing reads it yet.
 |---|---|---|
 | The method | the forward-backward pass (Autoware's jerk-free baseline; Lipp and Boyd's time-optimal profile) | known, simple, exact for acceleration limits; `behaviour-core` `trajectory.rs`, no ROS |
 | Past a stop | the arrays **end** at the first stop (where the speed reaches 0 and stays) | every time is finite; no +inf for a reader to trip on |
-| Direction | forward only (speed ≥ 0); a reversing car's starts at 0 m/s | the road ahead is forward only |
+| Direction | forward only (speed ≥ 0). 2 Dec: backing along the line (the car's heading over 90° from the line's) is a reverse leg, capped at `max_reverse_speed`, and the node sends it **empty** | the message and the followers are forward only; empty, they keep their own reverse speed |
+| Cusps | 2 Dec: a cusp (the heading turning over 90° between neighbours) is a **stop**; the arrays end there | before, the line ran through the cusp at the curve's cap (about 0.8 m/s) and back over itself, so a follower's foot could land on the other leg |
 | Curvature | the heading's change between neighbouring points, over their distance | the road ahead has none of its own |
 | Limits | each the softer of ego's (`ego.yaml`) and the car model's (`vehicle.yaml`); sideways, ego's own rule (comfort, half of slide and tip) | the same numbers ego holds the car to |
 | Too fast already | slows at the most braking, never a jump | the car can't do better; the guards still hold it |
-| Jerk | not limited yet | the baseline; ego's ramp softens the car |
+| Jerk | 2 Dec: at most ego's `max_jerk` (2 m/s³), below | the 1 Dec scores, below |
 
 Still out of scope: planning in time around moving things (step 5).
+
+**Scored 1 Dec** (Ravensim, `mppi_lag`, `reference:=trajectory`), against the flat speed:
+
+| | flat speed | trajectory, no jerk limit |
+|---|---|---|
+| sway (University box) | 0.249 | **0.195** (better) |
+| jerk RMS (m/s³) | **0.20** | 0.92 |
+| hardest speed change (m/s²) | **0.76** | 1.05 |
+| the lot's legs reached | **4/4** | 2/4 |
+
+And `mpc_lag_rs` with the trajectory was stopped by the watchdog (OVERSPEED) on the lot's
+"turn back" leg. Ben asked for comfort on 1 Dec (as passed on, not his words): as little acceleration as
+can be, sway first.
+
+**The jerk limit** (2 Dec, `behaviour-core` `trajectory/jerk.rs`, on whenever
+`trajectory:=true`; the old passes stay as the baseline, `Limits` without a jerk):
+
+```text
+ speed │      ╭──────────╮         the baseline's corners (the acceleration jumps)
+       │    ╭─╯          ╰─╮       are rounded: the push builds and eases at max_jerk
+       │ ╭──╯              ╰──╮
+       └─┴────────────────────┴──► along the line      ■ the stop: never later
+```
+
+| Choice | What we chose | Why |
+|---|---|---|
+| The method | step the car in time (20 ms); each step take the most jerk after which a jerk-limited brake still meets every limit ahead (Haschke et al., IROS 2008; Reflexxes' idea) | time-optimal under the jerk limit, and simple to check |
+| The jerk | ego's `max_jerk` (`ego.yaml`, 2 m/s³), which behaviour already reads for the stopping law | no new number |
+| From one plan to the next | each starts from the last plan's acceleration at the car (`accel_near`) | a plan every 0.1 s from 0 would never let the push build |
+| A stop too close | **the full brake wins**: the acceleration jumps to the least braking that meets the stop (at most `max_deceleration`) | a jerk limit must never make the car stop later; the stopping law's caps are kept at every point |
+| The acceleration sent | the plan's at each point (it was each step's mean) | the jerk between points is then at most `max_jerk` |
+| Cost | 0.25 ms a plan (40 m, a stop at 35 m, release build) | at 10 Hz, nothing |
+
+Tests (`behaviour-core`, 9 new): the jerk never above the limit (4 roads); a stop within the
+stopping law's distance at every point; a stop too close gets the full brake; unchanged where
+already within the limit (cruising, and before a far stop's slowing); the next plan carries on
+the last push; a cusp is a stop; a reverse leg capped; the brake's distance against a stepped
+one. Not yet scored in Ravensim: `pixi run measure controllers --trackers mppi_lag mpc_lag_rs
+--tours lot university_box --reversing --launch behaviour:=true trajectory:=true
+reference:=trajectory`.
 
 **The followers track it** (step 3; `reference:=trajectory`, needs `trajectory:=true` and
 behaviour; sim, car and navigation launches; off by default: `path`, as before).
