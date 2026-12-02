@@ -23,6 +23,7 @@ pub mod collision;
 pub mod curves;
 pub mod heuristic;
 pub mod jerk_pass;
+pub mod join;
 pub mod lane;
 pub mod lattice;
 pub mod pass;

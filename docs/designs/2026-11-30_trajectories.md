@@ -209,7 +209,7 @@ The list itself: `ros/bringup/aav_description/config/stacks.yaml`.
 | 0 | the wheel speed down to the ESP32 (frame version 4, 3.3) | the bridges' tests; the car on the ground, Rust firmware only |
 | 1 | D6: the followers re-scored, 2 runs each, the `straight` and campus tours | `measure controllers` |
 | 2 | the trajectory message in `interfaces.yaml`, then behaviour writes it | the launch and contract tests. **Built 1 Dec** as a challenger, off: `trajectory:=true`, below |
-| 3 | `mppi_lag` and `mpc_lag_rs` track it (a switch: `reference:=path\|trajectory`) | rung 4, the league |
+| 3 | `mppi_lag` and `mpc_lag_rs` track it (a switch: `reference:=path\|trajectory`) | rung 4, the league. **Built 1 Dec** as a challenger, off: `reference:=trajectory`, below |
 | 4 | the car command and ego reading it (a switch); the speed loop's feed-forward | rungs 2-3 (the overshoot), the bench. **First half built 1 Dec**: `car_command:=true`, below |
 | 5 | a space-time planner as a challenger | rung 7, `sim-check --moving` |
 | 6 | the car, rung by rung, once each wins in the sim | [Before the live car test](../before-the-car.md) |
@@ -242,7 +242,8 @@ adapter, the people's drivers send a car command too, beside their twists.
 
 twist_mux still picks from the twists, so a person still outranks the computer.
 
-Not yet: the acceleration in it (the feed-forward, P2); a score in the league; the keyboard.
+Not yet: ego using its acceleration (the feed-forward, P2, step 4; the followers fill it with
+`reference:=trajectory`, below); a score in the league; the keyboard.
 
 **The trajectory** (`trajectory:=true`, with `behaviour`; sim, car and navigation launches;
 off by default): behaviour publishes `/world/trajectory` (`aav_interfaces/Trajectory`) beside
@@ -264,8 +265,35 @@ each road ahead, with its stamp. Nothing reads it yet.
 | Too fast already | slows at the most braking, never a jump | the car can't do better; the guards still hold it |
 | Jerk | not limited yet | the baseline; ego's ramp softens the car |
 
-Still out of scope: the followers tracking it (step 3, `reference:=path|trajectory`), and
-planning in time around moving things (step 5).
+Still out of scope: planning in time around moving things (step 5).
+
+**The followers track it** (step 3; `reference:=trajectory`, needs `trajectory:=true` and
+behaviour; sim, car and navigation launches; off by default: `path`, as before).
+
+```text
+ /world/trajectory ─► the car's foot on its line ─► the foot's time t0
+                                                     │
+   step k of the horizon:  speed planned at t0 + (k + 1) dt ──► mppi_lag: ConstraintCritic's cap
+                           the same, 0.3 s later (the lead) ──► mppi_lag: each command's cap
+                           speed planned at t0 + (k + 1) dt ──► mpc_lag_rs: v_lim, the speed target
+   accel at the foot ───────────────────────────────────────► the car command's acceleration
+```
+
+| Choice | What we chose | Why |
+|---|---|---|
+| What it replaces | only the speed reference: `vx_max` (MPPI), the cruise (MPC) | the line is the plan's, which the trajectory is resampled from: lateral behaviour unchanged |
+| Foot | the nearest point on the trajectory's line, in map (the follower's held map -> odom) | the trajectory starts at the car's foot and is short |
+| By time, not distance | step k reads the speed planned at the foot's time + (k + 1) dt | a car at rest would read 0 m/s at its foot for ever |
+| Interpolation | time linear in arc length at the foot; speed linear in time | exact for a constant accel between points |
+| MPPI's lead | each command may ask the speed planned 0.3 s later (`trajectory_lead`) | the command is a set speed: it leads the speed loop's and actuators' lags; the critic still costs the model's speed against the plan |
+| MPC | no lead; the bends' and path end's limits still hold (the lower wins); forward stretches only | its model has the lags in it |
+| Past the end | the last point's speed: 0 at a stop | the arrays end at the first stop |
+| Stale | older than `road_ahead_timeout` (0.5 s), empty or not usable: the old speed; logged once on each change; the status's `trajectory` key | a lost behaviour planner must not stop the follower (ego's guards still hold) |
+| Acceleration | the trajectory's at the foot, in the car command (`drive.acceleration`); 0 otherwise | step 4 gives it to the speed loop as feed-forward; ego ignores it for now |
+
+The maths: `mppi-lag`'s `trajectory.rs` (no ROS, 6 tests), reused by `mpc_lag_rs`. Closed loop
+on the pretend cars: 1 m/s held and a stop near 12 m, where the flat speed went on past.
+Not yet in Ravensim or the league (rung 4).
 
 **The wheel speed to the ESP32**: UART frame version 4 from both bridges (`frame_version: 4`,
 the Rust firmware only; the car stays on 1). TODO 325.

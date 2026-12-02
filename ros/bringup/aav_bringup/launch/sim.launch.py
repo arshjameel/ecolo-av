@@ -186,6 +186,10 @@ bench's argument names:
   lane_corners:=clothoid  with lane_route: the lane line's corners as clothoid, arc,
                       clothoid, the curvature continuous (TODO 211, a challenger: a tie
                       on University Drive); arc (the default): circle arcs
+  lane_join:=smooth   with lane_route: the car and the goal eased onto the lane line by a
+                      quintic over about 3 s at sim_speed (at least 6 m, its sideways push
+                      under 0.5 m/s²; a challenger, 1 Dec); lattice (the default): the
+                      lattice's join, or a straight 2 m one for a car on its lane
   things:=true        the lidar's cubes as things with an id, a speed and a memory, on
                       /world/things (aav_things_rs; voxels runs for it): only with nav:=true
                       and the lidar. The behaviour planner waits for what moves (a hold
@@ -295,8 +299,11 @@ bench's argument names:
                       (navigation.launch.py, ego.launch.py)
   trajectory:=true    a challenger (1 Dec), with behaviour: the behaviour planner also
                       publishes /world/trajectory, the road ahead with a planned speed,
-                      acceleration and time at each point; nothing reads it yet
-                      (navigation.launch.py)
+                      acceleration and time at each point (navigation.launch.py)
+  reference:=trajectory  a challenger (1 Dec), with trajectory:=true and behaviour: the
+                      follower (mppi_lag, mpc_lag_rs) takes its speed from the trajectory,
+                      the line it follows stays the path's; path, the default: the path's
+                      flat speed (navigation.launch.py)
   map_correction:=slow  the default since 29 Nov (Ben: the straight-line wander cut 3 to 4
                       times): the follower's held map -> odom, moved toward the newest slowly
                       (TODO 186); newest: each new path by the newest map -> odom
@@ -864,6 +871,7 @@ def launch_setup(context):
                                car_command=str(vehicle.check_car_command(
                                    arg('car_command'))).lower(),
                                trajectory=str(arg('trajectory').lower() == 'true').lower(),
+                               reference=vehicle.check_reference(arg('reference')),
                                map_correction=arg('map_correction'),
                                behaviour=str(flag['behaviour']).lower(),
                                behaviour_impl=vehicle.check_behaviour_impl(
@@ -879,6 +887,7 @@ def launch_setup(context):
                                speed_loop=model_loop,
                                lane_route=lane_route, lane_pass=arg('lane_pass'),
                                lane_corners=arg('lane_corners'),
+                               lane_join=vehicle.check_lane_join(arg('lane_join')),
                                lane_pass_shape=arg('lane_pass_shape'),
                                lane_graph=check_lane_graph(arg('lane_graph')),
                                local_chunks=arg('local_chunks')))
@@ -1476,6 +1485,11 @@ def generate_launch_description():
                               description="with lane_route: the lane line's corners, "
                                           'arc (circle arcs, the default) or clothoid '
                                           '(continuous curvature, TODO 211, a challenger)'),
+        DeclareLaunchArgument('lane_join', default_value=vehicle.DEFAULT_LANE_JOIN,
+                              description='with lane_route: how the car and the goal join '
+                                          'the lane line: lattice (the default) or smooth, a '
+                                          'quintic ease over about 3 s at sim_speed (a '
+                                          'challenger, 1 Dec)'),
         DeclareLaunchArgument('navigator', default_value=stacks.CHOSEN,
                               description="own (aav_navigator, in bt_navigator's place; "
                                           'docs/own-navigator.md), the only one since Nav2 '
@@ -1566,6 +1580,12 @@ def generate_launch_description():
                               description='true, with behaviour: /world/trajectory too, the '
                                           'road ahead with a planned speed, acceleration '
                                           'and time (a challenger, 1 Dec)'),
+        DeclareLaunchArgument('reference', default_value=vehicle.DEFAULT_REFERENCE,
+                              description="the follower's speed: path (the default) or "
+                                          'trajectory (a challenger, 1 Dec: '
+                                          "/world/trajectory's planned speed; needs "
+                                          'trajectory:=true, behaviour and mppi_lag or '
+                                          'mpc_lag_rs)'),
         DeclareLaunchArgument('goal_snap', default_value=vehicle.DEFAULT_GOAL_SNAP,
                               description="the planner's goal: off, the asked goal (the "
                                           'default); line, a goal less than one cell beside '

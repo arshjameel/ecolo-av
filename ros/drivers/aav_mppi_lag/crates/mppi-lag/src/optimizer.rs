@@ -43,6 +43,7 @@ use crate::lane::Lane;
 use crate::model::{CarModel, Command, Pose};
 use crate::rng::Rng;
 use crate::smoothing::{savitzky_golay, History};
+use crate::trajectory::SpeedReference;
 
 /// How each sample's steering noise is drawn.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
@@ -357,6 +358,11 @@ pub struct Scene<'a> {
     pub tracking_unknown: bool,
     /// The road ahead's lane, in the poses' frame (odom), if one is known: for `LaneCritic`.
     pub lane: Option<&'a Lane>,
+    /// The trajectory's planned speed along the horizon (`reference:=trajectory`), if a
+    /// fresh one is known: each step's command is held under its `commands`, and
+    /// `ConstraintCritic` costs the model's speed over its `speeds`, in `vx_max`'s place
+    /// wherever lower. `None`: `vx_max` everywhere, as Nav2's.
+    pub speed: Option<&'a SpeedReference>,
 }
 
 /// MPPI over a car model.
@@ -414,10 +420,16 @@ impl<M: CarModel> Optimizer<M> {
 
     /// Hold `controls` to the speed range and full lock (Nav2's
     /// applyControlSequenceConstraints, without the steps' limits: ego's ramps are in the
-    /// model).
-    pub fn constrain(settings: &Settings, controls: &mut [Command]) {
-        for c in controls.iter_mut() {
-            c.speed = c.speed.clamp(settings.vx_min, settings.vx_max);
+    /// model). With `caps` (m/s a step, the trajectory's), each step's speed is held under
+    /// its cap too where that is lower than `vx_max` (never under `vx_min`); past the
+    /// caps' end, `vx_max`.
+    pub fn constrain(settings: &Settings, caps: Option<&[f64]>, controls: &mut [Command]) {
+        for (t, c) in controls.iter_mut().enumerate() {
+            let top = caps
+                .and_then(|caps| caps.get(t))
+                .map_or(settings.vx_max, |&cap| cap.min(settings.vx_max))
+                .max(settings.vx_min);
+            c.speed = c.speed.clamp(settings.vx_min, top);
             c.steer = c.steer.clamp(-settings.max_steer, settings.max_steer);
         }
     }
@@ -450,6 +462,7 @@ impl<M: CarModel> Optimizer<M> {
             ..self.settings.clone()
         };
         let (model, settings, sequence) = (&self.model, &now, &self.sequence);
+        let caps = scene.speed.map(|r| r.commands.as_slice());
 
         // 1 and 2: sample and roll out.
         {
@@ -460,7 +473,7 @@ impl<M: CarModel> Optimizer<M> {
                         let mut rng = Rng::new(*seed);
                         for r in part {
                             sample_into(settings, &mut rng, sequence, &mut r.controls);
-                            Self::constrain(settings, &mut r.controls);
+                            Self::constrain(settings, caps, &mut r.controls);
                             let mut s = state.clone();
                             for (t, c) in r.controls.iter().enumerate() {
                                 model.step(&mut s, *c, settings.model_dt);
@@ -489,6 +502,7 @@ impl<M: CarModel> Optimizer<M> {
             costmap: scene.costmap,
             footprint: scene.footprint,
             vx_max: settings.vx_max,
+            speed_caps: scene.speed.map(|r| r.speeds.as_slice()),
             vx_min: settings.vx_min,
             min_turning_r: model.wheelbase() / settings.max_steer.tan(),
             lane: scene.lane,
@@ -509,8 +523,8 @@ impl<M: CarModel> Optimizer<M> {
         });
     }
 
-    /// 4: weigh the samples into a new sequence.
-    fn update(&mut self) {
+    /// 4: weigh the samples into a new sequence (held under `caps`, as the samples were).
+    fn update(&mut self, caps: Option<&[f64]>) {
         span!("mppi.weigh");
         let min = self
             .rollouts
@@ -531,7 +545,7 @@ impl<M: CarModel> Optimizer<M> {
             }
             *c = Command::new(v / total, s / total);
         }
-        Self::constrain(&self.settings, &mut self.sequence);
+        Self::constrain(&self.settings, caps, &mut self.sequence);
     }
 
     /// One tick: the command to send now, from the car's state `state`.
@@ -545,7 +559,7 @@ impl<M: CarModel> Optimizer<M> {
         loop {
             for _ in 0..self.settings.iteration_count.max(1) {
                 self.round(state, scene);
-                self.update();
+                self.update(scene.speed.map(|r| r.commands.as_slice()));
             }
             if self.rollouts.iter().any(|r| !r.collided) {
                 break;
@@ -756,7 +770,7 @@ mod tests {
             Command::new(-1.0, -1.0),
             Command::new(0.5, 0.1),
         ];
-        Optimizer::<IdealModel>::constrain(&s, &mut c);
+        Optimizer::<IdealModel>::constrain(&s, None, &mut c);
         assert_eq!(
             c,
             vec![
@@ -765,6 +779,54 @@ mod tests {
                 Command::new(0.5, 0.1)
             ]
         );
+    }
+
+    #[test]
+    fn constrain_holds_each_step_under_its_cap() {
+        let s = Settings::default();
+        let mut c = vec![Command::new(0.9, 0.0); 4];
+        // The caps: one below vx_min (0) is 0; past their end, vx_max (1).
+        Optimizer::<IdealModel>::constrain(&s, Some(&[0.5, -1.0, 2.0]), &mut c);
+        let speeds: Vec<f64> = c.iter().map(|c| c.speed).collect();
+        assert_eq!(speeds, vec![0.5, 0.0, 0.9, 0.9]);
+    }
+
+    #[test]
+    fn a_trajectory_s_speed_holds_the_command_under_it() {
+        let model = Driven {
+            ego: Ego::default(),
+            car: LagModel::default(),
+        };
+        let settings = Settings {
+            batch_size: 500,
+            threads: 2,
+            vx_max: 2.0,
+            ..Settings::default()
+        };
+        let steps = settings.time_steps;
+        let mut opt = Optimizer::new(model, settings, critics());
+        let path = straight();
+        // A flat 0.6 m/s planned, under vx_max's 2.
+        let reference = SpeedReference {
+            speeds: vec![0.6; steps],
+            commands: vec![0.6; steps],
+        };
+        let scene = Scene {
+            path: &path,
+            goal: Pose::new(30.0, 0.0, 0.0),
+            costmap: None,
+            footprint: &[],
+            tracking_unknown: false,
+            lane: None,
+            speed: Some(&reference),
+        };
+        let state = model.at_rest(Pose::default(), 0.5);
+        opt.reset(Command::new(0.5, 0.0));
+        for _ in 0..10 {
+            let plan = opt.evaluate(&state, &scene).expect("a plan");
+            assert!(plan.command.speed <= 0.6 + 1e-9, "{:?}", plan.command);
+        }
+        assert!(opt.sequence().iter().all(|c| c.speed <= 0.6 + 1e-9));
     }
 
     #[test]
@@ -787,6 +849,7 @@ mod tests {
             footprint: &[],
             tracking_unknown: false,
             lane: None,
+            speed: None,
         };
         let state = model.at_rest(Pose::default(), 0.5);
         opt.reset(Command::new(0.5, 0.0));
@@ -821,6 +884,7 @@ mod tests {
             footprint: &[],
             tracking_unknown: false,
             lane: None,
+            speed: None,
         };
         let state = model.at_rest(Pose::default(), 1.0);
         opt.reset(Command::new(1.0, 0.0));
@@ -967,6 +1031,7 @@ mod tests {
             footprint: &[],
             tracking_unknown: false,
             lane: None,
+            speed: None,
         };
         let state = model.at_rest(Pose::default(), 1.0);
         opt.reset(Command::new(1.0, 0.0));
@@ -996,6 +1061,7 @@ mod tests {
             footprint: &[],
             tracking_unknown: false,
             lane: None,
+            speed: None,
         };
         let state = model.at_rest(Pose::default(), 0.5);
         let mut a = Optimizer::new(model, settings.clone(), critics());

@@ -19,6 +19,7 @@
 //! | [`costmap`] | the local costmap and the car's outline on it |
 //! | [`age`] | the costmap's age: Nav2's `costmap_update_timeout` |
 //! | [`follower`] | one path: goal and progress checks, the estimate, MPPI |
+//! | [`trajectory`] | `/world/trajectory` as a speed reference along the horizon (step 3) |
 //! | [`rng`] | seedable random numbers |
 //! | `shared` (feature `shared`) | `SharedModel`: the shared `car-model` crate behind [`CarModel`] |
 //!
@@ -59,6 +60,7 @@ pub mod rng;
 #[cfg(feature = "shared")]
 pub mod shared;
 pub mod smoothing;
+pub mod trajectory;
 
 pub use age::{Arrival, Stale};
 /// The shared car model crate (its `ActuatorConfig`, and spine-core's `SpeedLoopProfile`).
@@ -77,3 +79,4 @@ pub use optimizer::{Optimizer, Plan, Sampling, Scene, Settings, UnknownSampling}
 pub use path::{GlobalPath, Inversion};
 #[cfg(feature = "shared")]
 pub use shared::{NotPi, SharedModel, SharedState};
+pub use trajectory::{SpeedReference, Trajectory, TrajectoryFoot, TrajectoryPoint};

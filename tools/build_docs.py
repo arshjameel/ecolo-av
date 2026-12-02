@@ -144,6 +144,8 @@ PAGES = [
      'The path followers on the lot, the box and the campus; keep mppi_lag'),
     ('weak-points-2026-11-30.md', 'Weak points, 30 Nov',
      'Every area scored once in Ravensim: the five weakest links, ranked, and what to fix next'),
+    ('algorithms-2026-12-01.md', 'Every algorithm, 1 Dec',
+     'Each area: on the car, the sim default, the challengers, the unused; why the leader leads'),
     ('mppi-lag.md', 'MPPI with lag', "Nav2's MPPI in Rust, planning with the actuators' lag"),
     ('own-costmap.md', 'Our own costmap', "Nav2's costmap layers, ported to Rust"),
     ('own-planner.md', 'Our own planner',

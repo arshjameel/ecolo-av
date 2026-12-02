@@ -11,6 +11,7 @@ use mpc_lag::model::lags_scaled;
 use mpc_lag::{
     wrap, Corridor, CuspRules, Geared, Keep, Limits, MpcLag, Observed, Path, Settings, TrackError,
 };
+use mppi_lag::{Trajectory, TrajectoryPoint};
 
 /// sim_car.py's LIMITS: ego's steering rate is the tighter one.
 const LIMITS: Limits = Limits {
@@ -98,11 +99,24 @@ fn follow(mpc: MpcLag, poses: &[(f64, f64, f64)], start: (f64, f64, f64), lag_sc
 
 /// As [`follow`], with the path's corridor from `corridor`.
 fn follow_in(
+    mpc: MpcLag,
+    poses: &[(f64, f64, f64)],
+    start: (f64, f64, f64),
+    lag_scale: f64,
+    corridor: impl Fn(&Path) -> Option<Corridor>,
+) -> Run {
+    follow_with(mpc, poses, start, lag_scale, corridor, |_, _| None)
+}
+
+/// As [`follow_in`], with a speed reference each tick from the car's (x, y)
+/// ([`MpcLag::set_speed_reference`]).
+fn follow_with(
     mut mpc: MpcLag,
     poses: &[(f64, f64, f64)],
     start: (f64, f64, f64),
     lag_scale: f64,
     corridor: impl Fn(&Path) -> Option<Corridor>,
+    reference: impl Fn(f64, f64) -> Option<Vec<f64>>,
 ) -> Run {
     let path = Path::new(poses).expect("a path");
     mpc.reset(path.clone());
@@ -144,6 +158,7 @@ fn follow_in(
             v: state.v,
             steer,
         };
+        mpc.set_speed_reference(reference(state.x, state.y));
         let t0 = Instant::now();
         let cmd = mpc.step(&seen, PERIOD).expect("a command");
         run.step_ms.push(t0.elapsed().as_secs_f64() * 1000.0);
@@ -456,6 +471,93 @@ fn it_stops_on_the_goal() {
         assert!(r[7] <= (2.0 * 1.5 * (12.0 - r[1]).max(0.0)).sqrt() + 0.15);
     }
     run.check_limits(3.0);
+}
+
+/// A trajectory along y = 0 to a stop at `stop` m, a point every 0.5 m: from rest at
+/// `accel`, `cruise` m/s at most, slowing at `accel` to 0 (the forward-backward pass).
+fn trajectory_to_a_stop(stop: f64, cruise: f64, accel: f64) -> Trajectory {
+    let n = (stop / 0.5).round() as usize;
+    let speeds: Vec<f64> = (0..=n)
+        .map(|i| {
+            let s = i as f64 * 0.5;
+            let up = (2.0 * accel * s).sqrt();
+            let down = (2.0 * accel * (stop - s).max(0.0)).sqrt();
+            cruise.min(up).min(down)
+        })
+        .collect();
+    let mut time = 0.0;
+    let mut points = Vec::new();
+    for (i, &v) in speeds.iter().enumerate() {
+        let next = speeds.get(i + 1).copied();
+        points.push(TrajectoryPoint {
+            x: i as f64 * 0.5,
+            y: 0.0,
+            speed: v,
+            accel: next.map_or(0.0, |w| (w * w - v * v) / (2.0 * 0.5)),
+            time,
+        });
+        if let Some(w) = next {
+            time += 2.0 * 0.5 / (v + w).max(1e-9);
+        }
+    }
+    Trajectory::new(points).expect("a trajectory")
+}
+
+/// Step 3 of the trajectories design (`reference:=trajectory`): a 30 m straight at a
+/// cruise of 3 m/s, and a trajectory that cruises at 1 m/s and stops at 12 m. The MPC
+/// plans for the trajectory's speed: it keeps near 1 m/s and stands near 12 m (the path
+/// goes on, so the goal is never reached). Without it: 3 m/s, and on past.
+#[test]
+fn it_tracks_a_trajectory_s_speed_to_its_stop() {
+    let traj = trajectory_to_a_stop(12.0, 1.0, 0.5);
+    let s = Settings::default();
+    let reference = |x: f64, y: f64| {
+        let foot = traj.foot(x, y);
+        Some(traj.reference(foot.time, s.period, s.horizon, 0.0).speeds)
+    };
+    let run = follow_with(
+        tracker(3.0),
+        &straight(30.0),
+        (0.0, 0.0, 0.0),
+        1.0,
+        |_| None,
+        reference,
+    );
+    let stood = run.rows.iter().map(|r| r[1]).fold(0.0, f64::max);
+    // Where it first asked a stop (set speed 0).
+    let asked_stop = run
+        .rows
+        .iter()
+        .find(|r| r[1] > 1.0 && r[7] < 1e-3)
+        .map_or(f64::INFINITY, |r| r[1]);
+    println!(
+        "with: top {:.2} m/s, asked 0 at {asked_stop:.2} m, stood at {stood:.2} m",
+        run.top_speed()
+    );
+    assert!(!run.reached);
+    assert!(run.top_speed() < 1.15, "top {:.2}", run.top_speed());
+    // It asks 0 before the stop and holds it (within the QP's 0.02 m/s drift once the
+    // car stands past the end); the pretend car's speed loop then coasts
+    // a little at a set speed of 0 (no brake held while still rolling), as at a path's
+    // end before the goal check stops the follower.
+    assert!(
+        (10.5..12.0).contains(&asked_stop),
+        "asked 0 at {asked_stop:.2}"
+    );
+    let after: Vec<f64> = run
+        .rows
+        .iter()
+        .filter(|r| r[1] >= asked_stop)
+        .map(|r| r[7])
+        .collect();
+    assert!(
+        after.iter().all(|&v| v < 0.05),
+        "held 0 from there: {after:?}"
+    );
+    assert!(stood < 13.0, "stood at {stood:.2}");
+    run.check_limits(3.0);
+    let flat = follow(tracker(3.0), &straight(30.0), (0.0, 0.0, 0.0), 1.0);
+    assert!(flat.reached && flat.top_speed() > 2.0);
 }
 
 #[test]

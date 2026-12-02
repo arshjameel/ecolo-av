@@ -188,6 +188,12 @@ def test_ours_plans_the_lanes_centre_where_the_world_has_a_lane_map():
     assert pass_shape(world='road', path='lane_jerk') == 'jerk'
     assert pass_shape(world='road') == ''
 
+    # Ben, 1 Dec: lane_join:=smooth, a challenger; the lattice's join by default.
+    def lane_join(**args):
+        return included(started(SIM, **args))['navigation.launch.py']['lane_join']
+    assert lane_join(world='road') == 'lattice'
+    assert lane_join(world='road', lane_join='smooth') == 'smooth'
+
 
 def test_the_global_costmap_is_made_of_chunks_only_where_there_are_chunks(tmp_path):
     # TODO 175: costmap_chunks:=auto is the campus's chunks (pixi run campus makes them);
@@ -1076,6 +1082,13 @@ def test_the_trajectory_reaches_navigation_off_by_default():
     assert included(started(SIM))['navigation.launch.py']['trajectory'] == 'false'
     sent = included(started(SIM, trajectory='true'))
     assert sent['navigation.launch.py']['trajectory'] == 'true'
+
+
+def test_the_reference_reaches_navigation_the_path_by_default():
+    # 1 Dec: the trajectories design's step 3, a challenger.
+    assert included(started(SIM))['navigation.launch.py']['reference'] == 'path'
+    sent = included(started(SIM, trajectory='true', reference='trajectory'))
+    assert sent['navigation.launch.py']['reference'] == 'trajectory'
 
 
 def test_the_joysticks_driver_is_stock_unless_asked():

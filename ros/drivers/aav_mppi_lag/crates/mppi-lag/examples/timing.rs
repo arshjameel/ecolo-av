@@ -78,6 +78,7 @@ fn main() {
             footprint: &footprint,
             tracking_unknown: false,
             lane: with_lane.then_some(&lane),
+            speed: None,
         };
         let mut times = Vec::new();
         for _ in 0..200 {
