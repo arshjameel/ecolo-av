@@ -188,6 +188,70 @@ def test_a_long_tick_gap_stops_and_late_ticks_are_said():
     assert final.startswith('SAFE')
 
 
+def test_late_ticks_warn_on_a_build_whose_text_log_is_queued():
+    # Issue #53: the TICK line's log_dropped says the text log is queued, so late ticks
+    # are no longer the log's own cost.
+    lines = text_log() + [info('TICK t=31000 worst_gap_us=35000 overruns=12 log_dropped=0')]
+    rows, final = run(lines)
+    assert rows['Late ticks'].result == 'WARN' and 'issue #53' in rows['Late ticks'].detail
+    assert 'Log lines' not in rows
+    assert final.startswith('SAFE')
+
+
+# The issue's own lines (#53, 27 Nov): pieces of the CONFIG line inside other lines.
+SCRAMBLED_CONFIG = info(
+    'CONFIG t=12563 build=edfa8l_throttle_speed=3.00 i2c_khz=1version=0.1.0 link=uart '
+    'frame=2 tick_ms=10 watchdog_ms=120 steer_min=400 steer_centre=1950 '
+    'steerll_throttle_speed=3.00')
+SCRAMBLED_STATUS = ('STATUS:-0.53 features=legacy-uart,uplink version=0.1.0 link=uart '
+                    'frame=2 t_gap_us=25976 overruns=110')
+
+
+def test_a_scrambled_config_line_is_a_fail_row_not_a_crash():
+    lines = [SCRAMBLED_CONFIG if 'CONFIG' in ln else ln for ln in text_log()]
+    lines.append(SCRAMBLED_STATUS)
+    rows, final = run(lines)
+    assert rows['Build'].result == 'FAIL', rows['Build']
+    assert 'none whole' in rows['Build'].detail and '#53' in rows['Build'].detail
+    assert rows['Log lines'].result == 'WARN' and 'CONFIG' in rows['Log lines'].detail
+    assert final.startswith('STOP: Build')
+
+
+def test_a_config_line_cut_short_or_with_a_number_mangled_is_scrambled_too():
+    cut = config(10)[:200]
+    mangled = config(10).replace('idle_brake=1.00', 'idle_brake=1.0STATUS:-0.53')
+    no_idle = config(10).replace('idle_brake=1.00 ', '')  # the issue's KeyError
+    for bad in (cut, mangled, no_idle):
+        lines = [bad if 'CONFIG' in ln else ln for ln in text_log()]
+        rows, final = run(lines)
+        assert rows['Build'].result == 'FAIL', (bad, rows['Build'])
+        assert final.startswith('STOP')
+
+
+def test_one_whole_config_line_among_scrambled_ones_is_enough_but_warned():
+    lines = text_log() + [SCRAMBLED_CONFIG]
+    rows, final = run(lines)
+    assert rows['Build'].result == 'PASS'
+    assert rows['Log lines'].result == 'WARN' and '1 CONFIG' in rows['Log lines'].detail
+    assert final.startswith('SAFE')
+
+
+def test_scrambled_status_and_tick_lines_are_counted_not_read():
+    lines = text_log() + [
+        info('STATUS t=31000 mode=Manual armed=false estop=false throttle=0.0CONFIG '
+             'brake=1.00 faults=0x0000'),
+        info('TICK t=31100 worst_gap_us=10500 overruns=1CONFIG t=1'),
+        info('TICK t=31200 overruns=3'),
+        info('TICK t=31300 worst_gap_us=10500 overruns=0 log_dropped=4'),
+    ]
+    log = fc.parse(lines)
+    assert log.scrambled == {'STATUS': 1, 'TICK': 2}
+    assert log.log_dropped == 4
+    rows, final = run(lines)
+    assert 'dropped 4' in rows['Log lines'].detail
+    assert rows['Tick'].result == 'PASS'
+
+
 def test_the_pi_link_is_said_and_can_be_asked_for():
     lines = [ln.replace('link=no_frames', 'link=counter_frozen') for ln in text_log()]
     rows, final = run(lines)
