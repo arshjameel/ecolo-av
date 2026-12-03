@@ -126,3 +126,69 @@ the keys pressed by hand (K, M, A, H: their logic is tested, the window wasn't c
 check (a person's joystick beats the buttons); key L on the live window. Gazebo's output
 mux latched STOP once at start-up (an announcement race) and opened by itself the next
 runs; `pixi run clear gate` reopens it.
+
+## Moved from hud.md on 2 Dec
+
+### Tested (15 October, a Mac)
+
+Moved to [the hud log](hud-log.md#tested-15-october-a-mac) on 18 Nov (a dated record).
+
+### Tested (15 October, a Mac)
+
+Moved to [the hud log](hud-log.md#tested-15-october-a-mac-1) on 18 Nov (a dated record).
+
+#### Tested (15 October, a Mac)
+
+Moved to [the hud log](hud-log.md#tested-15-october-a-mac-2) on 18 Nov (a dated record).
+
+#### Tested (15 October, a Mac)
+
+Moved to [the hud log](hud-log.md#tested-15-october-a-mac-3) on 18 Nov (a dated record).
+
+### "The 3D screen never updated" (29 Nov)
+
+Ben, 29 Nov, watching `ladder all --sim`: "lots of communication or messages on both
+screens by the visual (3d screen) never updated at all".
+
+| What we found | In his session's own files |
+|---|---|
+| the picture came, 10 a second | the cameras ran all session (`sim-launch.log`); measured again here: 10 a second, raw and JPEG, quiet and with 24 busy threads |
+| the car in it never moved | rung 1's preflight failed on the busy computer (lidar 7 Hz, camera 5 Hz, the clock at 0.36-0.85 of real time), so rungs 2 to 4 stayed shut; rung 7 ran in three simulators of its own, out of sight, while the consoles streamed |
+| nothing showed it moving anyway | the road world: snow (Christmas), haze, one stop sign 200 m off |
+
+So a still picture and a stopped one looked the same. What changed:
+
+| Fix | Where |
+|---|---|
+| the scene's title says what it sees: `10 pictures a second · the car moving`, `... · the car standing still 42 s`, or in red `NO NEW PICTURE for 6 s` | `aav_dev_window` `src/scene.rs` (tested) |
+| rung 7 runs in the open simulator, at the crosswalk | `tools/rung_things.py --attach` |
+| a busy computer is refused before a rung runs | `tools/quiet_machine.py` |
+| a world with things beside the road | [the proving ground](../proving-it.md#the-proving-ground-29-nov) |
+
+### Tested (29 October, a Mac)
+
+Moved to [the hud log](hud-log.md#tested-29-october-a-mac) on 18 Nov (a dated record).
+
+### Tested (29 October, later: step 5, Ben's Mac, screen unlocked)
+
+Moved to [the hud log](hud-log.md#tested-29-october-later-step-5-bens-mac-screen-unlocked) on 18 Nov (a dated record).
+
+### Tested (1 November, Ben's Mac): the costmap's cubes and localization health
+
+Moved to [the hud log](hud-log.md#tested-1-november-bens-mac-the-costmaps-cubes-and-localization-health) on 18 Nov (a dated record).
+
+### Tested (29 October, Ben's Mac)
+
+Moved to [the hud log](hud-log.md#tested-29-october-bens-mac) on 18 Nov (a dated record).
+
+### The Flutter app (2025-26): archived
+
+| | |
+|---|---|
+| What it was | the 2025-26 team's touchscreen app (Flutter) and its back end, `hud_server` (a ROS node with Flask), ported to our topics on 10-11 Oct |
+| Where it is now | `archive/2026-27-flutter-hud/`: the app, the back end and their scripts. Nothing builds, tests or starts it |
+| Why | Q29: the raylib HUD replaced it (Ben, 15 Oct); archived on 25 Oct (Ben) |
+| What stayed | its place database, `ottawa.db`: the map window's search reads it (below) |
+
+GPS routes it used to send now come from `street_router` and the language tools
+([Routes](../routes.md)).

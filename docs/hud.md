@@ -41,7 +41,7 @@ seeing screen is `debug_hud`; the hardware screen is `hw_panel`. Design:
 
 **Decided 11 October (Ben):** the HUD is Rust, raylib and rclrs. Its first screen runs
 since 15 October. It replaced the 2025-26 team's Flutter app (Q29), which is now
-[archived](#the-flutter-app-2025-26-archived).
+[archived](history/hud-log.md#the-flutter-app-2025-26-archived).
 
 **Two screens (Ben, 15 Oct):** a small ~7" touchscreen is the instrument cluster (the
 HUD), and a big ~15" monitor shows the map: [the map window](#the-map-window-big-screen),
@@ -260,10 +260,6 @@ in `aav_safety` `watchdog.py`, with tests. The HUD shows it: **AUTO STOP, HUD LO
 - The logic: `hud-core` `heartbeat` (no ROS). The watchdog's side: `kind: heartbeat` in
   `aav_safety`'s `sensor_watchdog.yaml`.
 
-### Tested (15 October, a Mac)
-
-Moved to [the hud log](history/hud-log.md#tested-15-october-a-mac) on 18 Nov (a dated record).
-
 ### What it shows with each backend
 
 The HUD reads topics, so it works next to anything that publishes them. Start the backend,
@@ -460,10 +456,6 @@ pixi run map fullscreen:=true monitor:=HDMI-1   # full screen on that monitor
   and it works for a goal sent from anywhere.
 - The car's size: `vehicle.yaml`, built in, and the installed one at launch (`--vehicle`).
 
-### Tested (15 October, a Mac)
-
-Moved to [the hud log](history/hud-log.md#tested-15-october-a-mac-1) on 18 Nov (a dated record).
-
 ### The street map under it
 
 OpenStreetMap's streets, water, parks and buildings, drawn under the navigation map, so the car
@@ -540,10 +532,6 @@ campus streets that aren't really there: the streets only match the world on the
   pixel.
 
 ![The live window in Gazebo, zoomed out: about 10 km of Ottawa around the car (--zoom 0.12)](img/map-streets-ottawa.png)
-
-#### Tested (15 October, a Mac)
-
-Moved to [the hud log](history/hud-log.md#tested-15-october-a-mac-2) on 18 Nov (a dated record).
 
 ### Search for a place, and drive there
 
@@ -627,10 +615,6 @@ Try a search from a terminal: `cargo run --release -p map-core --example search 
 | `--keyboard` | opens the box with the on-screen keyboard showing |
 | `--send-goal TEXT` | once `/map` and the car are known: sends the first result inside the navigation map, and says so on the terminal |
 | `--debug-page` | starts on the [debug page](#the-debug-page-who-is-driving) (D switches) |
-
-#### Tested (15 October, a Mac)
-
-Moved to [the hud log](history/hud-log.md#tested-15-october-a-mac-3) on 18 Nov (a dated record).
 
 ## Themes: the screens' colours
 
@@ -860,26 +844,6 @@ The virtual test platform, treated like the real car ([Proving it](proving-it.md
 The barrier watch's entries are simulator only, are not rungs, and record nothing: each opens a
 Ravensim of its own (its own ROS domain) with its own navigation view.
 
-### "The 3D screen never updated" (29 Nov)
-
-Ben, 29 Nov, watching `ladder all --sim`: "lots of communication or messages on both
-screens by the visual (3d screen) never updated at all".
-
-| What we found | In his session's own files |
-|---|---|
-| the picture came, 10 a second | the cameras ran all session (`sim-launch.log`); measured again here: 10 a second, raw and JPEG, quiet and with 24 busy threads |
-| the car in it never moved | rung 1's preflight failed on the busy computer (lidar 7 Hz, camera 5 Hz, the clock at 0.36-0.85 of real time), so rungs 2 to 4 stayed shut; rung 7 ran in three simulators of its own, out of sight, while the consoles streamed |
-| nothing showed it moving anyway | the road world: snow (Christmas), haze, one stop sign 200 m off |
-
-So a still picture and a stopped one looked the same. What changed:
-
-| Fix | Where |
-|---|---|
-| the scene's title says what it sees: `10 pictures a second · the car moving`, `... · the car standing still 42 s`, or in red `NO NEW PICTURE for 6 s` | `aav_dev_window` `src/scene.rs` (tested) |
-| rung 7 runs in the open simulator, at the crosswalk | `tools/rung_things.py --attach` |
-| a busy computer is refused before a rung runs | `tools/quiet_machine.py` |
-| a world with things beside the road | [the proving ground](proving-it.md#the-proving-ground-29-nov) |
-
 ## The debug HUD
 
 `ros/hud/aav_hud`, binary `debug_hud`: what the car **sees** and what it **thinks**, in
@@ -1003,18 +967,6 @@ tracker live, start it with one of `aav_track`'s, forward only:
 
 On the car: not yet from a Mac over WiFi (about 9 MB/s of reliable lidar): a laptop on
 the car's cable. Not the Orin's own screen: it runs no graphics (Ben, 5 Nov).
-
-### Tested (29 October, a Mac)
-
-Moved to [the hud log](history/hud-log.md#tested-29-october-a-mac) on 18 Nov (a dated record).
-
-### Tested (29 October, later: step 5, Ben's Mac, screen unlocked)
-
-Moved to [the hud log](history/hud-log.md#tested-29-october-later-step-5-bens-mac-screen-unlocked) on 18 Nov (a dated record).
-
-### Tested (1 November, Ben's Mac): the costmap's cubes and localization health
-
-Moved to [the hud log](history/hud-log.md#tested-1-november-bens-mac-the-costmaps-cubes-and-localization-health) on 18 Nov (a dated record).
 
 ## The hardware panel
 
@@ -1275,10 +1227,6 @@ MacBook, 25 Nov, pretend data only. Not yet run against the real tool from this 
 | `crates/panel-app` | a library and the binary `hw_panel`. The library's `HardwarePage` is the whole panel for any window (news, keys, the rules, drawing, the command out): `hw_panel` fills its own window with it, `map` shows it as its HARDWARE page. The node (rclrs): the 10 ms timer sends the buttons' command and the calibration request (heartbeat-gated) and the e-stop burst; `esp32.rs` reads the ESP32's WebSocket on its own thread |
 | `config/hw_panel.yaml` | every topic name, the steps (0.1 m/s, 0.05 rad), the creep, the caps (1.0, 0.3 m/s); the calibration page's jog step and range, and the check's speed and stops |
 
-### Tested (29 October, Ben's Mac)
-
-Moved to [the hud log](history/hud-log.md#tested-29-october-bens-mac) on 18 Nov (a dated record).
-
 ## The little robot (easter egg)
 
 A small robot hides in three of the screens: a boxy body on two tank treads, a neck,
@@ -1342,18 +1290,6 @@ pixi run debug-hud --demo --robot-now --screenshot $PWD/docs/img/robot-eyes-debu
 
 Not yet on the in-car HUD: it is being restyled (the Initial D look); the eyes go there
 after that lands.
-
-## The Flutter app (2025-26): archived
-
-| | |
-|---|---|
-| What it was | the 2025-26 team's touchscreen app (Flutter) and its back end, `hud_server` (a ROS node with Flask), ported to our topics on 10-11 Oct |
-| Where it is now | `archive/2026-27-flutter-hud/`: the app, the back end and their scripts. Nothing builds, tests or starts it |
-| Why | Q29: the raylib HUD replaced it (Ben, 15 Oct); archived on 25 Oct (Ben) |
-| What stayed | its place database, `ottawa.db`: the map window's search reads it (below) |
-
-GPS routes it used to send now come from `street_router` and the language tools
-([Routes](routes.md)).
 
 ## The place database
 
