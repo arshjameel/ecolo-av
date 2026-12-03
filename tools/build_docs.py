@@ -55,8 +55,8 @@ PAGES = [
      'How the tests fit together: the ladder, the algorithm tests, the same test in the sim'),
     ('league.md', 'The league',
      "Each area's champion and challengers, how they are scored; stack:="),
-    ('league-results-2026-12-02.md', 'League scores, 2 Dec',
-     'Every algorithm, one swap at a time, with comfort; the trajectory and its jerk limit'),
+    ('league-results-2026-12-03.md', 'League scores, 3 Dec',
+     'The full stack, both followers, seven options; 196 of 196 legs'),
     ('switches.md', 'Switches', 'Every part you can swap, and pixi run pick'),
     ('car-day.md', 'Car day', 'The order: Day A changes nothing, Day B upgrades'),
     ('decisions.md', 'Decisions', 'Decided, Tentative, Proposed, and Q1–Q34'),
@@ -191,6 +191,8 @@ PAGES = [
     ('interfaces.md', 'Topics', 'Every topic, service, action and frame'),
     ('car_measurements.md', 'Car numbers', 'vehicle.yaml, and how to measure the car'),
     ('hud.md', 'HUD', 'The in-car screen and the map window: Rust and raylib'),
+    ('league-results-2026-12-02.md', 'League scores, 2 Dec',
+     'Every algorithm, one swap at a time, with comfort; the trajectory and its jerk limit'),
 ]
 BUILT = {name for name, _, _ in PAGES}
 # The pages kept at the root: their name here -> their file, from the root.

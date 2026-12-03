@@ -195,3 +195,5 @@ so they stay as they are.
 
 Not yet: `stack:=` on `car.launch.py`, and `pixi run measure league` (re-score every
 challenger and propose a swap).
+
+Latest scores: [3 Dec, the full stack](league-results-2026-12-03.md).
