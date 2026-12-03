@@ -20,7 +20,7 @@ exists is the real car's firmware, and already has a decision (25 Oct, TODO 27).
 | | |
 |---|---|
 | Which loop | the simulated car runs the spine's `default` profile (`car_model.py` `SpeedLoop`, the same code as `spine-core`, line for line) |
-| Cause 1 | that profile's **known overshoot** ([the speed loop's profile](#the-speed-loops-profile-todo-27)): its integral fills during ego's 1 m/s² ramp and empties slowly. The speed is still climbing when the test drops its command |
+| Cause 1 | that profile's **known overshoot** ([the speed loop's profile](../actuator-tests.md#the-speed-loops-profile-todo-27)): its integral fills during ego's 1 m/s² ramp and empties slowly. The speed is still climbing when the test drops its command |
 | Cause 2 | the rule compares the speed with **1 s before**. The tests drop the command 1.0 s (`speed-up`, `throttle-map`) or 1.5 s (`brake`) after 95 % of the speed. So the rise it sees happened **during the hold**, while the command was still up |
 | After the command fell | the speed rose **0.003 m/s** (3.034 to 3.037: the throttle's 0.1 s lag), then fell. The loop cuts the throttle at once and brakes |
 
