@@ -299,8 +299,8 @@ def barrier_gamma(text):
     """
     Return mpc_barrier_gamma:= as a number in (0, 1], or raise ValueError.
 
-    The barriers' gamma (aav_mpc_lag's README, Barriers), checked here so a wrong one stops the launch, not
-    the tracker after it started.
+    The barriers' gamma (aav_mpc_lag's README, Barriers), checked here so a wrong one stops
+    the launch, not the tracker after it started.
     """
     try:
         gamma = float(text)

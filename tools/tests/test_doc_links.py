@@ -3,7 +3,8 @@ Every relative link in our Markdown points at a file that exists (TODO 0.8, 2 De
 
 The pages checked: docs/**/*.md, README.md, TODO.md, CLAUDE.md and every ros/**/README.md.
 A link with a #heading must also name a heading in that page, by GitHub's slug or by
-the built site's (Python-Markdown's toc), or an explicit `{#id}` or `<a id>`. Web links (http, https, mailto) and anything inside code are skipped. When a page
+the built site's (Python-Markdown's toc), or an explicit `{#id}` or `<a id>`. Web links
+(http, https, mailto) and anything inside code are skipped. When a page
 moves (git mv to docs/history/), this is what catches the links left behind. No ROS.
 """
 

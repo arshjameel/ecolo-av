@@ -1156,8 +1156,8 @@ def straight_line(tour, leg_index):
 
 
 # --trackers words beyond vehicle.TRACKERS: a tracker with its own launch switches.
-# safe_mpc: mpc_lag_rs with its barriers on (off by default; mpc_barriers:= needs ghost:=true, and with no ghost placed the
-# barriers have nothing to keep off: what it costs on a plain road).
+# safe_mpc: mpc_lag_rs with its barriers on (off by default; mpc_barriers:= needs ghost:=true,
+# and with no ghost placed the barriers have nothing to keep off: what it costs on a plain road).
 TRACKER_VARIANTS = {'safe_mpc': ('mpc_lag_rs', ['ghost:=true', 'mpc_barriers:=true'])}
 # mpc_lag_rs calmer (2 Dec, challengers): mpc_smooth follows the path smoothed over +-2 m;
 # mpc_calm adds the cost on the sideways jerk (aav_mpc_lag's README, "Calm").
@@ -1587,7 +1587,8 @@ def straight_report(results, tour, columns):
     Return results.md's straight-line tables: the start swing, the wander, the steering.
 
     One table for the legs that start on the line (each follower's mean over legs and
-    runs, then its worst), one for the recovery legs. A follower that is off by default is labelled.
+    runs, then its worst), one for the recovery legs. A follower that is off by default is
+    labelled.
     """
     plan = TOURS[tour]
     recovery = set()

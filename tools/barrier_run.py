@@ -1,9 +1,9 @@
 """
 The numbers behind `pixi run barrier-watch` (tools/barrier_watch.py). No ROS here.
 
-The barriers in the MPC, off by default (aav_mpc_lag's README, Barriers). One drive past a round object gives a list of samples; this
-turns them into one line: touched, stopped, went round or passed beside; the least gap;
-who acted first.
+The barriers in the MPC, off by default (aav_mpc_lag's README, Barriers). One drive past a
+round object gives a list of samples; this turns them into one line: touched, stopped,
+went round or passed beside; the least gap; who acted first.
 
 Everything is in the run's own frame: x along the car's heading at the start, y to its
 left, the origin where base_link stood (REP-103: metres, seconds, radians). The poses are

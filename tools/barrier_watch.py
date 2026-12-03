@@ -2,8 +2,8 @@
 """
 Watch the barriers in Ravensim: one drive past a ghost, the follower three ways.
 
-The MPC's barriers, off by default (aav_mpc_lag's README, Barriers). This computer only (pixi runs it through tools/ros.sh --local, on a
-ROS domain of its own), so it never reaches a real car.
+The MPC's barriers, off by default (aav_mpc_lag's README, Barriers). This computer only (pixi
+runs it through tools/ros.sh --local, on a ROS domain of its own), so it never reaches a real car.
 
   pixi run barrier-watch plain                 the follower (mpc_lag_rs) alone
   pixi run barrier-watch step                  a hard distance limit: the rule with gamma 1
