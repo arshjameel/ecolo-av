@@ -45,7 +45,7 @@ data-driven MPC stays in the repo, off and undocumented; EGM for the two designs
 | # | What | Status |
 |---|---|---|
 | 2.1 | **The one MPC:** `mpc_lag_rs` + calm (smooth reference, sideways jerk) + the barriers + the trajectory's speed + the steering's lag, slack and rate in its model; the lane edges as limits; what is deleted | ✅ 3 Dec: [the design](docs/designs/2026-12-03_one-mpc.md) written and EGM-reviewed ([review](docs/designs/2026-12-03_one-mpc_review.md)); code follow-ups 3.3a-3.3e |
-| 2.2 | **One lane map, ours:** the tiles' lane layer in our own format (each lane's centre and edges, next and neighbour lanes, stop lines, who gives way), a version in `chunks.yaml`; made from OpenStreetMap, fixed in our own map editor by driving; no XML, no JOSM, no Lanelet2 converter | ⬜ |
+| 2.2 | **One lane map, ours:** the tiles' lane layer in our own format (each lane's centre and edges, next and neighbour lanes, stop lines, who gives way), a version in `chunks.yaml`; made from OpenStreetMap, fixed in our own map editor by driving; no XML, no JOSM, no Lanelet2 converter. Design reviewed, its settings accepted (Ben, 3 Dec): `lanemap/`, the campus under 1 s, sway at most 10 % worse than `lanes.yaml` ([design](docs/designs/2026-12-03_lane-map.md)) | ⬜ |
 
 ### Phase 3: the driving defaults
 
@@ -238,6 +238,7 @@ The steps: [try the car](docs/try-the-car.md), [car day](docs/car-day.md), [car 
 | 285 | The free wheels' spin-up on the real stands (`free_wheel_mass`); the preflight and `speed_loop.mode pi` | ⬜ |
 | 37c, 25, 156 | Cameras on the Orin and the Pi, their calibration and the lidar's (C3, C4 freezes, T6.6, T6.7) | ⬜ |
 | — | GPS: its driver on the car's ROS (C1, T6.4); `ekf_global` tuned for it (N7, Q18); IMU Allan variance (T6.5) | ⬜ |
+| — | The GPS receiver (ZED-F9R) to 5 Hz: the contract expects 4.5 Hz, the car gives ~1 Hz; the Orin page's Nodes tab shows it amber until then (Ben, 3 Dec) | ⬜ hardware lead |
 | — | A parked GPS report: fix rate, status, spread over 2 min, one verdict (today `ros2 topic echo`: [try the car](docs/try-the-car.md#11-when-the-gps-or-the-lidar-isnt-working)) | ⬜ |
 | 218 | Kerbs on the car: record by a real 0.15 m kerb, then `kerbs:=true`; 120 the campus map against a drive | ⬜ |
 | 299 | What each stop cuts; the brake on power loss; the e-stop input (B3, B4, Q3, Q6) | ⬜ hardware lead |

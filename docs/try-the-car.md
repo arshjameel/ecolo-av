@@ -218,6 +218,7 @@ car (`~/aav-jazzy/aav.sh ros2 ...`). The GPS: the u-blox on the localization Pi
 | Messages, but `status: -1` | `ros2 topic echo --once /sensors/gps/fix` | `status.status` -1 = no fix | indoors, no sky, the antenna; a cold start outside can take minutes |
 | A fix that jumps metres | `ros2 topic echo /sensors/gps/fix` for 2 min, parked | lat/lon wander; `position_covariance` big or 0 | buildings (multipath), a bad antenna place; covariance 0 = unknown |
 | Topic there, nothing uses it | `ros2 topic info -v /sensors/gps/fix`; `ros2 topic hz /sensors/gps/fix` | QoS, publishers; about 1 Hz (`ublox_gps.yaml`) | a wrong name or QoS mismatch |
+| The Orin page's Nodes tab shows the GPS amber | `ros2 topic hz /sensors/gps/fix` | ~1 Hz; the contract expects 4.5 Hz | the receiver (ZED-F9R) still at 1 Hz: the hardware lead sets it to 5 Hz (Ben, 3 Dec; TODO.md, section 8) |
 | The health check warns | `ros2 topic echo /localization/health` | `gps_quality`, `timestamps`, `frames` | no fix, a bad sigma, a clock off (`chronyc sources`) |
 | navsat_transform: "more than 20d from N pole" | `ros2 topic echo --once /sensors/gps/fix` | lat/lon 0 or NaN | a fix with no position, or a wrong datum in `navsat.yaml` (a placeholder on campus today) |
 | The geofence holds every program | `ros2 topic echo /safety/geofence/state` | no fix, OUTSIDE or JUMP | wait for a fix; `pixi run clear geofence` once back inside |
