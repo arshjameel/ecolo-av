@@ -1,18 +1,21 @@
-//! The lag-aware MPC in Rust: aav_track's `mpc_lag` (Python), ported step for step, a
-//! challenger beside it (TODO 132, 199).
+//! The one MPC (3 Dec, `docs/designs/2026-12-03_one-mpc.md`): the lag-aware MPC, first
+//! ported step for step from our Python `mpc_lag` (TODO 132, 199; the Python went on 3 Dec,
+//! git tag `save/mpc-variants`), with every MPC variant's best parts always on: the smoothed
+//! line, the cost on the sideways jerk, the trajectory's speed, the barriers, and the
+//! steering's deadband in its plan.
 //!
 //! No ROS here (CLAUDE.md: keep the maths out of ROS). The node (`mpc-node`) feeds it the
 //! car's pose and speed and the path, and sends what [`MpcLag::step`] says.
 //!
-//! | Module | Holds | Python |
+//! | Module | Holds | Ported from (Python, removed) |
 //! |---|---|---|
 //! | [`path`] | [`Path`]: the foot, the curvature, `wrap` | `aav_track/path.py` |
 //! | [`model`] | the car with its lags, in the path's frame: [`model::step`] | `aav_track/lag_model.py` |
 //! | [`qp`] | OSQP's ADMM, dense P, sparse A | `aav_track/qp.py` |
 //! | [`tracker`] | [`MpcLag`]: the estimate, the plan, the QP, the command | `aav_track/trackers/mpc_lag.py` |
-//! | [`barrier`] | [`Circle`], [`Rules`]: keep-out circles the plan's H may only creep up to (a trial) | none: Rust only |
+//! | [`barrier`] | [`Circle`], [`Rules`]: keep-out circles the plan's H may only creep up to | none: Rust only |
 //! | [`corridor`] | [`Corridor`]: the room each side along the path, from the lane map's lines (a trial) | none: Rust only |
-//! | [`smooth`] | [`Reference`]: the path smoothed before the MPC follows it (a trial) | none: Rust only |
+//! | [`smooth`] | [`Reference`]: the path smoothed before the MPC follows it | none: Rust only |
 //! | [`gears`] | [`Gears`]: the path cut at its cusps; a backwards stretch mirrored | `aav_track/gears.py` |
 //! | [`geared`] | [`Geared`]: the MPC forward and back, a stretch at a time | `aav_track/track_node.py`'s gears |
 //!

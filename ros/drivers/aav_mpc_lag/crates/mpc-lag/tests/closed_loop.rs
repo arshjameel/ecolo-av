@@ -112,22 +112,34 @@ fn follow_in(
 /// As [`follow_in`], with a speed reference each tick from the car's (x, y)
 /// ([`MpcLag::set_speed_reference`]).
 fn follow_with(
-    mut mpc: MpcLag,
+    mpc: MpcLag,
     poses: &[(f64, f64, f64)],
     start: (f64, f64, f64),
     lag_scale: f64,
     corridor: impl Fn(&Path) -> Option<Corridor>,
     reference: impl Fn(f64, f64) -> Option<Vec<f64>>,
 ) -> Run {
-    let path = Path::new(poses).expect("a path");
-    mpc.reset(path.clone());
-    mpc.set_corridor(corridor(&path));
     let car = lags_scaled(&ActuatorConfig::default(), lag_scale);
     let car = ActuatorConfig {
         // lags_scaled scales the dead times too: vehicle.yaml's are 0.
         wheelbase: LIMITS.wheelbase,
         ..car
     };
+    follow_car(mpc, poses, start, car, corridor, reference)
+}
+
+/// As [`follow_with`], on a pretend car with these actuators.
+fn follow_car(
+    mut mpc: MpcLag,
+    poses: &[(f64, f64, f64)],
+    start: (f64, f64, f64),
+    car: ActuatorConfig,
+    corridor: impl Fn(&Path) -> Option<Corridor>,
+    reference: impl Fn(f64, f64) -> Option<Vec<f64>>,
+) -> Run {
+    let path = Path::new(poses).expect("a path");
+    mpc.reset(path.clone());
+    mpc.set_corridor(corridor(&path));
     let mut lp = SpeedLoop::new(SpeedLoopProfile::Default.config());
     let mut ego = Ego {
         speed: 0.0,
@@ -437,11 +449,13 @@ fn with_no_lane_known_the_corridor_is_the_tube() {
 
 #[test]
 fn a_curve_stays_close() {
+    // Off the raw path: the smoothed line itself cuts an 8 m bend by about 0.04 m (the
+    // Python's raw line kept within 0.05 m; the calm test's bound is 0.12).
     for cruise in [1.0, 3.0] {
         let run = follow(tracker(cruise), &arc(8.0), (0.0, 0.0, 0.0), 1.0);
         assert!(run.reached);
         assert!(
-            run.worst_cross() < 0.05,
+            run.worst_cross() < 0.12,
             "{} m at {cruise} m/s",
             run.worst_cross()
         );
@@ -451,9 +465,10 @@ fn a_curve_stays_close() {
 
 #[test]
 fn the_u_turn_at_2_m_s_with_the_lags_and_with_them_doubled() {
-    // aav_track's bounds for the Python: 0.12 m with vehicle.yaml's lags, 0.25 m with the
-    // car's lags twice what it was told.
-    for (scale, bound) in [(1.0, 0.12), (2.0, 0.25)] {
+    // Off the raw path: the Python's bounds were 0.12 m with vehicle.yaml's lags and 0.25 m
+    // with the car's lags twice what it was told; the smoothed line and the jerk cost cut
+    // the U-turn's 3.6 m bends by about 0.1 m more (the calm test's 0.22).
+    for (scale, bound) in [(1.0, 0.22), (2.0, 0.35)] {
         let run = follow(tracker(2.0), &uturn(), (0.0, 0.0, 0.0), scale);
         assert!(run.reached && run.widest() < 5.5);
         run.check_limits(2.0);
@@ -980,10 +995,11 @@ fn calm(cruise: f64, reference: Reference, lateral_jerk: f64) -> MpcLag {
     MpcLag::new(LIMITS, ActuatorConfig::default(), settings).expect("a tracker")
 }
 
-/// The smoothed line's window and the jerk weight the switches use (`mpc_lag_reference:=smooth`,
-/// `mpc_lag_lateral_jerk:=0.03`).
-const SMOOTH: Reference = Reference::Smooth { window: 2.0 };
-const JERK: f64 = 0.03;
+/// The smoothed line's window and the jerk weight: the one MPC's defaults since 3 Dec.
+const SMOOTH: Reference = Reference::Smooth {
+    window: mpc_lag::smooth::WINDOW,
+};
+const JERK: f64 = mpc_lag::tracker::LATERAL_JERK;
 
 /// Raw, smooth, smooth + jerk on a lattice's staircase, a wiggly bend, a clean bend and
 /// the U-turn, at 1 and 2 m/s; printed (`-- --nocapture`). `CALM_SWEEP=1` adds the other
@@ -1048,6 +1064,78 @@ fn a_smoothed_line_and_the_jerk_cost_ride_calmer() {
             assert!(smooth.worst < near, "{name}: {smooth:?}");
             assert!(both.worst < near_both, "{name}: {both:?}");
             assert!(smooth.sway <= raw.sway && both.sway <= raw.sway, "{name}");
+        }
+    }
+}
+
+// --- The steering's deadband in the plan (3 Dec) -------------------------------------------
+
+/// m off the path on average, the car's true track.
+fn mean_cross(run: &Run) -> f64 {
+    run.rows.iter().map(|r| r[6].abs()).sum::<f64>() / run.rows.len().max(1) as f64
+}
+
+/// A pretend car whose steering ignores a change under `band` rad (a worn linkage), followed
+/// by the MPC told the deadband (vehicle.yaml's number) and not told (0): the told one
+/// sways less and keeps closer. `-- --nocapture` prints the numbers (the README's table).
+#[test]
+fn told_the_steering_s_deadband_it_sways_less() {
+    let paths = [
+        ("staircase", staircase(), (0.0, 0.0, 0.0)),
+        ("wiggly bend", bend(0.05), (0.0, 0.0, 0.0)),
+        ("clean bend", bend(0.0), (0.0, 0.0, 0.0)),
+        ("0.5 m off", straight(40.0), (0.0, 0.5, 0.0)),
+    ];
+    for band in [0.01, 0.02, 0.04] {
+        let real = ActuatorConfig {
+            wheelbase: LIMITS.wheelbase,
+            steer_deadband: band,
+            ..ActuatorConfig::default()
+        };
+        for cruise in [1.0, 2.0] {
+            let (mut told_sum, mut blind_sum) = ((0.0, 0.0), (0.0, 0.0));
+            for (name, poses, start) in &paths {
+                let ride = |told: f64| {
+                    let settings = Settings {
+                        cruise,
+                        ..Settings::default()
+                    };
+                    let model = ActuatorConfig {
+                        steer_deadband: told,
+                        ..real
+                    };
+                    let mpc = MpcLag::new(LIMITS, model, settings).expect("a tracker");
+                    let run = follow_car(mpc, poses, *start, real, |_| None, |_, _| None);
+                    assert!(
+                        run.reached,
+                        "{name} band {band} told {told} at {cruise} m/s"
+                    );
+                    run.check_limits(cruise);
+                    (run.ride(), mean_cross(&run))
+                };
+                let (told, told_off) = ride(band);
+                let (blind, blind_off) = ride(0.0);
+                println!(
+                    "band {band} {cruise} m/s {name:11} told: sway {:.3}, {:4.1} left-right /100 m, \
+                     {told_off:.3} m off · not told: sway {:.3}, {:4.1}, {blind_off:.3} m",
+                    told.sway, told.flips, blind.sway, blind.flips
+                );
+                told_sum = (told_sum.0 + told.sway, told_sum.1 + told_off);
+                blind_sum = (blind_sum.0 + blind.sway, blind_sum.1 + blind_off);
+            }
+            println!(
+                "band {band} {cruise} m/s, all paths: told sway {:.3}, {:.3} m off; not told {:.3}, {:.3} m",
+                told_sum.0, told_sum.1, blind_sum.0, blind_sum.1
+            );
+            // Over the four paths: less sway, and as close (within 5 mm a path on average).
+            assert!(
+                told_sum.0 < blind_sum.0,
+                "band {band} at {cruise} m/s: sway"
+            );
+            assert!(
+                told_sum.1 < blind_sum.1 + 0.02,
+                "band {band} at {cruise} m/s: off the path"
+            );
         }
     }
 }
