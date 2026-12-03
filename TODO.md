@@ -26,10 +26,10 @@ data-driven MPC stays in the repo, off and undocumented; EGM for the two designs
 |---|---|---|
 | 0.1 | One `TODO.md`: the 18 to-do files merged into 12 sections, one line a row; done and obsolete rows to `todo-done` | ✅ 2 Dec |
 | 0.2 | The research wording out of the docs and the code's comments (CLAUDE.md, 2 Dec); the data-driven MPC kept, off, with no docs | ✅ 2 Dec |
-| 0.3 | About 20 snapshots to `docs/history/`; about 8 pages merged; stub pages where many links point in | 🔧 27 pages moved, getting-started and run merged into first-day; left: trials and algorithms-2026-12-01 into league |
+| 0.3 | About 20 snapshots to `docs/history/`; about 8 pages merged; stub pages where many links point in | ✅ 3 Dec: 27 pages moved, getting-started and run merged into first-day; trials and algorithms-2026-12-01 into [the league](docs/league.md) (trials.md a short pointer page, algorithms-2026-12-01 to history) |
 | 0.4 | `docs/try-the-car.md` for Arsh: the virtual car, the bench, then the real car, with the debugging screens | ✅ 2 Dec |
-| 0.5 | Stale pages fixed: Nav2 and Gazebo wording, status's "Next", decisions | 🔧 status, decisions, two designs, howto-driver; left: learn-nav2 (rename), own-*, simulation, vehicle-model, safety-case |
-| 0.6 | The longest pages cut down, their headings kept | 🔧 hud, actuator-tests, proving-it, own-planner; left: car-day, how-self-driving-works, testing-plan |
+| 0.5 | Stale pages fixed: Nav2 and Gazebo wording, status's "Next", decisions | ✅ 3 Dec: status, decisions, two designs, howto-driver; learn-nav2 renamed learn-navigation; own-costmap, own-planner, own-navigator, own-smoother, mppi-lag, simulation, own-simulator, vehicle-model, safety-case, bandwidth and controllers say what runs today; their Nav2 and Gazebo comparisons to `docs/history/*-log.md` |
+| 0.6 | The longest pages cut down, their headings kept | 🔧 hud, actuator-tests, proving-it, own-planner; 3 Dec: testing-plan 662 → 441 lines, how-self-driving-works 1356 → 1055, car-day 1143 → 989 (the diffusion trial to trials.md, dated records to the car-day log). Left: car-day and how-self-driving-works are short of a third; what remains is commands, safety steps and the lessons themselves |
 | 0.7 | The reading order: 15 core pages first (`tools/build_docs.py`) | ✅ 2 Dec |
 | 0.8 | A link check in `tools/tests` | ✅ 2 Dec: `tools/tests/test_doc_links.py` |
 | 0.9 | The flaky `aav_legacy` uplink test (exactly 50 frames) made less strict | ✅ 2 Dec: `>= 45` |
