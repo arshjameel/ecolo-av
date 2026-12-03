@@ -9,8 +9,8 @@ Navigation as one more driver: goals in, /drivers/nav/cmd_vel (TwistStamped) out
       [diffusion_model:=] [diffusion_provider:=CPUExecutionProvider] [diffusion_record:=]
       [diffusion_python:=] [diffusion_smoothing:=gear] [diffusion_impl:=python]
       [plan_around:=true] [behaviour:=false] [behaviour_impl:=rust] [things:=false]
-      [trajectory:=false] [reference:=path]
-      [replan_hz:=1.0] [replan_from:=car] [goal_snap:=off] [tracker:=mppi_lag] [live_swap:=false]
+      [trajectory:=true] [reference:=trajectory]
+      [replan_hz:=1.0] [replan_from:=path] [goal_snap:=off] [tracker:=mppi_lag] [live_swap:=false]
       [map_correction:=slow] [speed_loop:=default]
       [amcl:=false] [amcl_impl:=rust] [amcl_x:=0.0] [amcl_y:=0.0] [amcl_yaw:=0.0]
       [amcl_map:=]
@@ -42,16 +42,17 @@ lifecycle node: each respawns 1 s after it dies, and while one is down the car s
                     (/control/car_cmd_smoothed); the stop zone passes it
                     on as /drivers/nav/car_cmd. ego (car_command:=true) steers by it while
                     twist_mux passes its twin: no atan, the wheels turn at a standstill
-  trajectory:=true  (false; 1 Dec, the trajectories design's step 1, a challenger): with
-                    behaviour:=true, the behaviour planner also publishes /world/trajectory
-                    with each road ahead: its line with a planned speed, acceleration and
-                    time at each point
-  reference:=trajectory  (path; 1 Dec, the trajectories design's step 3, a challenger):
-                    the follower (mppi_lag, mpc_lag_rs) takes its speed from
+  trajectory:=false (true, the default since 3 Dec; the trajectories design's step 1):
+                    with behaviour:=true, the behaviour planner also publishes
+                    /world/trajectory with each road ahead: its line with a planned speed,
+                    acceleration and time at each point. false: the fallback, none
+  reference:=path   (trajectory, the default since 3 Dec; the trajectories design's step
+                    3): the follower (mppi_lag, mpc_lag_rs) takes its speed from
                     /world/trajectory's planned speed along its horizon, in the path's flat
-                    speed's place; the line it follows stays the path's. Needs
-                    trajectory:=true and behaviour:=true. A stale trajectory: the path's
-                    speed until a fresh one comes. With car_command:=true, the car command
+                    speed's place; the line it follows stays the path's. Without
+                    trajectory:=true and behaviour:=true, or with another tracker, it is
+                    the path's flat speed (path, the fallback). A stale trajectory: the
+                    path's speed until a fresh one comes. With car_command:=true, the car command
                     carries the trajectory's acceleration (ego ignores it until step 4)
   stop_hold         with the stop zone (aav_safety_rs): holds its stops until the zone
                     stays clear for 1 s, through twist_mux's stop_zone lock
@@ -117,17 +118,18 @@ Switches:
                           a lanes.yaml for the road ahead's line; map_stops:= a lanes.yaml
                           whose stops (the map's stop lines) it stops at too
   lane_costs:=, lane_source:=, costmap_chunks:=, local_chunks:=true, lane_route:=,
-  lane_pass:=, lane_corners:=, lane_pass_shape:=jerk, lane_join:=smooth,
+  lane_pass:=, lane_corners:=, lane_pass_shape:=jerk,
   lane_graph:=, lanes_from:=  our costmap's lanes and chunks, our planner's lane-centre route
                           (TODO 148, 175; docs/own-costmap.md, docs/own-planner.md)
   things:=true            (with lidar:=true) aav_things_rs: the cubes as tracked things on
                           /world/things; things_background*, things_names: theirs
                           (the Python node went on 20 Nov)
   replan_hz:=0            the navigator plans a to-pose goal once (a test: TODO 149)
-  replan_from:=path       a challenger (29 Nov): a replan for the same goal starts on the
-                          old path 2 m ahead of the car, not at the car, so the follower
-                          is pulled back to the line; from the car when it is over 1.5 m
-                          off, the path is blocked, or the start is refused. car: Nav2's way
+  replan_from:=car        the fallback: a replan for the same goal starts at the car
+                          (Nav2's way). path, the default since 3 Dec (29 Nov): on the old
+                          path 2 m ahead of the car, so the follower is pulled back to the
+                          line; from the car when it is over 1.5 m off, the path is
+                          blocked, or the start is refused
   goal_snap:=line         a challenger (29 Nov): our planner plans a goal less than one
                           cell beside the car's line to the point on that line, so the
                           lattice doesn't swerve near it (aav_planner's snap.rs). The
@@ -403,8 +405,9 @@ def nodes(context):
         LaunchConfiguration('car_command').perform(context), tracker)
     smoothed_car = '/control/car_cmd_smoothed' if stop_zone else '/drivers/nav/car_cmd'
     car_topic = {'car_topic': '/drivers/nav/follower/car_cmd' if car_command else ''}
-    # reference:=trajectory (1 Dec; the trajectories design, step 3): the follower's speed
-    # from /world/trajectory, which only the behaviour planner with trajectory:=true writes.
+    # reference:=trajectory (1 Dec; the trajectories design, step 3; the default since 3
+    # Dec): the follower's speed from /world/trajectory, which only the behaviour planner
+    # with trajectory:=true writes; without it, or another tracker, the path's speed.
     reference = vehicle.check_reference(
         LaunchConfiguration('reference').perform(context), tracker,
         flag(context, 'trajectory') and flag(context, 'behaviour'))
@@ -580,12 +583,9 @@ def nodes(context):
                 context)) == 'jerk':
             settings['lanes']['pass_shape'] = 'jerk'
             settings['lanes']['pass_speed'] = max_speed or 1.0
-        # Ben, 1 Dec: the car eased onto the lane over about 3 s at the top speed (a
-        # challenger); else the lattice's join.
-        settings['lanes']['join'] = vehicle.check_lane_join(
-            LaunchConfiguration('lane_join').perform(context))
-        if settings['lanes']['join'] == 'smooth':
-            settings['lanes']['join_speed'] = max_speed or 1.0
+        # The smooth join (Ben, 1 Dec; the only one since 3 Dec): the car eased onto the
+        # lane over about 3 s at the top speed.
+        settings['lanes']['join_speed'] = max_speed or 1.0
     topic, updates, latched = vehicle.GLOBAL_COSTMAP_TOPICS['own']
     actions.append(Node(
         package='aav_planner', executable='planner', name='planner', output='screen',
@@ -977,10 +977,10 @@ def generate_launch_description():
                                            "again (Hz; Nav2's trees' 1.0); 0: once a goal, a "
                                            'test (the wiggle, TODO 149)')),
         DeclareLaunchArgument('replan_from', default_value=vehicle.DEFAULT_REPLAN_FROM,
-                              description=('where a replan for the same goal starts: car '
-                                           "(Nav2's trees); path, a challenger: on the old "
-                                           'path 2 m ahead, so the follower is pulled back '
-                                           'to the line (29 Nov)')),
+                              description=('where a replan for the same goal starts: path '
+                                           '(the default since 3 Dec): on the old path 2 m '
+                                           'ahead, so the follower is pulled back to the '
+                                           "line; car (Nav2's trees), the fallback")),
         DeclareLaunchArgument('goal_snap', default_value=vehicle.DEFAULT_GOAL_SNAP,
                               description=('our planner: off, the asked goal (the default); '
                                            'line, a challenger: a goal less than one cell '
@@ -1027,11 +1027,6 @@ def generate_launch_description():
                               description="with lane_route: the lane line's corners, "
                                           'arc (circle arcs, the default) or clothoid '
                                           '(continuous curvature, TODO 211, a challenger)'),
-        DeclareLaunchArgument('lane_join', default_value=vehicle.DEFAULT_LANE_JOIN,
-                              description='with lane_route: how the car and the goal join '
-                                          'the lane line: lattice (the default) or smooth, a '
-                                          'quintic ease over about 3 s at max_speed, at '
-                                          'least 6 m (a challenger, 1 Dec)'),
         DeclareLaunchArgument('lane_graph', default_value=lane_map.DEFAULT_LANE_GRAPH,
                               description='with lane_route: lanes_yaml (its roads) or '
                                           'lanelet2 (the Lanelet2 map beside it; TODO 175)'),
@@ -1071,18 +1066,18 @@ def generate_launch_description():
                                           '(default, smooth, lqi, firm): the follower and '
                                           "the behaviour planner's models assume it "
                                           '(mpc_lag, mpc_lag_rs: not lqi)'),
-        DeclareLaunchArgument('trajectory', default_value='false',
-                              description='true, with behaviour: the behaviour planner '
-                                          'also publishes /world/trajectory (the road '
-                                          'ahead with a planned speed, acceleration and '
-                                          'time). A challenger, 1 Dec'),
+        DeclareLaunchArgument('trajectory', default_value=vehicle.DEFAULT_TRAJECTORY,
+                              description='true (the default since 3 Dec), with behaviour: '
+                                          'the behaviour planner also publishes '
+                                          '/world/trajectory (the road ahead with a planned '
+                                          'speed, acceleration and time); false: none'),
         DeclareLaunchArgument('reference', default_value=vehicle.DEFAULT_REFERENCE,
-                              description='where the follower takes its speed from: path '
-                                          "(the default, the path's flat speed) or "
-                                          "trajectory (/world/trajectory's planned speed; "
-                                          'needs trajectory:=true, behaviour:=true and '
-                                          'tracker:= mppi_lag or mpc_lag_rs). A challenger, '
-                                          '1 Dec'),
+                              description='where the follower takes its speed from: '
+                                          "trajectory (the default since 3 Dec: "
+                                          "/world/trajectory's planned speed, with "
+                                          'trajectory:=true, behaviour:=true and tracker:= '
+                                          "mppi_lag or mpc_lag_rs; else the path's) or path "
+                                          "(the path's flat speed, the fallback)"),
         DeclareLaunchArgument('car_command', default_value='false',
                               description='true: the follower (mppi_lag or mpc_lag_rs) '
                                           'sends its steering angle beside each twist, '

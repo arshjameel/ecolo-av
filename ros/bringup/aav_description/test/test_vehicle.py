@@ -847,12 +847,11 @@ def test_our_hybrid_a_star_reads_nav2s_hybrid_block_the_radius_and_the_cells():
         vehicle.check_planner_search('rrt')
 
 
-def test_the_lane_join_is_the_lattices_unless_smooth_is_asked_for():
-    # Ben, 1 Dec: the smooth join is a challenger, off by default.
-    assert vehicle.DEFAULT_LANE_JOIN == 'lattice' == vehicle.check_lane_join('')
-    assert vehicle.check_lane_join(' Smooth ') == 'smooth'
-    with pytest.raises(ValueError, match='lane_join:=sharp: one of lattice, smooth'):
-        vehicle.check_lane_join('sharp')
+def test_the_lane_join_has_no_switch():
+    # Ben, 2 Dec: "Smooth seems like the best choice. Lets remove the others": the smooth
+    # join is the only one (3 Dec), so there is nothing to pick.
+    assert not hasattr(vehicle, 'check_lane_join')
+    assert not hasattr(vehicle, 'LANE_JOINS')
 
 
 def test_the_lanes_come_from_the_osm_unless_tiles_are_asked_for():
@@ -1160,14 +1159,15 @@ def test_the_navigator_replans_at_replan_hz_and_once_at_zero():
         vehicle.navigator_params(v, False, replan_hz=-1)
 
 
-def test_the_navigator_replans_from_the_car_unless_asked_to_keep_the_line():
+def test_the_navigator_keeps_the_line_unless_asked_to_replan_from_the_car():
+    # The default since 3 Dec (Ben, 2 Dec: "replan_from:=path should be the default").
     v = vehicle.load(CONFIG)['vehicle']
     p = vehicle.navigator_params(v, False)
-    assert p['replan_from'] == 'car' == vehicle.DEFAULT_REPLAN_FROM
-    p = vehicle.navigator_params(v, False, replan_from='path')
     assert (p['replan_from'], p['rejoin_ahead'], p['rejoin_max_gap'],
             p['rejoin_max_detour']) == ('path', 2.0, 1.5, 2.0)
-    assert vehicle.check_replan_from('') == 'car'
+    assert vehicle.DEFAULT_REPLAN_FROM == 'path' == vehicle.check_replan_from('')
+    assert vehicle.navigator_params(v, False, replan_from='car')['replan_from'] == 'car'
+    assert vehicle.check_replan_from(' Car ') == 'car'
     with pytest.raises(ValueError, match='car, path'):
         vehicle.check_replan_from('goal')
 
@@ -1326,18 +1326,18 @@ def test_the_joystick_drivers_parameters_are_the_yamls_and_the_cars():
         vehicle.joy_teleop_params({'/**/joy_node': {'ros__parameters': {}}}, cfg)
 
 
-def test_the_reference_is_the_path_by_default_and_the_trajectory_needs_its_writer():
-    # 1 Dec (docs/designs/2026-11-30_trajectories.md, step 3): a challenger, off.
-    assert vehicle.check_reference('') == 'path'
+def test_the_trajectory_and_its_speed_are_the_defaults():
+    # 3 Dec (Ben, 2 Dec: "lets get that working"): the trajectory on, and the followers
+    # take their speed from it; trajectory:=false and reference:=path are the fallback.
+    assert vehicle.DEFAULT_TRAJECTORY == 'true'
+    assert vehicle.DEFAULT_REFERENCE == 'trajectory' == vehicle.check_reference('')
     assert vehicle.check_reference(' Path ') == 'path'
-    assert vehicle.check_reference('trajectory') == 'trajectory'
     for tracker in vehicle.REFERENCE_TRACKERS:
-        assert vehicle.check_reference('trajectory', tracker, True) == 'trajectory'
+        assert vehicle.check_reference('', tracker, True) == 'trajectory'
     # The path needs nothing: any tracker, with or without a trajectory.
     assert vehicle.check_reference('path', 'mpc_lag', False) == 'path'
-    with pytest.raises(ValueError, match='needs tracker'):
-        vehicle.check_reference('trajectory', 'mpc_lag', True)
-    with pytest.raises(ValueError, match='needs trajectory:=true and behaviour:=true'):
-        vehicle.check_reference('trajectory', 'mppi_lag', False)
+    # Nothing to read a trajectory, or nothing to write one: the path's speed.
+    assert vehicle.check_reference('trajectory', 'mpc_lag', True) == 'path'
+    assert vehicle.check_reference('trajectory', 'mppi_lag', False) == 'path'
     with pytest.raises(ValueError, match='path or trajectory'):
         vehicle.check_reference('speed')

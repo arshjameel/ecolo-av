@@ -1178,6 +1178,12 @@ TRACKER_VARIANTS.update({f'{t}+line+keep': (t, ['map_correction:=slow', 'replan_
 # scores the old way, for comparison.
 TRACKER_VARIANTS.update({f'{t}+newest': (t, ['map_correction:=newest'])
                          for t in vehicle.TRACKERS})
+# path is the default since 3 Dec (Ben), so +keep is now the plain follower too;
+# <tracker>+car replans from the car, the old way. <tracker>+flat: the path's flat speed,
+# no trajectory (trajectory:=true reference:=trajectory, the default since 3 Dec).
+TRACKER_VARIANTS.update({f'{t}+car': (t, ['replan_from:=car']) for t in vehicle.TRACKERS})
+TRACKER_VARIANTS.update({f'{t}+flat': (t, ['trajectory:=false', 'reference:=path'])
+                         for t in vehicle.TRACKERS})
 # <tracker>+snap: the same follower with the planner's goal snap (goal_snap:=line, 29 Nov):
 # a goal less than one cell beside the car's line is planned to the line, no swerve near it.
 TRACKER_VARIANTS.update({f'{t}+snap': (t, ['goal_snap:=line']) for t in vehicle.TRACKERS})

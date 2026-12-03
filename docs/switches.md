@@ -105,6 +105,9 @@ KISS-ICP needs its own environment once: `pixi install --locked -e kiss`.
 | `speed_loop:=smooth` | the PI with a smooth stop |
 | `speed_loop:=firm` | `smooth` with a firmer brake: stops where it was told |
 | `speed_loop_model:=smooth` | the car keeps `speed_loop:=`'s loop; every model of the car plans with this one. Empty (the default): the car's own |
+| `trajectory:=false` | the fallback: the behaviour planner sends no trajectory. On by default since 3 Dec (Ben, 2 Dec): the road ahead with a planned speed, acceleration and time |
+| `reference:=path` | the fallback: the follower drives the path's flat speed. By default since 3 Dec (`trajectory`) it takes the trajectory's planned speed (`mppi_lag`, `mpc_lag_rs`; any other follower, or no behaviour planner: the path's) |
+| `replan_from:=car` | the fallback: each replan starts at the car. By default since 3 Dec (`path`, keep the line) it starts on the old path 2 m ahead, so the follower is pulled back to the line |
 
 Every model of the car follows `speed_loop:=` (TODO 163): the path follower's
 (`mppi_lag`, `mpc_lag`, `mpc_lag_rs`), ego's trace and the behaviour planner's stopping
@@ -167,7 +170,6 @@ Each is off by default, and a drop-in: the same topics as the champion.
 |---|---|---|
 | `mppi_lag_sampling:=smooth` (`steer:=mppi_lag_smooth`) | MPPI samples the steering's change, so its commands come out smooth | 212 |
 | `lane_pass_shape:=jerk` (`path:=lane_jerk`) | a parked obstacle passed within a lateral-jerk limit (a QP) | 214 |
-| `lane_join:=smooth` (with `lane_route`; built 1 Dec) | the car eased onto its lane over about 3 s at its speed, not 1 m sideways in 2 m | (1 Dec) |
 | `lanes_from:=tiles` (with `lane_route`, `lane_graph:=lanelet2`; built 2 Dec; `--stacks own_calm_chunks_ll2_tiles`) | the planner's lanes from the map tiles round the car, loaded as it goes; the same routes ([map tiles](map-tiles.md)) | (2 Dec) |
 | `ground:=patchwork` (`kerbs:=patchwork`) | the ground found patch by patch, ring by ring: a lower kerb is an obstacle, a hill isn't | 215 |
 | `odom_lidar:=kinematic_icp` with `kiss_ekf:=true` (`pose:=kinematic_ekf`) | lidar odometry that knows the car can't slide sideways, the wheels its prior, in KISS-ICP's place | 216 |
@@ -188,6 +190,9 @@ Sim column below. On 17 Nov Nav2 went: the bench and the car run ours too.
 | Who runs the goal | ours (`aav_navigator`) | ours | ours | Nav2's went on 17 Nov | |
 | The velocity smoother | ours | ours | ours | Nav2's went on 17 Nov (a tie, 16 Nov) | |
 | The stop zone | ours (`aav_stop_zone`) | ours | ours | it stopped every time Nav2's did, no later, in its shadow run (17 Nov) | |
+| The follower's speed | the trajectory's (`trajectory:=true reference:=trajectory`, 3 Dec) | the path's (no behaviour planner) | the path's (no behaviour planner) | smoother and safer than the flat speed (Ben, 2 Dec: "lets get that working") | `trajectory:=false`, `reference:=path`: the fallback |
+| Where a replan starts | on the old path (`replan_from:=path`, 3 Dec) | the same | the same | straight lines: the follower's error taken out, not kept (29 Nov) | `replan_from:=car`: the fallback |
+| How the car joins its lane | the smooth join (the only one since 3 Dec) | the same | the same | about 3 s at its speed, not 1 m sideways in 2 m (Ben, 2 Dec: "Smooth seems like the best choice") | none: the lattice's join went (`save/lattice-join`); the lattice still joins where the ease can't |
 | Behaviour planner | on | off | none | a trial (7 Nov); in the sim it never slowed for the stop sign ([page](stopping.md#2-the-behaviour-planner)) | `behaviour:=true` (sim only) |
 | May it reverse? | yes | yes | yes, unless nothing watches behind | the U-turn needs it | `reversing:=false` |
 | What the costmap sees | the flat lidar scan | the radar only (no lidar) | the flat scan | stops 0.16 m before the post, every time | `voxels:=true`: 16 s slower a tour, and 1 of 3 post runs drove through it |

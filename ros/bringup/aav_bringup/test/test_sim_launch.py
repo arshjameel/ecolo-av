@@ -188,11 +188,8 @@ def test_ours_plans_the_lanes_centre_where_the_world_has_a_lane_map():
     assert pass_shape(world='road', path='lane_jerk') == 'jerk'
     assert pass_shape(world='road') == ''
 
-    # Ben, 1 Dec: lane_join:=smooth, a challenger; the lattice's join by default.
-    def lane_join(**args):
-        return included(started(SIM, **args))['navigation.launch.py']['lane_join']
-    assert lane_join(world='road') == 'lattice'
-    assert lane_join(world='road', lane_join='smooth') == 'smooth'
+    # 3 Dec: the smooth join is the only one; no lane_join:= (Ben, 2 Dec).
+    assert 'lane_join' not in included(started(SIM, world='road'))['navigation.launch.py']
 
     # 2 Dec: lanes_from:=tiles, a challenger, with lane_graph:=lanelet2; the .osm by default.
     def lanes_from(**args):
@@ -1095,18 +1092,25 @@ def test_goal_snap_reaches_navigation_off_by_default():
     assert included(started(SIM, goal_snap='line'))['navigation.launch.py']['goal_snap'] == 'line'
 
 
-def test_the_trajectory_reaches_navigation_off_by_default():
-    # 1 Dec: the trajectories design's step 1, a challenger.
-    assert included(started(SIM))['navigation.launch.py']['trajectory'] == 'false'
-    sent = included(started(SIM, trajectory='true'))
-    assert sent['navigation.launch.py']['trajectory'] == 'true'
+def test_the_trajectory_reaches_navigation_on_by_default():
+    # 3 Dec (Ben, 2 Dec: "lets get that working"); trajectory:=false, the fallback.
+    assert included(started(SIM))['navigation.launch.py']['trajectory'] == 'true'
+    sent = included(started(SIM, trajectory='false'))
+    assert sent['navigation.launch.py']['trajectory'] == 'false'
 
 
-def test_the_reference_reaches_navigation_the_path_by_default():
-    # 1 Dec: the trajectories design's step 3, a challenger.
-    assert included(started(SIM))['navigation.launch.py']['reference'] == 'path'
-    sent = included(started(SIM, trajectory='true', reference='trajectory'))
-    assert sent['navigation.launch.py']['reference'] == 'trajectory'
+def test_the_reference_reaches_navigation_the_trajectory_by_default():
+    # 3 Dec: the followers take the trajectory's speed; reference:=path, the fallback.
+    assert included(started(SIM))['navigation.launch.py']['reference'] == 'trajectory'
+    sent = included(started(SIM, reference='path'))
+    assert sent['navigation.launch.py']['reference'] == 'path'
+
+
+def test_the_navigator_keeps_the_line_by_default():
+    # 3 Dec (Ben, 2 Dec: "replan_from:=path should be the default then").
+    assert included(started(SIM))['navigation.launch.py']['replan_from'] == 'path'
+    sent = included(started(SIM, replan_from='car'))
+    assert sent['navigation.launch.py']['replan_from'] == 'car'
 
 
 def test_the_joysticks_driver_is_stock_unless_asked():

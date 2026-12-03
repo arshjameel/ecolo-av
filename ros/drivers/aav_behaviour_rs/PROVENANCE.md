@@ -29,3 +29,4 @@ its `sum()` is below). The Python stays, as the default.
 
 - 2026-11-29 (Ben: the stop for people): ours, new: `people.rs` (Mobileye RSS's reachable set), `StopReason::Person` (held on release as an obstacle), `MovingFor::is_sure`; the node's `people*` parameters, and with them on the 10 m moving hold for named vehicles only. Not in the Python, so not in the vectors; every vector still passes.
 - 2026-12-01 (Ben: the trajectories design, D1, "Start now"): ours, new: `trajectory.rs` (the forward-backward speed profile, Autoware's jerk-free baseline as an idea); the node's `trajectory` switch (off), `max_acceleration`, `max_lateral_accel`, `track`, `cg_height`, `tyre_grip` parameters, and `/world/trajectory`. Not in the Python; no vectors.
+- 2026-12-03 (Ben, 2 Dec: "lets get that working"): the `trajectory` parameter's default true, as the launches' `trajectory:=true`; `trajectory:=false` the fallback.

@@ -38,10 +38,10 @@ pixi run measure controllers --stacks own own_calm --tours lot obstacle --runs 3
 | Calls | `planner_action`, `planner_through_action` (ComputePathToPose, ComputePathThroughPoses); `follow_action` (FollowPath); `clear_local`, `clear_global` (ClearEntireCostmap, comma-separated lists); `backup_action` (BackUp; empty: the follower's FollowPath on a straight line 1 m behind the car); `is_path_valid_service` (IsPathValid, `/is_path_valid`, once a second while a path is kept: on the final approach, and a to-pose path up to `keep_path_age`, 10 s, as the trees' KeepAValidPath) |
 | Parameters | `settings`: one JSON block from `aav_description`'s `vehicle.navigator_params` (the trees' numbers; `replan_from`, below); the names above; `navsat_file` (the datum); the frames |
 
-### Keep the line (`replan_from:=path`, a challenger, 29 Nov)
+### Keep the line (`replan_from:=path`, 29 Nov; the default since 3 Dec)
 
 ```
-car (today's default)            path (the challenger)
+car (the fallback)               path (the default since 3 Dec)
   old plan ───────────             old plan ───────────●━━━━━━━▶ new plan
         car ● ━━━━━━━▶ new plan          car ●   ↑ 2 m ahead, on the old line
   the error is kept                the follower is pulled back to the line
@@ -49,7 +49,7 @@ car (today's default)            path (the challenger)
 
 | Setting (`settings` JSON) | Default | What |
 |---|---|---|
-| `replan_from` | `car` | `path`: a replan for the **same** goal starts on the old path (`use_start`), not at the car; the follower gets the old line from beside the car, then the new plan |
+| `replan_from` | `car` (the crate's; the launches send `path` since 3 Dec) | `path`: a replan for the **same** goal starts on the old path (`use_start`), not at the car; the follower gets the old line from beside the car, then the new plan |
 | `rejoin_ahead` | 2.0 m | how far past the car's nearest point on the old path the new plan starts |
 | `rejoin_max_gap` | 1.5 m | further off the old path than this: from the car |
 | `rejoin_max_detour` | 2.0 m | a plan from the old path more than this longer than the old path's rest (a loop, from 2 m on, to make the goal's heading) is dropped: the old path is kept, and the next plan is from the car at once |
@@ -57,7 +57,7 @@ car (today's default)            path (the challenger)
 From the car anyway: the first plan of a goal (or a waypoint), no car pose, the old path
 blocked (IsPathValid), the old path ending or reversing within 2 m, a through-pose the
 start would pass, the planner refusing the start, or a detour (then at once, from the car).
-Launch: `navigation.launch.py`, `sim.launch.py`, `car.launch.py replan_from:=path`. Why
+Launch: `navigation.launch.py`, `sim.launch.py`, `car.launch.py`: `path` by default since 3 Dec (Ben, 2 Dec: "replan_from:=path should be the default then"); `replan_from:=car` the fallback. Why
 and the scores: [league results 29 Nov, "Straight lines"](../../../docs/history/league-results-2026-11-29.md#straight-lines).
 
 A goal sender needs no switch: it sends to Nav2's name, and our navigator

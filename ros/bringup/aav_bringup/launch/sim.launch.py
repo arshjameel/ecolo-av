@@ -195,10 +195,6 @@ bench's argument names:
   lane_corners:=clothoid  with lane_route: the lane line's corners as clothoid, arc,
                       clothoid, the curvature continuous (TODO 211, a challenger: a tie
                       on University Drive); arc (the default): circle arcs
-  lane_join:=smooth   with lane_route: the car and the goal eased onto the lane line by a
-                      quintic over about 3 s at sim_speed (at least 6 m, its sideways push
-                      under 0.5 m/s²; a challenger, 1 Dec); lattice (the default): the
-                      lattice's join, or a straight 2 m one for a car on its lane
   things:=true        the lidar's cubes as things with an id, a speed and a memory, on
                       /world/things (aav_things_rs; voxels runs for it): only with nav:=true
                       and the lidar. The behaviour planner waits for what moves (a hold
@@ -292,9 +288,9 @@ bench's argument names:
   replan_hz:=1.0      how often the navigator plans a to-pose goal again (navigation.launch.py;
                       1.0 as Nav2's own tree). replan_hz:=0: plan once per goal, the wiggle's
                       second test
-  replan_from:=path   a challenger (29 Nov): the navigator's replan for the same goal starts
-                      on the old path 2 m ahead of the car, not at the car (keep the
-                      line); car, the default: from the car (navigation.launch.py)
+  replan_from:=car    the fallback: the navigator's replan for the same goal starts at the
+                      car; path, the default since 3 Dec (keep the line, 29 Nov): on the
+                      old path 2 m ahead of the car (navigation.launch.py)
   goal_snap:=line     a challenger (29 Nov): the planner plans a goal less than one cell
                       beside the car's line to the point on it, no swerve near the goal;
                       off, the default: the asked goal (navigation.launch.py)
@@ -306,13 +302,15 @@ bench's argument names:
                       steering angle beside each twist, ego steers by it (no atan, the
                       wheels turn at a standstill); false, the default: twists only
                       (navigation.launch.py, ego.launch.py)
-  trajectory:=true    a challenger (1 Dec), with behaviour: the behaviour planner also
-                      publishes /world/trajectory, the road ahead with a planned speed,
-                      acceleration and time at each point (navigation.launch.py)
-  reference:=trajectory  a challenger (1 Dec), with trajectory:=true and behaviour: the
-                      follower (mppi_lag, mpc_lag_rs) takes its speed from the trajectory,
-                      the line it follows stays the path's; path, the default: the path's
-                      flat speed (navigation.launch.py)
+  trajectory:=false   the fallback: no /world/trajectory. true, the default since 3 Dec
+                      (1 Dec), with behaviour: the behaviour planner also publishes it, the
+                      road ahead with a planned speed, acceleration and time at each point
+                      (navigation.launch.py)
+  reference:=path     the fallback: the follower's speed the path's flat one. trajectory,
+                      the default since 3 Dec (1 Dec), with trajectory:=true and behaviour:
+                      the follower (mppi_lag, mpc_lag_rs) takes its speed from the
+                      trajectory, the line it follows stays the path's; with another
+                      tracker or no trajectory, the path's (navigation.launch.py)
   map_correction:=slow  the default since 29 Nov (Ben: the straight-line wander cut 3 to 4
                       times): the follower's held map -> odom, moved toward the newest slowly
                       (TODO 186); newest: each new path by the newest map -> odom
@@ -898,7 +896,6 @@ def launch_setup(context):
                                speed_loop=model_loop,
                                lane_route=lane_route, lane_pass=arg('lane_pass'),
                                lane_corners=arg('lane_corners'),
-                               lane_join=vehicle.check_lane_join(arg('lane_join')),
                                lane_pass_shape=arg('lane_pass_shape'),
                                lane_graph=check_lane_graph(arg('lane_graph')),
                                lanes_from=vehicle.check_lanes_from(
@@ -1506,11 +1503,6 @@ def generate_launch_description():
                               description="with lane_route: the lane line's corners, "
                                           'arc (circle arcs, the default) or clothoid '
                                           '(continuous curvature, TODO 211, a challenger)'),
-        DeclareLaunchArgument('lane_join', default_value=vehicle.DEFAULT_LANE_JOIN,
-                              description='with lane_route: how the car and the goal join '
-                                          'the lane line: lattice (the default) or smooth, a '
-                                          'quintic ease over about 3 s at sim_speed (a '
-                                          'challenger, 1 Dec)'),
         DeclareLaunchArgument('lanes_from', default_value=vehicle.DEFAULT_LANES_FROM,
                               description='with lane_route and lane_graph:=lanelet2: osm '
                                           '(the whole map) or tiles, the lanes from the map '
@@ -1595,23 +1587,24 @@ def generate_launch_description():
                                           'choice (ours: slow; best: newest)'),
         DeclareLaunchArgument('replan_from', default_value=vehicle.DEFAULT_REPLAN_FROM,
                               description='where the navigator replans the same goal from: '
-                                          'car (the default) or path (keep the line, a '
-                                          'challenger, 29 Nov)'),
+                                          'path (keep the line, the default since 3 Dec) '
+                                          'or car (the fallback)'),
         DeclareLaunchArgument('car_command', default_value='false',
                               description='true: navigation sends its steering angle beside '
                                           'each twist, and ego steers by it (no atan, the '
                                           'wheels turn at a standstill); a challenger, 1 Dec, '
                                           'mppi_lag or mpc_lag_rs only'),
-        DeclareLaunchArgument('trajectory', default_value='false',
-                              description='true, with behaviour: /world/trajectory too, the '
-                                          'road ahead with a planned speed, acceleration '
-                                          'and time (a challenger, 1 Dec)'),
+        DeclareLaunchArgument('trajectory', default_value=vehicle.DEFAULT_TRAJECTORY,
+                              description='true (the default since 3 Dec), with behaviour: '
+                                          '/world/trajectory too, the road ahead with a '
+                                          'planned speed, acceleration and time; false: '
+                                          'none (the fallback)'),
         DeclareLaunchArgument('reference', default_value=vehicle.DEFAULT_REFERENCE,
-                              description="the follower's speed: path (the default) or "
-                                          'trajectory (a challenger, 1 Dec: '
-                                          "/world/trajectory's planned speed; needs "
-                                          'trajectory:=true, behaviour and mppi_lag or '
-                                          'mpc_lag_rs)'),
+                              description="the follower's speed: trajectory (the default "
+                                          "since 3 Dec: /world/trajectory's planned speed, "
+                                          'with trajectory:=true, behaviour and mppi_lag or '
+                                          "mpc_lag_rs; else the path's) or path (the "
+                                          'fallback)'),
         DeclareLaunchArgument('goal_snap', default_value=vehicle.DEFAULT_GOAL_SNAP,
                               description="the planner's goal: off, the asked goal (the "
                                           'default); line, a goal less than one cell beside '

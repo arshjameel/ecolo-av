@@ -249,7 +249,7 @@ lookahead, and vehicle.yaml's actuators; nothing copied):
 | `max_steering_rate` | the lower of vehicle.yaml's `steer_rate` and ego.yaml's |
 | `map_correction` | the launch's switch (never in the yaml) |
 | `max_reverse_speed` | vehicle.yaml's with `reversing:=true`, else 0 (forward only) |
-| `trajectory_topic` | the launch's `reference:=trajectory`: `/world/trajectory`; else empty (off) |
+| `trajectory_topic` | the launch's `reference:=trajectory` (the default since 3 Dec): `/world/trajectory`; else empty (off) |
 | `mpc_lag.reference`, `mpc_lag.lateral_jerk` | the launch's `mpc_lag_reference:=` (raw or smooth) and `mpc_lag_lateral_jerk:=`, only when asked; never in the yaml (Calm, above). `mpc_lag.smooth_window`: 2.0 m, the node's own |
 | `mpc_lag.speed_loop` | the spine's speed loop profile the car runs: the sim's `speed_loop:=` (`default`, `smooth`, `firm`; `lqi` is refused at launch); never in the yaml (TODO 163) |
 

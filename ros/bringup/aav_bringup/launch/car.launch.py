@@ -14,19 +14,20 @@ The real car. One launch file for every machine; a machine file picks the parts.
                            Rust, our primitives), forward or reversing: the only one on the
                            car since Nav2 went (17 Nov). diffusion (the model draws, the
                            guard checks, ours behind it) only with diffusion_trial)
-      [replan_from:=car]  (path: a challenger, 29 Nov, untested on the car: the navigator's
+      [replan_from:=path] (the default since 3 Dec, untested on the car: the navigator's
                            replan for the same goal starts on the old path 2 m ahead of the
-                           car, so the follower is pulled back to the line; car: from the
-                           car, Nav2's way)
+                           car, so the follower is pulled back to the line; car, the
+                           fallback: from the car, Nav2's way)
       [goal_snap:=off]    (line: a challenger, 29 Nov, untested on the car: the planner plans
                            a goal less than one cell beside the car's line to the line)
       [car_command:=false] (true: a challenger, 1 Dec, untested on the car: navigation's
                            steering angle beside each twist, ego steers by it; the RC's
                            too, rc_driver's car_command, Rust only)
-      [trajectory:=false] (true: a challenger, 1 Dec, untested on the car: with the
-                           behaviour planner, /world/trajectory too)
-      [reference:=path]   (trajectory: a challenger, 1 Dec, untested on the car: the
-                           follower's speed from /world/trajectory; needs trajectory:=true)
+      [trajectory:=true]  (the default since 3 Dec, untested on the car: with the
+                           behaviour planner, /world/trajectory too; false: none)
+      [reference:=trajectory] (the default since 3 Dec, untested on the car: the
+                           follower's speed from /world/trajectory, where the behaviour
+                           planner writes one; else, and with path, the path's)
       [joy_teleop:=stock]  (ackermann: a challenger, 1 Dec, untested on the car: our
                            joystick driver, aav_joy_teleop_rs, the stick the wheels' angle,
                            and its car command; teleop.launch.py)
@@ -1010,23 +1011,24 @@ def generate_launch_description():
                                           'only'),
         DeclareLaunchArgument('replan_from', default_value=vehicle.DEFAULT_REPLAN_FROM,
                               description='where the navigator replans the same goal from: '
-                                          'car (the default) or path (keep the line, a '
-                                          'challenger, untested on the car)'),
+                                          'path (keep the line, the default since 3 Dec, '
+                                          'untested on the car) or car (the fallback)'),
         DeclareLaunchArgument('car_command', default_value='false',
                               description='true: navigation sends its steering angle beside '
                                           'each twist, and ego steers by it (no atan, the '
                                           'wheels turn at a standstill); a challenger, 1 Dec, '
                                           'mppi_lag or mpc_lag_rs only, untested on the car'),
-        DeclareLaunchArgument('trajectory', default_value='false',
-                              description='true, with the behaviour planner: '
+        DeclareLaunchArgument('trajectory', default_value=vehicle.DEFAULT_TRAJECTORY,
+                              description='true (the default since 3 Dec, untested on the '
+                                          'car), with the behaviour planner: '
                                           '/world/trajectory too, the road ahead with a '
-                                          'planned speed, acceleration and time (a '
-                                          'challenger, 1 Dec, untested on the car)'),
+                                          'planned speed, acceleration and time; false: none'),
         DeclareLaunchArgument('reference', default_value=vehicle.DEFAULT_REFERENCE,
-                              description="the follower's speed: path (the default) or "
-                                          "trajectory (/world/trajectory's planned speed; "
-                                          'needs trajectory:=true; a challenger, 1 Dec, '
-                                          'untested on the car)'),
+                              description="the follower's speed: trajectory (the default "
+                                          "since 3 Dec, untested on the car: "
+                                          "/world/trajectory's planned speed, where one is "
+                                          "written; else the path's) or path (the "
+                                          'fallback)'),
         DeclareLaunchArgument('joy_teleop', default_value=vehicle.DEFAULT_JOY_TELEOP,
                               description="the joystick's driver: stock (teleop_twist_joy, "
                                           'the default) or ackermann (aav_joy_teleop_rs: the '

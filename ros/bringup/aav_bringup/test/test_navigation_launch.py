@@ -576,21 +576,19 @@ def test_smooth_moves_reach_our_planner_with_its_smoother_off():
         nav_nodes(planner='own', lattice_moves='smooth', lattice_headings='32')
 
 
-def test_lane_join_reaches_our_planner_lattice_by_default(tmp_path):
-    # Ben, 1 Dec ("can we smooth it out"): lane_join:=smooth, a challenger, eases the car
-    # onto the lane over about 3 s at max_speed; the lattice's join stays the default.
+def test_our_planner_always_joins_the_lane_smoothly(tmp_path):
+    # Ben, 2 Dec: "Smooth seems like the best choice. Lets remove the others": the smooth
+    # join, over about 3 s at max_speed, is the only one since 3 Dec; no lane_join:=.
     lanes = tmp_path / 'lanes.yaml'
     lanes.write_text('roads:\n- name: road\n  width: 4.5\n  points: [[0, 0], [50, 0]]\n')
 
     def block(**args):
         return json.loads(given(nav_nodes(planner='own', lane_route=str(lanes), **args)[
             'planner'])['settings'])['lanes']
-    assert block()['join'] == 'lattice' and 'join_speed' not in block()
-    smooth = block(lane_join='smooth', max_speed='2.5')
-    assert smooth['join'] == 'smooth' and smooth['join_speed'] == 2.5
-    assert block(lane_join='smooth')['join_speed'] == 1.0
-    with pytest.raises(ValueError, match='lane_join:='):
-        block(lane_join='sharp')
+    assert 'join' not in block() and block()['join_speed'] == 1.0
+    assert block(max_speed='2.5')['join_speed'] == 2.5
+    assert 'lane_join' not in [
+        a.name for a in NAV.generate_launch_description().get_launch_arguments()]
 
 
 def test_lanes_from_tiles_gives_our_planner_the_tiles_beside_the_lanelet2_map(tmp_path):
@@ -652,9 +650,9 @@ def test_our_navigator_serves_nav2s_action_names():
     assert s['replan_period'] == pytest.approx(1.0)
     once = json.loads(given(nav_nodes(replan_hz='0')['navigator'])['settings'])
     assert once['replan_period'] == pytest.approx(1.0 / vehicle.REPLAN_ONCE_HZ)
-    assert s['replan_from'] == 'car'
-    kept = json.loads(given(nav_nodes(replan_from='path')['navigator'])['settings'])
-    assert kept['replan_from'] == 'path'
+    assert s['replan_from'] == 'path'   # the default since 3 Dec (Ben, 2 Dec)
+    car = json.loads(given(nav_nodes(replan_from='car')['navigator'])['settings'])
+    assert car['replan_from'] == 'car'
     with pytest.raises(ValueError, match='replan_from:='):
         nav_nodes(replan_from='goal')
     with pytest.raises(ValueError, match='navigator:='):
@@ -938,23 +936,23 @@ def test_the_car_command_travels_beside_the_twist_only_when_asked():
         nav_nodes(car_command='yes')
 
 
-def test_the_follower_tracks_the_trajectory_s_speed_only_when_asked():
-    # 1 Dec (the trajectories design, step 3): the path's speed by default.
-    off = nav_nodes(tracker='mppi_lag', behaviour='true', trajectory='true')
+def test_the_follower_tracks_the_trajectory_s_speed_by_default():
+    # 3 Dec (Ben, 2 Dec: "lets get that working"): the trajectory on, and both followers
+    # that read it take their speed from it, with the behaviour planner.
+    for tracker in vehicle.REFERENCE_TRACKERS:
+        on = nav_nodes(tracker=tracker, behaviour='true')
+        assert given(on[tracker])['trajectory_topic'] == '/world/trajectory'
+        assert given(on['behaviour'])['trajectory'] is True
+    # reference:=path and trajectory:=false, the fallback: the path's speed.
+    off = nav_nodes(tracker='mppi_lag', behaviour='true', reference='path')
     assert given(off['mppi_lag'])['trajectory_topic'] == ''
-    on = nav_nodes(tracker='mppi_lag', behaviour='true', trajectory='true',
-                   reference='trajectory')
-    assert given(on['mppi_lag'])['trajectory_topic'] == '/world/trajectory'
-    rs = nav_nodes(tracker='mpc_lag_rs', behaviour='true', trajectory='true',
-                   reference='trajectory')
-    assert given(rs['mpc_lag_rs'])['trajectory_topic'] == '/world/trajectory'
-    # Nothing would write it, or the follower can't read it: refused.
-    with pytest.raises(ValueError, match='needs trajectory:=true and behaviour:=true'):
-        nav_nodes(tracker='mppi_lag', behaviour='true', reference='trajectory')
-    with pytest.raises(ValueError, match='needs trajectory:=true and behaviour:=true'):
-        nav_nodes(tracker='mppi_lag', trajectory='true', reference='trajectory')
-    with pytest.raises(ValueError, match='reference:=trajectory needs tracker'):
-        nav_nodes(tracker='mpc_lag', behaviour='true', trajectory='true',
-                  reference='trajectory')
+    off = nav_nodes(tracker='mppi_lag', behaviour='true', trajectory='false')
+    assert given(off['mppi_lag'])['trajectory_topic'] == ''
+    assert given(off['behaviour'])['trajectory'] is False
+    # Nothing writes one (no behaviour planner), or the follower can't read it: the
+    # path's speed, not a refusal.
+    assert given(nav_nodes(tracker='mppi_lag')['mppi_lag'])['trajectory_topic'] == ''
+    python_mpc = nav_nodes(tracker='mpc_lag', behaviour='true')
+    assert all(given(n).get('trajectory_topic', '') == '' for n in python_mpc.values())
     with pytest.raises(ValueError, match='path or trajectory'):
         nav_nodes(reference='speed')

@@ -914,17 +914,25 @@ def test_goal_snap_reaches_navigation_off_by_default():
     assert sent['navigation.launch.py']['goal_snap'] == 'line'
 
 
-def test_the_trajectory_reaches_navigation_off_by_default():
-    # 1 Dec: the trajectories design's step 1, a challenger, untested on the car.
+def test_the_trajectory_reaches_navigation_on_by_default():
+    # 3 Dec (Ben, 2 Dec), untested on the car; trajectory:=false, the fallback.
     assert included(started(CAR, machine='orin'))['navigation.launch.py']['trajectory'] == \
-        'false'
-    sent = included(started(CAR, machine='orin', trajectory='true'))
-    assert sent['navigation.launch.py']['trajectory'] == 'true'
+        'true'
+    sent = included(started(CAR, machine='orin', trajectory='false'))
+    assert sent['navigation.launch.py']['trajectory'] == 'false'
 
 
-def test_the_reference_reaches_navigation_the_path_by_default():
-    # 1 Dec: the trajectories design's step 3, a challenger, untested on the car.
+def test_the_reference_reaches_navigation_the_trajectory_by_default():
+    # 3 Dec, untested on the car; reference:=path, the fallback.
     assert included(started(CAR, machine='orin'))['navigation.launch.py']['reference'] == \
+        'trajectory'
+    sent = included(started(CAR, machine='orin', reference='path'))
+    assert sent['navigation.launch.py']['reference'] == 'path'
+
+
+def test_the_navigator_keeps_the_line_by_default():
+    # 3 Dec (Ben, 2 Dec: "replan_from:=path should be the default then").
+    assert included(started(CAR, machine='orin'))['navigation.launch.py']['replan_from'] == \
         'path'
-    sent = included(started(CAR, machine='orin', trajectory='true', reference='trajectory'))
-    assert sent['navigation.launch.py']['reference'] == 'trajectory'
+    sent = included(started(CAR, machine='orin', replan_from='car'))
+    assert sent['navigation.launch.py']['replan_from'] == 'car'

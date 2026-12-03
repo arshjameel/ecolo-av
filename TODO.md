@@ -51,8 +51,8 @@ data-driven MPC stays in the repo, off and undocumented; EGM for the two designs
 
 | # | What | Removed | Status |
 |---|---|---|---|
-| 3.1 | The trajectory (`trajectory:=true reference:=trajectory`) and `replan_from:=path` the defaults | the flat speed | ⬜ |
-| 3.2 | The smooth lane join the default | the lattice join (a `save/` tag first) | ⬜ |
+| 3.1 | The trajectory (`trajectory:=true reference:=trajectory`) and `replan_from:=path` the defaults | the flat speed | ✅ 3 Dec: the three defaults flipped in `vehicle.py`, navigation, sim and car launches (and behaviour's parameter); `trajectory:=false`, `reference:=path`, `replan_from:=car` the fallback; `reference:=trajectory` gives the path's speed where no trajectory or follower reads it |
+| 3.2 | The smooth lane join the default | the lattice join (a `save/` tag first) | ✅ 3 Dec: the only join; `lane_join:=` and the lattice's join gone (`save/lattice-join`); the lattice joins only where the ease can't |
 | 3.3 | The one MPC built | the Python `mpc_lag`, `mpc_smooth`, `mpc_calm`, `safe_mpc` and their switches | ⬜ |
 | 3.4 | The league: the one MPC against MPPI, both on the trajectory, 3 runs; the winner the default | — | ⬜ |
 | 3.5 | The trajectory's limits tuned (28 % more time a metre on 2 Dec) | — | ⬜ |
