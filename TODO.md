@@ -11,6 +11,25 @@ pages. Tick items off as they land; each tick = a commit.
 Status: ⬜ not started · 🔧 started · 🟡 built, a challenger or still being scored ·
 👀 watching · ✅ done (then moved to todo-done).
 
+## A clean slate, then one stack
+
+Ben, 2 Dec: "lets not build anything yet. Lets just write everything down and clean up and
+merge all teh todo documents and documentation as a whole so we have a clean slate". His
+decisions: [the conversation](docs/history/conversation.md#2-december-one-mpc-the-trajectory-a-clean-slate).
+
+| # | What | Status |
+|---|---|---|
+| C1 | **The clean slate:** one TODO, the docs merged and moved (a read-only inventory, 2 Dec), and Ben's own research left out of the docs | 🔧 |
+| C2 | `docs/try-the-car.md` for Arsh: the virtual car, then the real car (hardware in the loop), with the debugging screens | ⬜ |
+| B1 | **The coasting bug:** asked 0.00-0.01 m/s, the car rolled on at 0.24-0.52 m/s for 2 s; the watchdog's OVERSPEED lost 2 of 76 league legs ([league](docs/league-results-2026-12-02.md#what-went-wrong)) | ⬜ waits for Ben's go |
+| B2 | **One MPC:** `mpc_lag_rs` + calm (smooth reference, sideways jerk) + the barriers + the trajectory's speed + the steering's slack and rate in its model; the Python MPC, the variants and their switches removed; then the league against MPPI | ⬜ waits |
+| B3 | The trajectory (`trajectory:=true reference:=trajectory`) and `replan_from:=path` the defaults; then its limits tuned (28 % more time a metre now) | ⬜ waits |
+| B4 | The smooth lane join the default (`lane_join:=smooth`); the lattice join removed (a `save/` tag first) | ⬜ waits |
+| B5 | The Pi reads the map from disk: `/map` (the whole campus, about 41 MB, latched) never over WiFi | ⬜ waits |
+| B6 | The map tiles' next layer: behaviour's stop lines; then the costmap and NDT | ⬜ waits |
+| B7 | **One lane map, ours:** the tiles' lane layer in our own format (each lane's centre and edges, next and neighbour lanes, stop lines, who gives way), made from OpenStreetMap and fixed by driving (lidar and cameras) in our own map editor; no XML, no JOSM, no Lanelet2 converter; then `lanes.yaml`, `lane_graph:=` and `lanes_from:=` removed (a `save/` tag first). Lanelet2's scores: lot 0.020, University 0.070 against 0.056 | ⬜ waits |
+| B8 | Later, after the Orin's JetPack 7.2: the cameras' lane lines correct the car's sideways place | ⬜ |
+
 ## What is next
 
 Ben, 19 Nov: "porting all the code and writing all the features left and then running the

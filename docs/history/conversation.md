@@ -1763,6 +1763,42 @@ its road at most). A lane with a stop sign ends on its line, where the world pai
 every lane ends outside the road it meets, so the join still curves
 ([own-planner](../own-planner.md#how-far-a-lane-stops-short-2-dec)).
 
+## 2 December: one MPC, the trajectory, a clean slate
+
+Ben's words: [messages, 2 Dec](messages-2026-12-02.md). The car went out on 2 Dec with the
+new controls: "The performace was way better".
+
+**Q (Ben):** the street map said NO MAP YET. Where does `/map` come from, and is the map
+streamed over?
+
+**A:** `/map` is the whole campus as a picture (an OccupancyGrid, about 41 MB), not the
+car's place; our map server sends it once, latched, from the Orin. The Orin isn't upgraded
+yet (JetPack 7.2), so nothing of ours ran there: no `/map`, no EKFs. Over WiFi to the Pi
+it is a bad idea: the Pi should read the map tiles from its own disk.
+
+**Q:** is Lanelet2 a step up? Then (Ben): "lanelet is feeling like an extra part that we
+are already building the chunked map and we can likely do better on our own"; "We don't
+want xml and JOSM. We can jsut create our own map editor".
+
+**A:** In features, yes: each lane its own centre and edges, neighbours, one way, stop
+lines and right of way, the standard format (Autoware, editors) to fix by driving. In the
+scores, not yet: calmer on the lot (0.020 against 0.026), worse on University Drive (0.070
+against 0.056). **Decided:** one lane map, the tiles' own lane layer in our own format
+(each lane's centre and edges, next and neighbour lanes, stop lines, who gives way), made
+from OpenStreetMap and fixed by driving with the lidar and cameras, in our own map editor.
+No XML, no JOSM, no Lanelet2 converter; `lanes.yaml` and the Lanelet2 switches go once it
+drives as well.
+
+**Decisions (Ben, 2 Dec):**
+
+| # | Decision |
+|---|---|
+| 1 | One MPC with every feature (calm and safe, the barriers too), "the best all merged together into a single version"; no 3 or 4 MPCs and switches |
+| 2 | The data-driven MPC is not for this project |
+| 3 | A page for Arsh, `docs/try-the-car.md`: the virtual car, then the real car (hardware in the loop), with the debugging screens |
+| 4 | Build nothing yet (EGM maybe for the design). First write everything down and clean up: one TODO, the docs as a whole, a clean slate |
+| 5 | The smooth lane join the default, the others removed; the trajectory "a game changer": get it working; `replan_from:=path` the default |
+
 ## Open threads
 
 Checked 13 Nov against the code, `TODO.md`, the audits and the pull requests. **Closed**, **Folded** and **Dead** threads keep their old text, with what ended them.
@@ -1848,4 +1884,5 @@ Checked 13 Nov against the code, `TODO.md`, the audits and the pull requests. **
   - whether the 8-spoke encoder can hold walking pace; Still open: the Orin's CAN was down on 6 Nov, so no wheel frame has been seen.
   - the IR sensor spacing needed for quadrature;
   - the Orin module part number, before JetPack 7.2.
-- **Lanelet2 in Ravensim (1 Dec):** the joins and junction starts fixed offline; remake the map (`pixi run campus`), then score `own_calm_chunks_ll2` against `own_calm_chunks` on the campus and University Drive.
+- **Lanelet2 in Ravensim (1 Dec):** **Folded 2 Dec:** scored (lot 0.020, University 0.070 against 0.056; [league](../league-results-2026-12-02.md)); now TODO's Lanelet2 row: why University sways more, then a map fixed by driving.
+- **A clean slate (2 Dec):** one MPC (the barriers in), the trajectory and the smooth join the defaults, the Pi's map from disk, the coasting bug (OVERSPEED), Arsh's page. Nothing built until Ben says; `TODO.md`, "A clean slate, then one stack".
