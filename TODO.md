@@ -16,19 +16,73 @@ Status: ⬜ not started · 🔧 started · 🟡 built, a challenger or still bei
 Ben, 2 Dec: "lets not build anything yet. Lets just write everything down and clean up and
 merge all teh todo documents and documentation as a whole so we have a clean slate". His
 decisions: [the conversation](docs/history/conversation.md#2-december-one-mpc-the-trajectory-a-clean-slate).
+The phases in order; each phase one pull request. Nothing is built until Ben says go.
+
+### Phase 0: a clean slate (docs only)
 
 | # | What | Status |
 |---|---|---|
-| C1 | **The clean slate:** one TODO, the docs merged and moved (a read-only inventory, 2 Dec), and Ben's own research left out of the docs | 🔧 |
-| C2 | `docs/try-the-car.md` for Arsh: the virtual car, then the real car (hardware in the loop), with the debugging screens | ⬜ |
-| B1 | **The coasting bug:** asked 0.00-0.01 m/s, the car rolled on at 0.24-0.52 m/s for 2 s; the watchdog's OVERSPEED lost 2 of 76 league legs ([league](docs/league-results-2026-12-02.md#what-went-wrong)) | ⬜ waits for Ben's go |
-| B2 | **One MPC:** `mpc_lag_rs` + calm (smooth reference, sideways jerk) + the barriers + the trajectory's speed + the steering's slack and rate in its model; the Python MPC, the variants and their switches removed; then the league against MPPI | ⬜ waits |
-| B3 | The trajectory (`trajectory:=true reference:=trajectory`) and `replan_from:=path` the defaults; then its limits tuned (28 % more time a metre now) | ⬜ waits |
-| B4 | The smooth lane join the default (`lane_join:=smooth`); the lattice join removed (a `save/` tag first) | ⬜ waits |
-| B5 | The Pi reads the map from disk: `/map` (the whole campus, about 41 MB, latched) never over WiFi | ⬜ waits |
-| B6 | The map tiles' next layer: behaviour's stop lines; then the costmap and NDT | ⬜ waits |
-| B7 | **One lane map, ours:** the tiles' lane layer in our own format (each lane's centre and edges, next and neighbour lanes, stop lines, who gives way), made from OpenStreetMap and fixed by driving (lidar and cameras) in our own map editor; no XML, no JOSM, no Lanelet2 converter; then `lanes.yaml`, `lane_graph:=` and `lanes_from:=` removed (a `save/` tag first). Lanelet2's scores: lot 0.020, University 0.070 against 0.056 | ⬜ waits |
-| B8 | Later, after the Orin's JetPack 7.2: the cameras' lane lines correct the car's sideways place | ⬜ |
+| 0.1 | One `TODO.md`: the 18 to-do files merged into 12 sections, one line a row; done and obsolete rows to `todo-done` | ⬜ |
+| 0.2 | Ben's own research out of the docs (CLAUDE.md, 2 Dec) | ⬜ |
+| 0.3 | About 20 snapshots to `docs/history/`; about 8 pages merged; stub pages where many links point in | ⬜ |
+| 0.4 | `docs/try-the-car.md` for Arsh: the virtual car, the bench, then the real car, with the debugging screens | ⬜ |
+| 0.5 | Stale pages fixed: Nav2 and Gazebo wording, status's "Next", decisions | ⬜ |
+| 0.6 | The longest pages cut down, their headings kept | ⬜ |
+| 0.7 | The reading order: 15 core pages first (`tools/build_docs.py`) | ⬜ |
+| 0.8 | A link check in `tools/tests` | ⬜ |
+| 0.9 | The flaky `aav_legacy` uplink test (exactly 50 frames) made less strict | ⬜ |
+
+### Phase 1: the safety bug
+
+| # | What | Status |
+|---|---|---|
+| 1.1 | **Coasting:** asked 0.00-0.01 m/s, the car rolled on at 0.24-0.52 m/s for 2 s; the watchdog's OVERSPEED lost 2 of 76 league legs ([league](docs/league-results-2026-12-02.md#what-went-wrong)). Almost zero must brake; a test that shows it | ⬜ |
+
+### Phase 2: two short designs
+
+| # | What | Status |
+|---|---|---|
+| 2.1 | **The one MPC:** `mpc_lag_rs` + calm (smooth reference, sideways jerk) + the barriers + the trajectory's speed + the steering's lag, slack and rate in its model; the lane edges as limits; what is deleted | ⬜ |
+| 2.2 | **One lane map, ours:** the tiles' lane layer in our own format (each lane's centre and edges, next and neighbour lanes, stop lines, who gives way), a version in `chunks.yaml`; made from OpenStreetMap, fixed in our own map editor by driving; no XML, no JOSM, no Lanelet2 converter | ⬜ |
+
+### Phase 3: the driving defaults
+
+| # | What | Removed | Status |
+|---|---|---|---|
+| 3.1 | The trajectory (`trajectory:=true reference:=trajectory`) and `replan_from:=path` the defaults | the flat speed | ⬜ |
+| 3.2 | The smooth lane join the default | the lattice join (a `save/` tag first) | ⬜ |
+| 3.3 | The one MPC built | the Python `mpc_lag`, `mpc_smooth`, `mpc_calm`, `safe_mpc` and their switches | ⬜ |
+| 3.4 | The league: the one MPC against MPPI, both on the trajectory, 3 runs; the winner the default | — | ⬜ |
+| 3.5 | The trajectory's limits tuned (28 % more time a metre on 2 Dec) | — | ⬜ |
+| 3.6 | An NDT map of the lot (`pixi run ndt-map drive`), then NDT scored there | — | ⬜ |
+
+### Phase 4: one map
+
+| # | What | Removed | Status |
+|---|---|---|---|
+| 4.1 | Our lane format in the tiles, made from OpenStreetMap | — | ⬜ |
+| 4.2 | The map editor draws and fixes lanes, stop lines and links | — | ⬜ |
+| 4.3 | The planner, behaviour (stop lines), the costmap and NDT read the tiles | `lanes.yaml`, Lanelet2, `lane_graph:=`, `lanes_from:=` | ⬜ |
+| 4.4 | The Pi reads the tiles from its own disk: `/map` (the whole campus, about 41 MB) never over WiFi | — | ⬜ |
+
+### Phase 5: the car (the team and the hardware lead)
+
+| # | What | Who | Status |
+|---|---|---|---|
+| 5.1 | The Orin on JetPack 7.2, our stack on it | the team, the hardware lead | ⬜ |
+| 5.2 | The GPS: is its driver running on the car's ROS; a fix outside | the team | ⬜ |
+| 5.3 | The ESP32 on a fixed address on the router | the hardware lead | ⬜ |
+| 5.4 | The first drive on our stack, the ladder rung by rung (`try-the-car.md`) | the team | ⬜ |
+| 5.5 | Drive the campus with the lidar and cameras: a point cloud, the lanes fixed in the editor | the team | ⬜ |
+| 5.6 | Later: the cameras' lane lines correct the car's sideways place | — | ⬜ |
+
+### Along the way
+
+| What | When |
+|---|---|
+| #64: a teammate's approval, then the merge queue | now (Ben) |
+| The old worktrees removed | after #64 merges |
+| GitHub Pages turned on (Arsh) | after #64 merges |
 
 ## What is next
 
