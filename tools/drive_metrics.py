@@ -176,6 +176,21 @@ def thin(samples, every):
     return out
 
 
+def evenly(samples, every):
+    """
+    Return the samples at least `every` s apart, keeping the first: no short last step.
+
+    For rates of rates (acceleration, jerk): thin() keeps the last sample however close it
+    falls, and a step of 0.04 s turns a small speed change into a jerk of 30 m/s^3 (TODO
+    3.4b: MPPI's "lurch" onto University Drive was that one step).
+    """
+    out = []
+    for s in samples:
+        if not out or s[0] - out[-1][0] >= every:
+            out.append(s)
+    return out
+
+
 def off_path(truth, plans):
     """Return the distance (m) from each truth sample to the newest plan then; none before one."""
     out, i, current = [], 0, None
@@ -1332,10 +1347,11 @@ def ride(truth, step=RIDE_STEP):
 
     A dict: accel_rms_mps2 and accel_peak_mps2 (along the road, speeding up or slowing
     down), jerk_rms_mps3 (how suddenly that changes: the lurch), lateral_peak_mps2 (the
-    sideways push in a turn, speed x turn rate). The track thinned to `step` s, so the
-    simulator's small steps don't count as jerk. NaN each if the track is too short.
+    sideways push in a turn, speed x turn rate). The track taken every `step` s (evenly(),
+    no short last step), so the simulator's small steps don't count as jerk. NaN each if
+    the track is too short.
     """
-    points = thin(truth, step)
+    points = evenly(truth, step)
     v, lateral = [], []
     for a, b in zip(points, points[1:]):
         dt = b[0] - a[0]
