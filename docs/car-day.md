@@ -1,11 +1,9 @@
 # Car day: the runbook
 
-Written 24 October 2026, for the team; split into two days on 1 November (Ben: "Split
-it"). This page **owns the order**: [Car setup](car-setup.md) only says how to set up
-one computer.
-
-> **Next car day: read [Before the live car test](before-the-car.md) first** (30 Nov): the
-> order with the ladder's rungs, what changed since 21 Nov, what to measure.
+Written 24 Oct, split into two days on 1 Nov (Ben: "Split it"). This page **owns the
+order**; [Car setup](car-setup.md) says how to set up one computer, [Car install](car-install.md)
+what the kit is. **Next car day: read [Before the live car test](before-the-car.md) first.**
+The ESP32 and the Motor Pi on one page: [Flash the ESP32, upgrade the Motor Pi](esp32-motor-pi-runbook.md).
 
 > **The short version**
 > - **Two days.** **Day A changes nothing** you can't undo: backups, the steering's ends, the brake, the Rust ESP32 and the joystick on stands, then walking pace. **Day B**, later: the upgrades and the Orin's reflash, once a restore is proven.
@@ -16,26 +14,8 @@ one computer.
 > - 🔒 = waits on the hardware lead's answer (session 3). Skip it, and go on.
 > - **Secrets:** logins come from the team's password vault. Type them; never paste them into a file, a chat or the repo.
 
-!!! note "Where this stands (checked 14 Nov)"
-    This runbook has **not been run end to end**, and no step here carries a signature.
-    What the records say was done on the car:
-
-    | When | What | Record |
-    |---|---|---|
-    | 16, 21 Oct | read-only audits | [16 Oct](history/audit-2026-10-16-car.md), [21 Oct](history/audit-2026-10-21-car.md) |
-    | 6 Nov | drove the 2025-26 stack as is; nothing flashed ([Car evening](history/car-evening.md)) | [6 Nov](history/audit-2026-11-06-car.md) |
-    | 9 Nov | a car day was planned ([Rolling out](history/rollout.md)) | **none in the repo** |
-    | by 11 Nov | our kit on the localization Pi; its first install broke on `aav_hud` (PR #28) | [14 Nov review](history/audit-2026-11-14-review.md), section 5 |
-    | 13 Nov | the car drove "with only the localization update installed"; the full suite isn't on it | `history/messages-2026-11-13.md` |
-
-    So A2's backups, A7b, A8 (the Rust ESP32) and Day B are still to do, by the records.
-    **Which page when:** this one for a whole day at the car, in order;
-    [Rolling out](history/rollout.md) for the short version and for a newer version later;
-    [Car setup](car-setup.md) for one computer; [Car install](car-install.md) for what the
-    kit is and how to undo it.
-
-
-**The ESP32 and the Motor Pi, on one page:** [Flash the ESP32, upgrade the Motor Pi](esp32-motor-pi-runbook.md) (Senura's runbook, 17 Nov).
+**Not run end to end yet:** no step here carries a signature. What was done on the car,
+by date: [the car-day log](history/car-day-log.md#where-this-stood-14-nov).
 
 ## The people
 
@@ -57,15 +37,10 @@ joystick's button come second.
 
 ## Logins
 
-Today the logins are only in Ben's Mac's Keychain, so only Ben can log in. The team needs
-a **shared password vault** (Q34). Write here only where it is and what type, never a
-password:
-
-| ☐ | The vault | |
-|---|---|---|
-| ☐ | Where (which service, who invites) | ________ |
-| ☐ | Type | a password manager the whole team can open |
-| ☐ | Each machine's entry, named as in the table below (`aav-jetson`...) | |
+Today the logins are only in Ben's Mac's Keychain. The team needs a **shared password
+vault** (Q34), a password manager the whole team can open, one entry per machine named as
+in the table below (`aav-jetson`...). Write here only where it is, never a password:
+☐ Where (which service, who invites): ________
 
 ## The machines
 
@@ -91,17 +66,8 @@ Our stack runs in **ROS domain 42**, so it never mixes with theirs (domain 0).
 
 ## The order
 
-```text
- DAY A: nothing destroyed                                     DAY B: later
- ─────────────────────────────────────────────                ───────────────────────────
- A0 at home ─► A1 safety ─► A2 back up everything ✍           B1 a restore proven ✍
-                              │                                B2 the Pis: upgrade ✍
-                              ├─► A3 measure   A4 questions    B3 the Orin: image, reflash ✍
-                              ▼                                B4 the lab desktop ✍
- A5 our stack, beside theirs ─► A6 steering ends (Way A) ─► A7 brake on stands
-   ─► A7b the Motor Pi's UART ✍ ─► A8 the Rust ESP32 ✍ ─► A9 keyboard and joystick on stands ─► A10 walking pace ✍
-   ─► A11 the car tests and the map            (recording all day: session 10)
-```
+**Day A** changes nothing that can't be undone (A0-A12); **Day B**, later, upgrades
+(B1-B4). Recording all day (session 10).
 
 | Step | What | Section | Who | Needs |
 |---|---|---|---|---|
@@ -222,10 +188,6 @@ Step 4 puts the ESP32 firmware here, out of git:
     `cp ~/.config/aav/cyclonedds-car.xml ~/.config/aav/cyclonedds.xml`; at home again,
     `rm ~/.config/aav/cyclonedds.xml`.
 
-### `pixi run car-day-check` on Ben's Mac, 24 Oct
-
-Moved to [the car-day log](history/car-day-log.md#pixi-run-car-day-check-on-bens-mac-24-oct) on 18 Nov (a dated record).
-
 ## The clocks, before any recording {#the-clocks}
 
 Bags from two computers only line up if their clocks agree. `car_setup.sh`'s `services`
@@ -323,15 +285,10 @@ The Orin's **full disk image** needs the lab desktop: Day B ([B3](#b3-the-orin-i
 plumb line, phone level, 4 scales, 2 blocks, a protractor. **Due 30 Oct** (Gate 1,
 [PLAN](plan.md)).
 
-Follow [Measure the car](measure-the-car.md): it is the sheet.
-
-| # | Do | You should see | If not |
-|---|---|---|---|
-| 1 | Mark the zero point (sheet part 1), on flat ground | an X of tape under the middle of the rear axle | find flatter ground |
-| 2 | M1-M5d: the car, the steering (wheels **off** the stands for M5c only, pushed slowly) | every "Measured" box filled, or "?" | "?" is fine: never a guess |
-| 3 | S1-S8: every sensor's x, y, z and angles; the IMU's arrows (photo) | | |
-| 4 | M7: the 4 corners on scales; M7b: the rear on blocks | 4 numbers and a total near 181 kg (400 lb) | one scale, a wheel at a time, the others on blocks of the same height |
-| 5 | Photograph the sheet and the IMU's arrows | | |
+Follow [Measure the car](measure-the-car.md): it is the sheet. On flat ground: mark the
+zero point (an X under the middle of the rear axle), then M1-M5d (wheels **off** the stands
+for M5c only, pushed slowly), S1-S8 (every sensor's place, the IMU's arrows photographed),
+M7 (the 4 corners on scales, total near 181 kg) and M7b. "?" is fine: never a guess.
 
 **Stop point:** the sheet photographed. At home the numbers go into
 `ros/bringup/aav_description/config/vehicle.yaml`, then `pixi run test` and the developer window's CAR tab (`pixi run dev-window`).
@@ -456,24 +413,11 @@ The same venv also runs the engine once on the test stop sign, with the score an
 
 ### 4f. The Rust nodes are the ones running
 
-Since 16 Nov (Ben) four nodes run in **Rust** on the car by default; since 17 Nov six. Since
-20 and 22 Nov most have no Python twin left (below: "none"); only the ESP32's bridge, `rc_driver` and `camera_stream` stay one switch away. Check this each time you start `car.launch.py`.
-
-| Node | Rust package (default) | Fall back to Python |
-|---|---|---|
-| ego + look_ahead | `aav_ego_rs` | none: the Python removed 22 Nov (`save/python-fallbacks-1`) |
-| behaviour (with `behaviour:=true`) | `aav_behaviour_rs` | none: the Python removed 20 Nov (`save/python-behaviour`) |
-| sensor watchdog | `aav_watchdog_rs` | none: the Python removed 20 Nov (`save/python-safety-nodes`) |
-| localization_health | `aav_localization_health_rs` | none: the Python removed 20 Nov (`save/python-localization-health`) |
-| lidar_scan (the flat scan) | `aav_lidar_rs` | none: the Python removed 22 Nov (`save/python-fallbacks-1`) |
-| things (with `things:=true`) | `aav_things_rs` | none: the Python removed 20 Nov (`save/python-things`) |
-| sensor mux + output mux (the ESP32's heartbeat; the Motor Pi alone too) | `aav_io_mux_rs` | none: the Python removed 22 Nov (`save/python-fallbacks-1`) |
-| legacy_uart_bridge (the ESP32's UART, on the Motor Pi) | `aav_legacy_rs` | `legacy_impl:=python` |
-| rc_driver (beside the bridge) | `aav_rc_rs` | `rc_impl:=python` |
-| lane_finder (with the `lane` part; since 18 Nov) | `aav_lane_finder_rs` | none: the Python removed 22 Nov (`save/python-fallbacks-1`) |
-| joy_alive (the joystick's check, wherever teleop runs) | `aav_joy_alive_rs` | none: the Python removed 20 Nov (`save/python-safety-nodes`) |
-| stop_sign_watcher (the stop_signs part, next to the mux) | `aav_stop_sign_rs` | none: the Python removed 22 Nov (`save/python-fallbacks-1`) |
-| camera_stream (the camera_stream part, only with `detector: none` in `orin.yaml`: RF-DETR runs in the Python one; since 18 Nov) | `aav_camera_stream_rs` | `camera_stream_impl:=python` |
+Every node runs in **Rust** on the car by default. Most have no Python twin left (removed
+20-22 Nov, tags `save/python-*`); three stay one switch away: the ESP32's bridge
+(`legacy_impl:=python`), `rc_driver` (`rc_impl:=python`) and `camera_stream`
+(`camera_stream_impl:=python`, which runs RF-DETR). Check this each time you start
+`car.launch.py`.
 
 | # | Do | You should see | If not |
 |---|---|---|---|
@@ -635,20 +579,11 @@ The flash overwrites the C++: only with 6a's file checked (4194304 bytes).
 
 ### The RC transmitter {#the-rc-transmitter}
 
-Before 6c, on the FS-i6X (Arsh and Ben, 21 Nov; [the rules](firmware.md#the-rc-transmitter-arsh-21-nov)).
-The Rust reads it differently from the C++:
-
-```text
-right stick: down past 88 % = HARD BRAKE while held, the RC takes the car (it springs back)
-             up past 88 %, steering centred, 0.5 s = give the car to the computer
-left stick:  pushed away ◄── forward ──┤ the middle ±20 %: throttle off ├── reverse ──► pulled back
-             (it doesn't spring back; past 88 % the other way while moving: the hard brake too)
-CH6:         low = normal (the computer, once given) · high = manual
-             (the team's FS-i6X has two positions: RC via ROS, the middle, can't be picked)
-SwB (CH5):   up = Eco (0.5 m/s, gentle) · down = Sport (1.0 m/s, brisk). Since 1 Dec
-             (Functions setup → Aux. channels → Channel 5: SwB; failsafe CH5 = up)
-SwC:         does nothing (loose wiring). The left stick sideways: nothing
-```
+Before 6c, on the FS-i6X. The Rust reads it differently from the C++: the right stick
+down is the **hard brake** (the RC takes the car), up for 0.5 s gives the car to the
+computer; the left stick is one pedal (away forward, back reverse); CH6 low normal, high
+manual; SwB (CH5) Eco or Sport (Functions setup → Aux. channels → Channel 5: SwB; failsafe
+CH5 = up). Every rule: [the RC transmitter](firmware.md#the-rc-transmitter-arsh-21-nov).
 
 **To stop and stay stopped, use the right stick.** The left stick held all the way back
 brakes, then reverses once the car has stopped.
@@ -867,87 +802,9 @@ Then the car tests and the map: [Know the car](history/know-the-car.md) (A11), b
 
 ## A12 · The diffusion planner's trial (0.3) {#a12-the-diffusion-planners-trial}
 
-Ben, 7 Nov: "We want diffusion." Allowed on the car in 0.3 as a **trial**: low speed,
-behind the guard and the locks. **Not run yet.** Its own day, after A11 and after
-the lattice has driven the same goals on the ground ([4f](tests.md#4f-reversing-and-the-u-turn)).
-
-**Who:** the safety driver, the e-stop person, the laptop person, the approver.
-**How long:** 90 min. 🔒 A10 passed; 4.23-4.26 passed with the lattice.
-
-### What holds it
-
-| Layer | What | Changed for the trial? |
-|---|---|---|
-| The switch | `diffusion_trial:=true`; without it `planner:=diffusion` is **refused** on the car | new |
-| The speed | **0.5 m/s at most** for ego, navigation and the geofence; `max_speed:=` above 0.5 is **refused** | new |
-| The guard | G1-G8 on every path the model draws; the lattice's path if none passes, or after 150 ms | no |
-| Below it | `mppi_lag`, the stop zone (front and back), twist_mux's locks, ego, the geofence, the watchdog, the spine | **no** |
-| A person | the joystick or keyboard outranks navigation; the Kar-Tech stop | no |
-
-Why 0.5 m/s: walking pace; the car's own reverse limit, so forwards and backwards alike;
-at ego's 2 m/s² it stops in 6 cm, plus 15 cm for a 0.3 s stale command. Half of ego's
-own 1.0 m/s cap, never above it.
-
-### Before: the Orin's timing (no driving)
-
-| # | Do (on the Orin) | You should see | If not |
-|---|---|---|---|
-| 1 | Copy `models/diffusion/planner.onnx` (and `planner_fp16.onnx`) from the laptop into `~/aav-jazzy/aav/models/diffusion/` | the files there | `pixi run diffusion train` on the laptop first |
-| 2 | Make the model's Python (below): NVIDIA's ONNX Runtime, which sees JetPack's TensorRT | `~/ort-venv/bin/python -c "import onnxruntime as o; print(o.get_available_providers())"` lists `TensorrtExecutionProvider` | no internet, or it fails: no trial today (the car kit has no ONNX Runtime) |
-| 3 | The CPU: `cd ~/aav-jazzy/aav && ~/ort-venv/bin/python ros/drivers/aav_diffusion_planner/training/measure.py` | a table: crop, model, guard, total against 2, 50, 10, 100 ms | write the table down |
-| 4 | The GPU: the same with `--provider TensorrtExecutionProvider` | the first start builds TensorRT's engine (minutes) into `models/diffusion/engines/`, where the node finds it; then the table, `ran on TensorrtExecutionProvider` | `ran on CPUExecutionProvider`: no GPU in that ONNX Runtime; try `--provider CUDAExecutionProvider` |
-| 5 | Pick: the total's 95th percentile under 100 ms, and the worst under 150 | write down the engine; the Python is `~/ort-venv/bin/python` | over 150 on every engine: **no trial**; every plan would be the lattice's anyway |
-
-The model's Python, once (needs internet; the index is NVIDIA's Jetson AI Lab, as for
-[4d](#4d-rf-detrs-tensorrt-engine)):
-
-```bash
-python3 -m venv --system-site-packages ~/ort-venv
-~/ort-venv/bin/pip install numpy onnxruntime-gpu --index-url https://pypi.jetson-ai-lab.io/jp6/cu126
-```
-
-(JetPack 7.2 after the reflash: that index's `jp7` folder, if NVIDIA has one; check first.)
-
-### On stands
-
-| ☐ | Before |
-|---|---|
-| ☐ | all four wheels off the ground; the e-stop person ready |
-| ☐ | the Orin's timing above done; the engine written down |
-
-| Where | Run |
-|---|---|
-| the Orin | `~/aav-jazzy/aav.sh ros2 launch aav_bringup car.launch.py machine:=orin diffusion_trial:=true stands:=true diffusion_provider:=<engine> diffusion_python:=$HOME/ort-venv/bin/python` |
-| the laptop | `pixi run hud`; `ros2 topic echo /drivers/nav/diffusion/status` |
-
-| # | Test | Expect | If not |
-|---|---|---|---|
-| D.1 | The same command **without** `diffusion_trial:=true` but with `planner:=diffusion` | refused at once: "a trial: on the car only with diffusion_trial:=true" | it starts: **stop**, no trial |
-| D.2 | With `max_speed:=0.8` | refused: "at most 0.5 m/s" | it starts: **stop**, no trial |
-| D.3 | The launch log | within a minute: `diffusion_planner: 16 samples, budget 150 ms, ... worker up` | `the lattice plans alone`: every plan the lattice's (the trial proves nothing): fix the model or Python |
-| D.4 | A goal 10 m ahead (a click on the developer window's map) | the wheels turn forward, never over 0.5 m/s (the HUD) | faster: **e-stop** |
-| D.5 | `status` while it plans | `source: model` or `lattice`, and why; `model_and_guard_ms` under 150 | every plan `late`: the engine is too slow |
-| D.6 | The HUD's e-stop, then the joystick's trigger | brakes at once; the person drives | |
-
-### On the ground
-
-| ☐ | Before |
-|---|---|
-| ☐ | the stands passed (D.1-D.6) |
-| ☐ | an empty lot, cones for a 14 m lane; the safety driver in the seat; the e-stop person beside it, the Kar-Tech stop in hand; a person on the joystick |
-| ☐ | recording: `tools/record.sh --lidar diffusion` |
-
-`✍ Signed (approver): ________ at __:__`
-
-| # | Test | Expect | If not |
-|---|---|---|---|
-| D.7 | A goal 15 m straight ahead | it drives there at walking pace; `status` says how many plans came from the model | swerves or stops short: Kar-Tech stop, write down `status` |
-| D.8 | A goal round one cone | it drives round it, no cone touched | |
-| D.9 | The U-turn: a goal behind the car in the cone lane (4.26) | forward, back, forward; never over 0.5 m/s; no cone touched | |
-| D.10 | The same goals with the lattice (no `diffusion_trial`) | the times, to compare | |
-
-**Stop point:** D.1-D.3 pass on stands, or no trial. Any cone touched: stop, and the
-record goes to the team before another run.
+Its own day, after A11, and **not run yet**: the Orin's timing, then stands (D.1-D.6), then
+the ground (D.7-D.10), signed. The whole runbook:
+[Trials, the diffusion planner on the car](trials.md#on-the-car-the-diffusion-planners-trial).
 
 ## Any time on Day A, after A5
 
@@ -971,16 +828,11 @@ These three need our stack (A5) and nothing else. One person each, beside the ma
 | 9 | **The delay:** a stopwatch on phone 1 in front of the camera, the browser view beside it; phone 2 films both | the difference between the two times: under 150 ms. Do 3 photos | write down what you got |
 | 10 | **Calibration:** the steps below, for `front_left`, then `front_right` | `ros/sources/aav_camera_stream/config/calibrations/front_left.yaml` (and `front_right`) written; commit them at home | no picture: the stream (step 6); save pictures as a backup (below) |
 
-Step 10, calibration:
-
-1. The printed checkerboard: 9x6, 25 mm squares (`pixi run calibrate-camera board`).
-   Measure one square with the ruler.
-2. On the laptop: `pixi run calibrate-camera front_left --host 192.168.1.108 --square <measured, in m>`.
-3. Someone moves the board slowly: near, far, the corners, tilted. Wait until the X, Y,
-   Size and Skew bars go green.
-4. CALIBRATE, then SAVE. Then the same for `front_right`.
-5. Backup, if the window shows no picture: `mkdir -p ~/aav-calib`, then
-   `pixi run ffmpeg -rtsp_transport tcp -i rtsp://192.168.1.108:8554/front_left -vf fps=1 -frames:v 30 ~/aav-calib/front_left_%02d.png`
+Step 10, calibration, as [Camera calibration](camera-calibration.md) says: measure one square
+of the printed board, then `pixi run calibrate-camera front_left --host 192.168.1.108 --square <measured, in m>`;
+move the board until the X, Y, Size and Skew bars go green; CALIBRATE, SAVE; then
+`front_right`. If the window shows no picture, save pictures instead: `mkdir -p ~/aav-calib`, then
+`pixi run ffmpeg -rtsp_transport tcp -i rtsp://192.168.1.108:8554/front_left -vf fps=1 -frames:v 30 ~/aav-calib/front_left_%02d.png`
 
 At home: the delay goes in `orin.yaml`'s `camera_stream` `delay` (0.06 s today); commit
 the two calibration files (`docs/camera-calibration.md`). Until they're in, the stop-sign
@@ -1060,15 +912,10 @@ ends the 2025-26 software on that computer, and the backup is the only way back.
 
 ## B3 · The Orin: its image, then the reflash
 
-| ☐ | Before starting |
-|---|---|
-| ☐ | **JetPack 7.2 supports Jetson AGX Orin**: NVIDIA's 7.2 release notes, read today. The result, and where it says so: ________ (no: stop, stay on JetPack 6) |
-| ☐ | Which Orin (W7: 32 or 64 GB), and its module's part number ([Platforms](platforms.md#moving-the-orin-to-jetpack-72)) |
-| ☐ | SDK Manager's host Ubuntu for 7.2: the lab desktop has it, **as it is now** (it stays frozen) |
-| ☐ | The hardware lead's OK |
-
-1. The full disk image: [session 11b](#11b-in-the-lab-the-orins-full-image), on the lab desktop.
-2. Its restore rehearsed, or at least the image's size and files checked.
+1. The checks first, with the hardware lead's OK: [Car setup, step 6](car-setup.md#step-6-the-orin-to-jetpack-72)
+   (JetPack 7.2 supports the AGX Orin? which module? the host's Ubuntu?).
+2. The full disk image: [session 11b](#11b-in-the-lab-the-orins-full-image), on the lab desktop;
+   its restore rehearsed, or at least its size and files checked.
 3. The reflash: [Car setup, step 6](car-setup.md#step-6-the-orin-to-jetpack-72).
 
 ## B4 · The lab desktop stays frozen
@@ -1079,10 +926,9 @@ or `l4t_backup_restore.sh` working. Then: [Car setup, step 7](car-setup.md#step-
 
 ## Session 11: the lab's Ubuntu desktop
 
-The team's x86 Ubuntu desktop with the NVIDIA card **stays in the lab**: it already runs
-CARLA. It's also the one computer that can take a **full disk image of the Orin** (a Mac
-can't). At the drive, Ben's MacBook is the ground station: it does everything else here.
-**Its OS stays as it is until the Orin's reflash is done** ([B4](#b4-the-lab-desktop-stays-frozen)).
+The team's x86 Ubuntu desktop with the NVIDIA card **stays in the lab**: it runs CARLA, and
+is the one computer that can take a **full disk image of the Orin**. At the drive, Ben's
+MacBook is the ground station. Its OS stays frozen ([B4](#b4-the-lab-desktop-stays-frozen)).
 
 | Job | Where | When |
 |---|---|---|

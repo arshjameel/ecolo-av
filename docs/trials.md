@@ -75,3 +75,87 @@ motion.
 - AMCL publishes only after the car moves (`update_min_d`): parked, few samples.
 - A follower must also pass the obstacle tours: MPPI reads the costmap, the one MPC keeps
   off things by its barriers.
+
+## On the car: the diffusion planner's trial
+
+Car day's step A12 ([the order](car-day.md#the-order)), moved here on 3 Dec.
+
+Ben, 7 Nov: "We want diffusion." Allowed on the car in 0.3 as a **trial**: low speed,
+behind the guard and the locks. **Not run yet.** Its own day, after A11 and after
+the lattice has driven the same goals on the ground ([4f](tests.md#4f-reversing-and-the-u-turn)).
+
+**Who:** the safety driver, the e-stop person, the laptop person, the approver.
+**How long:** 90 min. 🔒 A10 passed; 4.23-4.26 passed with the lattice.
+
+#### What holds it
+
+| Layer | What | Changed for the trial? |
+|---|---|---|
+| The switch | `diffusion_trial:=true`; without it `planner:=diffusion` is **refused** on the car | new |
+| The speed | **0.5 m/s at most** for ego, navigation and the geofence; `max_speed:=` above 0.5 is **refused** | new |
+| The guard | G1-G8 on every path the model draws; the lattice's path if none passes, or after 150 ms | no |
+| Below it | `mppi_lag`, the stop zone (front and back), twist_mux's locks, ego, the geofence, the watchdog, the spine | **no** |
+| A person | the joystick or keyboard outranks navigation; the Kar-Tech stop | no |
+
+Why 0.5 m/s: walking pace, the car's reverse limit; it stops in about 0.2 m.
+
+#### Before: the Orin's timing (no driving)
+
+| # | Do (on the Orin) | You should see | If not |
+|---|---|---|---|
+| 1 | Copy `models/diffusion/planner.onnx` (and `planner_fp16.onnx`) from the laptop into `~/aav-jazzy/aav/models/diffusion/` | the files there | `pixi run diffusion train` on the laptop first |
+| 2 | Make the model's Python (below): NVIDIA's ONNX Runtime, which sees JetPack's TensorRT | `~/ort-venv/bin/python -c "import onnxruntime as o; print(o.get_available_providers())"` lists `TensorrtExecutionProvider` | no internet, or it fails: no trial today (the car kit has no ONNX Runtime) |
+| 3 | The CPU: `cd ~/aav-jazzy/aav && ~/ort-venv/bin/python ros/drivers/aav_diffusion_planner/training/measure.py` | a table: crop, model, guard, total against 2, 50, 10, 100 ms | write the table down |
+| 4 | The GPU: the same with `--provider TensorrtExecutionProvider` | the first start builds TensorRT's engine (minutes) into `models/diffusion/engines/`, where the node finds it; then the table, `ran on TensorrtExecutionProvider` | `ran on CPUExecutionProvider`: no GPU in that ONNX Runtime; try `--provider CUDAExecutionProvider` |
+| 5 | Pick: the total's 95th percentile under 100 ms, and the worst under 150 | write down the engine; the Python is `~/ort-venv/bin/python` | over 150 on every engine: **no trial**; every plan would be the lattice's anyway |
+
+The model's Python, once (needs internet; the index is NVIDIA's Jetson AI Lab, as for
+[car day 4d](car-day.md#4d-rf-detrs-tensorrt-engine)):
+
+```bash
+python3 -m venv --system-site-packages ~/ort-venv
+~/ort-venv/bin/pip install numpy onnxruntime-gpu --index-url https://pypi.jetson-ai-lab.io/jp6/cu126
+```
+
+(JetPack 7.2 after the reflash: that index's `jp7` folder, if NVIDIA has one; check first.)
+
+#### On stands
+
+| ☐ | Before |
+|---|---|
+| ☐ | all four wheels off the ground; the e-stop person ready |
+| ☐ | the Orin's timing above done; the engine written down |
+
+| Where | Run |
+|---|---|
+| the Orin | `~/aav-jazzy/aav.sh ros2 launch aav_bringup car.launch.py machine:=orin diffusion_trial:=true stands:=true diffusion_provider:=<engine> diffusion_python:=$HOME/ort-venv/bin/python` |
+| the laptop | `pixi run hud`; `ros2 topic echo /drivers/nav/diffusion/status` |
+
+| # | Test | Expect | If not |
+|---|---|---|---|
+| D.1 | The same command **without** `diffusion_trial:=true` but with `planner:=diffusion` | refused at once: "a trial: on the car only with diffusion_trial:=true" | it starts: **stop**, no trial |
+| D.2 | With `max_speed:=0.8` | refused: "at most 0.5 m/s" | it starts: **stop**, no trial |
+| D.3 | The launch log | within a minute: `diffusion_planner: 16 samples, budget 150 ms, ... worker up` | `the lattice plans alone`: every plan the lattice's (the trial proves nothing): fix the model or Python |
+| D.4 | A goal 10 m ahead (a click on the developer window's map) | the wheels turn forward, never over 0.5 m/s (the HUD) | faster: **e-stop** |
+| D.5 | `status` while it plans | `source: model` or `lattice`, and why; `model_and_guard_ms` under 150 | every plan `late`: the engine is too slow |
+| D.6 | The HUD's e-stop, then the joystick's trigger | brakes at once; the person drives | |
+
+#### On the ground
+
+| ☐ | Before |
+|---|---|
+| ☐ | the stands passed (D.1-D.6) |
+| ☐ | an empty lot, cones for a 14 m lane; the safety driver in the seat; the e-stop person beside it, the Kar-Tech stop in hand; a person on the joystick |
+| ☐ | recording: `tools/record.sh --lidar diffusion` |
+
+`✍ Signed (approver): ________ at __:__`
+
+| # | Test | Expect | If not |
+|---|---|---|---|
+| D.7 | A goal 15 m straight ahead | it drives there at walking pace; `status` says how many plans came from the model | swerves or stops short: Kar-Tech stop, write down `status` |
+| D.8 | A goal round one cone | it drives round it, no cone touched | |
+| D.9 | The U-turn: a goal behind the car in the cone lane (4.26) | forward, back, forward; never over 0.5 m/s; no cone touched | |
+| D.10 | The same goals with the lattice (no `diffusion_trial`) | the times, to compare | |
+
+**Stop point:** D.1-D.3 pass on stands, or no trial. Any cone touched: stop, and the
+record goes to the team before another run.

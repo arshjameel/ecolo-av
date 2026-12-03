@@ -47,3 +47,52 @@ Car day: is /Users/ben/Code/ecolo-av ready? (car-day.md)
 
 14 OK, 3 missing, 6 to tick by hand.
 ```
+
+## Where this stood (14 Nov)
+
+Moved from car-day.md on 3 Dec.
+
+!!! note "Where this stands (checked 14 Nov)"
+    This runbook has **not been run end to end**, and no step here carries a signature.
+    What the records say was done on the car:
+
+    | When | What | Record |
+    |---|---|---|
+    | 16, 21 Oct | read-only audits | [16 Oct](audit-2026-10-16-car.md), [21 Oct](audit-2026-10-21-car.md) |
+    | 6 Nov | drove the 2025-26 stack as is; nothing flashed ([Car evening](car-evening.md)) | [6 Nov](audit-2026-11-06-car.md) |
+    | 9 Nov | a car day was planned ([Rolling out](rollout.md)) | **none in the repo** |
+    | by 11 Nov | our kit on the localization Pi; its first install broke on `aav_hud` (PR #28) | [14 Nov review](audit-2026-11-14-review.md), section 5 |
+    | 13 Nov | the car drove "with only the localization update installed"; the full suite isn't on it | `history/messages-2026-11-13.md` |
+
+    So A2's backups, A7b, A8 (the Rust ESP32) and Day B are still to do, by the records.
+    **Which page when:** this one for a whole day at the car, in order;
+    [Rolling out](rollout.md) for the short version and for a newer version later;
+    [Car setup](../car-setup.md) for one computer; [Car install](../car-install.md) for what the
+    kit is and how to undo it.
+
+
+**The ESP32 and the Motor Pi, on one page:** [Flash the ESP32, upgrade the Motor Pi](../esp32-motor-pi-runbook.md) (Senura's runbook, 17 Nov).
+
+
+## The Rust nodes and their Python twins (as on 22 Nov)
+
+Moved from car-day.md on 3 Dec.
+
+Since 16 Nov (Ben) four nodes run in **Rust** on the car by default; since 17 Nov six. Since
+20 and 22 Nov most have no Python twin left (below: "none"); only the ESP32's bridge, `rc_driver` and `camera_stream` stay one switch away. Check this each time you start `car.launch.py`.
+
+| Node | Rust package (default) | Fall back to Python |
+|---|---|---|
+| ego + look_ahead | `aav_ego_rs` | none: the Python removed 22 Nov (`save/python-fallbacks-1`) |
+| behaviour (with `behaviour:=true`) | `aav_behaviour_rs` | none: the Python removed 20 Nov (`save/python-behaviour`) |
+| sensor watchdog | `aav_watchdog_rs` | none: the Python removed 20 Nov (`save/python-safety-nodes`) |
+| localization_health | `aav_localization_health_rs` | none: the Python removed 20 Nov (`save/python-localization-health`) |
+| lidar_scan (the flat scan) | `aav_lidar_rs` | none: the Python removed 22 Nov (`save/python-fallbacks-1`) |
+| things (with `things:=true`) | `aav_things_rs` | none: the Python removed 20 Nov (`save/python-things`) |
+| sensor mux + output mux (the ESP32's heartbeat; the Motor Pi alone too) | `aav_io_mux_rs` | none: the Python removed 22 Nov (`save/python-fallbacks-1`) |
+| legacy_uart_bridge (the ESP32's UART, on the Motor Pi) | `aav_legacy_rs` | `legacy_impl:=python` |
+| rc_driver (beside the bridge) | `aav_rc_rs` | `rc_impl:=python` |
+| lane_finder (with the `lane` part; since 18 Nov) | `aav_lane_finder_rs` | none: the Python removed 22 Nov (`save/python-fallbacks-1`) |
+| joy_alive (the joystick's check, wherever teleop runs) | `aav_joy_alive_rs` | none: the Python removed 20 Nov (`save/python-safety-nodes`) |
+| stop_sign_watcher (the stop_signs part, next to the mux) | `aav_stop_sign_rs` | none: the Python removed 22 Nov (`save/python-fallbacks-1`) |
+| camera_stream (the camera_stream part, only with `detector: none` in `orin.yaml`: RF-DETR runs in the Python one; since 18 Nov) | `aav_camera_stream_rs` | `camera_stream_impl:=python` |
