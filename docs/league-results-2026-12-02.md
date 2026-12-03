@@ -192,8 +192,12 @@ University (3 legs), both ways, with `--reversing`; results in
 
 - **Hybrid-A\* is the calmest planner**, again: about a third less sway on the lot and
   half on University, every leg reached, no slower.
-- **The trajectory** (with its jerk limit) sways a little less than the default, but takes
-  about 18 % longer.
+- **The trajectory** (with its jerk limit) sways a little less than the default, but is
+  slower: 1.12 m/s on average over the legs it drove (1,379 m in 1,236 s), against the
+  default's 1.43 m/s (1,508 m in 1,051 s), about 28 % more time a metre. It slows for
+  each bend (sideways push 2 m/s² at most), speeds up gently (1 m/s², jerk 2 m/s³) and
+  starts braking early for each stop; the default runs at its top speed and lets MPPI
+  brake late.
 - **The MPC** still sways about twice as much as MPPI. The smoothed MPC is scored next
   (`mpc_smooth`, `mpc_calm`).
 - **The smooth lane join is used**: the planner's status says `join: smooth smooth`.
@@ -204,7 +208,7 @@ University (3 legs), both ways, with `--reversing`; results in
 |---|---|---|
 | `path_lane_join`, `path_lanelet2`: one lot run each, all 4 legs failed in 0.1 s | `mppi_lag` had not yet heard `map -> odom` when the first goal came, 7.5 s after launch; the runner had, so its wait passed | the runner sends a goal again when it was refused for that, within 2 s, before the car moved: 2 s apart, at most 5 times (`frames_ready.refused_before_ready`) |
 | `pose_ndt_ekf` on the lot never came up | no NDT map of the test lot in that folder (`maps/ndt/test_lot.pcd` is made, not kept in git) | make it with `pixi run ndt-map drive` before scoring NDT on the lot |
-| `trajectory_jerk`: 1 University leg | the follower gave up (error 105, no progress) on "round the bend south" | one in three runs: watch it |
+| `trajectory_jerk`: 1 University leg; `hybrid` (evening): 1 lot leg | the sensor watchdog latched OVERSPEED: the car rolled on at 0.24 and 0.52 m/s for 2 s while asked for 0.00 and 0.01 m/s, just after a goal; it held the car until the follower gave up (error 105) | 2 of 76 runs; the same cause both times, not the planner's: find why the car doesn't slow when asked for almost nothing |
 
 ## The new options scored (2 Dec, evening)
 
@@ -232,7 +236,7 @@ time limit), 2 runs each, with `--reversing`; results in `~/aav-tests/2026-12-02
 
 The leg missed ("round the building", lot) was not the planner's: the sensor watchdog
 latched OVERSPEED (asked 0.01 m/s, did 0.52 for 2 s) and held the car until the follower
-gave up.
+gave up; the same as `trajectory_jerk`'s lost leg (above).
 
 ### Lanelet2's lanes from the tiles (`lanes_from:=tiles`) against the OSM file
 
