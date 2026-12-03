@@ -1799,9 +1799,39 @@ drives as well.
 | 4 | Build nothing yet (EGM maybe for the design). First write everything down and clean up: one TODO, the docs as a whole, a clean slate |
 | 5 | The smooth lane join the default, the others removed; the trajectory "a game changer": get it working; `replan_from:=path` the default |
 
+## 3 December: NDT by default, the GPS's rate, the lane map
+
+Ben's words: [messages, 3 Dec](messages-2026-12-03.md). He answered four direct questions
+by picking options.
+
+**Q:** NDT matched into the EKF steadied both followers on University Drive
+([league, 3 Dec](../league-results-2026-12-03.md)). Make it the default?
+
+**A (Ben):** "Yes, default with a map". `ndt_ekf:=auto`: on where the world or the car has
+an NDT map (the lot's, the campus's guessed one, the car's `ndt_map:=`), the GPS and the EKF
+alone where it doesn't. The launch's log says which.
+
+**Q:** the car's GPS gives about 1 Hz; the contract expects 4.5 Hz. Lower the contract, or
+the receiver?
+
+**A (Ben):** "Set the receiver to 5 Hz". The hardware lead sets the ZED-F9R; the contract
+stays at 4.5 Hz.
+
+**Decisions (Ben, 3 Dec):**
+
+| # | Decision |
+|---|---|
+| 1 | Today's work goes in as one PR, after #66 |
+| 2 | NDT into the EKF is the default where there is an NDT map (`ndt_ekf:=auto`); the GPS and the EKF alone where there isn't |
+| 3 | The GPS receiver (ZED-F9R) goes to 5 Hz, set by the hardware lead; the contract stays at 4.5 Hz |
+| 4 | The lane-map design's settings are accepted: the folder `lanemap/`, the campus loads in under 1 s, sway at most 10 % worse than `lanes.yaml` before the old maps go |
+
 ## Open threads
 
 Checked 13 Nov against the code, `TODO.md`, the audits and the pull requests. **Closed**, **Folded** and **Dead** threads keep their old text, with what ended them.
+
+- **The GPS's rate (3 Dec):** the receiver to 5 Hz (the hardware lead). Open until the
+  car's `/sensors/gps/fix` runs at 4.5 Hz or more (TODO.md, section 8).
 
 - **The website (29 Nov):** one look for the ESP32's and the Orin's pages, GO over a WebSocket, the Orin's Drive tab (simulator only). Open: Ben's yes on the look, asking about the official raven (D2), the page on the real car (TODO 310).
 
