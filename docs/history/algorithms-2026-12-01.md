@@ -7,6 +7,7 @@ a pathing that keeps on the correct side of the road. I am thinking comfort so t
 acceleration the better and the better safety ... Same with the mapping and all of that.
 We created all these algorithms like lanelet but I don't think we are using them."
 
+**A record of 1 Dec**, moved here on 3 Dec; the current league is [The league](../league.md).
 This page only reads what is already written down. **Nothing was run for it.** Each
 number names its source. "Not scored" means no score exists. *Guess:* marks an opinion.
 
@@ -40,12 +41,12 @@ number names its source. "Not scored" means no score exists. *Guess:* marks an o
 | `ros/bringup/aav_description/config/stacks.yaml` | each level's champion, options, and the `ours` stack |
 | `ros/bringup/aav_bringup/launch/car.launch.py` | what the car really starts (lines ~748-790) |
 | `ros/drivers/aav_navigation/launch/navigation.launch.py` | the defaults the car inherits |
-| [League, 16 Nov](history/league-results-2026-11-16.md) | every level scored inside `ours` |
-| [League, 20 Nov](history/league-results-2026-11-20.md) | stage 2: challengers, planners, lanes, MPC vs MPPI |
-| [League, 29 Nov](history/league-results-2026-11-29.md) | the followers; straight lines; `map_correction`; the goal snap |
-| [Weak points, 30 Nov](history/weak-points-2026-11-30.md) | every area scored once; the five weakest links |
-| [Trajectories design](designs/2026-11-30_trajectories.md) | tonight's challengers: the trajectory, the car command |
-| [Our own planner](own-planner.md), [our own costmap](own-costmap.md), [trials](trials.md), [maps from drives](maps-from-drives.md) | each area's detail |
+| [League, 16 Nov](league-results-2026-11-16.md) | every level scored inside `ours` |
+| [League, 20 Nov](league-results-2026-11-20.md) | stage 2: challengers, planners, lanes, MPC vs MPPI |
+| [League, 29 Nov](league-results-2026-11-29.md) | the followers; straight lines; `map_correction`; the goal snap |
+| [Weak points, 30 Nov](weak-points-2026-11-30.md) | every area scored once; the five weakest links |
+| [Trajectories design](../designs/2026-11-30_trajectories.md) | tonight's challengers: the trajectory, the car command |
+| [Our own planner](../own-planner.md), [our own costmap](../own-costmap.md), [trials](../trials.md), [maps from drives](../maps-from-drives.md) | each area's detail |
 
 **Three stacks** (stacks.yaml, `stacks:`):
 
@@ -379,4 +380,4 @@ For comfort, **`mppi_lag` wins**. `mpc_lag_rs` wins only on CPU.
 | The car command, the trajectory, the Ackermann joystick | 30 Nov-1 Dec | challengers, not scored |
 | **Off by default** | `safe_mpc` (barriers), `aav_safety_filter_rs` | the barriers go into the one MPC (2 Dec) |
 | **Stripped, with a tag** | Stanley, LQR, pure pursuit (`save/trackers-stanley-lqr-pp-2026-11-26`); the camera lane followers (`save/lane-followers`); stock AMCL (removed 20 Nov, TODO 232; `save/nav2-amcl`); the Python safety twins (`save/python-*`) | scores kept in the league pages |
-| **Removed** | Nav2 (17 Nov), Gazebo (16 Nov) | [Nav2, as it was](history/nav2-as-it-was.md) |
+| **Removed** | Nav2 (17 Nov), Gazebo (16 Nov) | [Nav2, as it was](nav2-as-it-was.md) |
