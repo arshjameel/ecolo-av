@@ -137,8 +137,9 @@ impl PiLoop {
     /// (throttle, brake, integral): the spine's PI, forward only (lag_model.pedals).
     #[must_use]
     pub fn pedals(&self, target: f64, measured: f64, integral: f64, dt: f64) -> (f64, f64, f64) {
-        if target <= 0.0 {
-            // A stop: brake until stopped, then hold (the spine's rule: never coast).
+        if target < self.stopped_speed {
+            // A stop, as is a creep (slower than one): brake until stopped, then hold (the
+            // spine's rule: never coast). Its let-go after a hold is left out.
             let brake = if measured.abs() < self.stopped_speed {
                 self.hold_brake
             } else {

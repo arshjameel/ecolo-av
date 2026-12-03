@@ -166,7 +166,7 @@ class SpeedLoopConfig:
     anti_windup: str = 'bounds'  # 'bounds' (0..limit only) or 'clamp' (and not while pinned)
     brake_gain: float = 0.5      # brake per m/s of overspeed past coast_band
     coast_band: float = 0.2      # m/s too fast that coasting handles
-    stopped_speed: float = 0.05  # m/s: slower counts as stopped
+    stopped_speed: float = 0.05  # m/s: slower counts as stopped; a slower target is a stop
     hold_brake: float = 0.3      # brake held while stopped with a zero target
     lqi: object = None           # an LqiConfig: the LQI (SpeedLaw::Lqi); None: the PI
 
@@ -239,6 +239,7 @@ class SpeedLoop:
         self.reverse = False
         self.lqi_integral = 0.0   # the LQI's integral of the speed error (m/s x s)
         self.pedals = 0.0         # the LQI's model of the pedals' lagged acceleration
+        self.held = False         # stood still, told 0, since the last real set speed
 
     def reset(self):
         self.integral = 0.0
@@ -248,6 +249,19 @@ class SpeedLoop:
     def update(self, target, measured, dt):
         c = self.cfg
         stopped = abs(measured) < c.stopped_speed
+        # A creep (slower than a stop) is a stop: brake, then hold. As a speed, the PI would
+        # coast in its coast band and the car roll on (2 Dec league: asked 0.01 m/s). Only a
+        # car already held still by a 0 lets the brake go, with no throttle (the hallway's
+        # "let go"). spine-core SpeedLoop::update, line for line.
+        if target == 0.0 and stopped:
+            self.held = True
+        elif abs(target) >= c.stopped_speed:
+            self.held = False
+        if abs(target) < c.stopped_speed:
+            if target != 0.0 and stopped and self.held:
+                self.reset()
+                return Demand(0.0, 0.0, self.reverse)
+            target = 0.0
         want_reverse = target < 0.0
         # The gear only changes while stopped; until then, brake.
         if target != 0.0 and want_reverse != self.reverse:

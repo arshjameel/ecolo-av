@@ -9,7 +9,9 @@ Regenerate mpc-lag's shared test vectors, from the Python it ports.
     tick's observation and command, on a bend and the U-turn at 2 m/s. The Rust
     (src/tracker.rs) is fed the same observations and must send the same commands
     within 2e-3 (its estimate runs spine-core's own f32 speed loop, the Python's port of
-    it runs in f64; and the QP stops at its tolerance, 1e-4).
+    it runs in f64; and the QP stops at its tolerance, 1e-4). A case ends at the first
+    tick where the Python itself isn't sure: 1e-4 m/s more or less measured speed moves
+    its command by more than that (a tie in the QP, which the Rust may break either way).
 
 Writes ros/drivers/aav_mpc_lag/crates/mpc-lag/vectors.json, read by tests/vectors.rs.
 
@@ -17,6 +19,7 @@ Run it after any change to lag_model.py, mpc_lag.py or qp.py:
   pixi run python3 ros/drivers/aav_mpc_lag/crates/mpc-lag/gen_vectors.py
 """
 
+import copy
 from dataclasses import fields, replace
 import json
 from pathlib import Path
@@ -95,10 +98,14 @@ class Recorder:
             setattr(self.inner, name, value)
 
     def step(self, state, dt):
+        nudged = [copy.deepcopy(self.inner).step(replace(state, v=state.v + dv), dt)
+                  for dv in (-1e-4, 1e-4)]
         cmd = self.inner.step(state, dt)
+        sure = all(abs(n.speed - cmd.speed) < 2e-3 and abs(n.steer - cmd.steer) < 2e-3
+                   for n in nudged)
         self.ticks.append({'x': state.x, 'y': state.y, 'yaw': state.yaw, 'v': state.v,
                            'steer': state.steer, 'dt': dt, 'cmd_steer': cmd.steer,
-                           'cmd_speed': cmd.speed})
+                           'cmd_speed': cmd.speed, 'sure': sure})
         return cmd
 
 
@@ -106,10 +113,15 @@ def tracker_case(name, poses, cruise, ticks):
     rec = Recorder(sim_car.tracker('mpc_lag'))
     sim_car.follow(rec, poses, (0.0, 0.0, 0.0), cruise=cruise)
     lim = sim_car.LIMITS
+    ticks = rec.ticks[:ticks]
+    unsure = next((k for k, t in enumerate(ticks) if not t['sure']), len(ticks))
+    if unsure < 80:
+        raise SystemExit(f'{name}: the Python is unsure of tick {unsure} already')
+    ticks = [{k: v for k, v in t.items() if k != 'sure'} for t in ticks[:unsure]]
     return {'name': name, 'poses': [list(p) for p in poses], 'cruise': cruise,
             'limits': {'wheelbase': lim.wheelbase, 'max_steer': lim.max_steer,
                        'max_steer_rate': lim.max_steer_rate},
-            'car': car_dict(sim_car.CAR), 'ticks': rec.ticks[:ticks]}
+            'car': car_dict(sim_car.CAR), 'ticks': ticks}
 
 
 def main():
@@ -122,7 +134,8 @@ def main():
     }
     OUT.write_text(json.dumps(data, indent=None, separators=(',', ':')) + '\n')
     print(f'wrote {OUT}: {len(data["model"])} model cases, '
-          f'{sum(len(t["ticks"]) for t in data["tracker"])} tracker ticks')
+          f'{sum(len(t["ticks"]) for t in data["tracker"])} tracker ticks ('
+          + ', '.join(f'{t["name"]} {len(t["ticks"])}' for t in data['tracker']) + ')')
 
 
 if __name__ == '__main__':

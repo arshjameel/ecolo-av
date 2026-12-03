@@ -537,10 +537,10 @@ fn it_tracks_a_trajectory_s_speed_to_its_stop() {
     );
     assert!(!run.reached);
     assert!(run.top_speed() < 1.15, "top {:.2}", run.top_speed());
-    // It asks 0 before the stop and holds it (within the QP's 0.02 m/s drift once the
-    // car stands past the end); the pretend car's speed loop then coasts
-    // a little at a set speed of 0 (no brake held while still rolling), as at a path's
-    // end before the goal check stops the follower.
+    // It asks 0 before the stop. The pretend car's speed loop takes any set speed under
+    // its stopped speed (0.05 m/s) as a stop and brakes (3 Dec), so the car stands a
+    // little short of 12 m; the MPC then asks at most a creep, around the stopped speed,
+    // and the car stays put.
     assert!(
         (10.5..12.0).contains(&asked_stop),
         "asked 0 at {asked_stop:.2}"
@@ -552,10 +552,12 @@ fn it_tracks_a_trajectory_s_speed_to_its_stop() {
         .map(|r| r[7])
         .collect();
     assert!(
-        after.iter().all(|&v| v < 0.05),
-        "held 0 from there: {after:?}"
+        after.iter().all(|&v| v < 0.25),
+        "a creep at most from there: {after:?}"
     );
-    assert!(stood < 13.0, "stood at {stood:.2}");
+    let last = run.rows.last().map_or(f64::NAN, |r| r[4]);
+    assert!(last < 0.05, "still rolling at {last:.2} m/s");
+    assert!((11.5..13.0).contains(&stood), "stood at {stood:.2}");
     run.check_limits(3.0);
     let flat = follow(tracker(3.0), &straight(30.0), (0.0, 0.0, 0.0), 1.0);
     assert!(flat.reached && flat.top_speed() > 2.0);

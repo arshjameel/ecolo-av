@@ -509,8 +509,8 @@ Each cell is the worst of 6 runs (0.5, 1 and 2 m/s; lag 0.1 s with 30 ms of dela
 
 | Design | Overshoot at K | Settles (5%) at K | K/5 by a weak throttle | Phase margin, worst |
 |---|---|---|---|---|
-| today (kp 0.3, ki 0.1) | 17 % | 13.7 s | 17 %, **29 % short of 2 m/s** | 54° |
-| today + clamping | 17 % | 13.7 s | the same | 54° |
+| today (kp 0.3, ki 0.1) | 18 % | 13.7 s | 17 %, **29 % short of 2 m/s** | 54° |
+| today + clamping | 18 % | 13.7 s | the same | 54° |
 | today + setpoint weight 0 | 5 % | 8.5 s | 14 %, settles in 57 s | 54° |
 | today + feed-forward (1/a_max) | 5 % | 8.3 s | 12 %; **88 % at 2K** | 54° |
 | pole placement (kp 1.13, ki 0.67) | 30 % | 5.8 s | 11 %, 13 % short | 31° |
@@ -543,7 +543,7 @@ The same runs, `smooth` against today:
 
 | Plant | Today: overshoot / settles / end | `smooth`: overshoot / settles / end | `smooth`: phase margin, worst |
 |---|---|---|---|
-| K: the guesses (a_max 1.5, drag 0.1) | 17 % / 13.7 s / reached | **0 % / 5.7 s / reached** | 59° |
+| K: the guesses (a_max 1.5, drag 0.1) | 18 % / 13.7 s / reached | **0 % / 5.7 s / reached** | 59° |
 | K/5 by drag (0.5 /s) | 0 % / never / 29 % short | **0 % / 11.1 s / reached** | 75° |
 | K/5 by a weak throttle (0.3 m/s²) | 17 % / never / 29 % short | **8 % / 15.3 s / reached** | 64° |
 | 2K by a strong throttle (3 m/s²) | 15 % / 9.2 s / reached | **1 % / 6.9 s / reached** | 42° |

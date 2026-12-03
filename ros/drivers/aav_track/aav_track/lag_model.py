@@ -102,7 +102,9 @@ def pedals(loop: car_model.SpeedLoopConfig, target, measured, integral, dt):
     Anti-windup: the integral within 0..its ceiling ('bounds'); with `clamping`, also
     held while the throttle is pinned and the error would push it further ('clamp').
     """
-    stopping = target <= 0.0
+    # A creep (slower than a stop) is a stop. The spine's let-go (a creep after a hold
+    # releases the brake) is left out: it needs a memory of the hold.
+    stopping = target < loop.stopped_speed
     t = np.maximum(target, 0.0)
     error = t - measured
     prop = loop.kp * (loop.setpoint_weight * t - measured)

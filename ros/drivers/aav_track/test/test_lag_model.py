@@ -142,7 +142,9 @@ def test_it_gives_the_shared_car_models_states_step_for_step():
         x = rest()
         for i in range(2000):
             if i % 50 == 0:
-                speed = float(rng.choice([0.0, rng.uniform(0.0, 3.0)]))
+                # No creep (under the stopped speed, 0.05): after a hold, car_model's loop
+                # lets the brake go, which lag_model, with no memory of the hold, leaves out.
+                speed = float(rng.choice([0.0, rng.uniform(0.05, 3.0)]))
                 steer = float(rng.uniform(-0.7, 0.7))
             elif i % 7 == 0:
                 steer += float(rng.uniform(-0.004, 0.004))        # inside the deadband
