@@ -3,7 +3,7 @@
 # Nav2 itself was deleted on 17 Nov (TODO 184; its last scores:
 # docs/history/league-results-2026-11-16.md, docs/history/nav2-as-it-was.md). Our nodes are its
 # ports, and each reads the block it was tuned with, under the Nav2 name it replaced:
-#   controller_server.FollowPath / MPPI   mppi_lag, mpc_lag_rs, aav_track (vehicle.*_params)
+#   controller_server.FollowPath / MPPI   mppi_lag, mpc_lag_rs (vehicle.*_params)
 #   local_costmap, global_costmap         aav_costmap (vehicle.costmap_params)
 #   planner_server.GridBased / Lattice    aav_planner (vehicle.planner_params)
 #   velocity_smoother                     aav_smoother's car_smoother (its node name)

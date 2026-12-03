@@ -16,7 +16,7 @@ The launch files use this so the car's measurements live in one file:
     vehicle.nav2_tuned(nav2, v, reversing, max_speed, radar, lidar, ghost,  # what
                        controller)                              # RewrittenYaml can't write
     vehicle.ego_params(vehicle.load())          # ego: the whole file (the actuators too)
-    vehicle.track_params(nav2, cfg, ego, max_speed)  # aav_track: a trial tracker (tracker:=)
+    vehicle.track_params(nav2, cfg, ego, max_speed)  # what the MPCs share (tracker:=)
     vehicle.mppi_lag_params(nav2, cfg, ego, max_speed, reversing, lane)  # aav_mppi_lag's
     vehicle.mpc_lag_rs_params(nav2, cfg, ego, max_speed)  # aav_mpc_lag's (tracker:=mpc_lag_rs)
     vehicle.check_speed_loop(name, tracker)  # speed_loop:=, the profile every car model assumes
@@ -384,18 +384,18 @@ TUNED_CONTROLLERS = ('rpp', 'mppi')
 # The path followers (tracker:=, docs/trials.md): each serves follow_path. mppi_lag, the
 # default since Nav2 went (17 Nov), is aav_mppi_lag's node (Rust): Nav2's MPPI ported, on a
 # car model with the actuators' lag (docs/mppi-lag.md). mpc_lag_rs is aav_mpc_lag's node
-# (Rust): aav_track's mpc_lag ported, a challenger beside it (TODO 132, 199). The rest are
-# aav_track's (Python). 'none' (Nav2's controller_server) went with Nav2; pure_pursuit,
-# stanley and lqr on 26 Nov (Ben: "aren't used really at all"; git tag
-# save/trackers-stanley-lqr-pp-2026-11-26). mpc_data is aav_mpc_data's node (Rust): a
+# (Rust): the one MPC (3 Dec, docs/designs/2026-12-03_one-mpc.md), a challenger. 'none'
+# (Nav2's controller_server) went with Nav2; pure_pursuit, stanley and lqr on 26 Nov (Ben:
+# "aren't used really at all"; git tag save/trackers-stanley-lqr-pp-2026-11-26); the
+# Python MPCs (aav_track's mpc, mpc_full, mpc_lag) on 3 Dec (git tag save/mpc-variants).
+# mpc_data is aav_mpc_data's node (Rust): a
 # data-driven MPC (DeePC), not used by the stack, never a
 # default: only tracker:=mpc_data starts it.
-TRACKERS = ('mpc', 'mpc_full', 'mpc_lag', 'mppi_lag', 'mpc_lag_rs', 'mpc_data')
+TRACKERS = ('mppi_lag', 'mpc_lag_rs', 'mpc_data')
 DEFAULT_TRACKER = 'mppi_lag'
 # The trackers that drive forwards only: refused with reversing:=true. None since 20 Nov:
-# mppi_lag reverses as Nav2's MPPI does (Ben, 14 Nov: "The car can reverse"); aav_track's
-# since 19 Nov (TODO 174: each backwards stretch mirrored, aav_track gears.py); mpc_lag_rs
-# since 20 Nov (TODO 213, the same, in aav_mpc_lag's gears.rs). mpc_data (off by default) drives
+# mppi_lag reverses as Nav2's MPPI does (Ben, 14 Nov: "The car can reverse"); mpc_lag_rs
+# since 20 Nov (TODO 213: each backwards stretch mirrored, aav_mpc_lag's gears.rs). mpc_data (off by default) drives
 # forward only.
 FORWARD_ONLY_TRACKERS = ('mpc_data',)
 
@@ -906,18 +906,18 @@ def check_behaviour_impl(impl):
 # The spine's speed loop profile the car runs (sim.launch.py and bench.launch.py
 # speed_loop:=): spine-core's SpeedLoopProfile, car_model.SPEED_LOOP_PROFILES. Every node
 # with a model of the car predicts with the one the simulated car runs (TODO 163): ego's
-# trace (trace_speed_loop), the behaviour planner's stopping law, aav_track's mpc_lag and
+# trace (trace_speed_loop), the behaviour planner's stopping law,
 # aav_mpc_lag (mpc_lag.speed_loop), mppi_lag (speed_loop). The car's spine runs default.
 DEFAULT_SPEED_LOOP = 'default'
 # Trackers whose model has only the PI's law: they can't predict the LQI.
-PI_ONLY_TRACKERS = ('mpc_lag', 'mpc_lag_rs')
+PI_ONLY_TRACKERS = ('mpc_lag_rs',)
 
 
 def check_speed_loop(name, tracker=None):
     """
     Return a speed loop profile's name (lower case), or raise ValueError saying what to pick.
 
-    tracker: the path follower that will predict it; mpc_lag and mpc_lag_rs refuse the LQI.
+    tracker: the path follower that will predict it; mpc_lag_rs refuses the LQI.
     """
     profile = str(name).strip().lower()
     if profile not in SPEED_LOOP_PROFILES:
@@ -1243,13 +1243,13 @@ def lattice_problems(meta, v, resolution):
 def track_params(nav2, cfg, ego=None, max_speed=None, speed_loop=DEFAULT_SPEED_LOOP,
                  reversing=False):
     """
-    Return aav_track's parameters: the same speed and "done" as Nav2's controllers.
+    Return the MPCs' shared parameters: the same speed and "done" as Nav2's controllers.
 
     nav2: nav2.yaml as loaded (not tuned: nav2_tuned puts MPPI's block under FollowPath);
     cfg: vehicle.yaml (load()); ego: ego.yaml's ros__parameters, for its steering rate.
     The cruise speed is RPP's desired_linear_vel, or `max_speed` (sim_speed:=); the goal
     and progress checks are controller_server's; speeding up and slowing down are the
-    velocity smoother's. `speed_loop`: the profile mpc_lag predicts (check_speed_loop).
+    velocity smoother's. `speed_loop`: the profile mpc_lag_rs predicts (check_speed_loop).
     `reversing`: it may back up, at vehicle.yaml's max_reverse_speed (0: forward only).
     """
     server = nav2['controller_server']['ros__parameters']
@@ -1295,11 +1295,10 @@ MPPI_LAG_ACTUATORS = ('max_accel', 'throttle_deadband', 'throttle_lag', 'max_bra
 def mpc_lag_rs_params(nav2, cfg, ego=None, max_speed=None, speed_loop=DEFAULT_SPEED_LOOP,
                       reversing=False):
     """
-    Return aav_mpc_lag's parameters: aav_track's (track_params), and the car's actuators.
+    Return aav_mpc_lag's parameters: track_params, and the car's actuators.
 
-    The same speed, checks and steering limits as the Python mpc_lag gets, so the two race
-    on the same terms; vehicle.yaml's actuators as actuators.<key> (MPPI_LAG_ACTUATORS, the
-    dead times 0 when unset), where aav_track reads the file itself. `reversing`: it may
+    vehicle.yaml's actuators as actuators.<key> (MPPI_LAG_ACTUATORS, the same numbers
+    mppi_lag's lag model takes; the dead times 0 when unset). `reversing`: it may
     back up, at vehicle.yaml's max_reverse_speed (0: forward only; TODO 213).
     """
     params = dict(track_params(nav2, cfg, ego, max_speed, speed_loop, reversing=reversing))
@@ -1880,33 +1879,6 @@ def check_reference(value, tracker=None, trajectory=None):
         if trajectory is not None and not trajectory:
             return 'path'
     return text
-
-
-# The line mpc_lag_rs follows (2 Dec, a challenger): raw, the planner's path as it comes;
-# smooth, averaged over +-2 m first (the node's mpc_lag.smooth_window), so a lattice's small
-# steps don't become steering. On the pretend car (closed_loop.rs), a lattice's staircase at
-# 2 m/s: sway 0.175 raw, 0.070 smooth.
-MPC_LAG_REFERENCES = ('raw', 'smooth')
-DEFAULT_MPC_LAG_REFERENCE = 'raw'
-
-
-def check_mpc_lag_reference(value):
-    """Return mpc_lag_reference:= checked: raw or smooth (empty: raw)."""
-    text = str(value).strip().lower() or DEFAULT_MPC_LAG_REFERENCE
-    if text not in MPC_LAG_REFERENCES:
-        raise ValueError(f'mpc_lag_reference:={value}: {" or ".join(MPC_LAG_REFERENCES)}')
-    return text
-
-
-def check_mpc_lag_lateral_jerk(value):
-    """Return mpc_lag_lateral_jerk:= checked: the sideways jerk's weight, 0 to 1 (0: off)."""
-    try:
-        weight = float(value)
-    except ValueError:
-        raise ValueError(f'mpc_lag_lateral_jerk:={value}: a weight, such as 0.03') from None
-    if not 0.0 <= weight <= 1.0:
-        raise ValueError(f'mpc_lag_lateral_jerk:={value}: 0 to 1')
-    return weight
 
 
 def check_mpc_lag_corridor(value):

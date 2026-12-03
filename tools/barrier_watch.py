@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 """
-Watch the barriers in Ravensim: one drive past a ghost, the follower three ways.
+Watch the barriers in Ravensim: one drive past a ghost, three ways.
 
-The MPC's barriers, off by default (aav_mpc_lag's README, Barriers). This computer only (pixi
+The MPC's barriers, always on (aav_mpc_lag's README, Barriers). This computer only (pixi
 runs it through tools/ros.sh --local, on a ROS domain of its own), so it never reaches a real car.
 
-  pixi run barrier-watch plain                 the follower (mpc_lag_rs) alone
+  pixi run barrier-watch mppi                  the default follower (mppi_lag), no barrier
   pixi run barrier-watch step                  a hard distance limit: the rule with gamma 1
   pixi run barrier-watch barrier               the barrier (gamma 0.05)
   pixi run barrier-watch barrier --speed 3 --offset 0.4
-  pixi run barrier-watch --side-by-side        plain and barrier at once, two simulators
+  pixi run barrier-watch --side-by-side        mppi and barrier at once, two simulators
   Ctrl-C                                       stops everything it started
 
 It starts Ravensim's road world with navigation and the ghost, and (without --headless)
@@ -32,8 +32,8 @@ Options:
   --gamma G        with barrier: another share of the room a tick (0.05)
   --headless       no windows, and stop when the drive ends (tests)
   --dev-window     the whole developer window, live, in place of the navigation view
-  --side-by-side   two runs at once, each its own simulator and domain: plain and barrier
-                   (or --modes plain,step)
+  --side-by-side   two runs at once, each its own simulator and domain: mppi and barrier
+                   (or --modes mppi,step)
   --keep S         with windows: stay open this long after the result (default: until Ctrl-C)
   name:=value      any other sim.launch.py switch, last so it wins (cameras:=true ...)
 
@@ -70,7 +70,7 @@ def options(argv):
     parser.add_argument('--headless', action='store_true')
     parser.add_argument('--dev-window', action='store_true')
     parser.add_argument('--side-by-side', action='store_true')
-    parser.add_argument('--modes', default='plain,barrier')
+    parser.add_argument('--modes', default='mppi,barrier')
     parser.add_argument('--keep', type=float)
     parser.add_argument('--timeout', type=float, default=180.0)
     parser.add_argument('-h', '--help', action='store_true')
@@ -122,7 +122,7 @@ def side_by_side(args, argv):
     """Run two modes at once, each a copy of this program on a ROS domain of its own."""
     modes = args.modes.split(',')
     if len(modes) != 2 or any(m not in barrier_run.MODES for m in modes):
-        print(f'--modes takes two of {", ".join(barrier_run.MODES)}: plain,barrier',
+        print(f'--modes takes two of {", ".join(barrier_run.MODES)}: mppi,barrier',
               file=sys.stderr)
         return 2
     from aav_io_mux.domains import free_domain
@@ -280,7 +280,7 @@ def keep_out(probe, x, y, radius):
     """
     Draw the barrier's keep-out circle round the object, for the view; return what holds it.
 
-    The same circle in every mode, so the plain run shows what it drives through. A line
+    The same circle in every mode, so the mppi run shows what it drives through. A line
     on the ground in the map frame, sent once and kept for a view that starts late
     (transient local). The topic is in docs/interfaces.yaml; only screens read it.
     """

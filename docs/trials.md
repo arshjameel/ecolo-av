@@ -13,10 +13,10 @@ and is **scored on the same routes**. It becomes the default only once it wins.
     and followers (MPPI, RPP) went with it.
 
 > **The short version**
-> - **Trackers** (`aav_track`): MPC, `mpc_full` (speed and steering together) and `mpc_lag`, in our chain, in `mppi_lag`'s place (in controller_server's, until 17 Nov). `tracker:=mpc`. Pure pursuit, Stanley and LQR: removed 26 Nov (Ben), tag `save/trackers-stanley-lqr-pp-2026-11-26`; their scores stay below.
+> - **Trackers**: **the one MPC** (`tracker:=mpc_lag_rs`, `aav_mpc_lag`, 3 Dec), in `mppi_lag`'s place. Pure pursuit, Stanley and LQR: removed 26 Nov (Ben), tag `save/trackers-stanley-lqr-pp-2026-11-26`; the Python MPCs (`aav_track`'s `mpc`, `mpc_full`, `mpc_lag`) and the league's `mpc_smooth`, `mpc_calm`, `safe_mpc`: merged into the one MPC on 3 Dec, tag `save/mpc-variants` ([design](designs/2026-12-03_one-mpc.md)). Their scores stay below.
 > - **AMCL** (ours in Rust, `aav_amcl_rs`, since 18 Nov; stock `nav2_amcl` removed 20 Nov, TODO 232): a particle filter on the map and the lidar, scored against the EKF, never steering. `amcl:=true`. [Ours against stock](history/trials-log.md#18-nov-amcl-in-rust-against-stock).
 > - **NDT** (`aav_ndt`, ours in Rust): the lidar matched to a saved lidar map, scored against the EKF, never steering. `ndt:=true`.
-> - **Score:** `pixi run measure controllers --trackers mpc mpc_lag --runs 3`.
+> - **Score:** `pixi run measure controllers --trackers mpc_lag_rs mppi_lag --runs 3`.
 > - **Results (29 Oct, Gazebo, 3 runs):** pure pursuit, Stanley and MPC finished every leg; MPPI, RPP and LQR lost legs on the U-turn. AMCL lost itself; the EKF wins. [Results](history/trials-log.md#results-29-october).
 > - **NDT**, 29 Oct: about 1-3 cm off on the lot tour, 2 ms a match (below).
 > - **NDT into the global EKF** (`ndt_ekf:=true`), 30 Oct: the EKF **17 cm → 1.6 cm** off; with the GPS off, 1.2 m → 1.6 cm. [Results](history/trials-log.md#ndt-into-the-global-ekf-30-oct).
@@ -42,11 +42,9 @@ and is **scored on the same routes**. It becomes the default only once it wins.
 |---|---|---|
 | Stanley steering | our pure pursuit | removed 26 Nov (Ben), tag `save/trackers-stanley-lqr-pp-2026-11-26` |
 | LQR steering, gains by speed and bend, with a preview | our pure pursuit | removed 26 Nov (Ben), tag `save/trackers-stanley-lqr-pp-2026-11-26` |
-| MPC steering, within the steering's limits | our pure pursuit | `tracker:=mpc` |
-| MPC speed and steering together (sets its own speed) | MPC, MPPI | `tracker:=mpc_full` |
-| MPC through the car's lags (sets its own speed; lag-aware) | MPPI, RPP, MPC | `tracker:=mpc_lag` |
-| The same MPC in Rust (`aav_mpc_lag`, 15 Nov; reverses since 20 Nov, TODO 213) | the Python `mpc_lag` | `tracker:=mpc_lag_rs` |
-| The Rust MPC calmer: the path smoothed over ±2 m before it follows it; and a cost on the sideways jerk (2 Dec, TODO 326; the pretend car's staircase at 2 m/s: sway 0.175 to 0.070, 0.055 with both) | `mpc_lag_rs`, `mppi_lag` | `mpc_lag_reference:=smooth`, `mpc_lag_lateral_jerk:=0.03` (`measure controllers`: `mpc_smooth`, `mpc_calm`) |
+| MPC steering (`mpc`), speed and steering together (`mpc_full`), through the car's lags (`mpc_lag`), in Python | our pure pursuit, MPPI | merged into the one MPC, 3 Dec (tag `save/mpc-variants`) |
+| The calm MPC: the path smoothed over ±2 m, a cost on the sideways jerk (2 Dec; league: University's sway 0.123 to 0.050) and the barriers (`safe_mpc`) | `mpc_lag_rs`, `mppi_lag` | always on in the one MPC since 3 Dec |
+| **The one MPC** (`aav_mpc_lag`): the lag model, the steering's deadband, calm, the barriers, the trajectory's speed; reverses | `mppi_lag` | `tracker:=mpc_lag_rs` |
 | our pure pursuit (the control) | `mppi_lag` (until 17 Nov, Nav2's RPP and MPPI) | removed 26 Nov (Ben), tag `save/trackers-stanley-lqr-pp-2026-11-26` |
 | AMCL | the global EKF | `amcl:=true` |
 | NDT on a saved lidar map | the global EKF, and AMCL | `ndt:=true` (after `pixi run ndt-map drive`) |
@@ -65,8 +63,8 @@ and is **scored on the same routes**. It becomes the default only once it wins.
 goal ─► navigator ─► planner (aav_planner: the lattice, replans every 1 s)
               │ FollowPath ("follow_path")
               ▼
-   tracker:=mppi_lag (default)      tracker:=mpc | mpc_full | mpc_lag
-   aav_mppi_lag (Rust)              aav_track's track node
+   tracker:=mppi_lag (default)      tracker:=mpc_lag_rs
+   aav_mppi_lag (Rust)              aav_mpc_lag (Rust): the one MPC
               └──────► cmd_vel_nav ◄──────┘
                             │
         velocity_smoother → stop zone → /drivers/nav/cmd_vel (twist_mux 20) → ego
@@ -80,19 +78,19 @@ e-stops.
 | Rule | Why |
 |---|---|
 | One speed policy for every tracker: RPP's cruise speed, slower in bends, stop by distance | off-path error grows with speed |
-| `mpc_full` plans its own speed, but within the same limits: cruise, bends, planned braking | it is on trial for the speed too |
+| The MPC plans its own speed, but within the same limits: cruise, bends, planned braking, the trajectory's speed | it is on trial for the speed too |
 | One goal and progress check (nav2.yaml: 1.0 m, 0.75 rad) | the same "done" for all |
 | Track in `odom`; each path moved there once | the map pose jumps with GPS |
-| Forward only (`reversing:=false`) in the runs until 19 Nov | `aav_track`'s trackers drove forwards only then; since 19 Nov they reverse (TODO 174, `gears.py`), scored in stage 2 |
+| Forward only (`reversing:=false`) in the runs until 19 Nov | the Python trackers drove forwards only then; since 19 Nov they reverse (TODO 174), scored in stage 2 |
 | 3 runs each, mean and spread (`--runs 3`) | MPPI is random; one run names no winner |
 | Loop time and missed ticks recorded | a slow MPC mustn't look like bad maths |
 
 ## Run it
 
 ```bash
-pixi run sim world:=test_lot reversing:=false tracker:=mpc      # watch one
+pixi run sim world:=test_lot tracker:=mpc_lag_rs                 # watch one
 pixi run sim world:=test_lot amcl:=true                         # AMCL beside the EKF
-pixi run measure controllers --trackers mpc mpc_full mpc_lag --controllers mppi --runs 3
+pixi run measure controllers --trackers mpc_lag_rs --controllers mppi --runs 3
 pixi run measure controllers --amcl                              # score AMCL too
 pixi run ndt-map drive                                          # NDT's map, once (~6 min)
 pixi run measure controllers --amcl --ndt                        # score NDT beside AMCL

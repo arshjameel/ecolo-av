@@ -1,7 +1,7 @@
 """
 The numbers behind `pixi run barrier-watch` (tools/barrier_watch.py). No ROS here.
 
-The barriers in the MPC, off by default (aav_mpc_lag's README, Barriers). One drive past a
+The barriers in the MPC, always on since 3 Dec (aav_mpc_lag's README, Barriers). One drive past a
 round object gives a list of samples; this turns them into one line: touched, stopped,
 went round or passed beside; the least gap; who acted first.
 
@@ -17,16 +17,15 @@ from dataclasses import dataclass
 import math
 import statistics
 
-MODES = ('plain', 'step', 'barrier', 'mppi')
-# The launch switches of each mode (sim.launch.py), after ghost:=true and its tracker.
-#   plain    the follower (mpc_lag_rs) alone
+MODES = ('step', 'barrier', 'mppi')
+# The launch switches of each mode (sim.launch.py), after ghost:=true and its tracker. The
+# MPC without barriers went on 3 Dec (the one MPC has them always): mppi is the run without.
 #   step     the barrier's rule with gamma 1: only "never inside", a plain distance limit
 #   barrier  the rule with the tracker's own gamma (0.05)
-#   mppi     the default follower (mppi_lag), no barrier: the capstone's baseline (26 Nov)
+#   mppi     the default follower (mppi_lag), no barrier: the baseline (26 Nov)
 MODE_SWITCHES = {
-    'plain': (),
-    'step': ('mpc_barriers:=true', 'mpc_barrier_gamma:=1'),
-    'barrier': ('mpc_barriers:=true',),
+    'step': ('mpc_barrier_gamma:=1',),
+    'barrier': (),
     'mppi': (),
 }
 TRACKERS = {'mppi': 'mppi_lag'}   # every other mode drives mpc_lag_rs
@@ -220,7 +219,7 @@ def launch_switches(mode, speed, gamma=None):
            *MODE_SWITCHES[mode]]
     if gamma is not None:
         if mode != 'barrier':
-            raise ValueError('--gamma goes with barrier (step is gamma 1, plain has none)')
+            raise ValueError('--gamma goes with barrier (step is gamma 1, mppi has none)')
         if not 0.0 < gamma <= 1.0:
             raise ValueError(f'gamma {gamma}: above 0, up to 1')
         out.append(f'mpc_barrier_gamma:={gamma:g}')

@@ -16,12 +16,12 @@ PLANNERS = {
 CONTROLLERS = {
     'mppi': "MPPI's block (nav2.yaml), read by mppi_lag",
 }
-# pure_pursuit, stanley and lqr went on 26 Nov (Ben).
+# pure_pursuit, stanley and lqr went on 26 Nov (Ben); the Python MPCs on 3 Dec (the one MPC).
 # mpc_data: aav_mpc_data, off by default, not used by the stack.
-TRACKERS = ('mpc', 'mpc_full', 'mpc_lag', 'mppi_lag', 'mpc_lag_rs', 'mpc_data')
+TRACKERS = ('mppi_lag', 'mpc_lag_rs', 'mpc_data')
 # The champion: no "trial" beside its name.
 CHAMPION = 'mppi_lag'
-# The trackers with a package of their own (the rest are aav_track's).
+# Each tracker's package.
 TRACKER_PACKAGES = {'mppi_lag': 'aav_mppi_lag', 'mpc_lag_rs': 'aav_mpc_lag',
                     'mpc_data': 'aav_mpc_data'}
 # How a trial localizer is used: not at all, scored beside the EKFs, or fused into one.
@@ -65,7 +65,7 @@ def rows(c):
     """Return the run's algorithms as (what, which) pairs, in the order a person reads them."""
     if c.nav:
         planner = PLANNERS[c.planner]
-        package = TRACKER_PACKAGES.get(c.tracker, 'aav_track')
+        package = TRACKER_PACKAGES.get(c.tracker, 'unknown')
         follower = f'{c.tracker} ({package}' + (')' if c.tracker == CHAMPION else ', trial)')
     else:
         planner = follower = 'off (no navigation: nav:=false)'

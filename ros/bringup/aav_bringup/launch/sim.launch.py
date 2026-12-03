@@ -34,7 +34,7 @@ The whole stack in a simulator: same nodes and configs as the car, simulated har
   pixi run sim world:=road                         the road: the car's camera and radar
   pixi run sim world:=campus                       Carleton, every level ours
   pixi run sim stack:=best                         every level's champion (as the car)
-  pixi run sim path:=hybrid_rs steer:=mpc_lag      one level's league option each (stacks.yaml)
+  pixi run sim path:=hybrid_rs steer:=mpc_lag_rs   one level's league option each (stacks.yaml)
 
 Named set-ups (setup:=, aav_description's setups.py; docs/wrap-up.md section 3): a few
 switches under one name, as stack:= names the algorithms. `pixi run sim` passes
@@ -117,17 +117,11 @@ bench's argument names:
                       jitter (TODO 168)
                       mppi_lag_batch:=1000: mppi_lag's samples a tick (empty: 2000),
                       a challenger: half the work a tick (TODO 152; steer:=mppi_lag_1k)
-                      mpc_barriers:=true: with tracker:=mpc_lag_rs ghost:=true, the
-                      MPC keeps off the ghost (off by default)
-                      mpc_barrier_gamma:=1: with mpc_barriers, the share of the room
-                      a tick may use (empty: 0.05; 1: a plain distance limit)
+                      mpc_barrier_gamma:=1: mpc_lag_rs's barriers (always on), the
+                      share of the room a tick may use (empty: 0.05; 1: a plain
+                      distance limit)
                       mpc_lag_tube:=0: mpc_lag_rs's tube off (empty: 0.3 m, tuned
                       21 Nov: it leaves the car alone that near the path, less sway)
-                      mpc_lag_reference:=smooth: mpc_lag_rs follows the path
-                      smoothed over +-2 m, so a lattice's small steps don't steer (a
-                      challenger, 2 Dec; empty: raw)
-                      mpc_lag_lateral_jerk:=0.03: mpc_lag_rs's cost on the sideways
-                      jerk (a challenger, 2 Dec; empty: 0, off)
                       mpc_lag_corridor:=true: mpc_lag_rs keeps between its lane's two
                       lines, from the world's lane map (with path:=lane or
                       lane_costs:=true; a challenger, Ben 26 Nov); the tube elsewhere
@@ -137,10 +131,9 @@ bench's argument names:
                       curvature no faster than the steering turns (tools/lattice_smooth.py)
                       planner_search:=hybrid: ours runs Nav2's Hybrid-A* ported instead
                       of the lattice (a challenger, the league's hybrid_rs)
-  tracker:=mpc        another path follower (mppi_lag, ours in Rust, is the default;
-                      aav_track: mpc, mpc_full or mpc_lag; mpc_lag_rs), on the
-                      same planner, smoother and stop zone. aav_track's drive forwards
-                      only: with reversing:=false (docs/trials.md); mppi_lag reverses too
+  tracker:=mpc_lag_rs another path follower (mppi_lag, ours in Rust, is the default;
+                      mpc_lag_rs: the one MPC), on the same planner, smoother and stop
+                      zone. Both reverse
   costmap:=own, navigator:=own, smoother:=own, controller:=mppi
                       each the only option since Nav2 went (17 Nov, TODO 184; its scores:
                       docs/history/league-results-2026-11-16.md)
@@ -376,8 +369,7 @@ bench's argument names:
                       follower copes with a car slower than it was told (1.0: as written)
   speed_loop:=firm    the spine's speed loop profile the modelled car runs (default,
                       smooth, lqi, firm), and the one every model of the car assumes: the
-                      path follower's (mppi_lag, aav_track's mpc_lag, mpc_lag_rs; those
-                      two refuse lqi), ego's trace and the behaviour planner's stopping
+                      path follower's (mppi_lag, mpc_lag_rs; both refuse lqi), ego's trace and the behaviour planner's stopping
                       law (TODO 163). The real car's spine runs default
   speed_loop_model:=smooth  the loop every model of the car assumes, when it is not the
                       car's own: the car runs speed_loop:=, the models plan with this
@@ -839,10 +831,7 @@ def launch_setup(context):
                                mppi_lag_batch=arg('mppi_lag_batch'),
                                mppi_lag_sampling=arg('mppi_lag_sampling'),
                                mpc_lag_tube=arg('mpc_lag_tube'),
-                               mpc_lag_reference=arg('mpc_lag_reference'),
-                               mpc_lag_lateral_jerk=arg('mpc_lag_lateral_jerk'),
                                mpc_lag_corridor=arg('mpc_lag_corridor'),
-                               mpc_barriers=arg('mpc_barriers'),
                                mpc_barrier_gamma=arg('mpc_barrier_gamma'),
                                lattice_moves=arg('lattice_moves'),
                                lidar_memory=arg('lidar_memory'),
@@ -862,9 +851,6 @@ def launch_setup(context):
                                diffusion_impl=vehicle.check_diffusion_impl(
                                    arg('diffusion_impl')),
                                diffusion_provider=arg('diffusion_provider'),
-                               # A trial tracker may be swapped live here (the debug
-                               # HUD's panel shows which): the sim only, never the car.
-                               live_swap='true',
                                amcl=amcl, amcl_x=start_x, amcl_y=start_y,
                                amcl_impl=vehicle.check_amcl_impl(arg('amcl_impl')),
                                amcl_yaw=start_yaw,
@@ -1366,26 +1352,15 @@ def generate_launch_description():
                               description='with tracker:=mppi_lag: its samples a tick '
                                           '(TODO 152): 1000 (steer:=mppi_lag_1k); '
                                           "nav2.yaml's 2000 when nothing sets it"),
-        DeclareLaunchArgument('mpc_barriers', default_value='false',
-                              description='with tracker:=mpc_lag_rs ghost:=true: true, the '
-                                          'MPC keeps off the ghost (off by default)'),
         DeclareLaunchArgument('mpc_barrier_gamma', default_value='',
-                              description='with mpc_barriers:=true: the share of the room '
-                                          'a tick may use, above 0 up to 1 (empty: 0.05; '
-                                          '1: a plain distance limit; off by default)'),
+                              description="with tracker:=mpc_lag_rs: its barriers' share of "
+                                          'the room a tick may use, above 0 up to 1 (empty: '
+                                          '0.05; 1: a plain distance limit)'),
         DeclareLaunchArgument('mpc_lag_corridor', default_value='false',
                               description='with tracker:=mpc_lag_rs: true, it keeps between '
                                           "its lane's two lines, from the world's lane map "
                                           '(path:=lane or lane_costs:=true; a challenger, '
                                           'Ben 26 Nov)'),
-        DeclareLaunchArgument('mpc_lag_reference', default_value='',
-                              description='with tracker:=mpc_lag_rs: raw (empty too) or '
-                                          'smooth: the path averaged over +-2 m before the '
-                                          'MPC follows it (a challenger, 2 Dec)'),
-        DeclareLaunchArgument('mpc_lag_lateral_jerk', default_value='',
-                              description='with tracker:=mpc_lag_rs: the weight of its cost '
-                                          'on the sideways jerk, 0 to 1; empty: 0, off (a '
-                                          'challenger, 2 Dec)'),
         DeclareLaunchArgument('mpc_lag_tube', default_value='',
                               description='with tracker:=mpc_lag_rs: m each side of the '
                                           'path where being off it costs nothing (the '
@@ -1522,8 +1497,7 @@ def generate_launch_description():
         DeclareLaunchArgument('tracker', default_value=stacks.CHOSEN,
                               description='the path follower: ' +
                                           ', '.join(vehicle.TRACKERS) +
-                                          " (aav_track's with reversing:=false; "
-                                          'docs/trials.md). Empty: '
+                                          ' (docs/trials.md). Empty: '
                                           "the stack's choice"),
         DeclareLaunchArgument('amcl', default_value='false',
                               description='AMCL beside the EKF, scored only '

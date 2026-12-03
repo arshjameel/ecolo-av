@@ -495,16 +495,18 @@ def test_trackers_sit_beside_the_controllers_and_mppi_lag_is_the_default():
     assert vehicle.DEFAULT_TRACKER == 'mppi_lag' and 'none' not in vehicle.TRACKERS
     # Not in CONTROLLERS: nav2_tuned would take a tracker's name for a block layout.
     assert not set(vehicle.TRACKERS) & set(vehicle.TUNED_CONTROLLERS)
-    assert vehicle.check_tracker(' MPC ') == 'mpc'
+    assert vehicle.check_tracker(' MPC_LAG_RS ') == 'mpc_lag_rs'
+    # The Python MPCs went on 3 Dec (the one MPC).
+    for gone in ('mpc', 'mpc_full', 'mpc_lag'):
+        with pytest.raises(ValueError, match='pick one of'):
+            vehicle.check_tracker(gone)
     assert vehicle.check_tracker('mppi_lag', reversing=True) == 'mppi_lag'
     with pytest.raises(ValueError, match='pick one of'):
         vehicle.check_tracker('none')
     with pytest.raises(ValueError, match='pick one of'):
         vehicle.check_tracker('mppi')
-    # mppi_lag reverses (Ben, 14 Nov); aav_track's trackers too (TODO 174); mpc_lag_rs
-    # since 20 Nov (TODO 213).
+    # mppi_lag reverses (Ben, 14 Nov); mpc_lag_rs since 20 Nov (TODO 213).
     assert vehicle.check_tracker('mppi_lag', reversing=True) == 'mppi_lag'
-    assert vehicle.check_tracker('mpc_full', reversing=True) == 'mpc_full'
     assert vehicle.check_tracker('mpc_lag_rs', reversing=True) == 'mpc_lag_rs'
     # mpc_data (off by default) drives forward only.
     assert set(vehicle.FORWARD_ONLY_TRACKERS) == {'mpc_data'}
@@ -544,7 +546,7 @@ def test_track_params_are_nav2s_own_checks_and_speeds():
     assert p['max_steering_rate'] == min(cfg['actuators']['steer_rate'],
                                          ego['max_steering_rate'])
     assert vehicle.track_params(nav2, cfg, ego, max_speed=3.0)['cruise_speed'] == 3.0
-    # TODO 174: aav_track backs up at max_reverse_speed with reversing, never without.
+    # TODO 174: a follower backs up at max_reverse_speed with reversing, never without.
     assert p['max_reverse_speed'] == 0.0
     back = vehicle.track_params(nav2, cfg, ego, reversing=True)['max_reverse_speed']
     assert back == cfg['vehicle']['max_reverse_speed'] > 0
@@ -581,8 +583,8 @@ def test_the_models_loop_is_the_cars_unless_given():
         vehicle.check_speed_loop_model('', 'fast')
     # The MPCs refuse the LQI as a model, even when the car runs it.
     with pytest.raises(ValueError, match='PI'):
-        vehicle.check_speed_loop_model('lqi', 'firm', 'mpc_lag')
-    assert vehicle.check_speed_loop_model('smooth', 'lqi', 'mpc_lag') == 'smooth'
+        vehicle.check_speed_loop_model('lqi', 'firm', 'mpc_lag_rs')
+    assert vehicle.check_speed_loop_model('smooth', 'lqi', 'mpc_lag_rs') == 'smooth'
 
 
 def test_every_model_of_the_car_gets_the_speed_loop_asked_for():
@@ -1335,9 +1337,9 @@ def test_the_trajectory_and_its_speed_are_the_defaults():
     for tracker in vehicle.REFERENCE_TRACKERS:
         assert vehicle.check_reference('', tracker, True) == 'trajectory'
     # The path needs nothing: any tracker, with or without a trajectory.
-    assert vehicle.check_reference('path', 'mpc_lag', False) == 'path'
+    assert vehicle.check_reference('path', 'mpc_data', False) == 'path'
     # Nothing to read a trajectory, or nothing to write one: the path's speed.
-    assert vehicle.check_reference('trajectory', 'mpc_lag', True) == 'path'
+    assert vehicle.check_reference('trajectory', 'mpc_data', True) == 'path'
     assert vehicle.check_reference('trajectory', 'mppi_lag', False) == 'path'
     with pytest.raises(ValueError, match='path or trajectory'):
         vehicle.check_reference('speed')
