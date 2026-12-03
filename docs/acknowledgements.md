@@ -175,7 +175,7 @@ not yet). The papers the guide names; the ones we built on are in the tables abo
 
 ## The data-driven MPC (29 Nov)
 
-Outside the capstone's scope (Ben's MASc research, off by default): `aav_mpc_data`.
+Used by `aav_mpc_data` only (off by default, not used by the stack).
 
 | Source | Licence | Kind | Where we used it |
 |---|---|---|---|

@@ -1,8 +1,7 @@
 """
 The numbers behind `pixi run barrier-watch` (tools/barrier_watch.py). No ROS here.
 
-Outside the capstone's scope (Ben's own research, toward his MASc thesis): the barriers in
-the MPC (docs/barriers.md). One drive past a round object gives a list of samples; this
+The barriers in the MPC, off by default (aav_mpc_lag's README, Barriers). One drive past a round object gives a list of samples; this
 turns them into one line: touched, stopped, went round or passed beside; the least gap;
 who acted first.
 

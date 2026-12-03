@@ -1,8 +1,8 @@
 //! A data-driven MPC for following a path: DeePC on the car's own recent driving, a
 //! challenger beside `aav_mpc_lag` (`tracker:=mpc_data`).
 //!
-//! Outside the capstone's scope: Ben Woodhead's own research, toward his MASc thesis. Not a
-//! team deliverable, and nothing in the stack turns it on.
+//! Off by default:
+//! nothing in the stack turns it on.
 //!
 //! Only published methods, credited in `docs/acknowledgements.md`:
 //!

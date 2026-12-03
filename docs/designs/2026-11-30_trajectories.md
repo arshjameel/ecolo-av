@@ -23,7 +23,7 @@ this". His words: [messages, 30 Nov](../history/messages-2026-11-30.md).
 >    automatic drivers. Autoware's shapes, as ideas.
 > 3. **Who decides what:** behaviour decides *what* (stop, wait, pass, which lane); the
 >    planner turns that into the trajectory (costs on one side, speeds on the other); a
->    guard checks, never plans (the stop zone; Ben's CBF filter stays research).
+>    guard checks, never plans (the stop zone; the CBF filter stays off).
 > 4. Each step is a **challenger** beside today's stack, scored in the league, the car last.
 
 ## 1. Today, top to bottom
@@ -153,7 +153,7 @@ own overspeed and stop rules run below ROS. Not for control: about 20-40 ms old 
 ```text
  BEHAVIOUR: decides WHAT          PLANNER: makes the trajectory      GUARD: checks, never plans
  stop here, wait, pass,     ─►    costs on one side,          ─►     the stop zone (team);
- which lane                       speeds on the other                the CBF filter (research)
+ which lane                       speeds on the other                the CBF filter (off)      
 ```
 
 | Layer | Owns | Today | Change |
@@ -169,10 +169,8 @@ guard never trusts behaviour.
 
 **A filter in front of ego, on the automatic drivers only**, not in ego: ego also carries
 the joystick, and a person must always outrank the computer. That is where
-`aav_safety_filter_rs` already sits, in shadow. It stays **Ben's research, off by default**
-(CLAUDE.md; Ben, 22 Nov): `safe_mpc` (`mpc_lag_rs` with `mpc_barriers:=true`) can't be the
-team's default without reversing that rule. The team's path is `mpc_lag_rs` without the
-barriers, if it wins the league.
+`aav_safety_filter_rs` already sits, in shadow, **off by default** (Ben, 22 Nov). On 2 Dec
+Ben chose to bring the barriers into the one MPC as a plain feature (TODO, Phase 2.1).
 
 ## 4. The defaults and their challengers (30 Nov)
 
@@ -200,7 +198,7 @@ The list itself: `ros/bringup/aav_description/config/stacks.yaml`.
 | D4 | Move the speed cap from behaviour to the planner (3.4)? | yes, with D1; the guard unchanged |
 | D5 | The lane costs: make `ramp` (or `path:=lane`) the champion, so the wrong side costs more on the car? | score `ramp` against `off` on the lot first |
 | D6 | Re-score `mpc_lag_rs` against `mppi_lag` now the line holds still? | yes: cheap, the league as it is |
-| D7 | The barriers stay research (3.5)? | yes, as Ben ruled on 22 Nov |
+| D7 | The barriers stay off (3.5)? | yes on 22 Nov; 2 Dec: they go into the one MPC |
 
 ## 6. Steps, once decided
 
@@ -354,7 +352,7 @@ the Rust firmware only; the car stays on 1). TODO 325.
 
 ## 7. Not in this design
 
-- The barriers' maths and proofs (research, off by default).
+- The barriers' proofs.
 - Rust's version: not a limit here; the problems are the algorithms and the measurements.
 - Tinting the 3D ground by cost in the developer window: a separate small job (TODO 323).
 

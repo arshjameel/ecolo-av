@@ -171,7 +171,7 @@ Ben, 29 Nov: "for people we need to create a max distance they can travel assumi
 don't speed up to get hit by a car and use cbf to make sure we stop." The team's form is
 a **reachable set**, the idea in Mobileye's RSS (Shalev-Shwartz, Shammah, Shashua, 2017,
 [arXiv:1708.06374](https://arxiv.org/abs/1708.06374)): assume the worst a person can do,
-and keep the car's own stop clear of it. (The CBF form is Ben's research, off by default.)
+and keep the car's own stop clear of it.
 
 ```text
    T = reaction + v / braking            how long the car needs to stop from v

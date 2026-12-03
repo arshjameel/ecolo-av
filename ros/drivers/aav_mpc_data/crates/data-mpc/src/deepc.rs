@@ -1,8 +1,8 @@
 //! One DeePC problem: the windows of recorded driving stand in for the car's model, and a
 //! QP picks the combination `g` of them whose future follows the path.
 //!
-//! Outside the capstone's scope: Ben Woodhead's own research, toward his MASc thesis. Not a
-//! team deliverable, and nothing in the stack turns it on.
+//! Off by default:
+//! nothing in the stack turns it on.
 //!
 //! Coulson, Lygeros and Dörfler (2019), with the squared regularisations of Berberich et
 //! al. (2021):

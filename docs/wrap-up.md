@@ -39,7 +39,7 @@ On top, the same rungs run with one part swapped, to compare algorithms:
 |---|---|---|
 | Path followers: MPPI, MPC, pure pursuit | 4 to 6 | metres off the plan, sway, time |
 | Planners: lattice, diffusion | 4 to 6 | the path's length and turns, how often the guard refuses |
-| With and without the barrier and the filter (outside the capstone's scope: Ben's MASc research) | 5, 6 | least gap, who stopped the car |
+| With and without the MPC's barriers and the safety filter | 5, 6 | least gap, who stopped the car |
 
 ## 2. One software, two worlds, and both at once
 

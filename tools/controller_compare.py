@@ -127,8 +127,8 @@ are aav_sim_models worlds/test_lot.sdf):
 
     pixi run measure controllers --tours straight --speed 3 --runs 3
             --trackers mppi_lag mpc_lag_rs mpc_lag mpc safe_mpc   (one line)
-                    safe_mpc: mpc_lag_rs with mpc_barriers:=true ghost:=true (outside the
-                    capstone's scope: Ben's research, off by default; labelled so)
+                    safe_mpc: mpc_lag_rs with mpc_barriers:=true ghost:=true (the
+                    barriers, off by default)
 
 What each number means: drive_metrics.py (COLUMNS). The results go to
 log/controller-compare/<time>/: results.md, a picture of each tour (<tour>.svg: where each
@@ -377,7 +377,7 @@ PROCESS = {'controller': 'lib/aav_mppi_lag/mppi_lag', 'tracker': 'lib/aav_track/
            'mppi_lag': 'lib/aav_mppi_lag/mppi_lag',
            # tracker:=mpc_lag_rs runs aav_mpc_lag's Rust node.
            'mpc_lag_rs': 'lib/aav_mpc_lag/mpc_lag_rs',
-           # tracker:=mpc_data runs aav_mpc_data's Rust node (research, off by default).
+           # tracker:=mpc_data runs aav_mpc_data's Rust node (off by default).
            'mpc_data': 'lib/aav_mpc_data/mpc_data'}
 
 
@@ -1156,8 +1156,7 @@ def straight_line(tour, leg_index):
 
 
 # --trackers words beyond vehicle.TRACKERS: a tracker with its own launch switches.
-# safe_mpc: mpc_lag_rs with its barriers on (outside the capstone's scope: Ben's MASc
-# research, off by default; mpc_barriers:= needs ghost:=true, and with no ghost placed the
+# safe_mpc: mpc_lag_rs with its barriers on (off by default; mpc_barriers:= needs ghost:=true, and with no ghost placed the
 # barriers have nothing to keep off: what it costs on a plain road).
 TRACKER_VARIANTS = {'safe_mpc': ('mpc_lag_rs', ['ghost:=true', 'mpc_barriers:=true'])}
 # mpc_lag_rs calmer (2 Dec, challengers): mpc_smooth follows the path smoothed over +-2 m;
@@ -1588,7 +1587,7 @@ def straight_report(results, tour, columns):
     Return results.md's straight-line tables: the start swing, the wander, the steering.
 
     One table for the legs that start on the line (each follower's mean over legs and
-    runs, then its worst), one for the recovery legs. A research follower is labelled.
+    runs, then its worst), one for the recovery legs. A follower that is off by default is labelled.
     """
     plan = TOURS[tour]
     recovery = set()
@@ -1599,7 +1598,7 @@ def straight_report(results, tour, columns):
             recovery.add(name)
 
     def label(c):
-        return f'{c} (research, off by default)' if c in RESEARCH_TRACKERS else c
+        return f'{c} (off by default)' if c in RESEARCH_TRACKERS else c
 
     lines = []
     for title, mine in (('from a standstill on the line', lambda n: n not in recovery),

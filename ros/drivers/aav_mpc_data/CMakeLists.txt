@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.10)
-# Outside the capstone's scope: Ben Woodhead's own research, toward his MASc thesis. Not a
-# team deliverable, and nothing in the stack turns it on (only tracker:=mpc_data does).
+# Off by default:
+# nothing in the stack turns it on (only tracker:=mpc_data does).
 #
 # A Rust package, built the way aav_mpc_lag is: CMake only runs cargo and installs the
 # result, so colcon, `ros2 run` and launch files treat mpc_data like any other node.

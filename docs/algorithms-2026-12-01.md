@@ -19,9 +19,9 @@ number names its source. "Not scored" means no score exists. *Guess:* marks an o
 >   map runs on the car at all**, Lanelet2 or `lanes.yaml`. `car.launch.py` has no
 >   `lane_route` or `lane_map` switch, and no lane map of a real place is in git.
 > - **`mppi_lag` leads on comfort** everywhere: about half the sway of every MPC.
-> - **`safe_mpc` can't be the team's default.** Its barriers are Ben's MASc research,
->   off by default (CLAUDE.md, "Outside the capstone's scope"). The team-legal one is
->   `mpc_lag_rs`: cheaper on CPU, rougher to ride.
+> - **`safe_mpc` is off by default.** On 2 Dec Ben chose to bring its barriers into the
+>   one MPC (TODO, Phase 2.1). Until then the MPC is `mpc_lag_rs`: cheaper on CPU,
+>   rougher to ride.
 > - **We don't score most of comfort.** "Sway" counts only the sideways wobble. Nobody
 >   scores forwards acceleration or jerk in the league.
 
@@ -45,7 +45,7 @@ number names its source. "Not scored" means no score exists. *Guess:* marks an o
 | [League, 29 Nov](league-results-2026-11-29.md) | the followers; straight lines; `map_correction`; the goal snap |
 | [Weak points, 30 Nov](weak-points-2026-11-30.md) | every area scored once; the five weakest links |
 | [Trajectories design](designs/2026-11-30_trajectories.md) | tonight's challengers: the trajectory, the car command |
-| [Our own planner](own-planner.md), [our own costmap](own-costmap.md), [trials](trials.md), [maps from drives](maps-from-drives.md), [barriers](barriers.md) | each area's detail |
+| [Our own planner](own-planner.md), [our own costmap](own-costmap.md), [trials](trials.md), [maps from drives](maps-from-drives.md) | each area's detail |
 
 **Three stacks** (stacks.yaml, `stacks:`):
 
@@ -63,13 +63,13 @@ number names its source. "Not scored" means no score exists. *Guess:* marks an o
 | Maps | empty map (`empty_map`); NDT only if `ndt_map:=` given | the world's map, lanes.yaml | KISS-SLAM maps from drives (`map-drive`) | the map editor; no map of the real lot yet |
 | Route (which roads) | **none** | `lanes.yaml` (road graph) | Lanelet2 (`lane_graph:=lanelet2`) | Valhalla / campus router (`aav_routes`): built, not in any stack |
 | Path planner | `lattice_rs` (Nav2's lattice, ported) | `lane` (right lane's centre; lattice off the map) | `lattice_rs_strong`, `lattice_rs_smooth`, `hybrid_rs`, `lane_lanelet2`, `lane_jerk`, `diffusion`; `goal_snap:=line`, `replan_from:=path`, `lane_corners:=clothoid` | Nav2's Smac 2D, NavFn, Theta* (gone 17 Nov) |
-| Follower | `mppi_lag` (2000 samples, `map_correction:=slow`) | `mppi_lag_1k` | `mppi_lag_calm`, `mppi_lag_smooth`, `mpc_lag_rs`, `mpc_lag`, `mpc`, `mpc_full`; `reference:=trajectory` | Stanley, LQR, pure pursuit (`save/trackers-stanley-lqr-pp-2026-11-26`); research: `safe_mpc`, `mpc_data` |
+| Follower | `mppi_lag` (2000 samples, `map_correction:=slow`) | `mppi_lag_1k` | `mppi_lag_calm`, `mppi_lag_smooth`, `mpc_lag_rs`, `mpc_lag`, `mpc`, `mpc_full`; `reference:=trajectory` | Stanley, LQR, pure pursuit (`save/trackers-stanley-lqr-pp-2026-11-26`); off by default: `safe_mpc` |
 | Smoother | ours (`aav_smoother`) | ours | none | Nav2's (gone 17 Nov) |
 | Behaviour | **off** | `on` (road ahead + things) | `on_per_kind` | - |
 | Costmap | `ours` (whole map) | `ours_all_chunks` | `ours_chunks` | Nav2's (gone 17 Nov) |
 | Obstacles, kerbs, people | flat lidar scan + radar into the costmap; **kerbs off**, things off | kerbs `on`, things `on` | `patchwork`, `on_per_kind`, `voxels:=true` | the camera lane followers (`save/lane-followers`) |
 | Lane costs (keep right) | **off** | **off** | `ramp`, `camera`, `both` | - |
-| Stop zone, safety | stop zone, watchdog, geofence, e-stop, heartbeat | the same | `adaptive_brake:=true` (sim trial) | research: the CBF safety filter (shadow) |
+| Stop zone, safety | stop zone, watchdog, geofence, e-stop, heartbeat | the same | `adaptive_brake:=true` (sim trial) | the CBF safety filter (shadow, off) |
 | Speed loop | Motor Pi `speed_loop.mode: open` (coasts); ESP32 open-loop throttle | spine-core `default` (simulated) | Motor Pi `pi`; spine `smooth`, `lqi`, `firm` | - |
 | Joystick, RC | `teleop_twist_joy` (stock); RC via ROS or RC direct | the same | `joy_teleop:=ackermann` (1 Dec) | - |
 | Car command, trajectory | twists to ego | twists to ego | `car_command:=true`, `trajectory:=true`, `reference:=trajectory` (built 30 Nov-1 Dec, off) | - |
@@ -150,8 +150,7 @@ over the line). It costs a lane map of the real place, and a gentler join first.
 | `mpc_lag_rs` | our lag-aware MPC in Rust, a 0.3 m tube | **strongest challenger** | 29 Nov all legs; campus sway 0.461 (2× MPPI); **0.81 ms, 5 % CPU**; worst miss 3.40 m | 6× cheaper; reverses | sways twice as much; one campus miss |
 | `mpc_lag` | the same in Python | reference | 29 Nov best recovery (5.7°), lost legs on the lot | recovers well | slow, loses legs |
 | `mpc` (`aav_track`) | a plain MPC | challenger | 29 Nov quiet machine: 6/6 campus, sway 0.467 | - | rough |
-| `safe_mpc` | `mpc_lag_rs` + barriers | **research, off** | 29 Nov straight: sway 0.253 (the roughest) | goes round a ghost | Ben's MASc: not the team's |
-| `mpc_data` | DeePC | **research, off** | 30 Nov lot 3/4 legs, 11.9 ms | - | forward only |
+| `safe_mpc` | `mpc_lag_rs` + barriers | **off** | 29 Nov straight: sway 0.253 (the roughest) | goes round a ghost | into the one MPC (2 Dec) |
 
 **Why the leader leads:** every leg on every tour, and half the sway of any MPC (29 Nov).
 **What switching would gain / cost:** `mpc_lag_rs` gains about 6× less CPU on the Orin.
@@ -221,7 +220,7 @@ It costs comfort: twice the sway on the campus.
 | Watchdog, geofence, e-stop, heartbeat | the locks | **everywhere** | 15 of 15 faults stopped the car; frozen odom slowest (9.4 s, 7.8 m) |
 | One stopping law (`stop_law.py`) | S(v) from the brake, lags, speed loop | everywhere | stop-point 0.07-0.22 m (predicted 0.10-0.30) |
 | Adaptive brake | brakes harder if the car slows less than modelled | sim trial | not in the league |
-| CBF safety filter (`aav_safety_filter_rs`) | trims (v, w) to keep the car able to stop | **research, shadow** | not run in Ravensim |
+| CBF safety filter (`aav_safety_filter_rs`) | trims (v, w) to keep the car able to stop | **shadow, off** | not run in Ravensim |
 
 The locks are never swapped out (CLAUDE.md, "Everything is a drop-in").
 
@@ -305,17 +304,16 @@ sim already runs (behaviour, things, kerbs), each after its own car test.
 So today **nothing keeps the car on the right side of the road**. In the sim, `path:=lane`
 does it well: 0.07-0.10 m off the lane's centre, 0 crossings (30 Nov).
 
-### 3.4 `safe_mpc`: the rule, plainly
+### 3.4 `safe_mpc`, plainly
 
 | | |
 |---|---|
 | What it is | `mpc_lag_rs` with `mpc_barriers:=true`: control barrier functions in the MPC |
-| The rule | CLAUDE.md, "Outside the capstone's scope": the barriers are Ben's MASc research, **off by default**, not a team deliverable; "don't turn it on by default". The trajectories design (D7) keeps that |
+| Today | **off by default**; 2 Dec: the barriers go into the one MPC as a plain feature (TODO, Phase 2.1) |
 | Its scores | 29 Nov straight: all legs, sway **0.253** (the roughest of five); lot sway 0.053 vs `mppi_lag`'s 0.024 |
-| To make it the default | Ben would have to reverse the rule, and the proofs stay out of the repo |
-| The team-legal option | `mpc_lag_rs`, no barriers |
+| Until then | `mpc_lag_rs`, no barriers |
 
-| Team-legal option, 29 Nov | `mppi_lag` | `mpc_lag_rs` |
+| Without barriers, 29 Nov | `mppi_lag` | `mpc_lag_rs` |
 |---|---:|---:|
 | Lot sway | **0.031** | 0.056 |
 | Campus sway | **0.249** | 0.461 |
@@ -379,6 +377,6 @@ For comfort, **`mppi_lag` wins**. `mpc_lag_rs` wins only on CPU.
 | Adaptive brake | `adaptive_brake:=true` | a sim trial |
 | Plain-English driving | `aav_language` | built; not a stack level |
 | The car command, the trajectory, the Ackermann joystick | 30 Nov-1 Dec | challengers, not scored |
-| **Research, off by default** | `safe_mpc` (barriers), `aav_mpc_data`, `aav_safety_filter_rs` | Ben's MASc, not the team's |
+| **Off by default** | `safe_mpc` (barriers), `aav_safety_filter_rs` | the barriers go into the one MPC (2 Dec) |
 | **Stripped, with a tag** | Stanley, LQR, pure pursuit (`save/trackers-stanley-lqr-pp-2026-11-26`); the camera lane followers (`save/lane-followers`); stock AMCL (removed 20 Nov, TODO 232; `save/nav2-amcl`); the Python safety twins (`save/python-*`) | scores kept in the league pages |
 | **Removed** | Nav2 (17 Nov), Gazebo (16 Nov) | [Nav2, as it was](history/nav2-as-it-was.md) |

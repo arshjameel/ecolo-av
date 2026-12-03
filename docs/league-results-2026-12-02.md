@@ -53,8 +53,7 @@ Scores, not gates (Ben, 19 Nov). **No default was changed.**
 | steer: MPPI smooth (_2) | 4/7 | **0.010** | - | 0.28 | 0.132 | 0.19 | 0.168 | 1.48 | 200 |
 | steer: `mpc_lag_rs` | 7/7 | 0.044 | 0.138 | 2.87 | 0.250 | 1.02 | 0.226 | **0.47** | 348 |
 | steer: `mpc_lag` (Python) | 7/7 | 0.049 | 0.190 | 0.30 | 0.220 | 1.30 | 0.273 | 0.53 | 360 |
-| steer: `safe_mpc` (**research**) | 7/7 | 0.044 | 0.128 | 2.69 | 0.254 | 0.93 | 0.224 | 1.12 | 346 |
-| steer: `mpc_data` (**research**, forward only) | 4/7 | 0.052 | - | 0.97 | 0.155 | 0.37 | 0.375 | 1.06 | 188 |
+| steer: `safe_mpc` (**off**) | 7/7 | 0.044 | 0.128 | 2.69 | 0.254 | 0.93 | 0.224 | 1.12 | 346 |
 | lanes: lane costs (_2) | 7/7 | 0.022 | 0.064 | 0.27 | 0.225 | 1.36 | 0.221 | 1.84 | 343 |
 | behaviour: off | 7/7 | 0.021 | 0.059 | 0.57 | 0.197 | 1.28 | 0.214 | 0.81 | 332 |
 | behaviour: per kind | 7/7 | 0.025 | 0.056 | 0.25 | 0.222 | 1.18 | 0.219 | 0.76 | 346 |
@@ -72,7 +71,7 @@ Scores, not gates (Ben, 19 Nov). **No default was changed.**
 |---|---|---|
 | **The trajectory + jerk limit is the calmest full run** | every leg; University sway 0.048 (base 0.057); speed changes 0.143, the lowest of any option that reached every leg | it takes twice as long on the long University legs (157 s against 73 s; 150 against 82): find why the speed stays low, then score with `--runs 3` |
 | `mppi_lag` stays the calmest follower | every MPC sways 2-3 times more (lot 0.044-0.049 against 0.021) | keep `mppi_lag` |
-| `safe_mpc` (research) rides like `mpc_lag_rs` | sway 0.128 against 0.138 on University | research, off |
+| `safe_mpc` (off by default) rides like `mpc_lag_rs` | sway 0.128 against 0.138 on University | off by default |
 | `ndt_ekf` calmer where there is a lidar map | University sway 0.043, the steering quietest (0.181) | the lot has no lidar map: a drive to map it |
 | Hybrid-A* the calmest planner, but missed one leg | sway 0.019 / 0.032; "round the bend south" ran out of time | its time limit on long legs |
 | MPPI smooth fails on University | twice: 0.9 m off the path on the first leg, then "the car doesn't fit at the start" | keep it off |
@@ -88,7 +87,6 @@ Scores, not gates (Ben, 19 Nov). **No default was changed.**
 | Goal snap: lost the first University leg, then every leg after | the car ended wedged ("the car doesn't fit at the start") | run again: every leg |
 | `ndt_ekf`, `ekf_lane`: University only | the lot has no lidar map | - |
 | `kiss_ekf`: nothing ran | it needs the `kiss` environment | - |
-| `mpc_data`: refused with `--reversing` | it drives forward only | run forward only |
 
 The start-up race is the test runner's: `controller_compare.py` should wait for `map -> odom`
 before the first goal.

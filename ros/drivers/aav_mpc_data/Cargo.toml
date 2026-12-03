@@ -1,5 +1,5 @@
-# Outside the capstone's scope: Ben Woodhead's own research, toward his MASc thesis. Not a
-# team deliverable, and nothing in the stack turns it on (only tracker:=mpc_data does).
+# Off by default:
+# nothing in the stack turns it on (only tracker:=mpc_data does).
 [workspace]
 resolver = "2"
 # data-mpc: the data-driven MPC (DeePC), no ROS:

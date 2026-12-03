@@ -4,8 +4,8 @@ Ben, 29 Nov: "test stuff and test all the algorithms. lets start figuring out ou
 points if we have any?"
 
 Scores, not gates (Ben, 19 Nov): a weak score is a finding, not a failure.
-**No default was changed.** Research code (Ben's MASc) is scored apart, at the end, and
-is not counted in the capstone's weak points.
+**No default was changed.** Code that is off by default is scored apart, at the end, and
+is not counted in the weak points.
 
 ## The five weakest links tonight, ranked
 
@@ -199,11 +199,10 @@ the RC pad's topics must be live on the bench, but nothing on the bench starts t
 | diffusion planner, both | PASS | 61 / 9.2 |
 | learned lanes, both | PASS | 5.5 / 1.7 |
 
-## 10. Research (Ben's MASc, off by default; not counted above)
+## 10. Off by default (not counted above)
 
 | Code | Score | Where |
 |---|---|---|
-| `mpc_data` | tonight on the lot, 1 run: **3/4 legs**, sway 0.045, 11.9 ms a tick (worst 18.8), 0 missed; 29 Nov: 11/12 legs over 3 runs | `cc/research-mpc-data`; its README |
 | `safe_mpc` (the MPC's barriers) | 29 Nov: 9/9 on the straight, 8/8 on the lot; with nothing to keep off it rides like `mpc_lag_rs`, a little rougher | [29 Nov](league-results-2026-11-29.md) |
 | The safety filter | not run in Ravensim yet (its README) | - |
 

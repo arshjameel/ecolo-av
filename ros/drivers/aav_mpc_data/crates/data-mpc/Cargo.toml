@@ -1,8 +1,8 @@
-# Outside the capstone's scope: Ben Woodhead's own research, toward his MASc thesis. Not a
-# team deliverable, and nothing in the stack turns it on.
+# Off by default:
+# nothing in the stack turns it on.
 [package]
 name = "data-mpc"
-description = "Data-driven MPC (DeePC) for path tracking: research, outside the capstone's scope, off by default"
+description = "Data-driven MPC (DeePC) for path tracking, off by default"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

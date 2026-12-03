@@ -734,7 +734,7 @@ Pictures: the window's own screenshots, pretend data (`--pretend`, `--rung`, `--
 | right: **BEFORE YOU START** | the checks that move no car, a mark and a **Run** each; **The simulated car**: on stands or on the ground, and its one button | as before |
 | right: **ON THE CAR** | the car's result, its command as text, "a person starts a car test" | **Copy** only |
 | right: **BY HAND** | write down a result by hand | `pixi run ladder record ...` |
-| right: **RESEARCH** | the barrier watch, outside the capstone's scope | as before |
+| right: **RESEARCH** | the barrier watch (the MPC's barriers, off by default): not a rung | as before |
 | bottom: **messages** | the run's lines, newest at the bottom; during a session typed in a terminal, its newest lines | |
 
 | Rule | |

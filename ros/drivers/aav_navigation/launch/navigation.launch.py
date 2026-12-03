@@ -76,8 +76,8 @@ Switches:
                           another follower serves follow_path (aav_track's; mpc_lag_rs:
                           aav_mpc_lag). Each reverses with reversing:=true (TODO 174,
                           213)
-  tracker:=mpc_data       aav_mpc_data's data-driven MPC (DeePC; research: off by
-                          default, outside the capstone's scope); forward only
+  tracker:=mpc_data       aav_mpc_data's data-driven MPC (DeePC; off by
+                          default, not used by the stack); forward only
   mppi_lag_steer_gamma:=0.05  mppi_lag's steering control cost (TODO 168)
   mppi_lag_batch:=1000        mppi_lag's samples a tick (empty: 2000; TODO 152)
   mppi_lag_sampling:=smooth   mppi_lag samples the steering's change (TODO 212)
@@ -89,7 +89,7 @@ Switches:
   mpc_lag_corridor:=true      mpc_lag_rs keeps between its lane's two lines (a challenger,
                               off by default): the room from the lane map (lane_route:=,
                               else lane_costs:=, else lane_map:=); the tube elsewhere
-  mpc_barriers:=true          mpc_lag_rs keeps off the ghost (research: off by default)
+  mpc_barriers:=true          mpc_lag_rs keeps off the ghost (off by default)
   mpc_barrier_gamma:=1        with mpc_barriers: the share of the room a tick may use, above
                               0 up to 1 (empty: 0.05; 1: a plain distance limit, the "step")
   live_swap:=true         aav_track's tracker can change while it runs
@@ -299,8 +299,7 @@ def barrier_gamma(text):
     """
     Return mpc_barrier_gamma:= as a number in (0, 1], or raise ValueError.
 
-    Outside the capstone's scope (Ben's own research, toward his MASc thesis): the
-    barriers' gamma (docs/barriers.md), checked here so a wrong one stops the launch, not
+    The barriers' gamma (aav_mpc_lag's README, Barriers), checked here so a wrong one stops the launch, not
     the tracker after it started.
     """
     try:
@@ -673,7 +672,7 @@ def nodes(context):
         jerk = LaunchConfiguration('mpc_lag_lateral_jerk').perform(context).strip()
         if jerk:
             extra['mpc_lag.lateral_jerk'] = vehicle.check_mpc_lag_lateral_jerk(jerk)
-        # Barriers (outside the capstone's scope: Ben's MASc research; off by default): the
+        # Barriers (off by default): the
         # plan may only creep up to the ghost's keep-out circle, and goes round it where
         # it can.
         # The corridor (Ben, 26 Nov; a challenger, off by default): the room each side to
@@ -701,8 +700,8 @@ def nodes(context):
                          'map_correction': slew['map_correction'], **extra, **car_topic,
                          **trajectory_topic}]))
     elif tracker == 'mpc_data':
-        # aav_mpc_data (Rust): a data-driven MPC (DeePC). Outside the capstone's scope: Ben's
-        # MASc research; only this switch starts it. The same speed and checks as the rest.
+        # aav_mpc_data (Rust): a data-driven MPC (DeePC), not used by the stack; only this
+        # switch starts it. The same speed and checks as the rest.
         own = FindPackageShare('aav_mpc_data').perform(context) + '/config/mpc_data.yaml'
         actions.append(Node(
             package='aav_mpc_data', executable='mpc_data', name='mpc_data', namespace='/',
@@ -928,12 +927,12 @@ def generate_launch_description():
         DeclareLaunchArgument('mpc_barriers', default_value='false',
                               description='with tracker:=mpc_lag_rs and ghost:=true: true, '
                                           'the MPC keeps off the ghost by a control '
-                                          'barrier function (research, off by default)'),
+                                          'barrier function (off by default)'),
         DeclareLaunchArgument('mpc_barrier_gamma', default_value='',
                               description='with mpc_barriers:=true: the share of the room '
                                           'to the ghost a tick may use, above 0 up to 1; '
                                           "empty: the tracker's 0.05. 1: only a distance "
-                                          'limit (research, as mpc_barriers)'),
+                                          'limit (off by default, as mpc_barriers)'),
         DeclareLaunchArgument('mpc_lag_corridor', default_value='false',
                               description='with tracker:=mpc_lag_rs: true, it keeps between '
                                           "its lane's two lines (the lane map's; a "
@@ -1093,7 +1092,7 @@ def generate_launch_description():
         DeclareLaunchArgument('tracker', default_value=vehicle.DEFAULT_TRACKER,
                               description='the path follower (mppi_lag: aav_mppi_lag, the '
                                           'default; mpc_lag_rs: aav_mpc_lag; mpc_data: '
-                                          'aav_mpc_data, research, off by default; the rest '
+                                          'aav_mpc_data, off by default; the rest '
                                           "aav_track's): " +
                                           ', '.join(vehicle.TRACKERS) +
                                           '. docs/trials.md'),

@@ -1,8 +1,8 @@
-# Outside the capstone's scope: Ben Woodhead's own research, toward his MASc thesis. Not a
-# team deliverable, and nothing in the stack turns it on.
+# Off by default:
+# nothing in the stack turns it on.
 [package]
 name = "data-mpc-node"
-description = "mpc_data: the ROS 2 node around data-mpc, in the follower's FollowPath place (research, off by default)"
+description = "mpc_data: the ROS 2 node around data-mpc, in the follower's FollowPath place (off by default)"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

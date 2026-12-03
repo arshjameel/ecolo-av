@@ -167,8 +167,8 @@ if command -v cargo >/dev/null; then
     section "ros/drivers/aav_mpc_lag: the lag-aware MPC in Rust, against the Python's vectors; closed loop"
     (cd ros/drivers/aav_mpc_lag && cargo test -q --locked -p mpc-lag)
   fi
-  # Outside the capstone's scope (Ben's MASc research, off by default): the data-driven MPC.
-  section "ros/drivers/aav_mpc_data: the data-driven MPC (DeePC, research): the rank check, the QP, the pretend car"
+  # Off by default, not used by the stack: the data-driven MPC.
+  section "ros/drivers/aav_mpc_data: the data-driven MPC (DeePC, off): the rank check, the QP, the pretend car"
   (cd ros/drivers/aav_mpc_data && cargo test -q --locked -p data-mpc)
   section "ros/drivers/aav_costmap: our own costmap's layers and hand-made scenes"
   (cd ros/drivers/aav_costmap && cargo test -q --locked -p costmap)

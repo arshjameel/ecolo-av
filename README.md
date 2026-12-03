@@ -150,7 +150,7 @@ pixi run virtualcar  ──▶  everything the car provides, no windows (Carleto
 | `ghost` | a pretend person only navigation sees, to test stopping: `ghost ahead 10` |
 | `sim-fault` | make a simulated sensor fail on purpose: `sim-fault gps stop`, then `sim-fault gps ok` |
 | `jacks` | put Ravensim's car on stands or back on the ground, next to `pixi run sim`: `jacks up --sim`, `jacks down --sim` (refused while the wheels spin), `jacks status --sim` ([docs](docs/actuator-tests.md#the-simulated-car-on-stands-pixi-run-jacks)) |
-| `barrier-watch` | watch the barriers in Ravensim (Ben's research, outside the capstone's scope): one drive past a ghost with the follower `plain`, `step` or `barrier`; `--speed 3`, `--offset 0.4`, `--side-by-side`, `--headless` ([Barriers](docs/barriers.md#watch-it-in-ravensim)) |
+| `barrier-watch` | watch the MPC's barriers in Ravensim (off by default): one drive past a ghost with the follower `plain`, `step` or `barrier`; `--speed 3`, `--offset 0.4`, `--side-by-side`, `--headless` ([Barriers](ros/drivers/aav_mpc_lag/README.md#barriers-22-nov-off-by-default)) |
 
 ### Open the screens: one at a time
 

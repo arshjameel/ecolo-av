@@ -259,7 +259,7 @@ The whole story, to explain to someone else: [What we decided, 18-19 Nov](decisi
 
 | Decision | Why | By |
 |---|---|---|
-| **Ben's own research is outside the capstone** (22 Nov): the MPC's barriers and the safety filter stay in the stack, **off by default**, each file saying so; no proofs in the repository | the capstone is safe by testing; the research is Ben's MASc, not a team deliverable (CLAUDE.md, "Outside the capstone's scope") | Ben |
+| **The MPC's barriers and the safety filter off by default** (22 Nov; 2 Dec: the barriers go into the one MPC as a plain feature) | the stack is shown safe by testing | Ben |
 | **One stack, a ladder of tests** (22 Nov): every test runs the same full stack, from the simulator to the car, rung by rung, its progress saved (`pixi run ladder`, TODO 271-273) | "spin up the testing and then start working through the rungs saving our progress as we go" | Ben |
 | **The virtual car first, then the car** (23 Nov; TODO 277): wrap up with a test suite run on a virtual car, then the real one | "We have done way more than we should so maybe build a testing suite and test it on the car but also in a virtual env. Lets do the virtual first" | Ben |
 | **Our own navigation view, not RViz** (23 Nov; TODO 276): RViz opt-in everywhere (`rviz:=true`); removed 28 Nov (below) | "lets finish the port so we don't rely on something that pops up in a weird way like rviz does" | Ben |

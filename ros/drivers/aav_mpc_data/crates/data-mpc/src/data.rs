@@ -1,8 +1,8 @@
 //! The car's recent driving, as samples in stretches, and the check that it is rich
 //! enough to stand in for a model.
 //!
-//! Outside the capstone's scope: Ben Woodhead's own research, toward his MASc thesis. Not a
-//! team deliverable, and nothing in the stack turns it on.
+//! Off by default:
+//! nothing in the stack turns it on.
 //!
 //! Willems' fundamental lemma (Willems, Rapisarda, Markovsky and De Moor 2005): for a
 //! linear system, if the inputs are **persistently exciting of order L + n** (their block
