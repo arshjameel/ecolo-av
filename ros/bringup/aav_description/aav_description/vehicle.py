@@ -395,8 +395,8 @@ TRACKERS = ('mppi_lag', 'mpc_lag_rs', 'mpc_data')
 DEFAULT_TRACKER = 'mppi_lag'
 # The trackers that drive forwards only: refused with reversing:=true. None since 20 Nov:
 # mppi_lag reverses as Nav2's MPPI does (Ben, 14 Nov: "The car can reverse"); mpc_lag_rs
-# since 20 Nov (TODO 213: each backwards stretch mirrored, aav_mpc_lag's gears.rs). mpc_data (off by default) drives
-# forward only.
+# since 20 Nov (TODO 213: each backwards stretch mirrored, aav_mpc_lag's gears.rs).
+# mpc_data (off by default) drives forward only.
 FORWARD_ONLY_TRACKERS = ('mpc_data',)
 
 

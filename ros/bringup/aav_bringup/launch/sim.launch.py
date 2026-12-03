@@ -369,7 +369,8 @@ bench's argument names:
                       follower copes with a car slower than it was told (1.0: as written)
   speed_loop:=firm    the spine's speed loop profile the modelled car runs (default,
                       smooth, lqi, firm), and the one every model of the car assumes: the
-                      path follower's (mppi_lag, mpc_lag_rs; both refuse lqi), ego's trace and the behaviour planner's stopping
+                      path follower's (mppi_lag, mpc_lag_rs; the MPC refuses lqi),
+                      ego's trace and the behaviour planner's stopping
                       law (TODO 163). The real car's spine runs default
   speed_loop_model:=smooth  the loop every model of the car assumes, when it is not the
                       car's own: the car runs speed_loop:=, the models plan with this
