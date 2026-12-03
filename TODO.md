@@ -17,13 +17,15 @@ Ben, 2 Dec: "lets not build anything yet. Lets just write everything down and cl
 merge all teh todo documents and documentation as a whole so we have a clean slate". His
 decisions: [the conversation](docs/history/conversation.md#2-december-one-mpc-the-trajectory-a-clean-slate).
 The phases in order; each phase one pull request. Nothing is built until Ben says go.
+Ben's answers (2 Dec): Phase 0 first; the research wording out of code comments too; the
+data-driven MPC stays in the repo, off and undocumented; EGM for the two designs.
 
 ### Phase 0: a clean slate (docs only)
 
 | # | What | Status |
 |---|---|---|
 | 0.1 | One `TODO.md`: the 18 to-do files merged into 12 sections, one line a row; done and obsolete rows to `todo-done` | ⬜ |
-| 0.2 | Ben's own research out of the docs (CLAUDE.md, 2 Dec) | ⬜ |
+| 0.2 | Ben's own research out of the docs and the code's comments (CLAUDE.md, 2 Dec); the data-driven MPC kept, off, with no docs | ⬜ |
 | 0.3 | About 20 snapshots to `docs/history/`; about 8 pages merged; stub pages where many links point in | ⬜ |
 | 0.4 | `docs/try-the-car.md` for Arsh: the virtual car, the bench, then the real car, with the debugging screens | ⬜ |
 | 0.5 | Stale pages fixed: Nav2 and Gazebo wording, status's "Next", decisions | ⬜ |
@@ -38,7 +40,7 @@ The phases in order; each phase one pull request. Nothing is built until Ben say
 |---|---|---|
 | 1.1 | **Coasting:** asked 0.00-0.01 m/s, the car rolled on at 0.24-0.52 m/s for 2 s; the watchdog's OVERSPEED lost 2 of 76 league legs ([league](docs/league-results-2026-12-02.md#what-went-wrong)). Almost zero must brake; a test that shows it | ⬜ |
 
-### Phase 2: two short designs
+### Phase 2: two short designs (EGM: draft, then review)
 
 | # | What | Status |
 |---|---|---|
