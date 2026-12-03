@@ -28,7 +28,7 @@ nodes or plugins that we can test and then replace the main ones if they work").
   │ Level      │ Champion  │ Challengers                  │
   ├────────────┼───────────┼──────────────────────────────┤
   │ pose       │ ekf       │ ndt_ekf, kiss_ekf, ekf_lane, │
-  │            │           │ kinematic_ekf                │
+  │            │           │ kinematic_ekf, gps_ekf       │
   │ costmap    │ ours      │ ours_chunks, ours_all_chunks │
   │ navigator  │ ours      │                              │
   │ path       │ lattice_rs│ lattice_rs_smooth, hybrid_rs,│
@@ -153,7 +153,7 @@ Pick a level's option by its name in `stacks.yaml`, not by the switches under it
 
 | Switch | Options | Sets |
 |---|---|---|
-| `pose:=` | `ekf`, `ndt_ekf`, `kiss_ekf`, `ekf_lane`, `kinematic_ekf` | `ndt_ekf`, `kiss_ekf`, `lane_pose`, `odom_lidar` |
+| `pose:=` | `ekf`, `ndt_ekf`, `kiss_ekf`, `ekf_lane`, `kinematic_ekf`, `gps_ekf` (all but `ndt_ekf` and `gps_ekf` take NDT where the world has its map, `ndt_ekf:=auto`, since 3 Dec; `gps_ekf`: never) | `ndt_ekf`, `kiss_ekf`, `lane_pose`, `odom_lidar` |
 | `path:=` | `lattice_rs`, `lattice_rs_smooth`, `hybrid_rs`, `lattice_rs_strong`, `lane`, `lane_lanelet2`, `diffusion`, `lane_jerk` | `planner`, `planner_search`, `plan_smoothing`, `lattice_moves`, `lane_route`, `lane_graph`, `lane_pass_shape` |
 | `steer:=` | `mppi_lag`, `mppi_lag_calm`, `mppi_lag_1k`, `mppi_lag_smooth`, `mpc_lag_rs` (the one MPC) | `controller`, `tracker`, `map_correction`, `mppi_lag_steer_gamma`, `mppi_lag_batch`, `mppi_lag_sampling` |
 | `lanes:=` | `off`, `ramp`, `camera`, `both` | `lane_costs`, `lane_source` |

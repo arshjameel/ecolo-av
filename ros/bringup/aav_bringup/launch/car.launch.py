@@ -81,12 +81,17 @@ The real car. One launch file for every machine; a machine file picks the parts.
                            a session with no HUD screen, said in the test card)
       [bridge:=rust]      (spine_bridge's language, where the machine runs the spine: rust,
                            aav_spine_bridge; or python, aav_spine's)
-      [ndt:=false] [ndt_map:=] [ndt_chunks:=] [pose_source:=gps]
+      [ndt:=false] [ndt_map:=] [ndt_chunks:=] [ndt_ekf:=auto] [pose_source:=gps]
                           (ndt:=true: NDT on the lot's saved lidar map (aav_ndt, Rust), where
                            the machine file has the ndt part (the Orin, beside the lidar), as
                            sim.launch.py runs it: from the start pose, the same parameters,
                            ndt_chunks:= for the map in chunks. Needs ndt_map:= (pixi run
-                           map-drive makes it) and the lidar. Scored only, never TF.
+                           map-drive makes it) and the lidar. Never TF.
+                           ndt_ekf:=auto (the default since 3 Dec): with ndt_map:= given and
+                           there, and the lidar, NDT runs and ekf_global takes its pose beside
+                           the GPS; with no map, the GPS and the EKF alone, as before. No map
+                           is ever required. true: refused without the map; false: NDT
+                           scored only.
                            pose_source:=ndt (TODO 210): NDT leads ekf_global, the GPS checks
                            (aav_pose_check); only with ndt:=true and ndt_map:=. The watchdog
                            then watches gps_check and pose_check in gps's place, and the
@@ -498,7 +503,8 @@ def check_ndt(ndt, ndt_map, pose_source, lidar):
                          "ndt_map:=<the lot's lidar map> (pixi run map-drive). Otherwise "
                          'pose_source:=gps, the default (TODO 210, 261)')
     if ndt and not ndt_map:
-        raise ValueError("ndt:=true: give NDT the lot's lidar map, ndt_map:=<its .pcd> "
+        raise ValueError("ndt:=true (or ndt_ekf:=true): give NDT the lot's lidar map, "
+                         "ndt_map:=<its .pcd> "
                          '(pixi run map-drive makes it)')
     if ndt and not lidar:
         raise ValueError('ndt:=true reads the lidar: lidar:=false leaves it nothing')
@@ -562,8 +568,15 @@ def launch_setup(context):
     # itself) may run on another.
     pose_source = check_pose_source(arg('pose_source'))
     pose_ndt = pose_source == 'ndt'
-    ndt = flag('ndt')
-    check_ndt(ndt, arg('ndt_map').strip(), pose_source, flag('lidar'))
+    # ndt_ekf:=auto (Ben, 3 Dec: "Yes, default with a map"): NDT into ekf_global only
+    # when the launch is given its map and the map is here; never required.
+    ndt_map = arg('ndt_map').strip()
+    ndt_ekf, ndt_line = vehicle.check_ndt_ekf(
+        arg('ndt_ekf'), ndt_map, bool(ndt_map) and os.path.isfile(ndt_map), 'the car',
+        '' if flag('lidar') else 'lidar:=false')
+    get_logger('car.launch.py').info(ndt_line)
+    ndt = flag('ndt') or ndt_ekf
+    check_ndt(ndt, ndt_map, pose_source, flag('lidar'))
 
     def on(name):
         # A launch argument can switch a part off, wherever the machine file has it.
@@ -733,6 +746,7 @@ def launch_setup(context):
         # above); pose_check (aav_pose_check) then feeds ekf_global, as in the sim.
         actions.append(include('aav_localization', 'localization.launch.py',
                                gps=flag('gps'), pose_source=pose_source,
+                               ndt_ekf=str(ndt_ekf).lower(),
                                start_x=arg('start_x'),
                                start_y=arg('start_y'), start_yaw=arg('start_yaw'),
                                localization_health_impl=impls['localization_health_impl']))
@@ -796,11 +810,12 @@ def launch_setup(context):
                                          'tracker': vehicle.DEFAULT_TRACKER,
                                          'lidar': on('lidar'), 'radar': on('radar'),
                                          'voxels': bool(flag('voxels') and on('lidar')),
-                                         'ndt': ndt, 'ndt_ekf': pose_ndt}]))
+                                         'ndt': ndt, 'ndt_ekf': pose_ndt or ndt_ekf}]))
     if on('ndt'):
         # NDT on the lot's lidar map (TODO 261), as sim.launch.py runs it: from the start
         # pose, ndt.yaml's parameters, the whole map or its chunks. On the Orin, where
-        # the lidar's packets go. Scored only unless pose_source:=ndt.
+        # the lidar's packets go. Into ekf_global with ndt_ekf (auto: with its map), or
+        # leading with pose_source:=ndt; scored only with ndt_ekf:=false.
         actions.append(include('aav_ndt', 'ndt.launch.py', use_sim_time='false',
                                ndt_map=arg('ndt_map').strip(),
                                ndt_chunks=arg('ndt_chunks').strip(),
@@ -983,7 +998,7 @@ def generate_launch_description():
                               description='true: the sensor watchdog stops navigation and the AI '
                                           "slot while the HUD's /hud/heartbeat is missing; "
                                           'false: a session with no HUD screen'),
-        # NDT on the car (TODO 261): off unless asked for, and only with the lot's map.
+        # NDT on the car (TODO 261): off unless asked for or given its map (ndt_ekf).
         DeclareLaunchArgument('ndt', default_value='false',
                               description="true: NDT on ndt_map, the lot's lidar map, where "
                                           'the machine file has the ndt part (the Orin)'),
@@ -993,6 +1008,10 @@ def generate_launch_description():
         DeclareLaunchArgument('ndt_chunks', default_value='',
                               description='with ndt:=true: a folder of the map in 64 m '
                                           'chunks (empty: the whole ndt_map)'),
+        DeclareLaunchArgument('ndt_ekf', default_value=vehicle.DEFAULT_NDT_EKF,
+                              description='auto (on with ndt_map:= given and there, and '
+                                          'the lidar: NDT runs and ekf_global takes its '
+                                          'pose), true (refused without the map) or false'),
         DeclareLaunchArgument('pose_source', default_value='gps',
                               description="gps (today's) or ndt: NDT leads ekf_global, the "
                                           'GPS checks it; only with ndt:=true and ndt_map'),

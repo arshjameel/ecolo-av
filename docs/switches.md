@@ -84,7 +84,8 @@ the developer window's SWAP) went with `aav_track` on 3 Dec. More: [Controllers]
 ## Where am I
 
 These run **beside** the EKFs and are only scored for now. They never steer, except
-`ndt_ekf:=true`: then the global EKF, which the planner plans by, takes NDT's pose too; and
+NDT matched into the EKF (`ndt_ekf`, on by default where there is an NDT map, below): then
+the global EKF, which the planner plans by, takes NDT's pose too; and
 `kiss_ekf:=true`: then the local EKF, which the follower steers by, takes KISS-ICP's speed too.
 In `pixi run pick`, `demo --debug` offers NDT + AMCL first (to see every finder); the
 others offer the EKFs only first.
@@ -94,12 +95,24 @@ others offer the EKFs only first.
 | (nothing) | the EKFs: wheels, IMU and GPS | ~17 cm |
 | `ndt:=true ndt_map:=maps/ndt/test_lot.pcd` | the lidar slid onto a saved map | **1-3 cm** |
 | `amcl:=true` | many guesses; keep the ones that match the walls (ours in Rust; stock removed 20 Nov) | 6-11 cm (5-9 cm, 18 Nov) |
-| `ndt_ekf:=true ndt_map:=maps/ndt/test_lot.pcd` | NDT, and the global EKF **uses** it beside the GPS (a trial) | the EKF **1.6 cm** ([trials](history/trials-log.md#ndt-into-the-global-ekf-30-oct)) |
+| `ndt_ekf:=auto` (**the default** since 3 Dec) | NDT, and the global EKF **uses** it beside the GPS, wherever the world has its NDT map (the lot, the campus) and the lidar; the GPS and the EKF alone elsewhere. The log says which: `NDT on: <map>` or `NDT off: no NDT map for <world>` | the EKF **1.6 cm** ([trials](history/trials-log.md#ndt-into-the-global-ekf-30-oct)) |
+| `ndt_ekf:=true` / `ndt_ekf:=false` | always on (refused without the map) / always off: the GPS and the EKF alone (`pose:=gps_ekf` too) | |
 | `pose_source:=ndt` | NDT **leads** the global EKF; the GPS only checks it, and stands in when NDT is lost (a challenger, TODO 210; `aav_pose_check`) | the EKF **1 cm**, and the same with the GPS stopped, jumping or drifting 5 m ([Maps and position](maps-and-position.md#8-ndt-leads-the-gps-checks)) |
 | `kiss_icp:=true` | how far the car moved, from the lidar alone (no map) | 0.02-0.04 m per 100 m driven |
 | `kiss_ekf:=true` | KISS-ICP, and the local EKF **uses** its speed beside the wheels (a trial) | no clear win yet ([trials](history/trials-log.md#kiss-icp-into-the-local-ekf-1-nov)) |
 
-NDT's map isn't in git: make it once with `pixi run ndt-map drive` (about 6 min).
+NDT's map isn't in git: make it once with `pixi run ndt-map drive` (about 6 min); the
+campus's comes with `pixi run campus`. Until then, `auto` keeps NDT off.
+
+**NDT by default (Ben, 3 Dec: "Yes, default with a map").** Where there is an NDT map, NDT
+goes into the global EKF; where there isn't, nothing changes:
+
+| Where | Its NDT map | `ndt_ekf:=auto` |
+|---|---|---|
+| the lot (`world:=test_lot`) | `maps/ndt/test_lot.pcd` | on, once the map is made |
+| the campus (`world:=campus`) | `maps/ndt/campus.pcd` (guessed, from `pixi run campus`) | on, once the map is made |
+| the road, empty, proving ground | none | off |
+| the car (`car.launch.py`) | the `ndt_map:=` it is given | on only with a map given and there, and the lidar; never required |
 KISS-ICP needs its own environment once: `pixi install --locked -e kiss`.
 
 ## Speed
@@ -202,7 +215,7 @@ Sim column below. On 17 Nov Nav2 went: the bench and the car run ours too.
 | Behaviour planner | on | off | none | a trial (7 Nov); in the sim it never slowed for the stop sign ([page](stopping.md#2-the-behaviour-planner)) | `behaviour:=true` (sim only) |
 | May it reverse? | yes | yes | yes, unless nothing watches behind | the U-turn needs it | `reversing:=false` |
 | What the costmap sees | the flat lidar scan | the radar only (no lidar) | the flat scan | stops 0.16 m before the post, every time | `voxels:=true`: 16 s slower a tour, and 1 of 3 post runs drove through it |
-| Where am I (map) | the global EKF: wheels, IMU, GPS | the same | the same | needs nothing but the sensors | `ndt_ekf:=true`: **17 → 1.8 cm**, every leg, but needs a saved map; `amcl:=true`, `ndt:=true` (scored only) |
+| Where am I (map) | the global EKF: wheels, IMU, GPS; and NDT where the world has its map (`ndt_ekf:=auto`, 3 Dec) | the same | the same, NDT only with `ndt_map:=` given | NDT: **17 → 1.8 cm**, every leg, with a saved map | `ndt_ekf:=false` (GPS alone); `amcl:=true`, `ndt:=true` (scored only) |
 | How far it moved | `ekf_local`: wheels, IMU | the same | the same | | `kiss_icp:=true` (scored), `kiss_ekf:=true` (no clear win) |
 | Speed loop | `default` (PI) | `default` | `default` (no switch on the car) | today's PI loop; `sim-check` 9 of 9 with each of the three | `lqi`, `smooth` (sim and bench) |
 | Geofence, sensor watchdog | on | on | on | they hold navigation when the pose or a sensor goes bad | `geofence:=false` (sim only) |
@@ -210,11 +223,11 @@ Sim column below. On 17 Nov Nav2 went: the bench and the car run ours too.
 
 **Why the winners stay off:**
 
-- **NDT into the EKF** wins clearly in the lot, but needs `maps/ndt/test_lot.pcd`, which
-  isn't in git: a new laptop and the road world have none. A default that changes with the
-  files on each computer would surprise people. Pick it: `pixi run pick`, `ndt_ekf`.
-- **On the car**, NDT needs a recorded map of the real lot first; until then, today's
-  defaults.
+- **NDT into the EKF** won in the lot and on University Drive, and is the default where
+  there is an NDT map since 3 Dec (Ben, 3 Dec). The map isn't in git, so a new laptop and
+  the road world run without it; the launch's log says `NDT on` or `NDT off` and why.
+- **On the car**, NDT needs a recorded map of the real lot first (`ndt_map:=`); until one
+  is given, the GPS and the EKF alone.
 - **Voxels** isn't better on the tour, and the post run that drove through must be
   understood first.
 

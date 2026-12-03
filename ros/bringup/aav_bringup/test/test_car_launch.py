@@ -756,8 +756,10 @@ def test_ndt_runs_on_the_orin_only_when_asked_with_its_map(lot_map):
         'use_sim_time': 'false', 'ndt_map': lot_map, 'ndt_chunks': '', 'ndt_x': '4',
         'ndt_y': '-2', 'ndt_yaw': '0.5', 'ndt_from_global': 'false', 'ndt_min_score': '',
         'ndt_min_height': ''}
-    # Scored only: localization, the watchdog and the geofence as with the GPS leading.
+    # Into the global EKF (ndt_ekf:=auto, with its map, 3 Dec); the GPS still leads the
+    # watchdog and the geofence.
     assert sent['localization.launch.py']['pose_source'] == 'gps'
+    assert sent['localization.launch.py']['ndt_ekf'] == 'true'
     assert sent['geofence.launch.py']['fix_topic'] == '/localization/gps/odom'
     for machine in MACHINES:
         parts = CAR.load_machine(machine)['parts']
@@ -765,6 +767,29 @@ def test_ndt_runs_on_the_orin_only_when_asked_with_its_map(lot_map):
                                                     ndt_map=lot_map))
         assert found == bool(parts.get('ndt')), machine
     assert CAR.load_machine('orin')['parts']['ndt']
+
+
+def test_ndt_ekf_is_on_with_a_map_and_never_needs_one(lot_map):
+    # ndt_ekf:=auto (3 Dec): no map given, the GPS and the EKF alone, as before.
+    sent = included(started(CAR, machine='orin'))
+    assert sent['localization.launch.py']['ndt_ekf'] == 'false'
+    assert 'ndt.launch.py' not in sent
+    # A map given and there: NDT runs, and the global EKF takes its pose.
+    sent = included(started(CAR, machine='orin', ndt_map=lot_map))
+    assert sent['localization.launch.py']['ndt_ekf'] == 'true'
+    assert 'ndt.launch.py' in sent
+    # Given but missing, or no lidar: off, not refused.
+    missing = included(started(CAR, machine='orin', ndt_map=lot_map + '.gone'))
+    assert missing['localization.launch.py']['ndt_ekf'] == 'false'
+    assert 'ndt.launch.py' not in missing
+    blind = included(started(CAR, machine='orin', ndt_map=lot_map, lidar='false'))
+    assert blind['localization.launch.py']['ndt_ekf'] == 'false'
+    # By hand: false keeps NDT scored only; true without a map is refused.
+    sent = included(started(CAR, machine='orin', ndt='true', ndt_map=lot_map,
+                            ndt_ekf='false'))
+    assert sent['localization.launch.py']['ndt_ekf'] == 'false' and 'ndt.launch.py' in sent
+    with pytest.raises(ValueError, match='ndt_map'):
+        started(CAR, machine='orin', ndt_ekf='true')
 
 
 def test_ndt_needs_its_map_and_the_lidar(lot_map):
@@ -776,7 +801,7 @@ def test_ndt_needs_its_map_and_the_lidar(lot_map):
 
 def test_ndt_leads_only_with_ndt_and_its_map(lot_map):
     # TODO 210 on the car: refused without ndt:=true and ndt_map, with a clear message.
-    for args in ({}, {'ndt': 'true'}, {'ndt_map': lot_map}):
+    for args in ({}, {'ndt': 'true'}, {'ndt_map': lot_map, 'ndt_ekf': 'false'}):
         with pytest.raises(ValueError, match='ndt:=true and ndt_map'):
             started(CAR, machine='orin', pose_source='ndt', **args)
     with pytest.raises(ValueError, match='use gps or ndt'):

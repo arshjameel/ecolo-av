@@ -729,8 +729,9 @@ def test_the_spine_in_the_loop_runs_the_rust_bridge_unless_asked():
         bridge(bridge='cpp')
 
 
-def test_ndt_needs_the_test_lot_the_lidar_and_its_map(tmp_path):
-    # A trial, scored only (docs/designs/2026-10-29_ndt.md): off by default.
+def test_ndt_needs_the_test_lot_the_lidar_and_its_map(tmp_path, monkeypatch):
+    # docs/designs/2026-10-29_ndt.md: off without its map (ndt_ekf:=auto, 3 Dec).
+    monkeypatch.chdir(tmp_path)
     assert 'ndt.launch.py' not in included(started(SIM, world='test_lot'))
     map_file = tmp_path / 'test_lot.pcd'
     with pytest.raises(ValueError, match='world:=test_lot'):
@@ -797,10 +798,28 @@ def test_the_campus_start_can_be_moved(tmp_path, monkeypatch):
     assert (ravensim['start_x'], ravensim['start_y']) == ('124', '-98')
 
 
+def test_ndt_ekf_is_on_by_default_where_the_world_has_its_map(tmp_path, monkeypatch):
+    # auto, the default since 3 Dec: off with no NDT map (the global EKF on GPS alone)...
+    monkeypatch.chdir(tmp_path)
+
+    def localization(**args):
+        sent = included(started(SIM, **args))
+        return sent['localization.launch.py']['ndt_ekf'], 'ndt.launch.py' in sent
+
+    assert localization(world='test_lot') == ('false', False)
+    # ... on once the lot's map is there, NDT with it.
+    (tmp_path / 'maps' / 'ndt').mkdir(parents=True)
+    (tmp_path / SIM.DEFAULT_NDT_MAP).write_bytes(b'')
+    assert localization(world='test_lot') == ('true', True)
+    # Not where NDT can't run: no lidar, or a world without its own NDT map.
+    assert localization(world='test_lot', lidar='false') == ('false', False)
+    assert localization(world='road') == ('false', False)
+    # Given by hand, false wins; so does the stack's GPS-only pose.
+    assert localization(world='test_lot', ndt_ekf='false') == ('false', False)
+    assert localization(world='test_lot', pose='gps_ekf') == ('false', False)
+
+
 def test_ndt_ekf_starts_ndt_and_feeds_its_pose_to_the_global_ekf(tmp_path):
-    # Off by default: the global EKF on GPS alone.
-    assert included(started(SIM, world='test_lot'))['localization.launch.py'][
-        'ndt_ekf'] == 'false'
     map_file = tmp_path / 'test_lot.pcd'
     map_file.write_bytes(b'')
     sent = included(started(SIM, world='test_lot', ndt_ekf='true', ndt_map=str(map_file)))

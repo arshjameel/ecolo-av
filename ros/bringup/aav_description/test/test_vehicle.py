@@ -1343,3 +1343,23 @@ def test_the_trajectory_and_its_speed_are_the_defaults():
     assert vehicle.check_reference('trajectory', 'mppi_lag', False) == 'path'
     with pytest.raises(ValueError, match='path or trajectory'):
         vehicle.check_reference('speed')
+
+
+def test_ndt_ekf_auto_is_on_only_with_the_map():
+    # auto (the default since 3 Dec): on where the world has its NDT map, else off.
+    on, line = vehicle.check_ndt_ekf('', 'maps/ndt/test_lot.pcd', True, 'world:=test_lot')
+    assert on and line == 'NDT on: maps/ndt/test_lot.pcd'
+    on, line = vehicle.check_ndt_ekf('auto', 'maps/ndt/test_lot.pcd', False, 'world:=test_lot')
+    assert not on and line == 'NDT off: no NDT map for world:=test_lot'
+    on, line = vehicle.check_ndt_ekf('auto', '', False, 'world:=road')
+    assert not on and line == 'NDT off: no NDT map for world:=road'
+    # A map, but NDT can't run here.
+    on, line = vehicle.check_ndt_ekf('auto', 'm.pcd', True, 'world:=test_lot', 'no lidar')
+    assert not on and line.startswith('NDT off: no lidar')
+
+
+def test_ndt_ekf_given_by_hand_wins():
+    assert vehicle.check_ndt_ekf('true', '', False, 'world:=road')[0]
+    assert not vehicle.check_ndt_ekf('False', 'm.pcd', True, 'world:=test_lot')[0]
+    with pytest.raises(ValueError, match='ndt_ekf:=maybe'):
+        vehicle.check_ndt_ekf('maybe', 'm.pcd', True, 'world:=test_lot')

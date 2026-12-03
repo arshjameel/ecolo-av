@@ -19,7 +19,7 @@ The whole stack in a simulator: same nodes and configs as the car, simulated har
       [behaviour_impl:=rust] [watchdog_impl:=rust] [localization_health_impl:=rust]
       [io_mux_impl:=rust] [stop_sign_impl:=rust]
       [geofence_impl:=rust] [stop_hold_impl:=rust] [goal_leash_impl:=rust]
-      [ndt:=false] [ndt_ekf:=false] [pose_source:=gps] [ndt_map:=maps/ndt/test_lot.pcd]
+      [ndt:=false] [ndt_ekf:=auto] [pose_source:=gps] [ndt_map:=maps/ndt/test_lot.pcd]
       [kiss_icp:=false]
       [kiss_ekf:=false] [lane_pose:=false]
       [plan_around:=true] [things:=false]
@@ -241,10 +241,12 @@ bench's argument names:
                       held (TODO 175). Empty: on the campus, its chunks when pixi run
                       campus made them (scored as good as the whole map, 15 Nov), else the
                       whole map; off: the whole map; a folder: those chunks
-  ndt_ekf:=true       a trial: NDT as above (ndt:=true is implied), and ekf_global takes
-                      its pose (x, y, yaw) beside the GPS (aav_localization
-                      config/ekf_global_ndt.yaml; docs/trials.md). Default false: the
-                      global EKF on GPS alone
+  ndt_ekf:=auto       NDT as above (ndt:=true is implied), and ekf_global takes its pose
+                      (x, y, yaw) beside the GPS (aav_localization config/ekf_global_ndt.yaml).
+                      auto, the default since 3 Dec: on where the world has its NDT map
+                      (test_lot, campus) and the lidar, else the global EKF on GPS alone;
+                      the log says which ("NDT on: <map>" / "NDT off: ..."). true: on, and
+                      refused without the map; false: off
   pose_source:=ndt    a challenger (TODO 210): NDT leads, the GPS checks. NDT runs (as
                       ndt:=true); pose_check (aav_pose_check) passes NDT's pose to
                       ekf_global while NDT is trusted, the GPS's only while it isn't, and
@@ -405,6 +407,9 @@ MAPS = {'empty': 'empty.yaml', 'test_lot': 'example_lot.yaml', 'road': 'empty.ya
         'proving_ground': 'proving_ground.yaml',   # the empty map, 100 m longer east (rung 5)
         worlds.CAMPUS: os.path.abspath(worlds.CAMPUS_MAP)}
 DEFAULT_NDT_MAP = os.path.join('maps', 'ndt', 'test_lot.pcd')
+# The worlds with an NDT map (pixi run ndt-map drive; pixi run campus): where NDT may run,
+# and where ndt_ekf:=auto turns it on once the map is there.
+NDT_WORLDS = ('test_lot', worlds.CAMPUS)
 
 
 def campus_ndt_chunks(given, world, ndt_map):
@@ -518,7 +523,7 @@ def include(context, package, launch_file, **args):
 STACK_FALLBACK = {'controller': vehicle.DEFAULT_CONTROLLER, 'tracker': vehicle.DEFAULT_TRACKER,
                   'planner': vehicle.DEFAULT_PLANNER, 'costmap': vehicle.DEFAULT_COSTMAP,
                   'navigator': vehicle.DEFAULT_NAVIGATOR, 'smoother': vehicle.DEFAULT_SMOOTHER,
-                  'behaviour': 'false', 'ndt_ekf': 'false', 'kiss_ekf': 'false',
+                  'behaviour': 'false', 'ndt_ekf': vehicle.DEFAULT_NDT_EKF, 'kiss_ekf': 'false',
                   'lattice_moves': vehicle.LATTICE_MOVES[0],
                   'planner_search': vehicle.PLANNER_SEARCHES[0],
                   'plan_smoothing': 'nav2', 'map_correction': 'slow',
@@ -611,13 +616,13 @@ def launch_setup(context):
                                                 tracker if flag['nav'] else None)
     planner = vehicle.check_planner(arg('planner'))
     amcl = arg('amcl').lower() == 'true'
-    # ndt_ekf: ekf_global takes NDT's pose, so NDT runs too.
-    ndt_ekf = arg('ndt_ekf').lower() == 'true'
+    # ndt_ekf: ekf_global takes NDT's pose, so NDT runs too. auto (the default since
+    # 3 Dec): on where this world has its NDT map, decided below once the lidar is known.
+    ndt_ekf_given = (arg('ndt_ekf').strip() or vehicle.DEFAULT_NDT_EKF).lower()
     # pose_source:=ndt: NDT leads ekf_global's pose, the GPS checks (TODO 210).
     pose_ndt = check_pose_source(arg('pose_source')) == 'ndt'
-    ndt = arg('ndt').lower() == 'true' or ndt_ekf or pose_ndt
     truth_pose = arg('truth_pose').lower() == 'true'
-    if truth_pose and (ndt_ekf or pose_ndt):
+    if truth_pose and (ndt_ekf_given == 'true' or pose_ndt):
         raise ValueError('truth_pose:=true has no ekf_global for ndt_ekf:=true or '
                          'pose_source:=ndt to feed')
     lane_pose = arg('lane_pose').lower() == 'true'
@@ -696,7 +701,17 @@ def launch_setup(context):
     if (flag['voxels'] or flag['screen_cubes']) and not lidar:
         raise ValueError('voxels:=true needs the lidar (lidar:=true, world:=road or test_lot): '
                          'the cubes come from it')
-    if ndt and not (world in ('test_lot', worlds.CAMPUS) and lidar):
+    # ndt_ekf:=auto: NDT into ekf_global where this world has its map (the lot's
+    # maps/ndt/test_lot.pcd, the campus's guessed one), the GPS and the EKF alone elsewhere
+    # (Ben, 3 Dec: "Yes, default with a map"). true and false given by hand win.
+    ndt_blocked = ('no lidar' if not lidar
+                   else 'truth_pose:=true has no ekf_global' if truth_pose else '')
+    ndt_ekf, ndt_line = vehicle.check_ndt_ekf(
+        ndt_ekf_given, ndt_map if world in NDT_WORLDS else '', os.path.isfile(ndt_map),
+        f'world:={world}', ndt_blocked)
+    print(f'[sim.launch.py] {ndt_line}', flush=True)
+    ndt = arg('ndt').lower() == 'true' or ndt_ekf or pose_ndt
+    if ndt and not (world in NDT_WORLDS and lidar):
         raise ValueError('ndt:=true (and ndt_ekf:=true) needs world:=test_lot or campus and '
                          'lidar:=true: the only worlds with '
                          'a lidar map (pixi run ndt-map drive), and NDT reads the lidar')
@@ -882,8 +897,9 @@ def launch_setup(context):
                                    arg('lanes_from'), check_lane_graph(arg('lane_graph'))),
                                local_chunks=arg('local_chunks')))
     if ndt:
-        # Scored only (measure controllers --ndt), unless ndt_ekf:=true: then ekf_global
-        # reads its pose (measure controllers --ndt-ekf scores the difference).
+        # Scored only (measure controllers --ndt), unless ndt_ekf is on (auto with a map,
+        # or true): then ekf_global reads its pose (measure controllers --ndt-ekf scores
+        # the difference).
         here = ({'ndt_min_score': worlds.CAMPUS_NDT_MIN_SCORE,
                  'ndt_min_height': worlds.CAMPUS_NDT_FLOOR} if world == worlds.CAMPUS else {})
         actions.append(include(context, 'aav_ndt', 'ndt.launch.py', use_sim_time='true',
@@ -1495,9 +1511,10 @@ def generate_launch_description():
                               description='NDT on the saved lidar map, scored only '
                                           '(world:=test_lot lidar:=true, ndt_map present)'),
         DeclareLaunchArgument('ndt_ekf', default_value=stacks.CHOSEN,
-                              description='a trial: NDT (ndt:=true implied) and its pose '
-                                          "into ekf_global, beside the GPS. Empty: the stack's "
-                                          'choice (false)'),
+                              description='auto, true or false: NDT (ndt:=true implied) and '
+                                          'its pose into ekf_global, beside the GPS. Empty: '
+                                          "the stack's choice (auto: on where the world has "
+                                          'its NDT map, the default since 3 Dec)'),
         DeclareLaunchArgument('pose_source', default_value='gps',
                               description="gps (today's) or ndt: NDT leads ekf_global's "
                                           'pose, the GPS checks it (a challenger, TODO 210)'),

@@ -13,6 +13,7 @@ The launch files use this so the car's measurements live in one file:
     vehicle.obstacle_heights(v)      # the lidar's band of obstacle heights (lidar_scan)
     vehicle.nav2_rewrites(v, reversing, planner)  # Nav2's file: forward only, or reversing too
     vehicle.check_planner(name, real)  # planner:=, only the car-shaped ones on the car
+    vehicle.check_ndt_ekf(value, ndt_map, present, where)  # ndt_ekf:=auto: on with a map
     vehicle.nav2_tuned(nav2, v, reversing, max_speed, radar, lidar, ghost,  # what
                        controller)                              # RewrittenYaml can't write
     vehicle.ego_params(vehicle.load())          # ego: the whole file (the actuators too)
@@ -367,6 +368,37 @@ def check_goal_snap(name):
     if name not in GOAL_SNAPS:
         raise ValueError(f'goal_snap:={name}: one of {", ".join(GOAL_SNAPS)}')
     return name
+
+
+# NDT matched into ekf_global (ndt_ekf:=). auto, the default since 3 Dec (Ben, 3 Dec: "Yes,
+# default with a map"): on wherever the world or the car has an NDT map, off (the GPS and
+# the EKF alone) where it doesn't. true and false given by hand win; the launch refuses
+# true without its map. The lot's scores: docs/league-results-2026-12-03.md.
+NDT_EKF_CHOICES = ('auto', 'true', 'false')
+DEFAULT_NDT_EKF = 'auto'
+
+
+def check_ndt_ekf(value, ndt_map, present, where, blocked=''):
+    """
+    Return (on, line): whether ekf_global takes NDT's pose, and one line saying why.
+
+    value: ndt_ekf:= (empty is auto). ndt_map: NDT's map for this world or car, '' where
+    there is none. present: whether that file is there. where: the world or the car, for
+    the line. blocked: why NDT can't run here even with a map ('' when it can), such as
+    'no lidar'. Only auto looks at the map; true and false are taken as given.
+    """
+    value = (value or DEFAULT_NDT_EKF).strip().lower()
+    if value not in NDT_EKF_CHOICES:
+        raise ValueError(f'ndt_ekf:={value}: one of {", ".join(NDT_EKF_CHOICES)}')
+    if value == 'true':
+        return True, f'NDT on: {ndt_map or "(no map)"} (ndt_ekf:=true)'
+    if value == 'false':
+        return False, 'NDT off: ndt_ekf:=false (the GPS and the EKF alone)'
+    if not (ndt_map and present):
+        return False, f'NDT off: no NDT map for {where}'
+    if blocked:
+        return False, f'NDT off: {blocked} ({where} has its map, {ndt_map})'
+    return True, f'NDT on: {ndt_map}'
 
 
 # The follower's tuning block in nav2.yaml (controller_server's FollowPath): mppi, Nav2's

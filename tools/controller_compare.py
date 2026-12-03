@@ -1320,7 +1320,8 @@ def session(tour, follower, args, out_dir, body, used, run=1):
     elif args.ndt_ekf:
         command += ['ndt_ekf:=true', f'ndt_map:={ndt_map(plan.get("world"))}']
     elif args.ndt:
-        command += ['ndt:=true', f'ndt_map:={ndt_map(plan.get("world"))}']
+        # Beside the EKF, scored only: ndt_ekf:=auto would feed it in where its map is.
+        command += ['ndt:=true', 'ndt_ekf:=false', f'ndt_map:={ndt_map(plan.get("world"))}']
     if args.gps_off:
         # The sensor watchdog and the geofence (LOST after 2 s without a GPS position)
         # would hold the car with the GPS quiet: the drive is the test.
