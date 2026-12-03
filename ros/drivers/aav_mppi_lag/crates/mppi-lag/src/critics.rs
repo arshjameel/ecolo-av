@@ -5,7 +5,7 @@
 //!
 //! | Critic | Adds | Defaults (Nav2; ours in nav2.yaml) |
 //! |---|---|---|
-//! | `ConstraintCritic` | time spent over the speed limits or tighter than the turning radius | 4.0 |
+//! | `ConstraintCritic` | time spent over the speed limits or tighter than the turning radius; under a trajectory (ours), time over the command by 0.2 m/s while slowing under 0.3 m/s² (the watchdog's OVERSPEED) | 4.0 |
 //! | `CostCritic` | the costmap under the car's outline; a collision ends the sample | 3.81 / 254, step 2 |
 //! | `GoalCritic` | the mean distance to the goal, within 1.4 m of it | 5.0 |
 //! | `GoalAngleCritic` | the mean heading error to the goal's, within `threshold` (ours 2.5 m) | 3.0 |
@@ -120,20 +120,35 @@ impl From<f64> for Score {
     }
 }
 
-/// `ConstraintCritic`: over the speed limits, or tighter than the turning radius.
+/// `ConstraintCritic`: over the speed limits, or tighter than the turning radius; and
+/// (ours, 3 Dec) under a trajectory, the time the car would spend more than
+/// `over_margin` over its command while slowing gently.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct ConstraintCritic {
     /// cost_weight.
     pub weight: f64,
     /// cost_power.
     pub power: u32,
+    /// m/s: the car this much faster than its command ...
+    pub over_margin: f64,
+    /// ... while slowing at under this (m/s², over the last [`SLOWING_WINDOW`] s) costs
+    /// each second it lasts. The sensor watchdog's speed rule (`sensor_watchdog.yaml`):
+    /// 2 s of it latch OVERSPEED and stop the car. The spine's loop only coasts within its
+    /// coast band (0.2 m/s) and brakes gently just past it, so following a trajectory's
+    /// gentle slow-down to a stop line there took over 2 s (the campus, TODO 3.1a).
+    pub over_slowing: f64,
 }
+
+/// s: how far back a step's slowing is measured (the watchdog's window).
+pub const SLOWING_WINDOW: f64 = 0.5;
 
 impl Default for ConstraintCritic {
     fn default() -> Self {
         Self {
             weight: 4.0,
             power: 1,
+            over_margin: 0.2,
+            over_slowing: 0.3,
         }
     }
 }
@@ -165,7 +180,27 @@ impl ConstraintCritic {
                 ((v - cap(t)).max(0.0) + (min_vel - v).max(0.0) + tight) * d.dt
             })
             .sum();
-        weighted(raw, self.weight, self.power)
+        let over = if d.speed_caps.is_some() {
+            self.over_time(d.dt, r)
+        } else {
+            0.0
+        };
+        weighted(raw + over, self.weight, self.power)
+    }
+
+    /// s the rollout spends over its command by more than `over_margin` while slowing at
+    /// under `over_slowing` (from its second step: the first has no window behind it).
+    fn over_time(&self, dt: f64, r: &Rollout) -> f64 {
+        let back = ((SLOWING_WINDOW / dt).round() as usize).max(1);
+        (1..r.speeds.len())
+            .filter(|&t| {
+                let (v, asked) = (r.speeds[t].abs(), r.controls[t].speed.abs());
+                let from = t.saturating_sub(back);
+                let slowing = (r.speeds[from].abs() - v) / ((t - from) as f64 * dt);
+                v > asked + self.over_margin && slowing < self.over_slowing
+            })
+            .count() as f64
+            * dt
     }
 }
 
@@ -1022,6 +1057,44 @@ mod tests {
             ..d
         };
         assert!((c.score(&d, &rollout(1.5, 0.0, 0.0, 10)) - 1.0).abs() < 1e-9);
+    }
+
+    #[test]
+    fn constraint_costs_lagging_over_the_command_under_a_trajectory() {
+        let path = straight_path();
+        let valid = vec![true; path.len() - 1];
+        let caps = [2.0; 10];
+        let with = CriticData {
+            speed_caps: Some(&caps),
+            ..data(&path, &valid, Pose::default(), Pose::new(30.0, 0.0, 0.0))
+        };
+        let c = ConstraintCritic::default();
+        // 0.6 m/s, asked 0.3, slowing 0.1 m/s² (each step 0.005 m/s slower): over the
+        // command by 0.3 for 9 steps (the first has no window behind it).
+        let mut gentle = rollout(0.6, 0.0, 0.0, 10);
+        for (t, (v, u)) in gentle
+            .speeds
+            .iter_mut()
+            .zip(&mut gentle.controls)
+            .enumerate()
+        {
+            *v = 0.6 - 0.005 * t as f64;
+            u.speed = 0.3;
+        }
+        let cost = c.score(&with, &gentle);
+        assert!((cost - 9.0 * DT * 4.0).abs() < 1e-9, "{cost}");
+        // Slowing at 1 m/s² instead: nothing (a healthy stop).
+        let mut firm = gentle.clone();
+        for (t, v) in firm.speeds.iter_mut().enumerate() {
+            *v = 0.6 - 0.05 * t as f64;
+        }
+        assert_eq!(c.score(&with, &firm), 0.0);
+        // Within the margin: nothing; and without a trajectory, nothing (as Nav2's).
+        let mut close = gentle.clone();
+        close.controls.iter_mut().for_each(|u| u.speed = 0.45);
+        assert_eq!(c.score(&with, &close), 0.0);
+        let without = data(&path, &valid, Pose::default(), Pose::new(30.0, 0.0, 0.0));
+        assert_eq!(c.score(&without, &gentle), 0.0);
     }
 
     #[test]

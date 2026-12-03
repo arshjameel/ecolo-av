@@ -22,6 +22,9 @@ tracing = { version = "0.1", optional = true, default-features = false, features
 criterion = { version = "0.7", default-features = false, features = ["cargo_bench_support"] }
 # TODO 202: follow_plan reads a recording's plans (examples/bag); examples and tests only.
 mcap = "0.24"   # with zstd and lz4: rosbag2 compresses its chunks
+# The behaviour planner's road ahead and trajectory (ours), as it publishes them: the
+# closed loop's long road with stop lines (tests/closed_loop.rs, TODO 3.1a).
+behaviour-core = { path = "../../../aav_behaviour_rs/crates/behaviour-core" }
 
 [[bench]]
 name = "tick"

@@ -69,3 +69,10 @@ Results in `~/aav-tests/2026-12-03-campus/`.
 tracks the same trajectory and reaches all 6. Not NDT, not `replan_from`: MPPI's reading of
 the trajectory (`reference:=trajectory`) on long roads. Until it is fixed, MPPI should run
 with `reference:=path` (TODO 3.1a), or the one MPC be the default follower.
+
+**Fixed the same day (TODO 3.1a):** every miss was at a stop line. The watchdog latched
+OVERSPEED on the slow-down (asked 0.2-0.3 m/s under the car for 2 s), or the car crept past
+the line and then backed off it, never standing its 2 s. Behaviour's trajectory now stops at
+the line itself, MPPI never backs up under a trajectory, and it avoids the watchdog's band.
+MPPI with the trajectory: **6/6** on the campus (2 runs, no OVER warnings;
+`~/aav-tests/2026-12-03-mppi-traj/`).

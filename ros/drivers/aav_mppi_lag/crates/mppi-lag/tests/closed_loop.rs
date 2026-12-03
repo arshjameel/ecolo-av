@@ -1302,3 +1302,264 @@ fn a_trajectory_s_speed_is_tracked_to_its_stop() {
         "without: past it"
     );
 }
+
+/// The sensor watchdog's speed rule (`sensor_watchdog.yaml`'s `speed`): ego's command
+/// against the wheels' speed, more than `MARGIN` over it while not slowing (by at least
+/// `SLOWING` m/s² over the last `WINDOW` s) for 2 s latches OVERSPEED and stops the car.
+struct OverWatch {
+    speeds: Vec<(f64, f64)>,
+    since: Option<f64>,
+    longest: f64,
+}
+
+impl OverWatch {
+    const MARGIN: f64 = 0.2;
+    const SLOWING: f64 = 0.3;
+    const WINDOW: f64 = 0.5;
+
+    fn new() -> Self {
+        Self {
+            speeds: Vec::new(),
+            since: None,
+            longest: 0.0,
+        }
+    }
+
+    fn feed(&mut self, now: f64, command: f64, measured: f64) {
+        let (command, measured) = (command.abs(), measured.abs());
+        self.speeds.retain(|(t, _)| now - t <= Self::WINDOW);
+        let oldest = self.speeds.first().copied();
+        self.speeds.push((now, measured));
+        let slowing = oldest.is_some_and(|(t, v)| {
+            now - t >= 0.8 * Self::WINDOW && (v - measured) / (now - t) >= Self::SLOWING
+        });
+        if measured <= command + Self::MARGIN || slowing {
+            self.since = None;
+            return;
+        }
+        let since = *self.since.get_or_insert(now);
+        self.longest = self.longest.max(now - since);
+    }
+}
+
+/// What a drive along a long road with stop lines did.
+#[derive(Debug)]
+struct RoadRun {
+    outcome: Option<Outcome>,
+    time: f64,
+    /// s: the longest the watchdog's speed rule saw the car over ego's command.
+    over: f64,
+    /// m backed up in all.
+    backed: f64,
+    /// Stop lines served (stood at for 2 s).
+    served: usize,
+}
+
+/// The campus's long legs (3 Dec, TODO 3.1a), with no ROS: a straight road of `length` m
+/// with a stop line at each of `lines` (m along), the car reversing-capable as the league
+/// runs it, at the campus's 2.5 m/s (the window stretched as vehicle.py does). Every 0.1 s
+/// the behaviour planner's own road ahead (40 m, its stops) and trajectory (1 m/s² up, 2
+/// down, 2 m/s³, each plan from the car's speed and the last plan's push) are made with
+/// `behaviour-core`, and MPPI tracks the trajectory's speed (`reference:=trajectory`, lead
+/// 0.3 s) as the node does. A line is served once the car stands (under 0.05 m/s) within
+/// 1.5 m of it for 2 s, as `stop_lines.rs`.
+fn drive_road_with_stop_lines(length: f64, lines: &[f64]) -> RoadRun {
+    use behaviour_core::ego_core::stop_law::StopCurve;
+    use behaviour_core::machine::{Stop, StopReason};
+    use behaviour_core::road::{build, BuildOptions};
+    use behaviour_core::trajectory::{self as profile, Direction, Limits, Start};
+
+    // m: the front bumper ahead of base_link (a stop's `left` puts it on the line).
+    const FRONT: f64 = 2.0;
+    const CRUISE: f64 = 2.5;
+    let curve = StopCurve::from_numbers(3.0, 2.0, 2.0).expect("a stop curve");
+    let limits = Limits::new(1.0, 2.0, 2.0)
+        .and_then(|l| l.with_jerk(2.0))
+        .and_then(|l| l.with_reverse_speed(MAX_REVERSE_SPEED))
+        .expect("limits");
+    let options = BuildOptions {
+        spacing: 0.5,
+        length: 40.0,
+        ..BuildOptions::default()
+    };
+    let road: Vec<(f64, f64)> = (0..=(length / 0.5) as usize)
+        .map(|i| (i as f64 * 0.5, 0.0))
+        .collect();
+
+    let truth = LagModel::default();
+    let ego = Ego::default();
+    let plant = Driven { ego, car: truth };
+    let (mppi, critics, follow) = set_up(Way::Reversing, settings(CRUISE));
+    // As vehicle.py stretches it for the speed: the horizon's reach and a fifth.
+    let follow = FollowerSettings {
+        prune_distance: CRUISE * 2.8 * 1.2,
+        ..follow
+    };
+    let mut follower = Follower::new(truth, ego, mppi, critics, follow, Vec::new());
+    let poses = path_through(|f| (length * f, 0.0), length);
+    let mut car = plant.at_rest(poses[0], 0.0);
+    follower.follow(GlobalPath::new(poses).expect("a path"), false);
+
+    let mut waiting: Vec<f64> = lines.to_vec();
+    let mut standing: Option<f64> = None;
+    let mut last_plan: Option<(profile::Trajectory, f64)> = None;
+    let mut reference: Option<Trajectory> = None;
+    let mut watch = OverWatch::new();
+    let (mut command, mut t, mut backed, mut served) = (Command::default(), 0.0, 0.0, 0);
+    let mut tick = 0_usize;
+    while t < 300.0 {
+        let pose = plant.pose(&car);
+        let speed = plant.speed(&car);
+        // Behaviour at 10 Hz: serve a line stood at, then the road ahead and its plan.
+        if tick.is_multiple_of(2) {
+            let near = waiting
+                .first()
+                .is_some_and(|&line| (line - (pose.x + FRONT)).abs() <= 1.5);
+            standing = (near && speed.abs() < 0.05).then(|| standing.unwrap_or(t));
+            if standing.is_some_and(|since| t - since >= 2.0) {
+                waiting.remove(0);
+                standing = None;
+                served += 1;
+            }
+            let stops: Vec<Stop> = waiting
+                .iter()
+                .map(|&line| Stop::new(StopReason::StopLine, line - pose.x - FRONT))
+                .collect();
+            let strip = build(
+                &road,
+                Some((pose.x, pose.y)),
+                &stops,
+                &curve,
+                CRUISE,
+                &options,
+            )
+            .expect("a road ahead");
+            let accel = last_plan
+                .as_ref()
+                .map(|(last, made)| (last, t - made))
+                .filter(|(_, since)| (0.0..=1.0).contains(since))
+                .map_or(0.0, |(last, since)| last.accel_at(since));
+            let start = Start {
+                speed,
+                accel,
+                heading: Some(pose.yaw),
+            };
+            let made = profile::profile_from(&strip, &start, &limits);
+            // Forward only, as the message: none for a reverse leg.
+            reference = match made.direction {
+                Direction::Forward => Trajectory::new((0..made.len()).map(|i| TrajectoryPoint {
+                    x: made.x[i],
+                    y: made.y[i],
+                    speed: made.speed[i],
+                    accel: made.accel[i],
+                    time: made.time[i],
+                })),
+                Direction::Backward => None,
+            };
+            last_plan = Some((made, t));
+        }
+        follower.observe(&Observation {
+            pose,
+            speed,
+            steering: Some(plant.steering(&car)),
+            throttle: Some(car.car.throttle),
+            brake: Some(car.car.brake),
+        });
+        let (dt, steps) = follower.horizon();
+        follower.set_speed_reference(reference.as_ref().map(|r| {
+            let foot = r.foot(pose.x, pose.y);
+            r.reference(foot.time, dt, steps, 0.3)
+        }));
+        match follower.tick(t, None) {
+            Some(Tick::Drive(report)) => command = report.command,
+            Some(Tick::Done(outcome)) => {
+                return RoadRun {
+                    outcome: Some(outcome),
+                    time: t,
+                    over: watch.longest,
+                    backed,
+                    served,
+                };
+            }
+            None => {}
+        }
+        for _ in 0..(PERIOD / PHYSICS).round() as usize {
+            let before = plant.pose(&car).x;
+            plant.step(&mut car, command, PHYSICS);
+            backed += (before - plant.pose(&car).x).max(0.0);
+        }
+        t += PERIOD;
+        tick += 1;
+        watch.feed(t, car.ego.speed, plant.speed(&car));
+    }
+    RoadRun {
+        outcome: None,
+        time: t,
+        over: watch.longest,
+        backed,
+        served,
+    }
+}
+
+/// TODO 3.1a: MPPI tracking behaviour's trajectory along a long road with two stop lines
+/// (the campus's "along the road") gets to its end in a bounded time: it stops at each
+/// line and stands there until served, never backing off one, and never 2 s over ego's
+/// command (the watchdog would latch a stop). Before 3 Dec it crept on past the first
+/// line, the trajectory's stop sliding ahead of it, then backed off it, and gave up (no
+/// progress: Nav2's error 105); and it slowed for each line 1.6-1.9 s over ego's command
+/// (the sim: over 2 s, the watchdog's latch).
+#[test]
+fn a_long_road_with_stop_lines_on_the_trajectory_s_speed() {
+    let run = drive_road_with_stop_lines(160.0, &[50.0, 110.0]);
+    println!("long road: {run:?}");
+    assert_eq!(run.outcome, Some(Outcome::Succeeded), "{run:?}");
+    assert_eq!(run.served, 2, "{run:?}");
+    assert!(run.backed < 0.05, "backed off a line: {run:?}");
+    assert!(run.over < 1.0, "near the watchdog's 2 s latch: {run:?}");
+    assert!(run.time < 120.0, "{run:?}");
+}
+
+/// Under a trajectory the car never backs up (3 Dec), but a cusp's reverse leg still runs:
+/// the trajectory stops the car at the cusp and then stands (behaviour's while its road
+/// ahead still starts on the forward leg), and on the reversing stretch the follower
+/// drives by its own speeds.
+#[test]
+fn a_trajectory_standing_at_a_cusp_still_lets_the_car_back_on() {
+    let traj = trajectory_to_a_stop(6.0, 1.0, 0.5);
+    let truth = LagModel::default();
+    let ego = Ego::default();
+    let plant = Driven { ego, car: truth };
+    let (mppi, critics, follow) = set_up(Way::Reversing, settings(1.0));
+    let mut follower = Follower::new(truth, ego, mppi, critics, follow, Vec::new());
+    let poses = forward_then_back(6.0, 5.0);
+    let mut car = plant.at_rest(poses[0], 0.0);
+    follower.follow(GlobalPath::new(poses).expect("a path"), false);
+    let (mut command, mut t, mut slowest) = (Command::default(), 0.0, 0.0_f64);
+    let outcome = loop {
+        assert!(t < 60.0, "never done: {:?}", plant.pose(&car));
+        let pose = plant.pose(&car);
+        follower.observe(&Observation {
+            pose,
+            speed: plant.speed(&car),
+            steering: Some(plant.steering(&car)),
+            throttle: Some(car.car.throttle),
+            brake: Some(car.car.brake),
+        });
+        let (dt, steps) = follower.horizon();
+        let foot = traj.foot(pose.x, pose.y);
+        follower.set_speed_reference(Some(traj.reference(foot.time, dt, steps, 0.3)));
+        match follower.tick(t, None) {
+            Some(Tick::Drive(report)) => command = report.command,
+            Some(Tick::Done(outcome)) => break outcome,
+            None => {}
+        }
+        for _ in 0..(PERIOD / PHYSICS).round() as usize {
+            plant.step(&mut car, command, PHYSICS);
+        }
+        t += PERIOD;
+        slowest = slowest.min(plant.speed(&car));
+    };
+    println!("cusp under a trajectory: {outcome:?} in {t:.1} s, {slowest:.2} m/s backing");
+    assert_eq!(outcome, Outcome::Succeeded);
+    assert!(slowest < -0.3, "backed on: {slowest}");
+}
