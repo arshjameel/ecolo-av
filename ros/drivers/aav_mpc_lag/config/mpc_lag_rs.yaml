@@ -31,9 +31,10 @@ mpc_lag_rs:
       # speed_loop: the spine's profile it predicts comes from the launch (sim.launch.py
       # speed_loop:=, vehicle.mpc_lag_rs_params), never from here: this file would win.
     # The barriers: keep-out circles the plan may only creep up to, and a stop asked while
-    # there is room. An empty topic reads nothing; both empty: no barriers.
+    # there is room. An empty topic reads nothing; both empty: no barriers. The ghost's
+    # topic (barriers.topic, /safety/ghost/marker) comes from the launch, only with
+    # ghost:=true, never from here: this file would win.
     barriers:
-      topic: /safety/ghost/marker   # the ghost (ghost:=true)
       things_topic: /world/things   # what the lidar sees (things:=true)
       things_max: 8           # the nearest things held at once
       gamma: 0.05             # the share of the room a tick may use, above 0 up to 1

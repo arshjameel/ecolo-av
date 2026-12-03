@@ -25,8 +25,9 @@
 //!                                         the path's), and its accel at the foot goes in the
 //!                                         car command. Stale or empty: the cruise, as before
 //!                                         (logged once on each change)
-//!             /safety/ghost/marker        visualization_msgs/Marker (barriers.topic): the
-//!                                         ghost (ghost:=true), a keep-out circle
+//!             /safety/ghost/marker        visualization_msgs/Marker (barriers.topic, empty:
+//!                                         not subscribed; the launch's ghost:=true sets
+//!                                         it): the ghost, a keep-out circle
 //!             /world/things               aav_interfaces/Things (barriers.things_topic): what
 //!                                         the lidar sees (things:=true); the nearest
 //!                                         barriers.things_max, each a keep-out circle
@@ -1190,9 +1191,9 @@ impl Config {
             snap_distance: d.number("map_correction_snap_distance", m.snap_distance)?,
             snap_angle: d.number("map_correction_snap_angle", m.snap_angle)?,
         };
-        // The barriers: on; off only with both topics empty. The ghost's marker (only there
-        // with ghost:=true) and what the lidar sees (only with things:=true).
-        let topic = d.text("barriers.topic", "/safety/ghost/marker")?;
+        // The barriers: on; off only with both topics empty. The ghost's marker (empty unless
+        // the launch's ghost:=true names it) and what the lidar sees (only with things:=true).
+        let topic = d.text("barriers.topic", "")?;
         let things_topic = d.text("barriers.things_topic", "/world/things")?;
         let things_max = d.count("barriers.things_max", 8)?;
         let gamma = d.number("barriers.gamma", 0.05)?;

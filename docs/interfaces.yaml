@@ -232,7 +232,7 @@ topics:
     type: visualization_msgs/msg/Marker
     pub: [ghost_obstacle]
     sub: [mpc_lag_rs, dev_window]
-    note: The ghost as a purple cylinder in the map frame, for the screens; DELETE when it goes. mpc_lag_rs reads it (its barriers, always on since 3 Dec) - the cylinder's centre and width become a keep-out circle its plan may only creep up to.
+    note: The ghost as a purple cylinder in the map frame, for the screens; DELETE when it goes. mpc_lag_rs reads it only with ghost:=true (its barriers.topic, empty otherwise, so the car never subscribes it) - the cylinder's centre and width become a keep-out circle its plan may only creep up to.
   /drivers/scripted/lag_aware:
     type: std_msgs/msg/Bool
     pub: []

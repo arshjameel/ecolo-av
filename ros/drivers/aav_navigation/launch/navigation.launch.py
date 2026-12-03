@@ -169,6 +169,8 @@ import yaml
 # The local costmap's parameters, as a whole path for vehicle.rewrite: a leaf key such as
 # `enabled` would change every key of that name in nav2.yaml.
 LOCAL = 'local_costmap.local_costmap.ros__parameters.'
+# The ghost's marker (aav_ghost), which mpc_lag_rs's barriers read with ghost:=true.
+GHOST_MARKER = '/safety/ghost/marker'
 
 
 def flag(context, name):
@@ -632,6 +634,10 @@ def nodes(context):
         own = FindPackageShare('aav_mpc_lag').perform(context) + '/config/mpc_lag_rs.yaml'
         # The tube (0.3 m) and the barriers' gamma are tuned in that yaml, not here.
         extra = {}
+        # The ghost's circles: read only when the ghost runs (ghost:=true), so the car
+        # never subscribes a pretend person's topic.
+        if ghost:
+            extra['barriers.topic'] = GHOST_MARKER
         # The corridor (Ben, 26 Nov; a challenger, off by default): the room each side to
         # the lane's two lines, from the lane map the planner or the costmap reads.
         if vehicle.check_mpc_lag_corridor(

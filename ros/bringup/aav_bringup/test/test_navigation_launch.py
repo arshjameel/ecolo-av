@@ -376,6 +376,9 @@ def test_smooth_sampling_reaches_mppi_lag():
     fenced = given(nav_nodes(tracker='mpc_lag_rs')['mpc_lag_rs'])
     for key in ('mpc_lag.tube', 'barriers.gamma', 'barriers.topic'):
         assert key not in fenced, key
+    # The ghost's circles only with the ghost (design F5): never subscribed on the car.
+    ghosted = given(nav_nodes(tracker='mpc_lag_rs', ghost='true')['mpc_lag_rs'])
+    assert ghosted['barriers.topic'] == '/safety/ghost/marker'
     # The corridor (Ben, 26 Nov; a challenger): off unless asked; then the lane map the
     # planner reads, and half the car's width from vehicle.yaml.
     assert 'corridor.lane_map' not in given(nav_nodes(tracker='mpc_lag_rs')['mpc_lag_rs'])
@@ -404,7 +407,7 @@ def test_the_one_mpc_is_calm_and_fenced_from_its_own_yaml():
         own = yaml.safe_load(f)['mpc_lag_rs']['ros__parameters']
     assert own['mpc_lag']['reference'] == 'smooth'
     assert own['mpc_lag']['lateral_jerk'] == 0.03
-    assert own['barriers']['topic'] == '/safety/ghost/marker'
+    assert 'topic' not in own['barriers']      # the launch's, with ghost:=true only
     assert own['barriers']['things_topic'] == '/world/things'
     # The tube, tuned 21 Nov (University Drive's sway 0.251 to 0.160), and the barriers'
     # share of the room a tick: tuned here now, the launch switches gone (design F1).

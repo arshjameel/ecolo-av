@@ -33,7 +33,7 @@ What went on 3 Dec (git tag `save/mpc-variants`): the Python MPCs (`aav_track`'s
 |---|---|
 | `crates/mpc-lag` | the maths, no ROS: the path, the car model in the path's frame, the QP, the tracker |
 | `crates/mpc-node` | the ROS node, binary `mpc_lag_rs` (rclrs): messages in and out only |
-| `config/mpc_lag_rs.yaml` | its own settings: every part on (calm, the barriers' topics); first the Python `mpc_lag`'s gains |
+| `config/mpc_lag_rs.yaml` | its own settings: every part on (calm, the tube, the barriers' things topic and gamma); first the Python `mpc_lag`'s gains |
 
 | | Rust `mpc_lag_rs` |
 |---|---|
@@ -240,7 +240,7 @@ radius and a margin. Forward stretches only. The status gains `barrier_m`,
 
 | Source | Topic (`barriers.*`) | Runs with |
 |---|---|---|
-| The ghost, a pretend person | `topic`: `/safety/ghost/marker` | `ghost:=true` |
+| The ghost, a pretend person | `topic`: `/safety/ghost/marker`, set by the launch only with `ghost:=true` (empty otherwise: the car never subscribes it, 3 Dec) | `ghost:=true` |
 | What the lidar sees (`aav_things_rs`) | `things_topic`: `/world/things`; the nearest `things_max` (8) | `things:=true` (our stack's default with a lidar) |
 | The local costmap | not read: cells, not circles | - |
 
@@ -248,7 +248,7 @@ A thing is taken where it is now; its speed is not used yet (the design's O2).
 
 | Parameter | Default | Means |
 |---|---|---|
-| `barriers.topic`, `barriers.things_topic` | as above | empty: not read; both empty: no barriers |
+| `barriers.topic`, `barriers.things_topic` | empty; `/world/things` | empty: not read; both empty: no barriers |
 | `barriers.things_max` | 8 | the nearest things held at once (each is rows of the QP) |
 | `barriers.gamma` | 0.05 | the share of the room a tick may use, above 0 up to 1 (1: a plain distance limit); set in `config/mpc_lag_rs.yaml` (the launch switch `mpc_barrier_gamma:=` went on 3 Dec); the node refuses one outside |
 | `barriers.ahead` | 0.8 m | from base_link to the body's point |
@@ -303,12 +303,13 @@ lookahead, and vehicle.yaml's actuators; nothing copied):
 | `map_correction` | the launch's switch (never in the yaml) |
 | `max_reverse_speed` | vehicle.yaml's with `reversing:=true`, else 0 (forward only) |
 | `trajectory_topic` | the launch's `reference:=trajectory` (the default since 3 Dec): `/world/trajectory`; else empty (off) |
+| `barriers.topic` | the launch's `ghost:=true`: `/safety/ghost/marker`; else empty (not subscribed) |
 | `mpc_lag.speed_loop` | the spine's speed loop profile the car runs: the sim's `speed_loop:=` (`default`, `smooth`, `firm`; `lqi` is refused at launch); never in the yaml (TODO 163) |
 
 From `config/mpc_lag_rs.yaml`: `lateral_accel`, `odom_timeout`, the map correction's rates,
 `mpc_lag.*` (`horizon`, `q`, `tube`, `r`, `r_rate`, `q_speed`, `r_speed`, `latency`, `reference`,
 `smooth_window`, `lateral_jerk`; also `w_slack`, `terminal`, `substeps`, `max_iter`, `rho`,
-`sqp` at the node's defaults), `barriers.*` and `corridor.margin`. `aav_navigation`'s
+`sqp` at the node's defaults), `barriers.*` (but `topic`) and `corridor.margin`. `aav_navigation`'s
 `test_launch_params.py` checks the file sets nothing the launch sets (the file would win).
 
 ### Crate `mpc-lag`

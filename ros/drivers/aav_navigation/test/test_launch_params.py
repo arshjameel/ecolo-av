@@ -21,7 +21,7 @@ from aav_description import vehicle  # noqa: E402, I100 - from the source tree, 
 LAUNCH_EXTRA = {'use_sim_time', 'costmap_topic', 'map_correction'}
 # The same for mpc_lag_rs (navigation.launch.py's dict beside mpc_lag_rs_params).
 MPC_EXTRA = {'use_sim_time', 'map_correction', 'car_topic', 'trajectory_topic',
-             'corridor.lane_map', 'corridor.half_width'}
+             'corridor.lane_map', 'corridor.half_width', 'barriers.topic'}
 
 
 def flat(params, prefix=''):
