@@ -11,7 +11,7 @@ on 22 Nov 2026 (Ben: "lets start removing the python fall back after being teste
 |---|---|
 | `launch/drive_to_point.launch.py` | starts the Rust `point_driver` |
 | `config/drive_to_point.yaml` | its parameters |
-| `approach.py`, `line.py` | maths `aav_track` imports |
+| `approach.py`, `line.py` | the approach and the line (`aav_track` imported them until it went, 3 Dec) |
 | `drive.py`, `rules.py`, `run.py` | the rest of the maths: the Rust's yardstick (`gen_vectors.py`) |
 
  B is a GPS point (lat/lon) or a map point (x, y). B is where

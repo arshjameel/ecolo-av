@@ -24,6 +24,18 @@ def drive(cfg, command, seconds, state=CarState(), dt=DT, loop=None):
     return states
 
 
+def test_almost_zero_stops_and_holds_the_car_as_zero_does():
+    """2 Dec league: asked 0.01 m/s, the car coasted on at 0.2-0.5 m/s (OVERSPEED)."""
+    for profile in ('default', 'smooth', 'lqi', 'firm'):
+        for target in (0.0, 0.01, 0.049):
+            car = Actuators(loop=speed_loop_profile(profile))
+            car.speed = 0.5
+            for _ in range(round(1.5 / DT)):
+                s = car.step(target, 0.0, DT)
+            assert s.speed < 0.05, (profile, target, s.speed)
+            assert s.brake_command >= 0.3 and s.throttle_command == 0.0, (profile, target)
+
+
 def test_from_vehicle_yaml_reads_the_wheelbase_and_the_steering_limit():
     cfg = ActuatorConfig.from_vehicle_yaml(VEHICLE_YAML)
     assert cfg.wheelbase == 1.561

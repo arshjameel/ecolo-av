@@ -74,11 +74,20 @@ def stop_then_reverse():
     return ticks
 
 
+def creep_stop_then_let_go():
+    """A creep (0.01) while rolling: a stop, held; then 0; then a creep lets the brake go."""
+    ticks = [(0.01, 0.5 - 0.02 * k) for k in range(30)]
+    ticks += [(0.01, 0.0)] * 5 + [(0.0, 0.0)] * 5 + [(0.02, 0.0)] * 5
+    ticks += [(0.5, 0.01 * k) for k in range(10)]
+    return ticks
+
+
 CASES = {
     'ramp': ramp_and_follow,
     'held-back': held_back,
     'coast-brake': overspeed_and_coast,
     'stop-reverse': stop_then_reverse,
+    'creep-stop-let-go': creep_stop_then_let_go,
 }
 
 

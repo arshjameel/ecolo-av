@@ -3,9 +3,9 @@
 <package format="3">
   <name>aav_mpc_lag</name>
   <version>0.1.0</version>
-  <description>mpc_lag_rs in Rust (rclrs): aav_track's lag-aware MPC (mpc_lag), ported: it plans the steering and the set speed through the car's own lags (the spine's speed loop, throttle, brake, the steering motor and linkage, dead times). A challenger beside the Python one (navigation.launch.py tracker:=mpc_lag_rs): it serves follow_path in controller_server's place and publishes cmd_vel_nav. Says /drivers/nav/lag_aware (latched) so ego's lead stays off.</description>
+  <description>mpc_lag_rs in Rust (rclrs): the one MPC. It plans the steering and the set speed through the car's own lags (the spine's speed loop, throttle, brake, the steering motor, its deadband and linkage, dead times), follows a smoothed line, costs the sideways jerk, takes the trajectory's speed and keeps off things by barriers. A challenger to mppi_lag (navigation.launch.py tracker:=mpc_lag_rs): it serves follow_path in controller_server's place and publishes cmd_vel_nav. Says /drivers/nav/lag_aware (latched) so ego's lead stays off.</description>
   <maintainer email="aav-team@todo.invalid">AAV 2026-27 team</maintainer>
-  <!-- Ours; the QP is OSQP's ADMM (Apache-2.0), ported from aav_track's qp.py. -->
+  <!-- Ours; the QP is OSQP's ADMM (Apache-2.0), first ported from our Python qp.py. -->
   <license>Apache-2.0</license>
 
   <buildtool_depend>ament_cmake</buildtool_depend>

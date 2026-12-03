@@ -18,8 +18,8 @@ Stanley, LQR and pure pursuit (the trial trackers): removed 26 Nov (Ben), tag `s
   │            │           │ lattice_rs_strong, lane,     │
   │            │           │ lane_lanelet2, diffusion,    │
   │            │           │ lane_jerk                    │
-  │ steer      │ mppi_lag  │ mppi_lag_calm, mpc_lag,      │
-  │            │           │ mpc_lag_rs, mppi_lag_smooth  │
+  │ steer      │ mppi_lag  │ mppi_lag_calm, mpc_lag_rs,   │
+  │            │           │ mppi_lag_smooth              │
   │ smoother   │ ours      │                              │
   │ lanes      │ off       │ ramp (lane costs)            │
   │ behaviour  │ off       │ on (road ahead and things),  │
@@ -66,7 +66,7 @@ A switch you give by hand **always wins**:
 
 ```sh
 pixi run sim world:=campus                       # all ours
-pixi run sim world:=campus tracker:=mpc_lag      # all ours, but MPC follows
+pixi run sim world:=campus tracker:=mpc_lag_rs   # all ours, but the MPC follows
 pixi run sim stack:=best behaviour:=true        # the champions, with the road ahead
 ```
 
@@ -87,7 +87,7 @@ Fable's clean-up (one shape, "From 36 switches to 8"): pick a level's option by 
 |---|---|---|
 | `pose:=` | `ekf`, `ndt_ekf`, `kiss_ekf`, `ekf_lane` (ours since 17 Nov: the lane finder into the EKF), `kinematic_ekf` (TODO 216: Kinematic-ICP's idea in KISS-ICP's place; scored in stage 2) | `ndt_ekf`, `kiss_ekf`, `lane_pose`, `odom_lidar` |
 | `path:=` | `lattice_rs`, `lattice_rs_smooth`, `hybrid_rs`, `lattice_rs_strong`, `lane`, `lane_lanelet2`, `diffusion`, `lane_jerk` (TODO 214: a jerk-limited pass; scored in stage 2) | `planner`, `planner_search`, `plan_smoothing`, `lattice_moves`, `lane_route`, `lane_graph`, `lane_pass_shape` |
-| `steer:=` | `mppi_lag`, `mppi_lag_calm`, `mppi_lag_1k`, `mpc_lag`, `mpc_lag_rs`, `mppi_lag_smooth` (TODO 212: the steering's change sampled; scored in stage 2) | `controller`, `tracker`, `map_correction`, `mppi_lag_steer_gamma`, `mppi_lag_batch`, `mppi_lag_sampling` |
+| `steer:=` | `mppi_lag`, `mppi_lag_calm`, `mppi_lag_1k`, `mpc_lag_rs` (the one MPC), `mppi_lag_smooth` (TODO 212: the steering's change sampled; scored in stage 2) | `controller`, `tracker`, `map_correction`, `mppi_lag_steer_gamma`, `mppi_lag_batch`, `mppi_lag_sampling` |
 | `lanes:=` | `off`, `ramp` | `lane_costs` |
 
 ```sh

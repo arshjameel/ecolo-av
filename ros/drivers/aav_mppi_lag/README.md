@@ -50,7 +50,7 @@ Results: succeeded; aborted with `FAILED_TO_MAKE_PROGRESS`, `NO_VALID_CONTROL`,
 
 ### The trajectory's speed (`reference:=trajectory`)
 
-The trajectories design's step 3 (1 Dec, a challenger, off by default;
+The trajectories design's step 3 (1 Dec; the default since 3 Dec, `reference:=path` the fallback;
 `docs/designs/2026-11-30_trajectories.md`). The line followed stays the path's; only the
 speed reference changes, from the flat `vx_max` to the trajectory's planned speed.
 
@@ -66,8 +66,8 @@ speed reference changes, from the flat `vx_max` to the trajectory's planned spee
 | none, stale, empty, or no map -> odom | `vx_max`, as before; logged once on each change |
 | the car command | `acceleration`: the trajectory's at the foot (ego ignores it until step 4) |
 
-The status gains `trajectory` (true while tracking). `navigation.launch.py` refuses
-`reference:=trajectory` without `trajectory:=true` and `behaviour:=true`.
+The status gains `trajectory` (true while tracking). Without `trajectory:=true` and
+`behaviour:=true`, `navigation.launch.py` gives the path's speed (no `trajectory_topic`).
 
 ### `lag_aware`
 
@@ -92,7 +92,7 @@ From `navigation.launch.py` (`vehicle.mppi_lag_params`; nothing copied):
 |---|---|
 | `time_steps`, `model_dt`, `batch_size`, `iteration_count`, `temperature`, `gamma`, `vx_std`, `vx_max`, `critics`, `<Critic>.*`, `inversion_xy_tolerance`, `inversion_yaw_tolerance` | nav2.yaml's `MPPI` block (`vx_max`: `max_speed:=` if given) |
 | `road_ahead_topic`, `LaneCritic` in `critics`, `LaneCritic.*` | the launch's `behaviour:=true` with `lane_map:=`: `/world/road_ahead` and our critic; else empty and Nav2's critics only |
-| `trajectory_topic` | the launch's `reference:=trajectory`: `/world/trajectory`; else empty (off) |
+| `trajectory_topic` | the launch's `reference:=trajectory` (the default since 3 Dec): `/world/trajectory`; else empty (off) |
 | `vx_min`, `enforce_path_inversion`, `PathAngleCritic.mode`, no `PreferForwardCritic` | the launch's `reversing`, as `nav2_tuned` sets Nav2's MPPI: 0, false, 0 and kept forward only; -`max_reverse_speed`, true, 2 and dropped with `reversing:=true` |
 | `prune_distance` | MPPI's, stretched to fit 2.8 s at `vx_max` (as `nav2_tuned`) |
 | `rate_hz`, `odom_topic`, goal and progress checks | `nav2.yaml`'s `controller_server` block |

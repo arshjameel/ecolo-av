@@ -32,19 +32,15 @@ PROGRAMS = [
 ]
 
 # Who steers along the path: ours (mppi_lag, the champion; Nav2's own controllers went on
-# 17 Nov), or one of our trial trackers (pure pursuit, Stanley and LQR went on 26 Nov).
+# 17 Nov), or the one MPC (pure pursuit, Stanley and LQR went on 26 Nov; the Python MPCs on
+# 3 Dec).
 # (value, plain words, the launch arguments it sets)
 FOLLOWERS = [
     ('mppi_lag', "ours: Nav2's MPPI in Rust, knowing the steering and pedals lag (default)",
      ['tracker:=mppi_lag']),
-    ('mpc', 'ours: try the next 1.5 s of steering, keep the best (12 of 12)',
-     ['tracker:=mpc', 'reversing:=false']),
-    ('mpc_full', 'ours: MPC that plans the speed too',
-     ['tracker:=mpc_full', 'reversing:=false']),
-    ('mpc_lag', "ours: MPC that knows the car's lags (plans speed and steering)",
-     ['tracker:=mpc_lag', 'reversing:=false']),
-    ('mpc_lag_rs', 'ours: the same MPC in Rust, a challenger (about 7 times faster)',
-     ['tracker:=mpc_lag_rs', 'reversing:=false']),
+    ('mpc_lag_rs', "ours: one MPC that plans speed and steering through the car's lags, "
+     'calm, keeping off things (a challenger)',
+     ['tracker:=mpc_lag_rs']),
     ('mpc_data', "not used by the stack: an MPC from the car's own "
      'driving data (DeePC), forward only',
      ['tracker:=mpc_data', 'reversing:=false']),

@@ -38,22 +38,22 @@ data-driven MPC stays in the repo, off and undocumented; EGM for the two designs
 
 | # | What | Status |
 |---|---|---|
-| 1.1 | **Coasting:** asked 0.00-0.01 m/s, the car rolled on at 0.24-0.52 m/s for 2 s; the watchdog's OVERSPEED lost 2 of 76 league legs ([league](docs/league-results-2026-12-02.md#what-went-wrong)). Almost zero must brake; a test that shows it | ⬜ |
+| 1.1 | **Coasting:** asked 0.00-0.01 m/s, the car rolled on at 0.24-0.52 m/s for 2 s; the watchdog's OVERSPEED lost 2 of 76 league legs ([league](docs/league-results-2026-12-02.md#what-went-wrong)). Almost zero must brake; a test that shows it | 🔧 3 Dec. Fixed: the speed loop took 0.01 m/s as a speed and coasted in its 0.2 m/s coast band; now a set speed under 0.05 m/s brakes and holds (spine-core, the sim's car model, the MPC and MPPI models; tests in spine-core, `test_car_model.py`, `test_watchdog.py`). Left: on the model, a slow-down gentler than about 0.3 m/s² still latches OVERSPEED with the `default`, `smooth` and `lqi` loops (the car follows 0.25-0.3 m/s over its command, slowing under the watchdog's 0.3 m/s²; the coast band equals the watchdog's 0.2 m/s margin); `firm` never does. Pick `firm`, or a watchdog rule that sees the command fall |
 
 ### Phase 2: two short designs (EGM: draft, then review)
 
 | # | What | Status |
 |---|---|---|
-| 2.1 | **The one MPC:** `mpc_lag_rs` + calm (smooth reference, sideways jerk) + the barriers + the trajectory's speed + the steering's lag, slack and rate in its model; the lane edges as limits; what is deleted | ⬜ |
+| 2.1 | **The one MPC:** `mpc_lag_rs` + calm (smooth reference, sideways jerk) + the barriers + the trajectory's speed + the steering's lag, slack and rate in its model; the lane edges as limits; what is deleted | 🔧 3 Dec: [the design](docs/designs/2026-12-03_one-mpc.md) written; EGM review pending |
 | 2.2 | **One lane map, ours:** the tiles' lane layer in our own format (each lane's centre and edges, next and neighbour lanes, stop lines, who gives way), a version in `chunks.yaml`; made from OpenStreetMap, fixed in our own map editor by driving; no XML, no JOSM, no Lanelet2 converter | ⬜ |
 
 ### Phase 3: the driving defaults
 
 | # | What | Removed | Status |
 |---|---|---|---|
-| 3.1 | The trajectory (`trajectory:=true reference:=trajectory`) and `replan_from:=path` the defaults | the flat speed | ⬜ |
-| 3.2 | The smooth lane join the default | the lattice join (a `save/` tag first) | ⬜ |
-| 3.3 | The one MPC built | the Python `mpc_lag`, `mpc_smooth`, `mpc_calm`, `safe_mpc` and their switches | ⬜ |
+| 3.1 | The trajectory (`trajectory:=true reference:=trajectory`) and `replan_from:=path` the defaults | the flat speed | ✅ 3 Dec: the three defaults flipped in `vehicle.py`, navigation, sim and car launches (and behaviour's parameter); `trajectory:=false`, `reference:=path`, `replan_from:=car` the fallback; `reference:=trajectory` gives the path's speed where no trajectory or follower reads it |
+| 3.2 | The smooth lane join the default | the lattice join (a `save/` tag first) | ✅ 3 Dec: the only join; `lane_join:=` and the lattice's join gone (`save/lattice-join`); the lattice joins only where the ease can't |
+| 3.3 | The one MPC built | the Python `mpc_lag`, `mpc_smooth`, `mpc_calm`, `safe_mpc` and their switches | ✅ 3 Dec: `mpc_lag_rs` with calm, the barriers (the ghost and `/world/things`), the trajectory's speed and the steering's deadband always on; `aav_track` and the variants gone (`save/mpc-variants`). Left: moving things in the barriers, the HUD's and developer window's live swap (nothing to swap), the rename to `mpc` |
 | 3.4 | The league: the one MPC against MPPI, both on the trajectory, 3 runs; the winner the default | — | ⬜ |
 | 3.5 | The trajectory's limits tuned (28 % more time a metre on 2 Dec) | — | ⬜ |
 | 3.6 | An NDT map of the lot (`pixi run ndt-map drive`), then NDT scored there | — | ⬜ |

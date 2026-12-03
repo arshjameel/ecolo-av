@@ -96,12 +96,13 @@ def test_demo_defaults_to_the_ekfs_only():
 
 
 def test_sim_with_a_localizer_moves_to_the_test_lot():
-    # sim, empty, own_hybrid (not the default), mpc, both, cubes, lqi (ours come first)
-    answers = iter(['3', '3', '2', '2', '4', '2', '2'])
+    # sim, empty, own_hybrid (not the default), the MPC, both, cubes, smooth (ours first)
+    answers = iter(['3', '3', '2', '2', '4', '2', '3'])
     said = []
     cmd = pick.questions(read=lambda _: next(answers), say=said.append)
     assert cmd[2] == 'sim'
-    assert 'world:=test_lot' in cmd and 'tracker:=mpc' in cmd and 'speed_loop:=lqi' in cmd
+    assert 'world:=test_lot' in cmd and 'tracker:=mpc_lag_rs' in cmd
+    assert 'speed_loop:=smooth' in cmd
     assert 'planner_search:=hybrid' in cmd and 'voxels:=true' in cmd
     assert any('switching the world' in s for s in said)
 

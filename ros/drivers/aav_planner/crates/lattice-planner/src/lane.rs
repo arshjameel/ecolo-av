@@ -14,7 +14,7 @@
 //! | where on it | the start and the goal on their nearest segment: on the road, the way they face; off it but within [`LaneSettings::reach`], either way |
 //! | the route | Dijkstra, shortest along the centre lines |
 //! | the line | each segment moved right by its lane's centre (`Road::lane`, as the lanes layer and `lane_map.py`), corners rounded at the planner's turning radius: circle arcs, or with `lane_corners:=clothoid` clothoid, arc, clothoid (continuous curvature, [`LaneSettings::transition`]; a challenger, TODO 211) |
-//! | the ends | the lattice, from the car to the line `join` m on, and from `join` m before its end to the goal; a car already on its lane (within [`LaneSettings::snap`]) straight onto the line `ease` m ahead, and a goal on the line's end straight too. With `lane_join:=smooth` ([`LaneSettings::smooth_join`], a challenger, 1 Dec): a quintic sideways ease over about 3 s at the planned speed ([`crate::join`]), the lattice only where that can't |
+//! | the ends | the smooth join ([`LaneSettings::smooth_join`]; Ben, 1 Dec; the only join since 3 Dec): a quintic sideways ease over about 3 s at the planned speed ([`crate::join`]); a car already on its lane (within [`LaneSettings::snap`]) straight onto the line `ease` m ahead, and a goal on the line's end straight too. Where the ease can't (too far off or turned, or in the way of something): the lattice, from the car to the line `join` m on, and from `join` m before its end to the goal |
 //!
 //! Something parked on the line (Ben, 16 Nov: keep right, leave the lane only to pass):
 //! only the blocked stretch moves left, by the least that clears it, and back
@@ -98,11 +98,10 @@ pub struct LaneSettings {
     /// The pass's shape: None, the half cosine ([`crate::pass`]); Some, the jerk-limited
     /// QP ([`crate::jerk_pass`], TODO 214, a challenger) at this speed (m/s).
     pub pass_jerk: Option<(JerkSettings, f64)>,
-    /// How the car and the goal join the line: None, the lattice (and the straight snap),
-    /// as since 16 Nov; Some, the smooth join ([`crate::join`], `lane_join:=smooth`, a
-    /// challenger, 1 Dec), the lattice only where it can't (too far off or turned, or in
-    /// the way of something).
-    pub smooth_join: Option<SmoothJoin>,
+    /// How the car and the goal join the line: the smooth join ([`crate::join`]; 1 Dec,
+    /// the only join since 3 Dec: the lattice's join, the default from 16 Nov, went), the
+    /// lattice only where it can't (too far off or turned, or in the way of something).
+    pub smooth_join: SmoothJoin,
 }
 
 impl Default for LaneSettings {
@@ -126,7 +125,7 @@ impl Default for LaneSettings {
             detour_lanelets: (1.5, 20.0),
             pass: Some(PassSettings::default()),
             pass_jerk: None,
-            smooth_join: None,
+            smooth_join: SmoothJoin::default(),
         }
     }
 }
@@ -173,15 +172,15 @@ pub enum How {
     Lattice(Fallback),
 }
 
-/// How one end of a lane plan met the lane line (`lane_join:=`; 2 Dec: so a run can tell
-/// whether the smooth join was used or fell back).
+/// How one end of a lane plan met the lane line (2 Dec: so a run can tell whether the
+/// smooth join was used or fell back).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum JoinedBy {
-    /// `lane_join:=smooth`'s quintic ease ([`crate::join`]).
+    /// The smooth join's quintic ease ([`crate::join`]).
     Smooth,
     /// Already on the line: a straight step onto it.
     Straight,
-    /// The lattice's search (the default, or the smooth join didn't fit).
+    /// The lattice's search, where the smooth join didn't fit.
     Lattice,
 }
 
@@ -427,10 +426,10 @@ impl LaneRouter {
                 t.dir().display()
             ),
         };
-        match self.settings.smooth_join {
-            Some(j) => format!("{graph}, joined smoothly at {:.1} m/s", j.speed),
-            None => format!("{graph}, joined by the lattice"),
-        }
+        format!(
+            "{graph}, joined smoothly at {:.1} m/s",
+            self.settings.smooth_join.speed
+        )
     }
 
     /// The settings.
@@ -909,23 +908,20 @@ impl LaneRouter {
         let join = self.settings.join.max(s_bend(radius, ONE_LANE) + 2.0);
         let along = arc_lengths(&line);
         let total = along.last().copied().unwrap_or(0.0);
-        // lane_join:=smooth: each end eased onto the line, where it fits the costmap.
+        // The smooth join: each end eased onto the line, where it fits the costmap.
         let clear = |j: &Join| {
             j.poses.iter().all(|p| {
                 !steps::inside(grid, p.x, p.y, 0.0) || planner.fits(grid, p).unwrap_or(true)
             })
         };
         let spacing = self.settings.spacing;
-        let smooth_head = self
-            .settings
-            .smooth_join
-            .and_then(|j| j.head(&line, &along, start, radius, spacing))
+        let smooth = self.settings.smooth_join;
+        let smooth_head = smooth
+            .head(&line, &along, start, radius, spacing)
             .filter(clear);
-        let smooth_tail = self
-            .settings
-            .smooth_join
-            .filter(|_| !cut)
-            .and_then(|j| j.tail(&line, &along, goal, radius, spacing))
+        let smooth_tail = (!cut)
+            .then(|| smooth.tail(&line, &along, goal, radius, spacing))
+            .flatten()
             .filter(clear);
         // On the line already (the car driving its lane, a goal at the lane's centre): a
         // straight join; else the lattice's, `join` m along.

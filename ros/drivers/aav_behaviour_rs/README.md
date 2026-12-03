@@ -16,7 +16,7 @@ locks, odometry, /plan, the scan or the things, a stop sign, the fence
    behaviour ──► /drivers/nav/behaviour/state (5 Hz): state, reason, cap, left
              ──► /world/road_ahead (10 Hz): the road ahead, its stops, its end, its
                  limits under the states' cap (TODO 233)
-             ──► /world/trajectory (trajectory:=true, off): the same line with a planned
+             ──► /world/trajectory (trajectory:=true, on): the same line with a planned
                  speed, acceleration and time at each point (1 Dec)
 ```
 
@@ -118,7 +118,7 @@ Parameters (from `vehicle.behaviour_params`: nav2.yaml, vehicle.yaml, ego.yaml):
 | `max_deceleration`, `max_jerk`, `speed_loop` | ego's; the launch's `speed_loop:=` (`default`) | the stopping law's numbers; the speed loop the car runs (TODO 163) |
 | `front`, `half_width`, `stop_gap` | the body and the stop zone | the lane ahead |
 | `stop_distance_m`, `near_depth`, `plan_timeout` | 4.7 m, 2.5 m, 25 s | the to-pose tree keeps a path up to 20 s near the goal |
-| `trajectory` | false | true (`navigation.launch.py trajectory:=true`, a challenger, 1 Dec): `/world/trajectory` too, read by the followers with `reference:=trajectory`. Since 2 Dec its acceleration changes at most `max_jerk` (each plan from the last one's push a tick on, by time; under 0.05 m/s from rest), a cusp is a stop, and a reverse leg (the car backing along the line) is sent empty |
+| `trajectory` | true | true (`navigation.launch.py trajectory:=true`, 1 Dec; the default since 3 Dec, `trajectory:=false` the fallback): `/world/trajectory` too, read by the followers with `reference:=trajectory`. Since 2 Dec its acceleration changes at most `max_jerk` (each plan from the last one's push a tick on, by time; under 0.05 m/s from rest), a cusp is a stop, and a reverse leg (the car backing along the line) is sent empty |
 | `max_acceleration`, `max_lateral_accel`; `max_reverse_speed`; `track`, `cg_height`, `tyre_grip` | ego's (1.0 m/s², 2.0 m/s²); `vehicle.yaml`'s (0.5 m/s, 2 Dec); `vehicle.yaml`'s body | the trajectory's limits: speeding up at the softer of `max_acceleration` and the actuators' `max_accel`, slowing at the softer of `max_deceleration` and `max_brake`, sideways at ego's own (`Body::lateral_limit`: comfort, half of slide and tip), backing up at `max_reverse_speed`; its jerk is `max_jerk`, above |
 | `road_rate_hz`, `road_length`, `road_spacing` | 10 Hz, 40 m, 0.5 m | the road ahead: how often, how far, how fine |
 | `lane_map` | empty | a `lanes.yaml` (`aav_description` `lane_map.py`): the road ahead's line on the right lane's centre, with its hard and soft edges. Empty: the line is `/plan`'s, edges NaN. `sim.launch.py lane_map:=world` gives the world's own |
