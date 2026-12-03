@@ -19,7 +19,6 @@ use debug_core::{
     localization_health::Verdict,
     ndt::{MapCells, NdtStatus},
     state::{Localizer, Source, Update},
-    swap::{Reply, Tracker},
     track::TrackStatus,
     voxels::{self, VoxelSettings, VoxelStatus},
 };
@@ -317,8 +316,6 @@ pub struct Demo {
     settings: CubeSettings,
     voxels: VoxelSettings,
     bench: Option<CubeScan>,
-    tracker: Tracker,
-    replies: Vec<Update>,
     /// Parked (`--robot-now`): the car stands still, so the little robot may peek.
     parked: bool,
 }
@@ -341,8 +338,6 @@ impl Demo {
             settings,
             voxels,
             bench: bench_cubes.map(|n| bench_scan(n, size)),
-            tracker: Tracker::Mpc,
-            replies: Vec::new(),
             parked,
         }
     }
@@ -386,7 +381,7 @@ impl DataSource for Demo {
 
     fn drain(&mut self, now: Instant) -> Vec<Update> {
         if !due(&mut self.last_news, now, Duration::from_millis(50)) {
-            return std::mem::take(&mut self.replies);
+            return Vec::new();
         }
         let t = self.t(now);
         let speed = self.speed();
@@ -427,7 +422,7 @@ impl DataSource for Demo {
             source,
             detail: detail.into(),
         };
-        let mut news = std::mem::take(&mut self.replies);
+        let mut news = Vec::new();
         news.extend([
             Update::MapToOdom(ODOM_IN_MAP),
             pose(Localizer::Local, car, "odom"),
@@ -463,7 +458,7 @@ impl DataSource for Demo {
                 faults: Faults(0),
             }),
             Update::Track(TrackStatus {
-                tracker: self.tracker.name().into(),
+                tracker: "mppi_lag".into(),
                 cross_track: Some(0.04 * (t * 0.7).sin()),
                 loop_ms: Some(0.3),
                 missed_ticks: Some(0),
@@ -480,15 +475,6 @@ impl DataSource for Demo {
 
     fn built_in_map(&self) -> Option<MapCells> {
         Some(lot_map(1.0))
-    }
-
-    fn swap_tracker(&mut self, tracker: Tracker) -> anyhow::Result<()> {
-        self.tracker = tracker;
-        self.replies.push(Update::SwapReply(Reply {
-            asked: tracker.name(),
-            outcome: Ok(()),
-        }));
-        Ok(())
     }
 
     fn take_scan(&mut self) -> Option<CubeScan> {

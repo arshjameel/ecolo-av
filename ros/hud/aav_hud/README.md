@@ -142,7 +142,6 @@ Other parameters: `stale_after` (1.0 s), `plan_stale_after` (3.0 s; `plan_kept_f
 | sub | `wheels_topic`: `/vehicle/wheels`; `vehicle_status_topic`: `/vehicle/status` | aav_interfaces/WheelSpeeds, VehicleStatus |
 | sub | `track_status_topic`: `/drivers/nav/track/status` | diagnostic_msgs/DiagnosticStatus |
 | sub | `source_topic`: `/system/source` (latched) | aav_interfaces/DataSource |
-| call | `track_parameters_service`: `/track/set_parameters` (keys 1-4: `tracker`; only while `/system/source` says SIM) | rcl_interfaces/SetParameters |
 
 Other parameters: `odom_frame`, `base_frame`, `map_frame`; `stale_after` (1.0 s),
 `cube_size` (0.2 m), `max_cubes` (20,000), `pose_window` (1.0 s), `ground_height` (0.25 m),
@@ -266,8 +265,8 @@ the ESP32 NOT TESTED (version 1 frames have no counter); the mux hop reads the s
 - `map` publishes a goal only after DRIVE HERE then CONFIRM, and refuses one off the navigation
   map or with no car position.
 - The logic lives in `hud-core`, `map-core`, `debug-core` and `panel-core`, tested without ROS or a screen.
-- `debug_hud` publishes nothing and never touches an actuator. Its one call swaps a
-  **simulated** trial tracker (keys 1-4), and only while `/system/source` says SIM.
+- `debug_hud` publishes nothing, calls nothing and never touches an actuator (key 1's
+  tracker swap went with `aav_track`, 3 Dec).
 - The node `hw_panel` drives only from the hardware panel: its own window, or the map
   window's HARDWARE page (the same code). On the real car, or with nothing announced,
   the map's page is watch-only (panel-core's `controls`: no drive, calibration, RUN or

@@ -1211,10 +1211,6 @@ services:
     type: std_srvs/srv/SetBool
     server: simulator
     note: Ravensim - put the simulated car on stands (data true) or back on the ground (false), where it is. Refused, with the reason in message, unless the wheels (on the ground, the car) are slower than 0.02 m/s and no speed is commanded on /vehicle/sim/cmd_vel - the car never leaps off the stands (aav_simulator sim-core jacks.rs). Asking for what it is already succeeds and changes nothing. The state is on /vehicle/sim/jacks. Called by pixi run jacks up|down --sim (tools/jacks.py, which refuses unless /system/source says SIM), by the ladder window through that tool, and by car-test --stands --sim on its own Ravensim (true before the first step, false after the last). Sim only.
-  /track/set_parameters:
-    type: rcl_interfaces/srv/SetParameters
-    server: track
-    note: aav_track's own parameter service (every ROS node has one). Listed for the one change that matters - tracker, swapped live (a trial, docs/trials.md) - refused unless the node runs with live_swap:=true, which only sim.launch.py sets. Called by the debug HUD's keys 1-4 (debug_hud, aav_hud) and the developer window's SWAP (dev_window, --live, TODO 114), only while /system/source says SIM, and by `ros2 param set /track tracker lqr`.
 
 actions:
   /scripted_drive:

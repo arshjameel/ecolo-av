@@ -869,7 +869,8 @@ until step 5 makes its name an alias.
 | the sensor panel (key L) | SENSORS, WHERE AM I, PLAN |
 | each localizer's car in 3D and from above; AMCL's particles | key W; key A |
 | NDT's score, the health checks, the costmap cubes' road fit | WHERE AM I; WHAT IT SEES |
-| the costmap's cubes, the ground hidden, NDT's map, key 1 (keys 1-4 until 26 Nov) | there already (V, G, N and M, SWAP) |
+| the costmap's cubes, the ground hidden, NDT's map | there already (V, G, N and M) |
+| key 1, the tracker swap | gone with `aav_track`, 3 Dec: every follower is chosen at launch |
 | the lidar's own cubes, kept and fading | not ported: the world view draws the car's cubes, never the raw cloud (Ben, 5 Nov) |
 | NDT's match as ellipses | not ported yet: its share on the map is a row |
 
@@ -941,7 +942,6 @@ cloud (stamp t) --/tf_static--> base_link --EKF local's pose AT t--> odom --> 20
 | H | hide or show the key legend |
 | C | CHASE (behind the car) / FOLLOW (fixed angle) / FREE |
 | R | back to CHASE |
-| 1 | swap the trial tracker to MPC (2-4 did pure pursuit, Stanley and LQR until 26 Nov). **Sim only**: refused unless `/system/source` says SIM, and the track node refuses unless `live_swap` is on (`sim.launch.py`). The answer shows under TRACKER |
 | F11 | full screen |
 
 ### Run it

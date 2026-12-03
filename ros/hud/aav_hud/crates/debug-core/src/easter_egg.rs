@@ -43,7 +43,6 @@ pub fn watch(state: &DebugState, input: bool, now: Instant) -> Watch {
     for s in Source::PANEL {
         discriminant(&state.health(s, now)).hash(&mut h);
     }
-    state.swap_reply.as_ref().map(|r| r.asked).hash(&mut h);
     Watch {
         input,
         still: ekf_still && wheels_still,

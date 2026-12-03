@@ -35,8 +35,7 @@
 //!             track_status_topic    diagnostic_msgs/DiagnosticStatus  the panel: the trial tracker
 //!             source_topic          aav_interfaces/DataSource   latched: the SIMULATED banner
 //! Publishes   nothing. It never touches an actuator (the design's D3).
-//! Calls       track_parameters_service  rcl_interfaces/SetParameters  key 1: aav_track's
-//!                                       tracker, only while /system/source says SIM
+//! Calls       nothing (key 1 swapped aav_track's follower until it went, 3 Dec).
 //! Parameters  the topics above; odom_frame, base_frame, map_frame; stale_after (s),
 //!             cube_size (m), max_cubes, pose_window (s), ground_height (m),
 //!             keep_cubes_for (s), ndt_map (a PCD file, key M), ndt_map_cell (m),
@@ -67,14 +66,8 @@ use std::{
 
 use anyhow::{bail, Context as _, Result};
 use debug_core::{
-    config::DebugConfig,
-    cubes::OwnBox,
-    easter_egg,
-    keys::Action,
-    ndt::MapFile,
-    orbit::Orbit,
+    config::DebugConfig, cubes::OwnBox, easter_egg, keys::Action, ndt::MapFile, orbit::Orbit,
     state::DebugState,
-    swap::{self, Reply, Tracker},
 };
 use hud_app::window;
 use hud_core::{
@@ -115,8 +108,7 @@ keys: drag turn, right-drag (or shift-drag) move, wheel zoom, C chase / follow /
       R reset the camera, L the seeing screen (the map and NDT's match from above) or
       the sensor panel, K kept (fading) cubes or this scan's, V the costmap's cubes (the
       voxels trial's, red wireframes), M NDT's map,
-      A AMCL's particles, H hide the key legend, 1 swap the trial tracker to MPC (sim
-      only; 2-4 did Stanley, LQR, MPC until 26 Nov), F11 full screen";
+      A AMCL's particles, H hide the key legend, F11 full screen";
 
 /// The drawing test: settle, then measure for this long.
 const BENCH_SETTLE: Duration = Duration::from_secs(2);
@@ -359,24 +351,6 @@ fn run(
                 Action::ResetCamera => orbit.reset(),
                 Action::FullScreen => window::toggle_fullscreen(&mut rl),
                 other => state.layers.apply(other),
-            }
-        }
-        // Key 1: swap the trial tracker, only in the simulator (the design's D3).
-        let digits = [KeyboardKey::KEY_ONE];
-        let pressed = (1..=1u8)
-            .zip(digits)
-            .find(|&(_, key)| rl.is_key_pressed(key))
-            .and_then(|(digit, _)| Tracker::on_key(digit));
-        if let Some(tracker) = pressed {
-            let outcome = swap::allowed(&state.origins)
-                .map_err(|why| why.to_string())
-                .and_then(|()| source.swap_tracker(tracker).map_err(|e| format!("{e:#}")));
-            // Asked: the node's own answer follows. Refused here: say why now.
-            if let Err(why) = outcome {
-                state.swap_reply = Some(Reply {
-                    asked: tracker.name(),
-                    outcome: Err(why),
-                });
             }
         }
         orbit.update(state.car());

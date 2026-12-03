@@ -31,10 +31,7 @@
 //! - AMCL's particles: best effort, as AMCL publishes them;
 //! - everything else: best effort (SensorDataQoS), which takes reliable publishers too.
 //!
-//! Key 1 calls aav_track's own parameter service (`track_parameters_service`,
-//! `/track/set_parameters`) from the window's thread: the screen has already checked
-//! `/system/source` says SIM, and the track node refuses unless `live_swap` is on. The
-//! answer comes back as an `Update::SwapReply`.
+//! It calls nothing: key 1's tracker swap went with aav_track's live swap (3 Dec).
 
 use std::{
     sync::{
@@ -57,7 +54,6 @@ use debug_core::{
     poses::PoseBuffer,
     scan::{self, ScanError},
     state::{Localizer, Source, Update},
-    swap::{Reply, Tracker},
     track::TrackStatus,
     voxels::{self, VoxelSettings, VoxelStatus},
     words,
@@ -77,8 +73,6 @@ use ros_env::geometry_msgs::msg::{
 };
 use ros_env::nav2_msgs::msg::ParticleCloud;
 use ros_env::nav_msgs::msg::{Odometry, Path};
-use ros_env::rcl_interfaces::msg::{Parameter, ParameterType, ParameterValue};
-use ros_env::rcl_interfaces::srv::{SetParameters, SetParameters_Request, SetParameters_Response};
 use ros_env::sensor_msgs::msg::{Imu, NavSatFix, PointCloud2};
 use ros_env::std_msgs::msg::String as StringMsg;
 use ros_env::tf2_msgs::msg::TFMessage;
@@ -162,16 +156,13 @@ struct Shared {
 /// The node, seen from the screen.
 pub struct RosSource {
     updates: Receiver<Update>,
-    /// For the swap's answer, which arrives on the ROS thread.
-    tx: SyncSender<Update>,
-    track_parameters: Client<SetParameters>,
     shared: Arc<Shared>,
     executor: Arc<ExecutorCommands>,
     threads: Vec<JoinHandle<()>>,
 }
 
 /// What the ROS thread hands back once the node is up.
-type Ready = Result<(DebugConfig, Arc<ExecutorCommands>, Client<SetParameters>)>;
+type Ready = Result<(DebugConfig, Arc<ExecutorCommands>)>;
 
 impl RosSource {
     /// Starts the node and the cubes thread, and waits until the node is up. `args` is
@@ -202,7 +193,7 @@ impl RosSource {
                 shared.stop();
             })?
         };
-        let (config, executor, track_parameters) = ready_rx
+        let (config, executor) = ready_rx
             .recv()
             .map_err(|_| anyhow!("the ROS thread ended before the node was up"))?
             .context("starting the ROS node (is ROS sourced? try tools/ros.sh, or --demo)")?;
@@ -250,8 +241,6 @@ impl RosSource {
         }
         let source = Self {
             updates,
-            tx: update_tx,
-            track_parameters,
             shared,
             executor,
             threads: vec![ros, cubes, nav2_cubes],
@@ -275,21 +264,6 @@ impl crate::source::DataSource for RosSource {
 
     fn take_nav2_cubes(&mut self) -> Option<CubeScan> {
         self.shared.nav2.scans.take()
-    }
-
-    fn swap_tracker(&mut self, tracker: Tracker) -> Result<()> {
-        if !self.track_parameters.service_is_ready()? {
-            anyhow::bail!("no track node (start the sim with tracker:=mpc)");
-        }
-        let tx = self.tx.clone();
-        let asked = tracker.name();
-        // The promise needn't be kept (rclrs): the callback runs when the answer comes.
-        let promise = self.track_parameters.call_then(
-            &tracker_request(asked),
-            move |response: SetParameters_Response| send(&tx, swap_reply(asked, &response)),
-        )?;
-        drop(promise);
-        Ok(())
     }
 
     fn has_stopped(&self) -> bool {
@@ -641,16 +615,9 @@ fn spin(
         move |m: DataSource| send(&tx, Update::Origin(announcement(&m)))
     })?;
 
-    let track_parameters =
-        node.create_client::<SetParameters>(config.track_parameters_service.as_str())?;
-
     if let Some(r) = ready.take() {
-        r.send(Ok((
-            config,
-            Arc::clone(executor.commands()),
-            track_parameters,
-        )))
-        .map_err(|_| anyhow!("the window closed while the node started"))?;
+        r.send(Ok((config, Arc::clone(executor.commands()))))
+            .map_err(|_| anyhow!("the window closed while the node started"))?;
     }
     executor.spin(SpinOptions::default()).first_error()?;
     Ok(())
@@ -661,30 +628,6 @@ fn send(tx: &SyncSender<Update>, update: Update) {
     match tx.try_send(update) {
         Ok(()) | Err(TrySendError::Full(_)) | Err(TrySendError::Disconnected(_)) => {}
     }
-}
-
-/// `tracker := name`, as `ros2 param set /track tracker <name>` sends it.
-fn tracker_request(name: &str) -> SetParameters_Request {
-    SetParameters_Request {
-        parameters: vec![Parameter {
-            name: "tracker".into(),
-            value: ParameterValue {
-                type_: ParameterType::PARAMETER_STRING,
-                string_value: name.into(),
-                ..Default::default()
-            },
-        }],
-    }
-}
-
-/// The node's answer: its one result, or why there was none.
-fn swap_reply(asked: &'static str, response: &SetParameters_Response) -> Update {
-    let outcome = match response.results.first() {
-        Some(r) if r.successful => Ok(()),
-        Some(r) => Err(r.reason.clone()),
-        None => Err("no answer from the track node".into()),
-    };
-    Update::SwapReply(Reply { asked, outcome })
 }
 
 /// `/localization/ndt/status` in plain words.
@@ -807,12 +750,6 @@ impl Params {
             config.set_frame(f, p.get().to_string());
             names.push(p);
         }
-        let service = node
-            .declare_parameter::<Arc<str>>("track_parameters_service")
-            .default(config.track_parameters_service.as_str().into())
-            .read_only()?;
-        config.track_parameters_service = service.get().to_string();
-        names.push(service);
         let map = node
             .declare_parameter::<Arc<str>>("ndt_map")
             .default(config.ndt_map.as_str().into())
@@ -899,29 +836,6 @@ mod tests {
     }
 
     #[test]
-    fn a_swap_asks_for_one_string_and_reads_the_answer() {
-        let r = tracker_request("mpc");
-        assert_eq!(r.parameters[0].name, "tracker");
-        assert_eq!(r.parameters[0].value.string_value, "mpc");
-        assert_eq!(r.parameters[0].value.type_, ParameterType::PARAMETER_STRING);
-        let mut response = SetParameters_Response::default();
-        let Update::SwapReply(none) = swap_reply("mpc", &response) else {
-            panic!("a reply")
-        };
-        assert!(none.outcome.is_err());
-        response
-            .results
-            .push(ros_env::rcl_interfaces::msg::SetParametersResult {
-                successful: false,
-                reason: "live_swap is off".into(),
-            });
-        let Update::SwapReply(no) = swap_reply("mpc", &response) else {
-            panic!("a reply")
-        };
-        assert_eq!(no.outcome, Err("live_swap is off".into()));
-    }
-
-    #[test]
     fn a_fix_says_its_kind() {
         let mut m = NavSatFix::default();
         m.status.status = -1;
@@ -944,14 +858,12 @@ mod tests {
     }
 
     /// The node itself, with ROS: a cloud becomes cubes placed by the pose at its stamp
-    /// (from /tf_static and the local EKF), map -> odom arrives, and a tracker swap gets
-    /// the service's answer. Needs ROS sourced; this computer only, on ROS_DOMAIN_ID (94
+    /// (from /tf_static and the local EKF), and map -> odom arrives. Needs ROS sourced; this computer only, on ROS_DOMAIN_ID (94
     /// unless set), with topics of its own.
     #[test]
-    fn a_cloud_becomes_cubes_and_a_swap_gets_its_answer() -> Result<()> {
+    fn a_cloud_becomes_cubes() -> Result<()> {
         use crate::source::DataSource;
         use ros_env::geometry_msgs::msg::TransformStamped;
-        use ros_env::rcl_interfaces::msg::SetParametersResult;
         use ros_env::sensor_msgs::msg::PointField;
 
         if std::env::var_os("ROS_DOMAIN_ID").is_none() {
@@ -964,7 +876,6 @@ mod tests {
             let name = format!("{prefix}{}", config.topic(t));
             config.set_topic(t, name);
         }
-        config.track_parameters_service = format!("{prefix}/track/set_parameters");
         let (mut hud, config) = RosSource::start(vec!["debug_hud".into()], config)?;
 
         let context = Context::default_from_env()?;
@@ -982,18 +893,6 @@ mod tests {
         let nav2: Publisher<PointCloud2> =
             helper.create_publisher(config.topic(Topic::VoxelsCubes))?;
         let health: Publisher<StringMsg> = helper.create_publisher(config.topic(Topic::Health))?;
-        let _service = helper.create_service::<SetParameters, _>(
-            config.track_parameters_service.as_str(),
-            |request: SetParameters_Request| SetParameters_Response {
-                results: vec![SetParametersResult {
-                    successful: false,
-                    reason: format!(
-                        "live_swap is off ({})",
-                        request.parameters[0].value.string_value
-                    ),
-                }],
-            },
-        )?;
         let spin = |executor: &mut Executor, ms| {
             executor.spin(SpinOptions::default().timeout(Duration::from_millis(ms)));
         };
@@ -1101,34 +1000,12 @@ mod tests {
         );
         assert_eq!(verdict.context("no health")?.line(), "WARN: tf");
 
-        // Key 1: the service's own answer comes back.
-        let mut reply = None;
-        let deadline = Instant::now() + Duration::from_secs(5);
-        while reply.is_none() && Instant::now() < deadline {
-            if hud.swap_tracker(Tracker::Mpc).is_ok() {
-                for _ in 0..10 {
-                    spin(&mut executor, 100);
-                    reply = hud.drain(Instant::now()).into_iter().find_map(|u| match u {
-                        Update::SwapReply(r) => Some(r),
-                        _ => None,
-                    });
-                    if reply.is_some() {
-                        break;
-                    }
-                }
-            } else {
-                spin(&mut executor, 200);
-            }
-        }
-        let reply = reply.context("no answer to the swap")?;
-        assert_eq!(reply.asked, "mpc");
-        assert_eq!(reply.outcome, Err("live_swap is off (mpc)".into()));
         Ok(())
     }
 
     /// Against a running simulator (not run by default): the node with the built-in
     /// topics, for `secs` seconds (DEBUG_HUD_LIVE_SECS, 20), printing what the panel and
-    /// the cubes would show, then asking the track node for `mpc` and printing its answer.
+    /// the cubes would show.
     /// `pixi run demo --debug` without a screen: start the sim headless on a domain, then
     /// `cargo test --release -p debug-app -- --ignored --nocapture live_sim` on it.
     #[test]
@@ -1207,26 +1084,6 @@ mod tests {
             state.origins.banner(),
             state.track
         );
-        println!(
-            "swap allowed: {:?}",
-            debug_core::swap::allowed(&state.origins)
-        );
-        if hud.swap_tracker(Tracker::Mpc).is_ok() {
-            let end = Instant::now() + Duration::from_secs(5);
-            while Instant::now() < end {
-                if let Some(Update::SwapReply(r)) = hud
-                    .drain(Instant::now())
-                    .into_iter()
-                    .find(|u| matches!(u, Update::SwapReply(_)))
-                {
-                    println!("swap: {}", r.line());
-                    break;
-                }
-                thread::sleep(Duration::from_millis(50));
-            }
-        } else {
-            println!("swap: no track node");
-        }
         Ok(())
     }
 }

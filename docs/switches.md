@@ -77,8 +77,8 @@ challenger: `mpc_lag_corridor:=true`.
 `tracker:=mppi_lag mppi_lag_sampling:=smooth` (or `steer:=mppi_lag_smooth`; TODO 212, a
 challenger, scored in stage 2): MPPI samples the steering's **change**, so its commands come
 out smooth without a larger control cost.
-The live swap (`demo --debug`'s key 1, the developer window's SWAP) swapped `aav_track`'s
-followers; it has nothing to swap since 3 Dec. More: [Controllers](controllers.md),
+Every follower is picked at launch (`tracker:=`): the live swap (`demo --debug`'s key 1,
+the developer window's SWAP) went with `aav_track` on 3 Dec. More: [Controllers](controllers.md),
 [Trials](trials.md).
 
 ## Where am I
