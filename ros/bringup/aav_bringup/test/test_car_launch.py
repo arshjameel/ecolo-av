@@ -482,7 +482,8 @@ def test_the_car_passes_its_bridge_choice_to_the_spine(monkeypatch, socketcan):
 # legacy.launch.py's languages, by default: Rust since 17 Nov (Ben, "Rust tomorrow"); the
 # port and frame empty, so legacy.yaml's; no car command.
 RUST_LEGACY = {'legacy_impl': 'rust', 'rc_impl': 'rust', 'adaptive_brake': 'false',
-               'port': '', 'frame_version': '', 'car_command': 'false'}
+               'port': '', 'frame_version': '', 'full_throttle_speed': '',
+               'car_command': 'false'}
 
 
 def test_the_car_as_wired_today(socketcan):
@@ -504,11 +505,12 @@ def test_a_motor_pi_gives_its_own_port_and_frame():
     # The car's Motor Pi since 30 Nov: UART5 (its GPIO14/15 are burnt), the Rust firmware.
     # Its car.env says so; legacy.yaml, shared with the simulator, stays as it is.
     sent = included(started(CAR, machine='motor_pi_alone', legacy_port='/dev/ttyAMA1',
-                            frame_version='2'))['legacy.launch.py']
-    assert (sent['port'], sent['frame_version']) == ('/dev/ttyAMA1', '2')
+                            frame_version='2', full_throttle_speed='0.9'))['legacy.launch.py']
+    assert (sent['port'], sent['frame_version'], sent['full_throttle_speed']) == (
+        '/dev/ttyAMA1', '2', '0.9')
     # Not given: empty, so the bridge keeps legacy.yaml's.
     sent = included(started(CAR, machine='motor_pi_alone'))['legacy.launch.py']
-    assert (sent['port'], sent['frame_version']) == ('', '')
+    assert (sent['port'], sent['frame_version'], sent['full_throttle_speed']) == ('', '', '')
 
 
 def test_actuators_can_makes_the_can_spine_the_one_backend(socketcan):

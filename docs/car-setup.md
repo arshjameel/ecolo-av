@@ -151,7 +151,7 @@ boot. Its own settings, which a kit update keeps:
 |---|---|---|
 | The serial port | **UART5**: `dtoverlay=uart5` in `/boot/firmware/config.txt` → `/dev/ttyAMA1` | its GPIO14/15 (pins 8, 10) are **burnt**, shorted together by a 5 V slip. Never use pins 8 and 10 again |
 | The wiring | Pi **32** (TX) → J34 **12** (ESP32 RX1); Pi **33** (RX) ← J34 **13** (ESP32 TX1); Pi **30** (GND) → J34 **30** | J34 is the carrier's lower MicroMod breakout (KiCad: `Carleton-AAV-Capstone/AAV_board`, J2 = the Pi socket) |
-| `~/.config/aav/car.env` | `AAV_MACHINE=motor_pi_alone`, `AAV_CAR_ARGS=max_speed:=0.3 legacy_port:=/dev/ttyAMA1 frame_version:=2` | its port, and the Rust firmware's frame; `legacy.yaml` stays as it is for the simulator |
+| `~/.config/aav/car.env` | `AAV_MACHINE=motor_pi_alone`, `AAV_CAR_ARGS=max_speed:=0.3 legacy_port:=/dev/ttyAMA1 frame_version:=2 full_throttle_speed:=0.9` | its port, the Rust firmware's frame, and the open mode's scale, the same as the ESP32's `FULL_THROTTLE_SPEED` (2 Dec); `legacy.yaml` stays as it is for the simulator |
 | WiFi power saving | off: `wifi-powersave-off.service` (`iw dev wlan0 set power_save off` at boot) | with it on, the Pi stopped answering on the network while it kept running (29 Nov) |
 | The RC (FS-i6X) | End points CH6 low side **80%** (T2 in [car day](car-day.md#the-rc-transmitter)) | at 100% CH6's computer position reads as a lost RC (`faults=0x0100`) |
 

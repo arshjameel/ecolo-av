@@ -101,10 +101,16 @@ DAC code  0            475 (forward) / 525 (back)              700
 | just over 0 % | 475 | 525 | the start |
 | 8 % | 493 | 539 | the page's creep (`bench-core`'s `CREEP`) |
 | 15 % | 509 | 551 | the test mode's cap (`TEST_MAX_THROTTLE`) |
-| 16.7 % | 513 | **554** | the open loop at 0.5 m/s: the reverse cap |
-| 33.3 % | **550** | 583 | the open loop at 1.0 m/s: the forward cap |
-| 50 % | 588 | 613 | |
-| 100 % | 700 | 700 | the cap |
+| 16.7 % | 513 | 554 | |
+| 33.3 % | 550 | **583** | the open loop at 0.3 m/s: Eco back |
+| 55.6 % | **600** | **622** | the open loop at 0.5 m/s: Eco forward; Sport back, the reverse cap |
+| 100 % | **700** | 700 | the cap; the open loop at 0.9 m/s and over: Sport forward, the forward cap |
+
+Since 2 Dec the open loop's `full_throttle_speed` is **0.9 m/s** on the car (Arsh: on the
+ground at 3.0, Eco's 513 didn't move the car and Sport's 550 barely did). The ESP32's
+`FULL_THROTTLE_SPEED` and the Motor Pi's `full_throttle_speed:=0.9` (its `car.env`) agree;
+`legacy.yaml` and the virtual ESP32 keep 3.0 for the simulator. Still a guess: TODO(Q4),
+time the car over a taped distance.
 
 | Who | Holds |
 |---|---|
@@ -318,7 +324,7 @@ left stick (CH3):   1000 ◄── forward ──┤ middle ±20 %: throttle off
 
 | Rule | The spine |
 |---|---|
-| The left stick up or back | drive that way at the drive mode's speed (CH5, SwB, since 1 Dec): **Eco** (up, the default) 0.5 m/s (0.3 back), ramped at 0.3 m/s²; **Sport** (down) 1.0 m/s (0.5 back), ramped at 1.0 m/s² (`DriveMode`). With no wheel speed (today's ESP32), the throttle starts where the wheels start to turn, 475 of 1023 forward and 525 back, and rises to 550 (554 back); 700 is the cap (Arsh, 27 Nov) |
+| The left stick up or back | drive that way at the drive mode's speed (CH5, SwB, since 1 Dec): **Eco** (up, the default) 0.5 m/s (0.3 back), ramped at 0.3 m/s²; **Sport** (down) 1.0 m/s (0.5 back), ramped at 1.0 m/s² (`DriveMode`). With no wheel speed (today's ESP32), the throttle starts where the wheels start to turn, 475 of 1023 forward and 525 back (Arsh, 27 Nov), and rises to Eco's 600 (583 back) or Sport's 700 (622 back); 700 is the cap (2 Dec, `full_throttle_speed` 0.9) |
 | The left stick in its middle | throttle off, no brake: the car slows as the motor controller decides ([braking with the motor](#braking-with-the-motor-regen-not-used)) |
 | The left stick the other way, the car still moving | throttle off; past 88 % the hard brake too. The new way once stopped: under 0.05 m/s for 0.5 s, or with no speed (today's ESP32), the hard brake held 1 s |
 | The right stick down | the hard brake while held, the steering stick still steering. In normal mode the RC takes the car |
@@ -340,7 +346,8 @@ the car crawl slower than that:
 |---|---|
 | under 0.05 m/s (`stopped_speed`) | 0, and the hold brake |
 | 0.05 m/s and up | at least the start: 475 forward, 525 back. 0.06 m/s gets about the same as the least speed that moves the car |
-| 1.0 m/s forward, 0.5 back | 550, 554 |
+| Eco: 0.5 m/s forward, 0.3 back | 600, 583 |
+| Sport: 1.0 m/s forward, 0.5 back | 700 (the cap), 622 |
 
 That's right for a motor controller that does nothing below its start, but it means small
 speeds aren't really small. Don't tune ego's low speeds, a creep or a slow stop against the
@@ -348,7 +355,9 @@ open loop: they need a wheel speed on the board (`SpeedFeedback::Wheel`, the clo
 The line applies to the RC and to speed commands (CAN's DRIVE_CMD). The Motor Pi's UART
 commands carry a throttle, not a speed: since the throttle in percent
 ([above](#the-throttle-in-percent-29-nov)) the spine reads it as an effort (Senura, 1 Dec):
-the Pi's `speed ÷ full_throttle_speed` lands on this same line, so 1 m/s is 550 either way.
+the Pi's `speed ÷ full_throttle_speed` lands on this same line, as long as the Pi's
+`full_throttle_speed` is the ESP32's (0.9 on the car since 2 Dec: its `car.env`), so 0.3 m/s is
+583 forward either way.
 The C++ read it as `|speed| × 700`, under the start for every speed the Pi asked for.
 
 A person stopping any other way is ego's job, and an obstacle stop is navigation's (the stop zone) and ego's: not

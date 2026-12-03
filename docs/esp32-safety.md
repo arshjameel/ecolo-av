@@ -142,9 +142,9 @@ lost RC is a hard stop there as well: [the rules](firmware.md#the-rc-transmitter
     The wheel speed comes only in version 4 frames. The Motor Pi's bridge can send them
     since 1 Dec (`frame_version: 4`, the front wheels' speed from `/vehicle/odom`), but the
     car stays on version 1 until the Rust firmware is on it. So no overspeed check and no lost-speed stop on the ESP32. The only limit is the
-    open-loop throttle cap: the throttle the open loop gives at `max_speed`, from 475
-    (where the wheels start, Arsh, 27 Nov) a third of the way to 700, so 550 of 1023;
-    `full_throttle_speed` (3.0) is a guess (Q4).
+    open-loop throttle cap: the throttle the open loop gives at `max_speed`. Since 2 Dec
+    `full_throttle_speed` is 0.9 on the car, so 1.0 m/s is past full: the cap is the DAC's
+    own 700 forward (the C++'s too), 622 back. 0.9 is a guess (Q4): time it on the ground.
 
 ## 5. What each failure upstream does
 

@@ -31,7 +31,7 @@ The lines `pixi run esp first-check` reads (`docs/esp32-bench.md`, 2a):
 
 | Line | Says |
 |---|---|
-| `CONFIG t=… build=… features=… link=uart frame=2 tick_ms=10 watchdog_ms=100 cmd_timeout_ms=100 idle_brake=1.00 full_throttle_speed=3.00 i2c_khz=100 steering_jrk=0x05 … steer_centre=1950 … brake_full=3500 … last_reset=ChipPowerOn steer_counts_per_rad=3100.0 … max_speed=1.00 … throttle_cap_code=550 … rc_lost_ms=100 … uart_baud=115200 frame_hz=50 uplink_ms=20 …` | the build and every setting it runs with (below, "Settings"); about 1 KB, so it goes out 96 bytes a tick and never holds the tick |
+| `CONFIG t=… build=… features=… link=uart frame=2 tick_ms=10 watchdog_ms=100 cmd_timeout_ms=100 idle_brake=1.00 full_throttle_speed=0.90 i2c_khz=100 steering_jrk=0x05 … steer_centre=1950 … brake_full=3500 … last_reset=ChipPowerOn steer_counts_per_rad=3100.0 … max_speed=1.00 … throttle_cap_code=700 … rc_lost_ms=100 … uart_baud=115200 frame_hz=50 uplink_ms=20 …` | the build and every setting it runs with (below, "Settings"); about 1 KB, so it goes out 96 bytes a tick and never holds the tick |
 | `DEVICES 4/4 answered t=… steering=0x05,answered,analog brake=0x04,answered,analog dac=0x0c,answered expander=0x20,answered` | which devices answered at boot; a Jrk's feedback mode, or `unknown` |
 | `HEALTH t=… link=ok age_ms=12 counter_moving=yes frames=… bad=… skipped=… repeats=… devices=4/4 faults=0x0000 mode=Manual armed=false` | the Pi link's verdict (`ok`, `no_frames`, `stale`, `counter_frozen`, `bad_frames`; `can` on CAN), judged on the board by the 100 ms rule |
 
@@ -158,7 +158,7 @@ In `src/main.rs`:
 |---|---|---|
 | `TICK`, `WATCHDOG_MS` | 10 ms, 100 ms | as the Pico 2 program; `spine-core` expects them |
 | `I2C_KHZ` | 100 | as the C++ |
-| `FULL_THROTTLE_SPEED` | 3.0 m/s | the open loop's scale; `legacy.yaml`'s guess (Q4) |
+| `FULL_THROTTLE_SPEED` | 0.9 m/s | the open loop's scale (2 Dec: at 3.0 the RC's Eco didn't move the car on the ground); the car's Motor Pi says the same in its `car.env`. Still a guess (Q4) |
 | `IDLE_BRAKE` | 1.0 | the C++ kept the brake on while nobody drives; Ben decides |
 | `LOG_BYTES_PER_TICK` | 96 (512 in QEMU) | the most bytes the tick writes on the USB cable: the UART sends 115 in 10 ms, so its FIFO never fills and the print never waits (issue #53) |
 
@@ -176,9 +176,9 @@ copy. Today's default build:
 | | `steer_counts_per_rad`, `steer_max_rad`, `steer_rate_rad_s` | 3100, 0.5 rad, 2.2 rad/s | the calibration; `SpineConfig` (`MAX_STEERING_ANGLE`); `STEER_RATE` here: the steering motor's own speed, filmed 27 Nov (spine-core's default is 0.6) |
 | | `steer_cal_rate`, `steer_cal_timeout_ms`, `steer_on_stop` | 300 counts/s, 100 ms, `hold` | `legacy_link::CAL_RATE`, `CAL_TIMEOUT_MS`; `ESTOP_STEERING` |
 | Speed | `max_speed`, `max_reverse_speed` | 1.0, 0.5 m/s | `MAX_SPEED`, `MAX_REVERSE_SPEED` |
-| | `throttle_cap_code`, `reverse_cap_code` | 550, 554 of 1023 | `SpineConfig::open_loop_throttle_cap`, the code the spine caps at: the open loop's effort at each limit, through `Calibration::TODAY`'s throttle, from where the wheels start, 475 and 525 (Arsh, 27 Nov; `start_code`, `reverse_start_code` on the line) |
+| | `throttle_cap_code`, `reverse_cap_code` | 700, 622 of 1023 | `SpineConfig::open_loop_throttle_cap`, the code the spine caps at: the open loop's effort at each limit, through `Calibration::TODAY`'s throttle, from where the wheels start, 475 and 525 (Arsh, 27 Nov; `start_code`, `reverse_start_code` on the line) |
 | | `throttle_full_code`, `frame_dac_cap`, `dac_rise_per_s` | 700, 700, 600 codes/s | the calibration (`full_code`, the DAC's own limit); `legacy_link::DAC_CAP` |
-| | `full_throttle_speed`, `max_accel`, `max_decel`, `overspeed_margin` | 3.0 m/s, 1.5, 2.5 m/s², 0.25 m/s | `FULL_THROTTLE_SPEED`; `SpineConfig` |
+| | `full_throttle_speed`, `max_accel`, `max_decel`, `overspeed_margin` | 0.9 m/s, 1.5, 2.5 m/s², 0.25 m/s | `FULL_THROTTLE_SPEED`; `SpineConfig` |
 | Brake | `brake_released`, `brake_full` | 400, 3500 counts | the calibration |
 | | `idle_brake`, `brake_stop`, `brake_overspeed` | 1.0, 1.0, 0.5 | `IDLE_BRAKE` here; `SpineConfig` |
 | | `rc_band`, `rc_brake_ms`, `rc_lost_below`, `rc_fitted` | 0.20, 1000 ms, 1050 µs, `true` | `ibus::RcMap` (`brake_band`, `lost_below`); `RC_BRAKE_MS`; `SpineConfig::rc_fitted` here (21 Nov) |
