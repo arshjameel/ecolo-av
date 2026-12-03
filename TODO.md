@@ -137,6 +137,7 @@ The plan: [wrap-up](docs/wrap-up.md#6-the-order) and [Proving it](docs/proving-i
 | 313 | Rung 7: the prediction's doubt is loose; a 1 s WAIT beside a walker; the dev window draws the circle | 🟡 |
 | 315 | The proving ground: traffic moving when no test runs; a cyclist | 🟡 |
 | 23 | The nightly sim job: drop `continue-on-error` after green nights | 👀 |
+| — | `pixi run replay <bag>`: a recorded drive into `replay.launch.py` in one command (today two: [try the car](docs/try-the-car.md#9-recording-and-the-work-at-home)) | ⬜ |
 
 ## 3. Position and maps
 
@@ -231,6 +232,7 @@ The steps: [try the car](docs/try-the-car.md), [car day](docs/car-day.md), [car 
 | 285 | The free wheels' spin-up on the real stands (`free_wheel_mass`); the preflight and `speed_loop.mode pi` | ⬜ |
 | 37c, 25, 156 | Cameras on the Orin and the Pi, their calibration and the lidar's (C3, C4 freezes, T6.6, T6.7) | ⬜ |
 | — | GPS: its driver on the car's ROS (C1, T6.4); `ekf_global` tuned for it (N7, Q18); IMU Allan variance (T6.5) | ⬜ |
+| — | A parked GPS report: fix rate, status, spread over 2 min, one verdict (today `ros2 topic echo`: [try the car](docs/try-the-car.md#11-when-the-gps-or-the-lidar-isnt-working)) | ⬜ |
 | 218 | Kerbs on the car: record by a real 0.15 m kerb, then `kerbs:=true`; 120 the campus map against a drive | ⬜ |
 | 299 | What each stop cuts; the brake on power loss; the e-stop input (B3, B4, Q3, Q6) | ⬜ hardware lead |
 | — | CAN: U7 fitted, the actuators' wire counts, the rotors ([CAN plan](docs/can-plan.md#still-to-confirm-from-the-pdf), B7) | ⬜ hardware lead |

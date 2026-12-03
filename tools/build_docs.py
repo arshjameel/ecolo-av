@@ -50,7 +50,7 @@ PAGES = [
     ('how-it-fits.md', 'How it fits', 'What each box does, and the safety layers'),
     ('status.md', 'Status', "What works, what's untested, what's missing"),
     ('try-the-car.md', 'Try the car',
-     'The virtual car on a Mac, the web pages, the screens, the bench, then the real car'),
+     'Testing and debugging: the test order, recording, every debug link, the GPS'),
     ('proving-it.md', 'Proving it',
      'How the tests fit together: the ladder, the algorithm tests, the same test in the sim'),
     ('league.md', 'The league', "Each level's champion and challengers; stack:="),
@@ -205,7 +205,8 @@ SHARED = {'what-we-built.md': ('aav-what-we-built.pdf', 'what we built'),
           'stack-survey.md': ('aav-stack-survey.pdf', 'the self-driving survey'),
           'how-self-driving-works.md': ('aav-how-self-driving-works.pdf',
                                         'how a self-driving car works'),
-          'after-install.md': ('aav-after-install.pdf', 'after the install')}
+          'after-install.md': ('aav-after-install.pdf', 'after the install'),
+          'try-the-car.md': ('aav-try-the-car.pdf', 'try the car: testing and debugging')}
 # A shared page's own PDF: a running footer, and the cover on a page of its own.
 RELEASE_STYLE = """
 @page {
