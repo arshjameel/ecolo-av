@@ -9,6 +9,8 @@ The detail of each test is in [Every test](tests.md) and [Actuator tests](actuat
 the day itself in [Car day](car-day.md); the checks after an install in
 [After the install](after-install.md).
 
+> **2 December:** what is left of these phases on the real car is tracked in [TODO.md](../TODO.md), section 8 (rows 246-261).
+
 > **The short version**
 > 1. **Bench → stands → hallway → lot → campus mapping drives → offline processing → the car
 >    drives itself.** Each step has a pass rule; nothing moves on until it passes.

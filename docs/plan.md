@@ -8,6 +8,8 @@ The task numbers (T1.1 ... T9.8) are the proposal's, so the same numbers work in
 tracker. Only the **MPPI track** (M1-M9) is new. The 15 October plan's S and C items are at
 the end, mapped to these numbers.
 
+> **2 December:** the open T-tasks, gates and S items are tracked in [TODO.md](../TODO.md) now, one line each, by their T number. This page stays as the proposal's numbering.
+
 > **Checked 14 November.** The percentages and most "Next" cells below were judged on 22-25 Oct and not judged again. Since then: releases 0.2 (3 Nov) and 0.3 (9 Nov); the car drove on 13 Nov with only the localization update installed, not the full suite. The day-to-day list is `TODO.md`; what works is [Status](status.md). Two designs are proposed, not built: [one shape](designs/2026-11-13_one-shape.md) and [the whole car](designs/2026-11-14_the-whole-car.md).
 
 > **The short version**
