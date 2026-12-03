@@ -38,7 +38,7 @@ data-driven MPC stays in the repo, off and undocumented; EGM for the two designs
 
 | # | What | Status |
 |---|---|---|
-| 1.1 | **Coasting:** asked 0.00-0.01 m/s, the car rolled on at 0.24-0.52 m/s for 2 s; the watchdog's OVERSPEED lost 2 of 76 league legs ([league](docs/league-results-2026-12-02.md#what-went-wrong)). Almost zero must brake; a test that shows it | ⬜ |
+| 1.1 | **Coasting:** asked 0.00-0.01 m/s, the car rolled on at 0.24-0.52 m/s for 2 s; the watchdog's OVERSPEED lost 2 of 76 league legs ([league](docs/league-results-2026-12-02.md#what-went-wrong)). Almost zero must brake; a test that shows it | 🔧 3 Dec. Fixed: the speed loop took 0.01 m/s as a speed and coasted in its 0.2 m/s coast band; now a set speed under 0.05 m/s brakes and holds (spine-core, the sim's car model, the MPC and MPPI models; tests in spine-core, `test_car_model.py`, `test_watchdog.py`). Left: on the model, a slow-down gentler than about 0.3 m/s² still latches OVERSPEED with the `default`, `smooth` and `lqi` loops (the car follows 0.25-0.3 m/s over its command, slowing under the watchdog's 0.3 m/s²; the coast band equals the watchdog's 0.2 m/s margin); `firm` never does. Pick `firm`, or a watchdog rule that sees the command fall |
 
 ### Phase 2: two short designs (EGM: draft, then review)
 
