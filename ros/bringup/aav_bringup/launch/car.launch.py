@@ -504,7 +504,7 @@ def check_ndt(ndt, ndt_map, pose_source, lidar):
                          'pose_source:=gps, the default (TODO 210, 261)')
     if ndt and not ndt_map:
         raise ValueError("ndt:=true (or ndt_ekf:=true): give NDT the lot's lidar map, "
-                         "ndt_map:=<its .pcd> "
+                         'ndt_map:=<its .pcd> '
                          '(pixi run map-drive makes it)')
     if ndt and not lidar:
         raise ValueError('ndt:=true reads the lidar: lidar:=false leaves it nothing')
