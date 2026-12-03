@@ -230,7 +230,7 @@ with control barrier functions (`docs/acknowledgements.md`).
 | Part | What |
 |---|---|
 | `barrier.rs` | `Circle` (in the path's frame; `from_world`), H, its slope, `met_within`, `room_to_stop`, `Rules` (`gamma` 0.05, `ahead` 0.8 m, `weight`, `stop`: the stopping law) |
-| `MpcLag::set_barriers(rules, circles)` | the rule as rows of the QP, linear in the plan's change, with a slack a tick; none set: the tracker as it was |
+| `MpcLag::set_barriers(rules, circles)` | the rule as rows of the QP, linear in the plan's change, with a slack a tick, each row (its slack too) scaled to length 1; none set: the tracker as it was |
 | The stop rule | holding its steering, the car would meet the circle within S(v) and its own wait: the set speed ramps to 0. S(v) is the one stopping law (`ego_core::stop_law::StopCurve`), ego's and the behaviour planner's |
 | `Report` | `barrier` (m to the nearest edge), `barrier_slack` (m², the rule broken in the plan), `barrier_stop` |
 
@@ -261,6 +261,12 @@ pixi run ghost --local ahead 10
 ```
 
 A tick with a barrier near: 3 to 13 ms (0.5 without).
+
+| Fixed 3 Dec (TODO 3.4a) | |
+|---|---|
+| What | beside a thing, at a stop, the QP ran out of iterations, and its half-way plan steered (0.45 rad at 0.1 m/s in Ravensim): the car crept into a post at a stop line, and the stop zone held it there |
+| Why | a row was scaled by its inputs' part alone; a slow car's inputs barely move H, so its slack's number grew up to 1000 times the others' |
+| Fix | the whole row, its slack too, scaled to length 1 (the same rule; the QP converges) |
 
 ### Why our own QP, not clarabel
 
@@ -363,7 +369,7 @@ cargo test --release -p mpc-lag --test closed_loop -- --nocapture   # prints the
 | `gears.rs`, `geared.rs` | the cut at each cusp, the mirror, when the next stretch is taken (and not while rolling); a reversing path refused forward only; backwards within the reverse limit; a forward path gives `MpcLag`'s own commands |
 | `smooth.rs`, `tests/closed_loop.rs` (calm) | a straight line stays straight, its ends put; a cell's step becomes a slope; a bend moves in under 0.06 m; raw is the path itself, a bad window refused; on the pretend car: raw, smooth and smooth + jerk on a staircase, a wiggly bend, a clean bend and the U-turn at 1 and 2 m/s (half the sway or less where the path wiggles, never more anywhere, within 0.12 m of the raw path, 0.22 m on the U-turn); a negative jerk weight refused |
 | `corridor.rs`, `tests/closed_loop.rs` (corridor) | the room on a straight, lopsided and too-narrow lane, none known (the tube), shrinking to the goal, the lane map through a frame; on the pretend car: held inside, back from outside, the same commands with no lane |
-| `barrier.rs`, `tests/barrier.rs` | H's sign and slope, the reach, the bend held, the room to stop, the rule's induction; on the pretend car: through the object without barriers and never touching with (3 objects, 1 and 3 m/s, with 0.2 s of dead time), round it at speed and back on the path, stopped short when slow and head on, a smaller gamma turning sooner, the stop rule alone, a far object changing nothing, bad rules refused |
+| `barrier.rs`, `tests/barrier.rs` | H's sign and slope, the reach, the bend held, the room to stop, the rule's induction; on the pretend car: through the object without barriers and never touching with (3 objects, 1 and 3 m/s, with 0.2 s of dead time), round it at speed and back on the path, stopped short when slow and head on, a smaller gamma turning sooner, the stop rule alone, a far object changing nothing, bad rules refused; a stop line beside a post (3 Dec, TODO 3.4a): the QP settles (under 60 of 600 ticks unsolved, 248 before) and the wheels stay straight at the stop |
 | `tests/closed_loop.rs` (steering) | a pretend car whose steering ignores changes under 0.01, 0.02, 0.04 rad: the MPC told the band sways less than not told, on four paths at 1 and 2 m/s, as close to the path |
 | `tests/closed_loop.rs` | a pretend car (ego's ramps, the shared car model at 100 Hz): straight at 1 and 3 m/s, no speed overshoot, a 1 m offset, an 8 m bend, the U-turn at 2 m/s with vehicle.yaml's lags (0.21 m off the raw path, the smoothed line cutting its 3.6 m bends) and doubled (0.15 m), the stop at the end, the dead-time queues, the tick time, bad numbers. Forward and back (a pretend ego both ways): 8 m straight back (under 0.05 m off), 6 m on, a stop at the cusp (0.02 m short, 0.03 m/s), back round a 5 m bend (0.007 m off); forward, back, forward (each gear changed within 0.11 m of its cusp, standing). A trajectory's speed (step 3, `mppi-lag`'s `trajectory.rs`): 1 m/s held on a 3 m/s cruise, 0 asked before the trajectory's stop at 12 m and held |
 

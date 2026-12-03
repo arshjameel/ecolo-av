@@ -1131,18 +1131,23 @@ impl MpcLag {
                     }
                     // A tick no planned input reaches yet (the dead time), or barely, has
                     // no row: nothing here can hold it.
-                    // The row scaled to the size of the others (the QP converges on rows
-                    // alike in size); the slack keeps its meaning, m².
-                    let size = now
+                    let reach = now
                         .iter()
                         .zip(&before)
                         .map(|(a, b)| (a - keep * b).powi(2))
                         .sum::<f64>()
                         .sqrt();
+                    // The whole row, its slack's 1 too, scaled to length 1: the QP converges
+                    // on rows alike in size, and the slack keeps its meaning, m². Scaled by
+                    // the inputs' part alone, a slow car's row (the inputs barely move H)
+                    // was nearly all slack, up to 1000 times the others: the QP ran out of
+                    // iterations beside a thing at a stop, and its half-way plan steered
+                    // (TODO 3.4a: 0.45 rad at 0.1 m/s, into a post at a stop line).
+                    let size = reach.hypot(1.0);
                     // And a tick farther from the circle than the whole plan can travel
                     // has none either: the rule can't bind there, and every row slows the QP.
                     let near = circle.clearance(e_y, e_th, along, ahead) < far;
-                    if size > NO_REACH && near {
+                    if reach > NO_REACH && near {
                         am.push_row(
                             now.iter()
                                 .zip(&before)
