@@ -35,6 +35,8 @@ How the league works: [league](league.md). The day before: [2 Dec](league-result
 | `flat` | MPPI | 7.9 | 1.12 | 0.189 | 369 |
 | `flat` | MPC | 1.5 | 0.69 | 0.106 | 361 |
 
+**Jerk scored before 3 Dec over-reads**: a short last step (0.04 s) at a leg's end read as a lurch of up to 30 m/s³, so a mean of 1 or more may be that one step, not the driving (TODO 3.4b; fixed in `drive_metrics.ride()`, 3 Dec).
+
 ## What it says
 
 | Finding | Why it matters |
