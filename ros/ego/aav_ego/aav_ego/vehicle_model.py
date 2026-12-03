@@ -159,8 +159,9 @@ class Delays:
 CASES = ('none', 'typical', 'worst')
 
 # m/s: the speed today's ESP32 board takes full throttle to give, for its open speed loop
-# (esp32-umod main.rs FULL_THROTTLE_SPEED; legacy.yaml full_throttle_speed). TODO(Q4).
-FULL_THROTTLE_SPEED = 3.0
+# (esp32-umod main.rs FULL_THROTTLE_SPEED; the car's Motor Pi gives the same in car.env).
+# legacy.yaml and the simulator's virtual ESP32 keep 3.0. TODO(Q4).
+FULL_THROTTLE_SPEED = 0.9
 
 
 @dataclass(frozen=True)

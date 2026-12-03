@@ -160,13 +160,13 @@ s = −0.275 ± 0.273j          ωn = 0.39 rad/s,   ζ = 0.71
 | a step, P only (ki = 0) | e = 1 / (1 + kp·K) = 1 / (1 + 0.3 × 15) | 18 % short |
 | a ramp of 1.5 m/s² (the spine's slew) | e = r / Kv,  Kv = lim s·L(s) = ki·K = 1.5 /s | 1.0 m/s behind while it ramps |
 | a ramp of 1.0 m/s² (ego's limit) | the same | 0.67 m/s behind |
-| today's open loop (no wheel speed) | v = K · (target / 3.0) | 5 × the target |
+| today's open loop (no wheel speed) | v = K · (target / 0.9) | 17 × the target |
 
 !!! warning "Two guesses disagree"
     Today's ESP32 has no wheel speed, so it runs the speed open loop: throttle =
-    target / 3.0 m/s (`FULL_THROTTLE_SPEED`). The model's guesses say full throttle
-    holds K = a_max / d = 15 m/s. Both can't be right: either the drag is about 0.5 /s,
-    or full throttle gives more than 3 m/s. Tests 4.2 (`coast`) and 4.4
+    target / 0.9 m/s (`FULL_THROTTLE_SPEED`, set from a ground drive). The model's
+    guesses say full throttle holds K = a_max / d = 15 m/s. Both can't be right: either
+    the drag is far higher than the model's, or full throttle gives more than 0.9 m/s. Tests 4.2 (`coast`) and 4.4
     (`throttle-map`) settle it. Until then, keep ego's 1 m/s cap.
 
 ### What the linear model leaves out

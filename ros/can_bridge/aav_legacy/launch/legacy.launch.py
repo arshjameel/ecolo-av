@@ -3,6 +3,7 @@ Today's car (2025-26 hardware) as a backend, until the CAN spine exists.
 
   ros2 launch aav_legacy legacy.launch.py [uart:=true] [encoder:=true] [rc:=true]
       [legacy_impl:=rust] [rc_impl:=rust] [port:=] [frame_version:=]
+      [full_throttle_speed:=]
       [adaptive_brake:=false] [car_command:=false]
 
   /control/car/actuator_cmd, /safety/estop ──> legacy_uart_bridge ──> frames ──> ESP32
@@ -23,6 +24,10 @@ run (a bench ESP32 on /dev/ttyUSB0, the Rust firmware's frame_version 2) without
 legacy.yaml. The bridge has namespace '/', so these and vehicle.yaml's numbers are written
 under its own name and beat legacy.yaml in both languages (rclrs lets a file's node name
 beat launch's /**: docs/languages.md, "Launch overrides").
+
+full_throttle_speed (empty: legacy.yaml's): the open mode's scale, m/s at speed 1.0, for a
+car whose ground differs from the simulator's (the car's Motor Pi: 0.9, its car.env, the
+same as its ESP32's FULL_THROTTLE_SPEED). legacy.yaml keeps 3.0 for the simulator.
 
 adaptive_brake (false): the adaptive brake (TODO 258; aav_description adaptive_brake.py,
 the sim's, and its Rust twin, firmware/spine/crates/adaptive-brake) between the bridge's
@@ -96,6 +101,15 @@ def nodes(context):
         if frame not in ('1', '2', '3', '4'):
             raise ValueError(f'frame_version:={frame}: use 1, 2, 3 or 4 (legacy.yaml)')
         overrides['frame_version'] = int(frame)
+    full = context.launch_configurations.get('full_throttle_speed', '').strip()
+    if full:
+        try:
+            value = float(full)
+        except ValueError:
+            value = 0.0
+        if not value > 0.0:
+            raise ValueError(f'full_throttle_speed:={full}: a speed in m/s above 0')
+        overrides['full_throttle_speed'] = value
     legacy = vehicle.check_legacy_impl(context.launch_configurations.get(
         'legacy_impl', vehicle.DEFAULT_LEGACY_IMPL))
     rc = vehicle.check_rc_impl(context.launch_configurations.get(
@@ -141,6 +155,9 @@ def generate_launch_description():
                               description="the bridge's serial port (empty: legacy.yaml's)"),
         DeclareLaunchArgument('frame_version', default_value='',
                               description="1, 2, 3 or 4: the bridge's frame (empty: "
+                                          "legacy.yaml's)"),
+        DeclareLaunchArgument('full_throttle_speed', default_value='',
+                              description="the open mode's m/s at speed 1.0 (empty: "
                                           "legacy.yaml's)"),
         DeclareLaunchArgument('adaptive_brake', default_value='false',
                               description='true: the adaptive brake after the pi speed loop '

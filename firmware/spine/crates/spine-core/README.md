@@ -169,8 +169,9 @@ Change one only with the team.
   `TEST_MAX_THROTTLE`, with the brake off. Leaving it always latches.
 - One forward limit for every driver: `MAX_SPEED`, the same as `ego.yaml`'s `max_speed`
   (`test_vehicle.py` checks). Open-loop commands are capped at the throttle the
-  open loop gives at `max_speed`, a third (1.0 of 3.0 m/s): on the ESP32 a third of the
-  way from 475 of 1023 (where the wheels start, Arsh, 27 Nov) to the 700 cap, so 550.
+  open loop gives at `max_speed`: on the ESP32 (`full_throttle_speed` 0.9 since 2 Dec)
+  1.0 m/s is past full, so the 700 cap itself, from 475 of 1023 where the wheels start
+  (Arsh, 27 Nov).
 - No valid command for 100 ms while driving: stop, full brake, latched
   (`CMD_TIMEOUT`). Also while armed but overridden (RC direct): the RC keeps driving,
   but the computer must re-arm before it drives again.
@@ -183,7 +184,7 @@ Change one only with the team.
 - Throttle and brake are never both above zero.
 - Reverse never faster than `MAX_REVERSE_SPEED` (0.5 m/s), whoever drives.
   Open-loop UART commands too: with no wheel speed their reverse throttle is capped at
-  the open loop's effort at `max_reverse_speed`, a sixth (554 on the ESP32, from its own start, 525); with one, cut while at or over the limit.
+  the open loop's effort at `max_reverse_speed` (622 on the ESP32 since 2 Dec, from its own start, 525); with one, cut while at or over the limit.
 - `MAX_STEERING_ANGLE` (0.5 rad) and `MAX_REVERSE_SPEED` copy `vehicle.yaml`;
   `ros/bringup/aav_description/test/test_vehicle.py` checks the copies.
 - `protocol` and `ros/can_bridge/aav_spine/aav_spine/can_codec.py` put the same bytes

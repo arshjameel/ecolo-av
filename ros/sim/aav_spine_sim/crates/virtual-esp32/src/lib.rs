@@ -50,7 +50,8 @@ pub use spine_board::FrameVersion;
 use parts::{BusHandle, ByteQueue, ByteSink, LaptopBoard, NoReceiver};
 use report::{Reporter, Snapshot};
 
-/// The open loop's speed at full throttle (m/s): the board program's.
+/// The open loop's speed at full throttle (m/s): the simulated car's, as `legacy.yaml`'s. The
+/// real car's board says 0.9 (esp32-umod `FULL_THROTTLE_SPEED`).
 pub const FULL_THROTTLE_SPEED: f32 = 3.0;
 /// The brake with nobody driving: the board program's (full on, as the 2025-26 C++).
 pub const IDLE_BRAKE: f32 = 1.0;
