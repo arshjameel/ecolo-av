@@ -943,7 +943,6 @@ def test_the_follower_tracks_the_trajectory_s_speed_by_default():
     # Nothing writes one (no behaviour planner), or the follower can't read it: the
     # path's speed, not a refusal.
     assert given(nav_nodes(tracker='mppi_lag')['mppi_lag'])['trajectory_topic'] == ''
-    data_mpc = nav_nodes(tracker='mpc_data', behaviour='true')
-    assert all(given(n).get('trajectory_topic', '') == '' for n in data_mpc.values())
+    # (A follower that can't read one: vehicle.check_reference, test_vehicle.py.)
     with pytest.raises(ValueError, match='path or trajectory'):
         nav_nodes(reference='speed')
