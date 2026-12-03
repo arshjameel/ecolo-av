@@ -68,10 +68,10 @@ A browser is enough: no ROS.
 | The ESP32's page | <http://127.0.0.1:8766/bench> | below |
 | The front cameras (WebRTC) | - | <http://192.168.1.108:8889/front_left> |
 
-The Orin's page has four tabs ([Your Mac](mac.md#watch-without-ros-a-browser)): **CAR**
+The Orin's page has five tabs ([Your Mac](mac.md#watch-without-ros-a-browser)): **CAR**
 (each sensor OK, STALE or NEVER), **HOPS** (what ROS asked, what the Motor Pi wrote, what
-the ESP32 got), **ROS** (every topic against the contract), **Drive** (off on the car
-unless `drive:=true`).
+the ESP32 got), **Nodes** (every node expected, and why one is missing), **ROS** (every
+topic against the contract), **Drive** (off on the car unless `drive:=true`).
 
 The real ESP32 joins the car's WiFi by DHCP (it was .132 on 6 Nov) and prints its IP on
 its USB serial at boot (`pixi run esp first-check` reads it). A fixed address on the router
@@ -136,6 +136,7 @@ NEVER: the topic has not arrived once since the screen opened.
 | GPS STALE or NEVER | [section 11](#11-when-the-gps-or-the-lidar-isnt-working) |
 | the ESP32's page won't open | its IP on the USB serial at boot |
 | one sensor NEVER, the rest OK | the CAR tab on the Orin's page; then [Hardware debug](hardware-debug.md) |
+| a node missing, or you don't know which | the **Nodes** tab on the Orin's page (`/#nodes`): every node the contract expects; open a red line for the likely cause and the command to run |
 | everything NEVER | this laptop isn't on the car's ROS network: `pixi run doctor` |
 
 ## 8. Upgrade the car's computers for a full test

@@ -2,12 +2,13 @@
 //! with `--drive` (D1, Ben 29 Nov) a Drive tab that sends the hardware panel's buttons
 //! through ROS's buttons slot, as `hw_panel` does.
 //!
-//! One page, four tabs, for any browser on the car's network:
+//! One page, five tabs, for any browser on the car's network:
 //!
 //! | Tab | Shows |
 //! |---|---|
 //! | Car | each sensor and actuator: OK, STALE or NEVER, its rate, its numbers |
 //! | Hops | what ROS asked (ego, the mux), what CORTEX wrote, what the ESP32 got: 60 s graphs, each hop's verdict, the counts that prove the wire |
+//! | Nodes | every node the profile expects (from `docs/interfaces.yaml`): RUNNING, OTHER NODE or MISSING, its topics, and for trouble a "why" dropdown: the likely cause and the next check ([`nodes`], [`why`]) |
 //! | ROS | every topic against `docs/interfaces.yaml` for a profile: LIVE, MISSING, WRONG TYPE, QUIET, NOT IN CONTRACT |
 //! | Drive | SPEED + / −, ◀ ▶, CENTRE, STOP, GO held, E-STOP: panel-core's buttons and gate ([`drive`]); only with `--drive`, and speed only on SIM and BENCH |
 //!
@@ -16,20 +17,23 @@
 //! | Direction | What |
 //! |---|---|
 //! | sub | `hw_panel`'s subscriptions (aav_hud README): `/vehicle/status`, the actuators, the sensors, `/system/source`, `/safety/estop`, `/control/cmd_vel`, `/ego/actuator_cmd`, `/control/car/actuator_cmd`, `/control/car/link_frame`, `/vehicle/esp32/uplink_health`... |
-//! | reads | the graph once a second: topics, types, publishers |
+//! | reads | the graph once a second: topics, types, publishers, nodes |
+//! | sub | for the Nodes view, only timed: the profile's needed `nav_msgs/Odometry` topics (the EKFs, navsat_transform's) and `/map` (latched) |
 //! | reads | `--esp32 ws://HOST:PORT/ws`: the ESP32's status lines, straight from the board |
 //! | pub | without `--drive`: **nothing** (only rclrs's own `/rosout` and `/parameter_events`) |
 //! | pub | with `--drive`: `buttons_topic` `/drivers/buttons/cmd_vel` (`TwistStamped`, twist_mux slot 45; only while GO is held, then 0.5 s of zeros, 10 a second) and `estop_topic` `/safety/estop` (only `true`, five times) |
 //! | serves | HTTP on `--bind`:`--port` (127.0.0.1:8780): `/` the page, `/api/snapshot` the JSON; with `--drive`, `POST /api/drive?do=<name>` (`speed_up`, `speed_down`, `left`, `right`, `centre`, `stop`, `go`, `up`, `estop`), from this page's own origin only |
 //!
-//! The logic is in `contract` and `snapshot` (no ROS); the news is panel-feed's.
+//! The logic is in `contract`, `nodes`, `why` and `snapshot` (no ROS); the news is panel-feed's.
 
 // Without ROS only the tests use the snapshot: the program itself needs the node.
 #![cfg_attr(not(feature = "ros"), allow(dead_code))]
 
 mod contract;
 mod drive;
+mod nodes;
 mod snapshot;
+mod why;
 
 use std::{
     net::SocketAddr,
@@ -321,11 +325,16 @@ mod feed {
         state::{PanelState, Update},
         vehicle::Vehicle,
     };
-    use panel_feed::{esp32::Esp32Reader, ros::RosSource, source::DataSource as _};
+    use panel_feed::{
+        esp32::Esp32Reader,
+        ros::{RosSource, Watch, WatchKind},
+        source::DataSource as _,
+    };
 
     use crate::{
         contract::{Contract, Seen},
         drive::{self, WebDrive},
+        nodes,
         snapshot::{self, Ros},
         Latest, Options,
     };
@@ -353,14 +362,27 @@ mod feed {
         if let Some(url) = &opts.esp32 {
             config.esp32_url = url.clone();
         }
+        // The Nodes view's timed topics: the EKFs, navsat_transform's odometry, the map.
+        let watched = nodes::watch_list(&contract, &opts.profile);
+        let watch: Vec<Watch> = watched
+            .iter()
+            .map(|(topic, latched)| Watch {
+                topic: topic.clone(),
+                kind: if *latched {
+                    WatchKind::LatchedGrid
+                } else {
+                    WatchKind::Odometry
+                },
+            })
+            .collect();
         // Read only, or (--drive) a listener that also sends the buttons and the E-STOP.
         let (mut ros, config) = if opts.drive {
             println!(
                 "aav_web: the Drive tab is ON (--drive): /drivers/buttons/cmd_vel, /safety/estop"
             );
-            RosSource::listen_and_drive(args, config, "web")?
+            RosSource::listen_and_drive(args, config, "web", watch)?
         } else {
-            RosSource::listen(args, config, "web")?
+            RosSource::listen(args, config, "web", watch)?
         };
         let mut drive = WebDrive::new(opts.drive, &config, &Vehicle::default());
         let mut esp32 = match config.esp32().context("esp32_url")? {
@@ -416,12 +438,20 @@ mod feed {
                                 name: t.name,
                                 types: t.types,
                                 publishers: t.publishers,
+                                publisher_nodes: t.publisher_nodes,
                             })
                             .collect()
                     });
                     let ros_tab = Ros::judge(&contract, &profile, seen.as_deref());
+                    let on_graph = ros.nodes();
+                    let graph = seen
+                        .as_deref()
+                        .zip(on_graph.as_deref())
+                        .map(|(topics, nodes)| nodes::Graph { topics, nodes });
+                    let facts = snapshot::facts(&state, &config, &watched, &ros.heard(), now);
+                    let nodes_view = nodes::judge(&contract, &profile, graph, &facts);
                     let snap = snapshot::WithDrive {
-                        snapshot: snapshot::build(&state, ros_tab, now),
+                        snapshot: snapshot::build(&state, ros_tab, nodes_view, now),
                         drive: drive.view(),
                     };
                     if let Ok(json) = serde_json::to_string(&snap) {
@@ -513,6 +543,9 @@ mod tests {
             assert!(!page.contains(marker), "{marker} left in");
         }
         assert!(page.contains("#E91C24") && page.contains("class=\"raven\""));
+        // The Nodes tab: its rows and the "why" dropdown, drawn from the snapshot's nodes.
+        assert!(page.contains("data-tab=\"nodes\"") && page.contains("<details class=\"why"));
+        assert!(page.contains("s.nodes"));
     }
 
     #[test]
