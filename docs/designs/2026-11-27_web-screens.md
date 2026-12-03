@@ -7,7 +7,7 @@ cortex and the esp32."
 
 | | |
 |---|---|
-| State | **Steps 1 and 2 built** (27 Nov, on the virtual car): `aav_web`, aav_hud's `web-app` ([README](../../ros/hud/aav_hud/README.md#node-web-aav_web-the-orins-web-page-read-only)). Steps 3 and 4 built (`bench-core`; the virtual ESP32's page, 28 Nov, with every hardware-panel feature the spine can carry out); steps 5-6 not started |
+| State | **Steps 1 and 2 built** (27 Nov, on the virtual car): `aav_web`, aav_hud's `web-app` ([README](../../ros/hud/aav_hud/README.md#node-web-aav_web-the-orins-web-page-read-only-unless---drive)). Steps 3 and 4 built (`bench-core`; the virtual ESP32's page, 28 Nov, with every hardware-panel feature the spine can carry out); steps 5-6 not started |
 | Replaces | nothing yet: the raylib hardware page and test bench **stay** beside it (Ben: "Maybe keep both for now") |
 | Not changed | the in-car HUD stays raylib on the Pi (CLAUDE.md, Screens) |
 | Open | W1-W5 at the bottom |

@@ -1728,7 +1728,7 @@ car's dash screen has the hardware page (F2) since 25 Nov, with every button `hw
 | The map's page, SIM or BENCH | everything, as before (`pixi run screens --sim`) |
 | `hw_panel` on a laptop | everything, under its own rules, as before |
 
-Built in panel-core's `controls` ([who may do what, where](hud.md#who-may-do-what-where)).
+Built in panel-core's `controls` ([who may do what, where](../hud.md#who-may-do-what-where)).
 
 ## 29 November: the website's look and control
 
