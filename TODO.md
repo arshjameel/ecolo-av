@@ -24,15 +24,15 @@ data-driven MPC stays in the repo, off and undocumented; EGM for the two designs
 
 | # | What | Status |
 |---|---|---|
-| 0.1 | One `TODO.md`: the 18 to-do files merged into 12 sections, one line a row; done and obsolete rows to `todo-done` | ⬜ |
-| 0.2 | The research wording out of the docs and the code's comments (CLAUDE.md, 2 Dec); the data-driven MPC kept, off, with no docs | ⬜ |
-| 0.3 | About 20 snapshots to `docs/history/`; about 8 pages merged; stub pages where many links point in | ⬜ |
-| 0.4 | `docs/try-the-car.md` for Arsh: the virtual car, the bench, then the real car, with the debugging screens | ⬜ |
-| 0.5 | Stale pages fixed: Nav2 and Gazebo wording, status's "Next", decisions | ⬜ |
-| 0.6 | The longest pages cut down, their headings kept | ⬜ |
-| 0.7 | The reading order: 15 core pages first (`tools/build_docs.py`) | ⬜ |
-| 0.8 | A link check in `tools/tests` | ⬜ |
-| 0.9 | The flaky `aav_legacy` uplink test (exactly 50 frames) made less strict | ⬜ |
+| 0.1 | One `TODO.md`: the 18 to-do files merged into 12 sections, one line a row; done and obsolete rows to `todo-done` | ✅ 2 Dec |
+| 0.2 | The research wording out of the docs and the code's comments (CLAUDE.md, 2 Dec); the data-driven MPC kept, off, with no docs | ✅ 2 Dec |
+| 0.3 | About 20 snapshots to `docs/history/`; about 8 pages merged; stub pages where many links point in | 🔧 27 pages moved, getting-started and run merged into first-day; left: trials and algorithms-2026-12-01 into league |
+| 0.4 | `docs/try-the-car.md` for Arsh: the virtual car, the bench, then the real car, with the debugging screens | ✅ 2 Dec |
+| 0.5 | Stale pages fixed: Nav2 and Gazebo wording, status's "Next", decisions | 🔧 status, decisions, two designs, howto-driver; left: learn-nav2 (rename), own-*, simulation, vehicle-model, safety-case |
+| 0.6 | The longest pages cut down, their headings kept | 🔧 hud, actuator-tests, proving-it, own-planner; left: car-day, how-self-driving-works, testing-plan |
+| 0.7 | The reading order: 15 core pages first (`tools/build_docs.py`) | ✅ 2 Dec |
+| 0.8 | A link check in `tools/tests` | ✅ 2 Dec: `tools/tests/test_doc_links.py` |
+| 0.9 | The flaky `aav_legacy` uplink test (exactly 50 frames) made less strict | ✅ 2 Dec: `>= 45` |
 
 ### Phase 1: the safety bug
 
@@ -271,7 +271,7 @@ Also [Q1-Q34](docs/decisions.md) and its "Also waiting on the team".
 
 | # | What | Status |
 |---|---|---|
-| 298 | The longest pages cut down (Phase 0.6) | ⬜ |
+| 298 | The longest pages cut down (Phase 0.6): car-day, how-self-driving-works, testing-plan left | 🔧 |
 | #50 | GitHub Pages: Arsh turns it on, then checks the site | 🟡 built |
 | 292b | CI faster (file times, the car kit only when it changes): fork branch `cleanup-wip`, not wired in | ⬜ |
 | — | The final report from the rungs ([wrap-up](docs/wrap-up.md#5-the-final-report)) | ⬜ |
