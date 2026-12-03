@@ -72,6 +72,8 @@ pub struct Geared {
     forward: f64,
     /// m/s: the most backwards (0: never).
     reverse: f64,
+    /// The trajectory's speed along the horizon (forward stretches only).
+    reference: Option<Vec<f64>>,
 }
 
 impl Geared {
@@ -88,6 +90,7 @@ impl Geared {
             frame: None,
             corridors: Vec::new(),
             reverse: reverse_speed.max(0.0),
+            reference: None,
         }
     }
 
@@ -120,6 +123,13 @@ impl Geared {
     /// for it (the ±tube).
     pub fn set_frame(&mut self, frame: Option<Frame>) {
         self.frame = frame;
+    }
+
+    /// The speed to plan for along the horizon from the next tick on
+    /// ([`MpcLag::set_speed_reference`]): forward stretches only (the trajectory is
+    /// forward only); backwards, the reverse speed as always.
+    pub fn set_speed_reference(&mut self, reference: Option<Vec<f64>>) {
+        self.reference = reference;
     }
 
     /// Forget the MPC's estimate and plan ([`MpcLag::forget`]).
@@ -272,6 +282,11 @@ impl Geared {
                 .left_from(seen.x, seen.y)
                 .is_some_and(|left| left <= self.rules.reach);
         self.mpc.hold(at_cusp);
+        let reference = match direction {
+            Direction::Forward => self.reference.clone(),
+            Direction::Backward => None,
+        };
+        self.mpc.set_speed_reference(reference);
         let cmd = self.mpc.step(&mirror(seen, direction), dt)?;
         let sign = direction.sign();
         Ok(Command {

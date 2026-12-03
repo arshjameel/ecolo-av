@@ -14,8 +14,14 @@ SCRIPT = os.path.join(os.path.dirname(__file__), '..', 'ci_docs_only.py')
 def test_markdown_anywhere_and_the_docs_folders_are_docs():
     assert ci_docs_only.docs_only([
         'docs/car-day.md', 'README.md', 'ros/drivers/aav_rc/CLAUDE.md',
-        'docs/html/car-day.html', 'docs/html/aav-whats-new.pdf', 'docs/img/can-bus.svg',
+        'docs/img/can-bus.svg',
     ])
+
+
+def test_built_pages_are_not_docs():
+    # docs/html/ is built and published by CI, never committed (#50): one forced into a
+    # pull request gets the full run.
+    assert not ci_docs_only.docs_only(['docs/car-day.md', 'docs/html/car-day.html'])
 
 
 def test_one_other_file_is_the_full_run():

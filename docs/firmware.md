@@ -406,6 +406,80 @@ brake, as fast as with the full brake: something slows it (the controller, or th
 train's friction). On the ground, under the car's weight, the two will differ. Test there,
 slowly, before changing the brake.
 
+## The USB log's budget (2 Dec, issue #53)
+
+The Rust ESP32 writes its log on UART0, the USB cable, at 115200 baud. Printing there
+waits, with interrupts off, whenever the UART's 128-byte FIFO is full. So the 10 ms tick
+may only write what the UART sends before the next tick.
+
+```text
+  each line ──► TextQueue ──► at most 96 bytes a tick ──► UART FIFO (128 B) ──► USB
+               short lane first;                          empties 115 B a tick
+               the CONFIG line whole, in its own lane
+```
+
+### What went wrong
+
+| Seen on the car (27 Nov) | Cause, in the code |
+|---|---|
+| ~5 late ticks a second, worst gap 25-40 ms | `TextLog::line()` printed a line straight away with `info!` whenever nothing waited, which was most ticks. The 5-a-second burst (STATUS, FSM, LINK: about 400 bytes) is 35 ms of the UART: the tick spun ~25 ms while the FIFO drained |
+| lines dropped and mixed | **not found in the code**: one writer in one thread, and `Trickle` keeps lines whole and in order (its tests). So the bytes were lost after the board wrote them, cause not proven (a second program reading the port is one guess). The fix takes away the long interrupts-off prints; the `TICK` line now counts what the board itself drops (`log_dropped`), so a car log tells the two apart |
+| `esp32_first_check.py` crashed (`KeyError: 'idle_brake'`) | it read a scrambled CONFIG line as a whole one |
+
+### The fix
+
+- Every line in the tick goes into `status_lines::TextQueue`. Nothing is printed outside it,
+  except the boot lines before the first tick.
+- The tick writes at most `LOG_BYTES_PER_TICK` = 96 bytes, text and JSON lines together.
+- Two lanes: short lines (16 slots of 256 bytes) go first; the CONFIG line (about 1 KB)
+  waits in its own slot and starts only when no short line waits. Once started, a line
+  finishes before the next starts, so two lines never mix.
+
+### The budget
+
+| | Bytes a second |
+|---|---|
+| The UART at 115200 baud (10 bits a byte) | 11,520 (115 a tick) |
+| The budget: 96 a tick, 83 % of the UART | 9,600 |
+| The text log, every number at its widest | about 2,900 (30 % of the budget) |
+
+| Line | Bytes (widest) | How often | Bytes a second |
+|---|---|---|---|
+| `STATUS t=` | 146 | 5 a second | 730 |
+| `FSM` | 129 | 5 a second | 645 |
+| `LINK` | 154 | 5 a second | 770 |
+| `STATUS:` (the C++'s) | 52 | 5 a second | 260 |
+| `TICK` | 92 | 1 a second | 92 |
+| `HEALTH` | 211 | 1 a second | 211 |
+| `CONFIG` | 1,040 | every 10 s | 104 |
+| `DEVICES` | 141 | every 10 s | 14 |
+| events (`EVENT`, `FAULT`, `JRK … ERR`) | 60-150 | at a change | a few |
+
+So every line fits at its own period: **none is thinned**. A short line waits at most
+about 150 ms (behind a CONFIG line), the CONFIG line at most 300 ms.
+
+### The proof without the board
+
+`cd firmware/spine && cargo test -p status-lines text_queue` runs 60 s of the board's
+schedule, every number at its widest, with an event burst on the CONFIG line's tick:
+
+| Checked | Result |
+|---|---|
+| bytes written in any tick | never over 96 |
+| a model of the 128-byte FIFO, ticks every 10 ms, or 14 ms then 6 ms | never full: the print never waits |
+| each line out | whole, once, in order, none dropped; the counts the issue expects |
+| the wait from queued to out | short lines 150 ms at most, CONFIG 300 ms |
+
+In QEMU, whose UART has no baud rate to wait for, the budget is 512 bytes:
+a stand-in's `DEVICES` line can come every tick there.
+
+### Confirm it on the car
+
+1. Flash the default build (`pixi run esp flash`).
+2. Record the USB log for a few minutes, with a time on each line.
+3. On the `TICK` line: `overruns` near 0, `worst_gap_us` near 10,000, `log_dropped=0`.
+4. Count each line against the table above; run `tools/esp32_first_check.py --file <log>`.
+
 ## Still to decide
 
 For the team, from the drivers' port. Each is one constant at the top of `spine-core`'s

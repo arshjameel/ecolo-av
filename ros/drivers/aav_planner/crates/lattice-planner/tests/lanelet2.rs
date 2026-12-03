@@ -55,7 +55,10 @@ fn road() -> LaneletMap {
 #[test]
 fn along_the_lanelets_and_the_stop_line_found() {
     let router = LaneRouter::from_lanelets(road(), LaneSettings::default());
-    assert_eq!(router.describe(), "2 lanelets (Lanelet2)");
+    assert_eq!(
+        router.describe(),
+        "2 lanelets (Lanelet2), joined by the lattice"
+    );
     let grid = Grid::new((-20.0, -20.0), scenes::RESOLUTION, 560, 160, 0);
     let planner = scenes::planner(false);
     let start = Pose::new(2.0, 0.0, 0.0);
@@ -85,6 +88,99 @@ fn along_the_lanelets_and_the_stop_line_found() {
         .lane_line(&start, &Pose::new(40.0, 0.0, 0.0), 5.0)
         .expect("a line");
     assert!(short.last().is_some_and(|p| (p.x - 40.0).abs() < 0.3));
+}
+
+/// Lanelets 1.75 m wide (as the campus's lot) from their centre lines: each starts at one
+/// joint and ends at another; lanelets sharing a joint share its nodes, so they follow.
+/// One lanelet: its id, its centre line, the joint it starts at and the one it ends at.
+type Lane = (i64, Vec<(f64, f64)>, i64, i64);
+
+fn narrow_lanes(lanelets: &[Lane]) -> LaneletMap {
+    let mut nodes: Vec<(i64, f64, f64)> = Vec::new();
+    let mut joints = std::collections::BTreeMap::new();
+    let (mut ways, mut relations) = (String::new(), String::new());
+    for (k, (id, centre, from, to)) in (0_i64..).zip(lanelets) {
+        let n = centre.len();
+        let (mut left, mut right) = (Vec::new(), Vec::new());
+        for i in 0..n {
+            let joint = [(0, from), (n - 1, to)]
+                .iter()
+                .find(|(at, _)| *at == i)
+                .map(|(_, j)| **j);
+            let pair = match joint.and_then(|j| joints.get(&j).copied()) {
+                Some(pair) => pair,
+                None => {
+                    let (a, b) = (centre[i.saturating_sub(1)], centre[(i + 1).min(n - 1)]);
+                    let h = (b.1 - a.1).atan2(b.0 - a.0);
+                    let mut add = |s: f64| {
+                        let id = i64::try_from(nodes.len()).unwrap() + 1;
+                        nodes.push((id, centre[i].0 - s * h.sin(), centre[i].1 + s * h.cos()));
+                        id
+                    };
+                    let pair = (add(0.875), add(-0.875));
+                    if let Some(j) = joint {
+                        joints.insert(j, pair);
+                    }
+                    pair
+                }
+            };
+            left.push(pair.0);
+            right.push(pair.1);
+        }
+        for (w, ids) in [(100_000 + 2 * k, &left), (100_001 + 2 * k, &right)] {
+            let nds: String = ids.iter().map(|n| format!(r#"<nd ref="{n}"/>"#)).collect();
+            ways += &format!(
+                r#"<way id="{w}">{nds}<tag k="type" v="line_thin"/><tag k="subtype" v="solid"/></way>"#
+            );
+        }
+        relations += &format!(
+            r#"<relation id="{id}"><member type="way" role="left" ref="{}"/><member type="way" role="right" ref="{}"/><tag k="type" v="lanelet"/></relation>"#,
+            100_000 + 2 * k,
+            100_001 + 2 * k
+        );
+    }
+    let points: String = nodes
+        .iter()
+        .map(|(id, x, y)| {
+            format!(
+                r#"<node id="{id}" lat="0" lon="0"><tag k="local_x" v="{x}"/><tag k="local_y" v="{y}"/></node>"#
+            )
+        })
+        .collect();
+    LaneletMap::from_osm(
+        &format!("<osm>{points}{ways}{relations}</osm>"),
+        Origin::default(),
+    )
+    .expect("the lanes")
+}
+
+#[test]
+fn a_car_in_a_junction_on_the_turn_left_still_routes_straight_on() {
+    // A lane east to x = 40 (1); from there straight on (2), or a left turn (3, a quarter
+    // circle of 8 m) onto a lane north (4). Nothing leads back from the north.
+    let turn: Vec<(f64, f64)> = (0..=8)
+        .map(|k| {
+            let t = std::f64::consts::FRAC_PI_2 * f64::from(k) / 8.0;
+            (40.0 + 8.0 * t.sin(), 8.0 - 8.0 * t.cos())
+        })
+        .collect();
+    let map = narrow_lanes(&[
+        (1, vec![(0.0, 0.0), (40.0, 0.0)], 1, 2),
+        (2, vec![(40.0, 0.0), (80.0, 0.0)], 2, 3),
+        (3, turn, 2, 4),
+        (4, vec![(48.0, 8.0), (48.0, 50.0)], 4, 5),
+    ]);
+    let router = LaneRouter::from_lanelets(map, LaneSettings::default());
+    // On the left turn (0.7 m from its centre), 2 m left of the lane straight on: too far
+    // to count as on it. Until 1 Dec only the turn was a start, and no way led on.
+    let car = Pose::new(44.3, 2.0, 30f64.to_radians());
+    let goal = Pose::new(75.0, 0.0, 0.0);
+    let line = router
+        .lane_line(&car, &goal, 3.6)
+        .expect("a way straight on");
+    assert!(line.iter().all(|p| p.y < 3.0), "never up the turn");
+    let end = line.last().expect("a line");
+    assert!((end.x - 75.0).abs() < 0.5 && end.y.abs() < 0.1, "{end:?}");
 }
 
 /// The campus's legs (lattice-planner's `lane` example): each from the last goal, the

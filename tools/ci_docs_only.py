@@ -5,7 +5,8 @@ Tell CI whether a pull request (or a merge queue entry) changes the docs only.
 CI's job `changes` asks this, and a docs-only change skips the build and the Rust and
 ROS tests: `linux` runs only the docs' checks, `arm` is skipped, `car-kit` runs no steps.
 
-Docs: every changed file is a Markdown file (anywhere), or in docs/html/ or docs/img/.
+Docs: every changed file is a Markdown file (anywhere), or in docs/img/. docs/html/ is
+built, not in git (26 Nov), and published by the docs workflow (#50): not a doc here.
 One other file (code, a YAML, pixi.lock, the workflow itself) and it's the full run.
 
   python3 tools/ci_docs_only.py <base sha>     prints docs_only=true or docs_only=false
@@ -20,11 +21,11 @@ this script, not the pull request's: a change to it is code, and gets the full r
 import subprocess
 import sys
 
-DOCS_FOLDERS = ('docs/html/', 'docs/img/')
+DOCS_FOLDERS = ('docs/img/',)
 
 
 def is_doc(path):
-    """Say if a path is a doc: Markdown anywhere, or in docs/html/ or docs/img/."""
+    """Say if a path is a doc: Markdown anywhere, or in docs/img/."""
     return path.endswith('.md') or path.startswith(DOCS_FOLDERS)
 
 

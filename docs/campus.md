@@ -2,7 +2,9 @@
 
 Carleton in Ravensim (Gazebo too, until 16 Nov), on one costmap, with a guessed NDT map. It's for practice while the
 hardware catches up (Ben, 5 Nov). Nothing here has met the real campus yet. Its map, cut
-into 64 m chunks (`maps/campus/chunks/`), is **RavenTiles** ([Own costmap](own-costmap.md)).
+into 64 m chunks (`maps/campus/chunks/`), is **RavenTiles** ([Own costmap](own-costmap.md)):
+each chunk also holds its lanes, stop lines and objects ([Map tiles](map-tiles.md); see them with
+`pixi run map-edit maps/campus/chunks`).
 
 ```sh
 pixi run campus                                       # builds maps/campus/ (about 10 s)
@@ -56,6 +58,11 @@ end (85 on the campus), so the camera, the map and the behaviour planner agree.
 | `lanes.yaml`, `stops:` (x, y, heading) | the behaviour planner (`map_stops`, on in `pixi run virtualcar`) |
 
 Until 26 Nov the line sat on the junction's middle (the road crossed), and no sign stood there.
+Since 2 Dec each Lanelet2 lane ends on its stop line (every lane stops short of a junction
+by that same setback, so its join can curve: [own planner](own-planner.md#how-far-a-lane-stops-short-2-dec)).
+The joins turn no tighter than the car; where a turn has no room, the lane after the
+junction starts later, and the stop lines stay where they are painted
+([joins](own-planner.md#joins-that-turn-within-the-radius-2-dec)).
 
 **The paint (8 Nov):** big roads (trunk to tertiary) have a dashed yellow centre line and a
 solid white line 0.5 m in from each edge, so the lane finder sees both sides of its lane.

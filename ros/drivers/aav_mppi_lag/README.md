@@ -41,12 +41,33 @@ pixi run measure controllers --trackers mppi_lag --controllers mppi --tours lot
 | Item | What |
 |---|---|
 | Action server | `/follow_path` (`nav2_msgs/action/FollowPath`): the newest path replaces the last without a stop |
-| Subscribes | `/localization/odom/local` (Odometry); `/tf` (map -> odom: held, and moved toward the newest at most 0.1 m/s and 1°/s at the car; each new path comes into odom by the held one and the running path moves with it, TODO 186 [Follow in odom](../../../docs/mppi-lag.md#follow-in-odom-correct-slowly); the road ahead by the same); `/vehicle/steering`, `/vehicle/throttle`, `/vehicle/brake` (ActuatorState, measured, while fresh); `/local_costmap/costmap_raw`, or ours `/drivers/nav/costmap/local_raw` with `costmap:=own` (nav2_msgs/Costmap; the launch file chooses: `config/mppi_lag.yaml` must not, `aav_navigation` `test_launch_params.py`); `/world/road_ahead` (aav_interfaces/RoadAhead, map: the lane's line and edges for `LaneCritic`, while 0.5 s fresh), only with `behaviour:=true` and a lane map (`road_ahead_topic`, empty: off) |
-| Publishes | `/cmd_vel_nav` (TwistStamped); `/drivers/nav/track/status` (DiagnosticStatus, aav_track's keys and more; `map_gap_m`: how far the held map -> odom is from the newest, at the car); `/drivers/nav/local_plan` (Path, odom: MPPI's chosen future, the screens' faint line); `/drivers/nav/lag_aware` (Bool, latched). With `car_topic` (`car_command:=true`, 1 Dec, a challenger): `/drivers/nav/follower/car_cmd` (AckermannDriveStamped: the speed and its own steering angle, the twist's stamp; held through a stop) |
+| Subscribes | `/localization/odom/local` (Odometry); `/tf` (map -> odom: held, and moved toward the newest at most 0.1 m/s and 1°/s at the car; each new path comes into odom by the held one and the running path moves with it, TODO 186 [Follow in odom](../../../docs/mppi-lag.md#follow-in-odom-correct-slowly); the road ahead by the same); `/vehicle/steering`, `/vehicle/throttle`, `/vehicle/brake` (ActuatorState, measured, while fresh); `/local_costmap/costmap_raw`, or ours `/drivers/nav/costmap/local_raw` with `costmap:=own` (nav2_msgs/Costmap; the launch file chooses: `config/mppi_lag.yaml` must not, `aav_navigation` `test_launch_params.py`); `/world/road_ahead` (aav_interfaces/RoadAhead, map: the lane's line and edges for `LaneCritic`, while 0.5 s fresh), only with `behaviour:=true` and a lane map (`road_ahead_topic`, empty: off); `/world/trajectory` (aav_interfaces/Trajectory, map), only with `reference:=trajectory` (`trajectory_topic`, empty: off; a challenger, 1 Dec): [the trajectory's speed](#the-trajectorys-speed-referencetrajectory) |
+| Publishes | `/cmd_vel_nav` (TwistStamped); `/drivers/nav/track/status` (DiagnosticStatus, aav_track's keys and more; `map_gap_m`: how far the held map -> odom is from the newest, at the car); `/drivers/nav/local_plan` (Path, odom: MPPI's chosen future, the screens' faint line); `/drivers/nav/lag_aware` (Bool, latched). With `car_topic` (`car_command:=true`, 1 Dec, a challenger): `/drivers/nav/follower/car_cmd` (AckermannDriveStamped: the speed and its own steering angle, the twist's stamp; held through a stop; `acceleration`: the trajectory's at the foot while it tracks one, else 0) |
 
 Results: succeeded; aborted with `FAILED_TO_MAKE_PROGRESS`, `NO_VALID_CONTROL`,
 `CONTROLLER_TIMED_OUT` (a costmap older than `costmap_timeout`, 0.8 s: zero first),
 `INVALID_PATH`, `TF_ERROR`, `UNKNOWN` (no odometry); canceled.
+
+### The trajectory's speed (`reference:=trajectory`)
+
+The trajectories design's step 3 (1 Dec, a challenger, off by default;
+`docs/designs/2026-11-30_trajectories.md`). The line followed stays the path's; only the
+speed reference changes, from the flat `vx_max` to the trajectory's planned speed.
+
+```text
+ car ─► its foot on /world/trajectory ─► the foot's time t0
+ step k:  ConstraintCritic costs the model's speed over the speed planned at t0 + (k+1) dt
+          the command is held under the speed planned 0.3 s later (trajectory_lead)
+```
+
+| Case | Speed reference |
+|---|---|
+| a fresh trajectory (under `road_ahead_timeout`, 0.5 s) | its planned speed, step by step (never above `vx_max`); a step whose planned speed is above 0 is never backwards either (2 Dec: with reversing on, the samples cut at a low cap averaged backwards, and the car crept back from a stop line); 0 still allows `vx_min` (a cusp) |
+| none, stale, empty, or no map -> odom | `vx_max`, as before; logged once on each change |
+| the car command | `acceleration`: the trajectory's at the foot (ego ignores it until step 4) |
+
+The status gains `trajectory` (true while tracking). `navigation.launch.py` refuses
+`reference:=trajectory` without `trajectory:=true` and `behaviour:=true`.
 
 ### `lag_aware`
 
@@ -71,6 +92,7 @@ From `navigation.launch.py` (`vehicle.mppi_lag_params`; nothing copied):
 |---|---|
 | `time_steps`, `model_dt`, `batch_size`, `iteration_count`, `temperature`, `gamma`, `vx_std`, `vx_max`, `critics`, `<Critic>.*`, `inversion_xy_tolerance`, `inversion_yaw_tolerance` | nav2.yaml's `MPPI` block (`vx_max`: `max_speed:=` if given) |
 | `road_ahead_topic`, `LaneCritic` in `critics`, `LaneCritic.*` | the launch's `behaviour:=true` with `lane_map:=`: `/world/road_ahead` and our critic; else empty and Nav2's critics only |
+| `trajectory_topic` | the launch's `reference:=trajectory`: `/world/trajectory`; else empty (off) |
 | `vx_min`, `enforce_path_inversion`, `PathAngleCritic.mode`, no `PreferForwardCritic` | the launch's `reversing`, as `nav2_tuned` sets Nav2's MPPI: 0, false, 0 and kept forward only; -`max_reverse_speed`, true, 2 and dropped with `reversing:=true` |
 | `prune_distance` | MPPI's, stretched to fit 2.8 s at `vx_max` (as `nav2_tuned`) |
 | `rate_hz`, `odom_topic`, goal and progress checks | `nav2.yaml`'s `controller_server` block |
@@ -82,7 +104,7 @@ From `navigation.launch.py` (`vehicle.mppi_lag_params`; nothing copied):
 From `config/mppi_lag.yaml`: `model` (lag or ideal), `steer_std`, `steer_std_speed` (above it
 the steering noise shrinks as 1 / speed², TODO 168), `steer_std_min` (never under it: 0.024 rad),
 `steer_gamma_speed` (1 m/s: with a `steer_gamma`, it holds from here up and eases to gamma at a stop), `noise_correlation`, `steer_rate_std` (0.5 rad/s: the steering's change a step with smooth sampling),
-`threads`, `seed`, `use_costmap`, the topics and timeouts (`road_ahead_timeout` 0.5 s),
+`threads`, `seed`, `use_costmap`, the topics and timeouts (`road_ahead_timeout` 0.5 s, a trajectory's too), `trajectory_lead` (0.3 s),
 and the map correction (TODO 186): `map_correction_speed` (0.1 m/s; 0: off, each new path by
 the newest map -> odom, as before), `map_correction_turn_rate` (1°/s),
 `map_correction_snap_distance` (2 m) and `map_correction_snap_angle` (10°: a bigger gap is a
@@ -108,6 +130,7 @@ All read once at start.
 | `age.rs` | the costmap's age (Nav2's `costmap_update_timeout`) |
 | `map_correction.rs` | follow in odom, correct slowly: the held map -> odom, slewed toward the newest within `SlewLimits`, measured at the car; snaps past 2 m or 10° |
 | `follower.rs` | one path: Nav2's goal and progress checks, the state estimate, MPPI |
+| `trajectory.rs` | `/world/trajectory` as a speed reference: the car's foot, the speed planned along the horizon (by time), the accel at the foot (also `mpc_lag_rs`'s) |
 
 ## Invariants
 
@@ -159,8 +182,9 @@ pixi run build --packages-select aav_mppi_lag --cmake-args -DMPPI_LAG_FEATURES= 
 |---|---|
 | `lag.rs`, `ego.rs`, `ideal.rs` | each stage of the model: lags, rate, deadbands, dead times, offset; reversing, the gear changing only at a stop |
 | `critics.rs`, `path.rs` | each critic on hand-made samples, PathAngle's modes on a reversing path, `LaneCritic` inside, over a line, over a kerb, without a lane; the cusps; `lane.rs`: the side, the search, NaN edges |
-| `optimizer.rs`, `smoothing.rs` | the limits, the filter, a straight path, a turn, the same seed the same plan; the control cost against a brute-force covariance inverse, the steering's own weight (`steer_gamma`) and its ease by speed; the steering noise's spread by speed; smooth sampling (TODO 212): each step's change as drawn, the spread a random walk's, its control cost against a brute-force inverse, still turning to a path |
-| `tests/closed_loop.rs` | a pretend car (ego + the lag model at 100 Hz): the model predicts it; circle and S-curve at vehicle.yaml's lags; a corner and an S on very slow actuators: the lag-aware one closer on the corner, the only one to keep the S; 8 m straight back; 6 m ahead, a stop at the cusp, a quarter circle (r 5 m and the planner's 3.6 m) back; the test lot's turn back (back, cusp, forward), from a stop and arriving rolling 0.5 m off; the campus's "round the bend" junction, on the planner's own path from the sim (`campus_junction_round_the_bend`); a path drawn 1 m off a lane's centre, kept within 0.1 m of the line by `LaneCritic` (0.41 m over without); the wiggle (TODO 168), set up as the launch file sets it (2000 samples, 8.4 m of path): no side to side on a straight and a bend at 2.5 m/s, less with a sim-like pose, none backing up; the calm steering (`steer_gamma` 0.05): less sway at 1 and 2.5 m/s with a sim-like pose, and the turn back and cusp still pass |
+| `trajectory.rs` | a trajectory refused (empty, NaN, a falling time); the foot; the speed linear in time; a car at rest starts; a stop brings the reference to 0; moved keeps the plan |
+| `optimizer.rs`, `smoothing.rs` | the limits, each step under its cap, a command under a trajectory's speed, the filter, a straight path, a turn, the same seed the same plan; the control cost against a brute-force covariance inverse, the steering's own weight (`steer_gamma`) and its ease by speed; the steering noise's spread by speed; smooth sampling (TODO 212): each step's change as drawn, the spread a random walk's, its control cost against a brute-force inverse, still turning to a path |
+| `tests/closed_loop.rs` | a pretend car (ego + the lag model at 100 Hz): the model predicts it; circle and S-curve at vehicle.yaml's lags; a corner and an S on very slow actuators: the lag-aware one closer on the corner, the only one to keep the S; 8 m straight back; 6 m ahead, a stop at the cusp, a quarter circle (r 5 m and the planner's 3.6 m) back; the test lot's turn back (back, cusp, forward), from a stop and arriving rolling 0.5 m off; the campus's "round the bend" junction, on the planner's own path from the sim (`campus_junction_round_the_bend`); a path drawn 1 m off a lane's centre, kept within 0.1 m of the line by `LaneCritic` (0.41 m over without); the wiggle (TODO 168), set up as the launch file sets it (2000 samples, 8.4 m of path): no side to side on a straight and a bend at 2.5 m/s, less with a sim-like pose, none backing up; the calm steering (`steer_gamma` 0.05): less sway at 1 and 2.5 m/s with a sim-like pose, and the turn back and cusp still pass; a trajectory's speed (step 3): 1 m/s held and stood near its stop at 12 m on a 2 m/s path, where the flat speed went on past |
 | `tests/bag.rs` | `follow_plan`'s recording reader: a path through CDR and back; a cut message is an error; plans written into an MCAP come back in order, other topics left out |
 | `tests/map_correction.rs` | the node's frames rebuilt (odometry in odom, the path in map again every 1 or 10 s, a global EKF jumping 5 times a second): the held map -> odom sways the car less than the newest, on a straight and a bend; a real 0.5 m offset is still taken out within 8 s; a plan held (never replanned) with odometry drifting 1 cm/s: 0.6 m off with `newest`, 0.01 m with the held one (29 Nov); a 3 m relocalisation snaps. `explore` (ignored) prints every case |
 

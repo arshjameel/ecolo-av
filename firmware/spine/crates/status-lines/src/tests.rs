@@ -136,7 +136,7 @@ fn event() -> Line<'static> {
     }
 }
 
-fn config() -> Line<'static> {
+pub(crate) fn config() -> Line<'static> {
     Line {
         seq: 816,
         up_ms: 40420,

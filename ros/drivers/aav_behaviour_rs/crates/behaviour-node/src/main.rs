@@ -52,7 +52,11 @@
 //!                                      stamp, the line with a planned speed, acceleration
 //!                                      and time at each point (behaviour_core::trajectory,
 //!                                      the trajectories design's step 1); none until the
-//!                                      local odometry gives a speed
+//!                                      local odometry gives a speed. The acceleration
+//!                                      changes at most max_jerk (2 Dec), each plan carrying
+//!                                      on the last one's push; a cusp is a stop; backing up
+//!                                      along the line (a reverse leg) sends an empty one
+//!                                      (the message is forward only)
 //! Parameters  behaviour_node.py's, the same names and defaults (README). vehicle_yaml '':
 //!             aav_description's vehicle.yaml, found on AMENT_PREFIX_PATH. map_stops '':
 //!             a lanes.yaml whose `stops` (the map's stop lines, each with its way) are
@@ -91,7 +95,7 @@ use behaviour_core::py_min;
 use behaviour_core::road::{build, capped, BuildOptions, Strip};
 use behaviour_core::stop_lines::{StopLineSettings, StopLines};
 use behaviour_core::tf::Buffer;
-use behaviour_core::trajectory::{self, Limits, Trajectory as Profile};
+use behaviour_core::trajectory::{self, Direction, Limits, Start, Trajectory as Profile};
 use rclrs::*;
 use ros_env::aav_interfaces::msg::{RoadAhead, StopPoint, Things, Trajectory};
 use ros_env::action_msgs::msg::{GoalStatus, GoalStatusArray};
@@ -190,6 +194,8 @@ struct BehaviourNode {
     pub_road: Publisher<RoadAhead>,
     /// With `trajectory`: the trajectory's publisher and the limits it keeps to.
     trajectory: Option<(Publisher<Trajectory>, Limits)>,
+    /// The last trajectory made (map) and when (s): the next one starts from its push now.
+    last_plan: Option<(Profile, f64)>,
     clock: Clock,
     logger: Logger,
 }
@@ -249,6 +255,7 @@ fn start(node: &Node) -> Result<Vec<Box<dyn Any>>> {
     // for the sideways one (vehicle.behaviour_params passes ego.yaml's and vehicle.yaml's).
     let trajectory_on = d.flag("trajectory", false)?;
     let max_acceleration = d.number("max_acceleration", 1.0)?;
+    let max_reverse_speed = d.number("max_reverse_speed", 0.5)?;
     let b = Body::default();
     let body = Body {
         track: d.number("track", b.track)?,
@@ -366,17 +373,22 @@ fn start(node: &Node) -> Result<Vec<Box<dyn Any>>> {
     let logger = node.logger().clone();
     let trajectory = if trajectory_on {
         // The softer of ego's and the car model's: what the car can do and ego allows.
+        // The jerk ego ramps by (2 Dec), and the reverse speed for a reverse leg.
         let limits = Limits::new(
             max_acceleration.min(car.max_accel),
             max_deceleration.min(car.max_brake),
             body.lateral_limit(),
-        )?;
+        )?
+        .with_jerk(max_jerk)?
+        .with_reverse_speed(max_reverse_speed)?;
         log_info!(
             &logger,
-            "trajectory on /world/trajectory: {} m/s^2 up, {} m/s^2 down, {} m/s^2 sideways",
+            "trajectory on /world/trajectory: {} m/s^2 up, {} m/s^2 down, {} m/s^2 sideways, \
+             {} m/s^3",
             fmt_g(limits.max_acceleration()),
             fmt_g(limits.max_deceleration()),
-            fmt_g(limits.max_lateral_accel())
+            fmt_g(limits.max_lateral_accel()),
+            fmt_g(max_jerk)
         );
         Some((
             node.create_publisher("/world/trajectory".keep_last(1).reliable())?,
@@ -478,6 +490,7 @@ fn start(node: &Node) -> Result<Vec<Box<dyn Any>>> {
         pub_state: node.create_publisher("/drivers/nav/behaviour/state")?,
         pub_road: node.create_publisher("/world/road_ahead")?,
         trajectory,
+        last_plan: None,
         clock: node.get_clock(),
         logger,
     };
@@ -1065,10 +1078,31 @@ impl BehaviourNode {
         let header = self.header("map");
         // The trajectory, with the same stamp: once the odometry has given a speed.
         if let (Some((publisher, limits)), Some(speed)) = (&self.trajectory, self.speed) {
-            let plan = trajectory::profile(&strip, speed, limits);
-            if let Err(e) = publisher.publish(trajectory_msg(&plan, header.clone())) {
+            // From the car's speed and heading, and the last plan's push now (by the time
+            // since it was made, not at the point nearest the car: 2 Dec). A plan over 1 s
+            // old (or from a clock that went back) says nothing: from 0.
+            let accel = self
+                .last_plan
+                .as_ref()
+                .map(|(last, made)| (last, now - made))
+                .filter(|(_, since)| (0.0..=1.0).contains(since))
+                .map_or(0.0, |(last, since)| last.accel_at(since));
+            let start = Start {
+                speed,
+                accel,
+                heading: self.pose.map(|_| self.pose_yaw),
+            };
+            let plan = trajectory::profile_from(&strip, &start, limits);
+            // The message is forward only: none for a reverse leg (the followers then
+            // keep their own speed, as with no trajectory).
+            let msg = match plan.direction {
+                Direction::Forward => trajectory_msg(&plan, header.clone()),
+                Direction::Backward => trajectory_msg(&Profile::default(), header.clone()),
+            };
+            if let Err(e) = publisher.publish(msg) {
                 log_error!(&self.logger, "trajectory: {e}");
             }
+            self.last_plan = Some((plan, now));
         }
         let msg = road_msg(&strip, header);
         if let Err(e) = self.pub_road.publish(msg) {

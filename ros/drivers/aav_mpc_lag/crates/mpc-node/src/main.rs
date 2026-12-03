@@ -15,6 +15,15 @@
 //!                                         path moves with it. map_correction false (the
 //!                                         launch's map_correction:=newest) or rates 0: the
 //!                                         newest, once a path
+//!             /world/trajectory           aav_interfaces/Trajectory (trajectory_topic; empty:
+//!                                         off; navigation.launch.py reference:=trajectory),
+//!                                         map: while fresh (road_ahead_timeout), its planned
+//!                                         speed from the car's foot on it is the speed the
+//!                                         MPC plans for along the horizon, in the cruise's
+//!                                         place (forward stretches; the line followed stays
+//!                                         the path's), and its accel at the foot goes in the
+//!                                         car command. Stale or empty: the cruise, as before
+//!                                         (logged once on each change)
 //! Publishes   cmd_vel_nav                 geometry_msgs/TwistStamped, at rate_hz while a path
 //!                                         runs: (its set speed, v tan(steer) / wheelbase), to
 //!                                         Nav2's velocity smoother, collision_monitor, then
@@ -22,7 +31,9 @@
 //!             car_topic ('' = none; navigation.launch.py car_command:=true: /drivers/nav/follower/car_cmd)
 //!                                         ackermann_msgs/AckermannDriveStamped, beside each
 //!                                         twist with its stamp: the speed and the MPC's own
-//!                                         steering angle (held through a stop; 1 Dec)
+//!                                         steering angle (held through a stop; 1 Dec); while
+//!                                         it tracks a trajectory, its acceleration at the foot
+//!                                         (else 0; ego ignores it until step 4)
 //!             drivers/nav/track/status    diagnostic_msgs/DiagnosticStatus, every tick: the
 //!                                         same keys as aav_track's mpc_lag
 //!             drivers/nav/lag_aware       std_msgs/Bool, reliable, transient local, depth 1:
@@ -48,6 +59,12 @@
 //!             corridor.margin; e_y is costed only outside it. No lane there, or
 //!             backwards: the ±tube. The status gains corridor_left_m, corridor_right_m.
 //!
+//! Calm       (2 Dec; challengers, off by default) mpc_lag.reference smooth (the launch's
+//!             mpc_lag_reference:=smooth): the path smoothed over +-mpc_lag.smooth_window m
+//!             (2.0) before the MPC follows it, so a lattice's small steps don't steer.
+//!             mpc_lag.lateral_jerk (mpc_lag_lateral_jerk:=, 0 = off): a cost on the
+//!             sideways jerk along the plan.
+//!
 //! navigation.launch.py tracker:=mpc_lag_rs starts it in mppi_lag's place. Everything
 //! after cmd_vel_nav is unchanged. The maths is the `mpc-lag` crate (`Geared`); the map
 //! correction and Nav2's goal and progress checks are `mppi-lag`'s (aav_mppi_lag); this
@@ -65,13 +82,14 @@ use ego_core::stop_law::{StopCurve, INPUT_DELAY};
 use futures::channel::oneshot;
 use mpc_lag::{
     wrap, Command as MpcCommand, CuspRules, Direction, Frame, Geared, Keep, Lanes, Limits, MpcLag,
-    Observed, Rules, Settings,
+    Observed, Reference, Rules, Settings,
 };
 use mppi_lag::follower::{GoalCheck, ProgressCheck};
 use mppi_lag::map_correction::{into_map, into_odom, Correction};
-use mppi_lag::{MapCorrection, Pose, SlewLimits};
+use mppi_lag::{MapCorrection, Pose, SlewLimits, Trajectory, TrajectoryPoint};
 use rclrs::*;
-use ros_env::ackermann_msgs::msg::AckermannDriveStamped;
+use ros_env::aav_interfaces::msg::Trajectory as TrajectoryMsg;
+use ros_env::ackermann_msgs::msg::{AckermannDrive, AckermannDriveStamped};
 use ros_env::builtin_interfaces::msg::Time;
 use ros_env::diagnostic_msgs::msg::{DiagnosticStatus, KeyValue};
 use ros_env::geometry_msgs::msg::{Quaternion, Twist, TwistStamped, Vector3};
@@ -94,6 +112,15 @@ fn main() -> Result<()> {
     let mpc = MpcLag::new(config.limits, config.car, config.settings)
         .map_err(|e| anyhow::anyhow!("mpc_lag: {e}"))?;
     let mut mpc = Geared::new(mpc, config.max_reverse_speed, CuspRules::default());
+    let calm = &config.settings;
+    if calm.reference != Reference::Raw || calm.lateral_jerk > 0.0 {
+        log_info!(
+            node.logger(),
+            "calm: the line {:?}; the sideways jerk's weight {}",
+            calm.reference,
+            calm.lateral_jerk
+        );
+    }
     // The corridor (corridor.lane_map set): the lane map's lines, read once.
     if let Some((file, keep)) = config.corridor.as_ref() {
         let lanes = Lanes::load(file, *keep)
@@ -164,6 +191,9 @@ fn main() -> Result<()> {
         correction: MapCorrection::new(config.map_correction),
         corrected: None,
         things: Vec::new(),
+        trajectory: None,
+        tracking: false,
+        accel: 0.0,
         job: None,
         next_id: 0,
         last_tick: None,
@@ -186,6 +216,16 @@ fn main() -> Result<()> {
             })?,
         ),
         None => None,
+    };
+    // The trajectory's speed (step 3; navigation.launch.py names the topic only with
+    // reference:=trajectory).
+    let _trajectory = if config.trajectory_topic.is_empty() {
+        None
+    } else {
+        Some(worker.create_subscription(
+            config.trajectory_topic.as_str(),
+            |s: &mut Core, msg: TrajectoryMsg| s.on_trajectory(&msg),
+        )?)
     };
     let period = Duration::from_secs_f64(1.0 / config.rate_hz);
     let _tick = worker.create_timer_repeating(period.node_time(), |s: &mut Core| s.tick())?;
@@ -290,6 +330,13 @@ struct Core {
     corrected: Option<f64>,
     /// The round things heard on barriers.topic: (namespace, id), the frame, x, y, m across.
     things: Vec<Thing>,
+    /// The trajectory in its own frame (map), its frame, and when it arrived.
+    trajectory: Option<(Trajectory, String, f64)>,
+    /// The last tick tracked a fresh trajectory's speed (the status's `trajectory`).
+    tracking: bool,
+    /// m/s²: the trajectory's acceleration at the car's foot, for the car command (0
+    /// when not tracking one).
+    accel: f64,
     job: Option<Job>,
     next_id: u64,
     last_tick: Option<f64>,
@@ -393,6 +440,95 @@ impl Core {
             })
             .collect();
         self.mpc.set_things(b.rules, &things);
+    }
+
+    /// The trajectory: keep it as it came; `None` if empty or not one (arrays of
+    /// different lengths, a number that isn't).
+    fn on_trajectory(&mut self, msg: &TrajectoryMsg) {
+        let n = msg.x.len();
+        let same = [&msg.y, &msg.speed, &msg.accel, &msg.time]
+            .iter()
+            .all(|a| a.len() == n);
+        let points = (0..n).map(|i| TrajectoryPoint {
+            x: f64::from(msg.x[i]),
+            y: f64::from(msg.y[i]),
+            speed: f64::from(msg.speed[i]),
+            accel: f64::from(msg.accel[i]),
+            time: f64::from(msg.time[i]),
+        });
+        let frame = msg.header.frame_id.trim_start_matches('/').to_string();
+        self.trajectory = if same {
+            Trajectory::new(points).map(|t| (t, frame, self.now()))
+        } else {
+            None
+        };
+    }
+
+    /// The speed to plan for along the horizon from a fresh trajectory, and its accel at
+    /// the car's foot; `None`: no fresh one, or the car can't be put in its frame.
+    fn speed_reference(&self, now: f64) -> Option<(Vec<f64>, f64)> {
+        let (trajectory, frame, heard) = self.trajectory.as_ref()?;
+        if now - heard > self.config.road_ahead_timeout {
+            return None;
+        }
+        let (car, _, _) = self.odom?;
+        let car = if frame.is_empty() || *frame == self.config.odom_frame {
+            car
+        } else if *frame == self.config.map_frame {
+            // The held map -> odom while a map path runs (the path moves with it), else
+            // the newest; none or stale: can't be placed.
+            let (newest, stamp) = self.map_to_odom?;
+            if now - stamp > self.config.transform_tolerance + 1.0 {
+                return None;
+            }
+            let in_map = self.job.as_ref().is_some_and(|j| j.in_map);
+            let held = self.correction.held().filter(|_| in_map);
+            into_map(&car, &held.unwrap_or(newest))
+        } else {
+            log_warn!(
+                self.logger.throttle(Duration::from_secs(5)),
+                "the trajectory is in {frame}, not {} or {}: ignored",
+                self.config.map_frame,
+                self.config.odom_frame
+            );
+            return None;
+        };
+        let foot = trajectory.foot(car.x, car.y);
+        let s = &self.config.settings;
+        // The MPC's model has the lags in it: the speed planned, no lead.
+        let reference = trajectory.reference(foot.time, s.period, s.horizon, 0.0);
+        Some((reference.speeds, foot.accel))
+    }
+
+    /// Hand the MPC this tick's speed reference (or none), and say when tracking starts
+    /// or stops.
+    fn track_trajectory(&mut self, now: f64) {
+        if self.config.trajectory_topic.is_empty() {
+            return;
+        }
+        let found = self.speed_reference(now);
+        let tracking = found.is_some();
+        if tracking != self.tracking {
+            if tracking {
+                log_info!(&self.logger, "tracking the trajectory's speed");
+            } else {
+                log_warn!(
+                    &self.logger,
+                    "no fresh trajectory on {}: the cruise ({} m/s) as the speed reference",
+                    self.config.trajectory_topic,
+                    self.config.settings.cruise
+                );
+            }
+            self.tracking = tracking;
+        }
+        let (reference, accel) = found.map_or((None, 0.0), |(r, a)| (Some(r), a));
+        // Forward stretches only (`Geared`): backwards, no acceleration either.
+        self.accel = if self.mpc.direction() == Direction::Forward {
+            accel
+        } else {
+            0.0
+        };
+        self.mpc.set_speed_reference(reference);
     }
 
     fn on_tf(&mut self, msg: &TFMessage) {
@@ -514,13 +650,13 @@ impl Core {
     fn cancel(&mut self, id: u64) {
         if self.job.as_ref().is_some_and(|j| j.id == id) {
             self.job = None;
-            self.publish(0.0, 0.0);
+            self.publish(0.0, 0.0, 0.0);
             self.set_lag_aware(false);
         }
     }
 
     fn finish(&mut self, finish: Finish, why: &str) {
-        self.publish(0.0, 0.0);
+        self.publish(0.0, 0.0, 0.0);
         self.set_lag_aware(false);
         if let Some(job) = self.job.take() {
             if finish != Finish::Succeeded {
@@ -590,6 +726,7 @@ impl Core {
             steer: self.steer,
         };
         self.fence();
+        self.track_trajectory(now);
         let cmd = match self.mpc.step(&seen, period) {
             Ok(cmd) => cmd,
             Err(e) => {
@@ -601,6 +738,7 @@ impl Core {
         self.publish(
             cmd.speed,
             cmd.speed * cmd.steer.tan() / self.config.limits.wheelbase,
+            self.accel,
         );
         let left = self.mpc.left(pose.x, pose.y);
         if let Some(job) = self.job.as_ref() {
@@ -644,17 +782,23 @@ impl Core {
     }
 
     /// The twist, and beside it (car_topic) the car command with the same stamp and the
-    /// MPC's steering angle (the last, through a stop).
-    fn publish(&self, v: f64, w: f64) {
+    /// MPC's steering angle (the last, through a stop), and `accel` (m/s², the
+    /// trajectory's at the foot while tracking one; else 0).
+    fn publish(&self, v: f64, w: f64, accel: f64) {
         let header = Header {
             stamp: self.stamp(),
             frame_id: "base_link".into(),
         };
         if let Some(car) = &self.car {
-            let mut msg = AckermannDriveStamped::default();
-            msg.header = header.clone();
-            msg.drive.speed = v as f32;
-            msg.drive.steering_angle = self.steer as f32;
+            let msg = AckermannDriveStamped {
+                header: header.clone(),
+                drive: AckermannDrive {
+                    speed: v as f32,
+                    steering_angle: self.steer as f32,
+                    acceleration: accel as f32,
+                    ..Default::default()
+                },
+            };
             if let Err(e) = car.publish(msg) {
                 log_error!(&self.logger, "car command: {e}");
             }
@@ -717,6 +861,7 @@ impl Core {
             ("feed_forward_rad", format!("{:.4}", r.feed_forward)),
             ("map_gap_m", format!("{:.3}", self.map_gap())),
             ("backwards", u8::from(backward).to_string()),
+            ("trajectory", self.tracking.to_string()),
             // The barriers: m to the nearest thing's keep-out edge (nan: none), the rule
             // broken in the plan (m²), and whether the stop rule asked a stop.
             ("barrier_m", format!("{:.3}", r.barrier.unwrap_or(f64::NAN))),
@@ -766,6 +911,12 @@ struct Config {
     cmd_topic: String,
     /// The car command's topic; '' = none.
     car_topic: String,
+    /// The trajectory (aav_interfaces/Trajectory), its speed the reference; empty: not
+    /// read (the cruise).
+    trajectory_topic: String,
+    /// s: a trajectory older than this is dropped (it comes at 10 Hz, with the road
+    /// ahead; the name is mppi_lag's).
+    road_ahead_timeout: f64,
     status_topic: String,
     lag_aware_topic: String,
     xy_goal_tolerance: f64,
@@ -918,6 +1069,12 @@ impl Config {
         let speed_loop: SpeedLoopProfile = loop_name
             .parse()
             .map_err(|e| anyhow::anyhow!("mpc_lag.speed_loop:={loop_name}: {e}"))?;
+        // The line it follows (a challenger, 2 Dec): the launch's mpc_lag_reference:=,
+        // never in the yaml; smooth over +-smooth_window m.
+        let reference_name = d.text("mpc_lag.reference", s.reference.name())?;
+        let window = d.number("mpc_lag.smooth_window", 2.0)?;
+        let reference = Reference::from_name(&reference_name, window)
+            .with_context(|| format!("mpc_lag.reference:={reference_name}: raw or smooth"))?;
         let settings = Settings {
             cruise: d.number("cruise_speed", s.cruise)?,
             accel: d.number("acceleration", s.accel)?,
@@ -932,6 +1089,8 @@ impl Config {
             r_rate: d.number("mpc_lag.r_rate", s.r_rate)?,
             q_speed: d.number("mpc_lag.q_speed", s.q_speed)?,
             r_speed: d.number("mpc_lag.r_speed", s.r_speed)?,
+            lateral_jerk: d.number("mpc_lag.lateral_jerk", s.lateral_jerk)?,
+            reference,
             w_slack: d.number("mpc_lag.w_slack", s.w_slack)?,
             terminal: d.number("mpc_lag.terminal", s.terminal)?,
             latency: d.number("mpc_lag.latency", s.latency)?,
@@ -1015,6 +1174,8 @@ impl Config {
             transform_tolerance: d.number("transform_tolerance", 0.5)?,
             cmd_topic: d.text("cmd_topic", "cmd_vel_nav")?,
             car_topic: d.text("car_topic", "")?,
+            trajectory_topic: d.text("trajectory_topic", "")?,
+            road_ahead_timeout: d.number("road_ahead_timeout", 0.5)?,
             status_topic: d.text("status_topic", "/drivers/nav/track/status")?,
             lag_aware_topic: d.text("lag_aware_topic", "/drivers/nav/lag_aware")?,
             xy_goal_tolerance: d.number("xy_goal_tolerance", 1.0)?,

@@ -209,12 +209,12 @@ The list itself: `ros/bringup/aav_description/config/stacks.yaml`.
 | 0 | the wheel speed down to the ESP32 (frame version 4, 3.3) | the bridges' tests; the car on the ground, Rust firmware only |
 | 1 | D6: the followers re-scored, 2 runs each, the `straight` and campus tours | `measure controllers` |
 | 2 | the trajectory message in `interfaces.yaml`, then behaviour writes it | the launch and contract tests. **Built 1 Dec** as a challenger, off: `trajectory:=true`, below |
-| 3 | `mppi_lag` and `mpc_lag_rs` track it (a switch: `reference:=path\|trajectory`) | rung 4, the league |
+| 3 | `mppi_lag` and `mpc_lag_rs` track it (a switch: `reference:=path\|trajectory`) | rung 4, the league. **Built 1 Dec** as a challenger, off: `reference:=trajectory`, below |
 | 4 | the car command and ego reading it (a switch); the speed loop's feed-forward | rungs 2-3 (the overshoot), the bench. **First half built 1 Dec**: `car_command:=true`, below |
 | 5 | a space-time planner as a challenger | rung 7, `sim-check --moving` |
 | 6 | the car, rung by rung, once each wins in the sim | [Before the live car test](../before-the-car.md) |
 
-## 6a. Built so far (1 Dec)
+## 6a. Built so far (1-2 Dec)
 
 **The car command** (`car_command:=true`; sim, car and navigation launches; off by default):
 
@@ -242,7 +242,8 @@ adapter, the people's drivers send a car command too, beside their twists.
 
 twist_mux still picks from the twists, so a person still outranks the computer.
 
-Not yet: the acceleration in it (the feed-forward, P2); a score in the league; the keyboard.
+Not yet: ego using its acceleration (the feed-forward, P2, step 4; the followers fill it with
+`reference:=trajectory`, below); a score in the league; the keyboard.
 
 **The trajectory** (`trajectory:=true`, with `behaviour`; sim, car and navigation launches;
 off by default): behaviour publishes `/world/trajectory` (`aav_interfaces/Trajectory`) beside
@@ -258,14 +259,95 @@ each road ahead, with its stamp. Nothing reads it yet.
 |---|---|---|
 | The method | the forward-backward pass (Autoware's jerk-free baseline; Lipp and Boyd's time-optimal profile) | known, simple, exact for acceleration limits; `behaviour-core` `trajectory.rs`, no ROS |
 | Past a stop | the arrays **end** at the first stop (where the speed reaches 0 and stays) | every time is finite; no +inf for a reader to trip on |
-| Direction | forward only (speed ≥ 0); a reversing car's starts at 0 m/s | the road ahead is forward only |
+| Direction | forward only (speed ≥ 0). 2 Dec: backing along the line (the car's heading over 90° from the line's) is a reverse leg, capped at `max_reverse_speed`, and the node sends it **empty** | the message and the followers are forward only; empty, they keep their own reverse speed |
+| Cusps | 2 Dec: a cusp (the heading turning over 90° between neighbours) is a **stop**; the arrays end there | before, the line ran through the cusp at the curve's cap (about 0.8 m/s) and back over itself, so a follower's foot could land on the other leg |
 | Curvature | the heading's change between neighbouring points, over their distance | the road ahead has none of its own |
 | Limits | each the softer of ego's (`ego.yaml`) and the car model's (`vehicle.yaml`); sideways, ego's own rule (comfort, half of slide and tip) | the same numbers ego holds the car to |
 | Too fast already | slows at the most braking, never a jump | the car can't do better; the guards still hold it |
-| Jerk | not limited yet | the baseline; ego's ramp softens the car |
+| Jerk | 2 Dec: at most ego's `max_jerk` (2 m/s³), below | the 1 Dec scores, below |
 
-Still out of scope: the followers tracking it (step 3, `reference:=path|trajectory`), and
-planning in time around moving things (step 5).
+Still out of scope: planning in time around moving things (step 5).
+
+**Scored 1 Dec** (Ravensim, `mppi_lag`, `reference:=trajectory`), against the flat speed:
+
+| | flat speed | trajectory, no jerk limit |
+|---|---|---|
+| sway (University box) | 0.249 | **0.195** (better) |
+| jerk RMS (m/s³) | **0.20** | 0.92 |
+| hardest speed change (m/s²) | **0.76** | 1.05 |
+| the lot's legs reached | **4/4** | 2/4 |
+
+And `mpc_lag_rs` with the trajectory was stopped by the watchdog (OVERSPEED) on the lot's
+"turn back" leg. Ben asked for comfort on 1 Dec (as passed on, not his words): as little acceleration as
+can be, sway first.
+
+**The jerk limit** (2 Dec, `behaviour-core` `trajectory/jerk.rs`, on whenever
+`trajectory:=true`; the old passes stay as the baseline, `Limits` without a jerk):
+
+```text
+ speed │      ╭──────────╮         the baseline's corners (the acceleration jumps)
+       │    ╭─╯          ╰─╮       are rounded: the push builds and eases at max_jerk
+       │ ╭──╯              ╰──╮
+       └─┴────────────────────┴──► along the line      ■ the stop: never later
+```
+
+| Choice | What we chose | Why |
+|---|---|---|
+| The method | step the car in time (20 ms); each step take the most jerk after which a jerk-limited brake still meets every limit ahead (Haschke et al., IROS 2008; Reflexxes' idea) | time-optimal under the jerk limit, and simple to check |
+| The jerk | ego's `max_jerk` (`ego.yaml`, 2 m/s³), which behaviour already reads for the stopping law | no new number |
+| From one plan to the next | each starts from the last plan's acceleration **a tick on, by time** (`accel_at`, from the plan's own 20 ms steps over its first second); under 0.05 m/s the car starts from rest | a plan every 0.1 s from 0 would never let the push build. Until 2 Dec it was the acceleration at the point nearest the car: a tick moves the car a few cm, so that was always the plan's first point, and the push never built (below) |
+| A stop too close | **the full brake wins**: the acceleration jumps to the least braking that meets the stop (at most `max_deceleration`) | a jerk limit must never make the car stop later; the stopping law's caps are kept at every point |
+| The acceleration sent | the plan's at each point (it was each step's mean) | the jerk between points is then at most `max_jerk` |
+| Cost | 0.25 ms a plan (40 m, a stop at 35 m, release build) | at 10 Hz, nothing |
+
+Tests (`behaviour-core`, 9 new): the jerk never above the limit (4 roads); a stop within the
+stopping law's distance at every point; a stop too close gets the full brake; unchanged where
+already within the limit (cruising, and before a far stop's slowing); the next plan carries on
+the last push; a cusp is a stop; a reverse leg capped; the brake's distance against a stepped
+one.
+
+**Why it was slow on long legs** (2 Dec league: "down University Drive" 157 s against 73 s
+without the jerk limit; the run's `results.json` tracks):
+
+| What the car did | Cause | Fix |
+|---|---|---|
+| sped up at 0.18 m/s² (0 to 2.2 m/s in 14 s; 0.3 m/s² without the jerk limit) | each plan started from the push at the point nearest the car: always the last plan's first, so the push was 0 every 0.1 s (about `max_jerk` × 0.1 s / 2 = 0.1 m/s²) | the push a tick on, by time (`accel_at`) |
+| at a stop line, crept **back** at 0.07 m/s for 17 s, forward, back again: 78 s and 62 s lost; the line wants 2 s standing under 0.05 m/s | the trajectory planned the car standing (a few mm/s of odometry and the last plan's braking) or creeping (under 0.1 m/s); with reversing on, `mppi_lag` cut its samples above that cap and kept those below, and their mean came out backwards | under 0.05 m/s a plan starts from rest; `mppi_lag` never backs up under a cap above 0 (a cap of 0 still may: a cusp's reverse leg) |
+| cruised at 2.35 m/s, as without the jerk limit | - | the road ahead's end (40 m) was not the cause |
+
+Tests: `behaviour-core` `replanning_every_tick_still_speeds_up_at_the_limits` (a plan every
+0.1 s: 2.5 m/s in about 3 s; the old way 0.36 m/s after 4 s) and
+`a_creeping_car_is_not_stopped_by_its_last_push`; `mppi-lag`
+`a_trajectory_standing_backs_the_car_up_one_pushing_never_does`. Not yet scored again in
+Ravensim.
+
+**The followers track it** (step 3; `reference:=trajectory`, needs `trajectory:=true` and
+behaviour; sim, car and navigation launches; off by default: `path`, as before).
+
+```text
+ /world/trajectory ─► the car's foot on its line ─► the foot's time t0
+                                                     │
+   step k of the horizon:  speed planned at t0 + (k + 1) dt ──► mppi_lag: ConstraintCritic's cap
+                           the same, 0.3 s later (the lead) ──► mppi_lag: each command's cap
+                           speed planned at t0 + (k + 1) dt ──► mpc_lag_rs: v_lim, the speed target
+   accel at the foot ───────────────────────────────────────► the car command's acceleration
+```
+
+| Choice | What we chose | Why |
+|---|---|---|
+| What it replaces | only the speed reference: `vx_max` (MPPI), the cruise (MPC) | the line is the plan's, which the trajectory is resampled from: lateral behaviour unchanged |
+| Foot | the nearest point on the trajectory's line, in map (the follower's held map -> odom) | the trajectory starts at the car's foot and is short |
+| By time, not distance | step k reads the speed planned at the foot's time + (k + 1) dt | a car at rest would read 0 m/s at its foot for ever |
+| Interpolation | time linear in arc length at the foot; speed linear in time | exact for a constant accel between points |
+| MPPI's lead | each command may ask the speed planned 0.3 s later (`trajectory_lead`) | the command is a set speed: it leads the speed loop's and actuators' lags; the critic still costs the model's speed against the plan |
+| MPC | no lead; the bends' and path end's limits still hold (the lower wins); forward stretches only | its model has the lags in it |
+| Past the end | the last point's speed: 0 at a stop | the arrays end at the first stop |
+| Stale | older than `road_ahead_timeout` (0.5 s), empty or not usable: the old speed; logged once on each change; the status's `trajectory` key | a lost behaviour planner must not stop the follower (ego's guards still hold) |
+| Acceleration | the trajectory's at the foot, in the car command (`drive.acceleration`); 0 otherwise | step 4 gives it to the speed loop as feed-forward; ego ignores it for now |
+
+The maths: `mppi-lag`'s `trajectory.rs` (no ROS, 6 tests), reused by `mpc_lag_rs`. Closed loop
+on the pretend cars: 1 m/s held and a stop near 12 m, where the flat speed went on past.
+Not yet in Ravensim or the league (rung 4).
 
 **The wheel speed to the ESP32**: UART frame version 4 from both bridges (`frame_version: 4`,
 the Rust firmware only; the car stays on 1). TODO 325.

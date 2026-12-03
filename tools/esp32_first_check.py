@@ -18,6 +18,7 @@ firmware/status/README.md).
 |---|---|
 | Log | lines came in at all |
 | Build | the CONFIG line's build is this checkout's commit (or --build) |
+| Log lines | (a WARN, shown only then) lines scrambled, cut short or dropped (#53) |
 | Features | `legacy-uart`; `uplink`, `json-log`, `wifi-status` allowed; never `qemu` |
 | Last reset | a power-on, not a watchdog, a panic or a brown-out |
 | Devices | all four I2C devices answered at boot (the DEVICES line) |
@@ -29,6 +30,9 @@ firmware/status/README.md).
 | Tick | the worst gap between ticks under 50 ms: half the watchdog's 100 ms |
 | Restarts | none in the window (a second boot, a new boot_id, the uptime going back) |
 | Pi link | says what the board sees: NO FRAMES is right while the Pi is off |
+
+A scrambled line (pieces of other lines in it, or cut short) is counted, never read: a
+CONFIG line seen only scrambled makes Build a FAIL, never a crash (issue #53).
 
 Exit codes: 0 safe to go on, 1 stop, 2 the port or file couldn't be read.
 
@@ -123,6 +127,8 @@ class Log:
     last_up: Optional[int] = None
     boot_id: Optional[str] = None
     forms: set = field(default_factory=set)
+    scrambled: Dict[str, int] = field(default_factory=dict)  # text lines unreadable, by kind
+    log_dropped: Optional[int] = None       # TICK's log_dropped: text lines the board dropped
 
     def uptime(self, t: int, what: str):
         """Note the board's clock: going back means it restarted."""
@@ -178,33 +184,63 @@ def read_text(log: Log, text: str):
         if 't' not in fields:
             return
         log.forms.add('text')
-        t = fields['t']
-        if kind in ('STATUS', 'EVENT'):
-            if 'faults' not in fields:
-                return          # cut short
-            log.uptime(t, kind)
-            if kind == 'STATUS':
-                log.statuses.append(Status(
-                    t, TEXT_MODES.get(str(fields.get('mode')), str(fields.get('mode'))),
-                    bool(fields.get('armed')), int(fields['faults']),
-                    float(fields.get('throttle', 1)) == 0.0, float(fields.get('brake', -1)),
-                    None, abs(float(fields.get('steer', 1))) < 0.0005, None))
-        elif kind == 'FSM' and 'safety' in fields:
-            # The first tick is the self-test's (safety Estop until it passes).
-            log.lifecycle = str(fields.get('lifecycle'))
-            if log.lifecycle == 'Running':
-                log.latched.append(fields['safety'] == 'Latched')
-                log.safety.append(str(fields['safety']))
-        elif kind == 'TICK' and 'overruns' in fields:
-            log.ticks.append((t, fields['worst_gap_us'], fields['overruns']))
-        elif kind == 'HEALTH' and 'link' in fields:
-            log.link.append(str(fields['link']))
-        elif kind == 'CONFIG' and 'last_reset' in fields:
-            log.config.update(dict(FIELD.findall(text[at + len(kind):])))
-            log.config['idle_brake'] = float(log.config['idle_brake'])
-            for k in ('steer_centre', 'brake_released', 'brake_full'):
-                log.config[k] = int(log.config[k])
+        try:
+            read_kind(log, kind, fields, text[at + len(kind):])
+        except (KeyError, ValueError, TypeError):
+            # Scrambled: pieces of other lines inside it, or cut short (issue #53).
+            log.scrambled[kind] = log.scrambled.get(kind, 0) + 1
         return
+
+
+# The CONFIG keys the checks read: a CONFIG line without each, readable, is scrambled.
+CONFIG_NUMBERS = {'idle_brake': float, 'steer_centre': int, 'brake_released': int,
+                  'brake_full': int}
+CONFIG_KEYS = ('build', 'features', 'last_reset', *CONFIG_NUMBERS)
+
+
+def read_kind(log: Log, kind: str, fields: dict, rest: str):
+    """
+    One text line of a known kind, its fields read.
+
+    Raises KeyError, ValueError or TypeError on a scrambled line, before changing `log`.
+    """
+    t = fields['t']
+    if not isinstance(t, int):
+        raise TypeError(f't={t}')
+    if kind in ('STATUS', 'EVENT'):
+        if 'faults' not in fields:
+            raise KeyError('faults')        # cut short
+        status = Status(
+            t, TEXT_MODES.get(str(fields.get('mode')), str(fields.get('mode'))),
+            bool(fields.get('armed')), int(fields['faults']),
+            float(fields.get('throttle', 1)) == 0.0, float(fields.get('brake', -1)),
+            None, abs(float(fields.get('steer', 1))) < 0.0005, None)
+        log.uptime(t, kind)
+        if kind == 'STATUS':
+            log.statuses.append(status)
+    elif kind == 'FSM' and 'safety' in fields:
+        # The first tick is the self-test's (safety Estop until it passes).
+        log.lifecycle = str(fields.get('lifecycle'))
+        if log.lifecycle == 'Running':
+            log.latched.append(fields['safety'] == 'Latched')
+            log.safety.append(str(fields['safety']))
+    elif kind == 'TICK' and 'overruns' in fields:
+        gap, late = fields['worst_gap_us'], fields['overruns']
+        if not (isinstance(gap, int) and isinstance(late, int)):
+            raise TypeError(f'worst_gap_us={gap} overruns={late}')
+        log.ticks.append((t, gap, late))
+        if 'log_dropped' in fields:
+            log.log_dropped = int(fields['log_dropped'])
+    elif kind == 'HEALTH' and 'link' in fields:
+        log.link.append(str(fields['link']))
+    elif kind == 'CONFIG':
+        config = dict(FIELD.findall(rest))
+        missing = [k for k in CONFIG_KEYS if k not in config]
+        if missing:
+            raise KeyError(', '.join(missing))
+        for key, number in CONFIG_NUMBERS.items():
+            config[key] = number(config[key])
+        log.config.update(config)
 
 
 def read_json(log: Log, line: dict):
@@ -297,7 +333,12 @@ def judge(log: Log, build: Optional[str], features: Optional[str], pi: str) -> L
         return rows
     c = log.config
 
-    if not c:
+    bad_config = log.scrambled.get('CONFIG', 0)
+    if not c and bad_config:
+        row('Build', False, f'{bad_config} CONFIG line(s), none whole: scrambled or cut short. '
+            'The USB log is losing bytes (issue #53): flash a build with the fix, and check '
+            'nothing else has the port open')
+    elif not c:
         row('Build', False, 'no CONFIG line: an older build? Flash this one (pixi run esp flash)')
     elif build:
         row('Build', c.get('build') == build,
@@ -318,6 +359,14 @@ def judge(log: Log, build: Optional[str], features: Optional[str], pi: str) -> L
             row('Features', 'legacy-uart' in have and not have - ALLOWED_FEATURES
                 - {'legacy-uart'}, ','.join(sorted(have)) + ' (expected legacy-uart; '
                 'uplink, json-log and wifi-status allowed)')
+
+    if log.scrambled or log.log_dropped:
+        said = ', '.join(f'{n} {kind}' for kind, n in sorted(log.scrambled.items()))
+        dropped = (f'; the board dropped {log.log_dropped} lines (log_dropped)'
+                   if log.log_dropped else '')
+        said = f'{said} scrambled or cut short' if said else 'none scrambled'
+        rows.append(Row('Log lines', 'WARN',
+                        f'{said}{dropped}: the USB log is losing lines (issue #53)'))
 
     reset = log.reset
     row('Last reset', reset in RESET_OK,
@@ -415,12 +464,15 @@ def judge(log: Log, build: Optional[str], features: Optional[str], pi: str) -> L
         rows.append(Row('Tick', 'PASS' if ok else 'FAIL',
                         f'worst gap {last[1] / 1000:.1f} ms (under {WORST_GAP_LIMIT_US // 1000}); '
                         f'{late} late ticks in the window'))
+        # Since issue #53 (the TICK line's log_dropped) the text log never holds the tick
+        # either: late ticks are worth a warning in both forms.
+        queued = 'json' in log.forms or log.log_dropped is not None
         if late and ok:
-            rows.append(Row('Late ticks', 'WARN' if 'json' in log.forms else 'INFO',
+            rows.append(Row('Late ticks', 'WARN' if queued else 'INFO',
                             f'{late} ticks over 10 ms late: '
-                            + ("the text log's prints wait on the UART; the timing test "
-                               '(the board README) says more' if 'json' not in log.forms
-                               else 'with json-log there should be none')))
+                            + ("an older build: the text log's prints wait on the UART; "
+                               'the timing test (the board README) says more' if not queued
+                               else 'with this build there should be none (issue #53)')))
     else:
         row('Tick', False, 'no TICK line or tick field')
 

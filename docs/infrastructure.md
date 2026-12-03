@@ -14,6 +14,7 @@ tests, and how a change goes from an idea to the car.
 | The environment | ROS, compilers, Python and Rust, all from Pixi | `pixi.toml`, `pixi.lock` |
 | The tools | tests, the graph check, the network doctor, recording, docs, the mailer, the MCP server | `tools/` |
 | The docs | short markdown pages, built into web pages and one PDF | `docs/` |
+| The docs site | those pages and PDFs, published from `main` by CI (GitHub Pages) | <https://aav-2025-2026.github.io/ecolo-av/> |
 | The rules | names, units, secrets, git, testing | `CLAUDE.md` |
 | The decisions | Decided, Tentative, Proposed, and Q1–Q34 | the design doc: summary in [Decisions](decisions.md) |
 
@@ -206,6 +207,8 @@ Changes reach `main` only through a pull request from your own fork and the merg
 CI (`.github/workflows/test.yml`) runs `pixi run test` on Linux (x86_64 and 64-bit ARM) for every push to `main`,
 every pull request and every merge-queue entry, and on a Mac every night. The results are
 on the repo's Actions tab. A docs-only pull request runs only the docs' checks (below).
+A second workflow, `docs` (`.github/workflows/docs.yml`), builds the docs and publishes
+them to <https://aav-2025-2026.github.io/ecolo-av/> on every push to `main` ([below](#the-docs-pages-and-pdfs)).
 
 Inside `pixi run test`, `tools/test.sh` leaves the packages' Python tests to `colcon test`,
 which runs them right after, so each runs once (24 Nov: 2.5 min a run on Linux, 3.5 on ARM).
@@ -254,7 +257,7 @@ was](history/gazebo-as-it-was.md).
 ### CI and the docs-only run
 
 A pull request or merge-queue entry whose every changed file is a Markdown file (anywhere),
-or in `docs/img/` (or `docs/html/`, out of git since 26 Nov), is docs only. The job `changes` decides, with main's copy
+or in `docs/img/`, is docs only (`docs/html/` is built, never committed: not a doc here, #50). The job `changes` decides, with main's copy
 of `tools/ci_docs_only.py`; then:
 
 | Job | A docs-only change | Anything else |
@@ -272,15 +275,38 @@ fails or can't list the files: a fault only makes a run longer. A change to
 
 ### The docs' pages and PDFs
 
+The docs are published at **<https://aav-2025-2026.github.io/ecolo-av/>**, built from `main` (issue #50, Arsh's idea).
 `docs/html/` is not in git (Ben, 26 Nov: anything generated goes; the last committed copy
-is the tag `save/docs-html-2026-11-26`). `pixi run docs` builds it on your computer.
+is the tag `save/docs-html-2026-11-26`).
 
 | Where | What |
 |---|---|
-| your computer | `pixi run docs` (`--no-pdf`: pages only), then open `docs/html/index.html` |
-| GitHub | workflow `docs` (`.github/workflows/docs.yml`): every push to `main` that touches `docs/`, and Run workflow by hand. Its artifact `docs` holds `html/` and `img/`; kept 90 days |
+| the site | workflow `docs` (`.github/workflows/docs.yml`): every push to `main` that touches `docs/`, `tools/build_docs.py` or the pixi files, and Run workflow by hand. It builds the pages and every PDF, then publishes them with GitHub Pages |
+| a pull request | nothing (Ben, 2 Dec): to look first, `pixi run docs` on your own computer |
+| your computer | `pixi run docs` (`--no-pdf`: pages only), then open `docs/html/index.html`. Works offline (car day) |
 
 It is not a pull request check, so it never slows one down.
+
+**What's on the site**
+
+| Address | What |
+|---|---|
+| `https://aav-2025-2026.github.io/ecolo-av/` | opens the start page |
+| `…/html/<page>.html` | each page; the menu and the links between pages |
+| `…/html/aav-docs.pdf` | every page in one PDF; the shared PDFs beside it (`aav-what-we-built.pdf`, `aav-0.4-guide.pdf`...) |
+| `…/img/` | the pictures, beside `html/` as in `docs/` |
+
+**Links on the site.** The site holds only `docs/html/` and `docs/img/`, so the build runs
+with `--site`: links to code (`../ros/...`, `../tools/...`, `docs/interfaces.yaml`) go to
+the file on GitHub, on `main`. Pictures keep `../img/`. A build on your computer (no
+`--site`) keeps every link relative, to the files in your copy
+(`site_link()` in `tools/build_docs.py`, tested in `tools/tests/test_build_docs.py`).
+
+**Turning Pages on (once, by Arsh, who manages the GitHub org).** Settings, Pages, Build and deployment,
+Source: **GitHub Actions**. Then Actions, workflow `docs`, Run workflow on `main` (or the
+next push to `main` publishes). The first deploy creates the `github-pages` environment;
+its link is on the run's summary. Until Pages is on, the `docs` run on `main` fails at
+"Set up Pages"; pull requests and the rest of CI don't care.
 
 ### CI's caches
 

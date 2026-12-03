@@ -17,15 +17,15 @@ lanelet-map = { path = "../../../../bringup/aav_description/lanelet-map" }
 # TODO 214: the jerk-limited pass's QP (jerk_pass.rs). Apache-2.0 (Oxford). Its default
 # feature (serde) only: without it, 0.11.1 doesn't build.
 clarabel = "0.11.1"
+# Ours: the map tiles' reader (lanes_from:=tiles, 2 Dec): each chunk's lanelets, joined by id.
+map-tiles = { path = "../../../../bringup/aav_description/map-tiles" }
+map-chunks = { path = "../../../../bringup/aav_description/map-chunks" }
 
 # TODO 203: benchmarks (benches/plan.rs), never in the node's build.
 [dev-dependencies]
 criterion = { version = "0.7", default-features = false, features = ["cargo_bench_support"] }
 # The campus's lanes.yaml, read in a test (tests/lanelet2.rs).
 serde_yaml_ng = "0.10"
-# The map server's reading of a map file, for examples/teach.rs (the diffusion data's
-# teachers, TODO 242).
-map-chunks = { path = "../../../../bringup/aav_description/map-chunks" }
 
 [[bench]]
 name = "plan"

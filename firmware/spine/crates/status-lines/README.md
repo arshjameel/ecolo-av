@@ -26,7 +26,8 @@ dependencies, only `core::fmt`.
 | `Line::write_to(&mut buf)` | the line into a byte slice, no newline; `Err(TooLong)` if it doesn't fit |
 | `LineBuf<N>` | a line in its own `N`-byte buffer: `set`, `set_text` (any `Display`: a text log line), `as_str`, `as_bytes` |
 | `Spread` | the lowest and highest `Levels` between two status lines: `add` each tick, `take` at each line |
-| `Trickle<SLOTS, N>` | lines queued for a slow serial log: `push` a line, or `push_text` any one line of text (a full queue drops it whole: `Dropped`, counted in `dropped()`), `next_chunk(max)` each tick; a chunk never spans two lines |
+| `Trickle<SLOTS, N>` | lines queued for a slow serial log: `push` a line, or `push_text` any one line of text (a full queue drops it whole: `Dropped`, counted in `dropped()`); each tick `drain(max, write)` (whole lines packed up to `max` bytes, the last one going on next tick) or `next_chunk(max)` (never spans two lines); `in_line()`: part of a line is out |
+| `TextQueue<SHORT, LONG, N, L>` (2 Dec, issue #53) | the board's whole text log: `push` any line (a short lane of `SHORT` lines up to `N` = `SHORT_LINE` = 256 bytes, a long lane for the config line), `drain(budget, write)` each tick. Short lines go first; a long line starts only when none waits, then finishes whole. Tested under the board's real mix for 60 s (`text_queue/tests.rs`) |
 | `SCHEMA`, `MAX_LINE`, `MAX_CHANNELS` | 1; 1408 bytes (the widest status line is 783, a config line about 1100, under 1400 at its widest); 14 |
 
 | Value | Written as |
@@ -42,7 +43,7 @@ dependencies, only `core::fmt`.
 - The fields come out in the contract's order, byte for byte as `golden.jsonl`.
 - Every line has `t`, `schema`, `seq` and `up_ms`, in that order.
 - Nothing allocates. A line too long for its buffer is an error, never a cut line.
-- `Trickle` never cuts or mixes lines: a line goes out whole, in order, or not at all.
+- `Trickle` and `TextQueue` never cut or mix lines: a line goes out whole, in order, or not at all.
 - Strings are escaped. Never pass a password, key or WiFi name: anyone on the WiFi
   reads the lines.
 - It reads no device: the board gives it what the tick already had.

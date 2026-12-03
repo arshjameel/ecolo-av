@@ -31,17 +31,18 @@ Every page is in [`docs/`](docs/). The ones people ask for most:
 
 ## Read the docs
 
-What we built, on one page to share: [What we built](docs/what-we-built.md)
-(a PDF of it: `docs/html/aav-what-we-built.pdf`, once built).
-Each area of 0.4 with a picture, for the team: [The 0.4 guide](docs/release-0.4-guide.md)
-(`docs/html/aav-0.4-guide.pdf`).
+Read the docs at **<https://aav-2025-2026.github.io/ecolo-av/>**: short pages with pictures, built from
+`main` on every push.
 
-Run `pixi run docs`, then open **`docs/html/index.html`** in a browser: short pages with
-pictures. It also builds a single PDF, `docs/html/aav-docs.pdf`. Nothing in `docs/html/`
-is in git (26 Nov): CI builds it on every push to main and keeps it as the run's `docs`
-artifact (the Actions tab, workflow `docs`).
+| To share | Page | PDF |
+|---|---|---|
+| What we built, on one page | [What we built](docs/what-we-built.md) | [aav-what-we-built.pdf](https://aav-2025-2026.github.io/ecolo-av/html/aav-what-we-built.pdf) |
+| Each area of 0.4 with a picture | [The 0.4 guide](docs/release-0.4-guide.md) | [aav-0.4-guide.pdf](https://aav-2025-2026.github.io/ecolo-av/html/aav-0.4-guide.pdf) |
+| Every page in one | [Start here](docs/index.md) | [aav-docs.pdf](https://aav-2025-2026.github.io/ecolo-av/html/aav-docs.pdf) |
 
-The pages are made from the markdown in `docs/`. Edit those, then run `pixi run docs`.
+Offline (car day, no network): run `pixi run docs`, then open **`docs/html/index.html`**
+in a browser; the PDFs land beside it. Nothing in `docs/html/` is in git: edit the
+Markdown in `docs/` only ([how the site is built](docs/infrastructure.md#the-docs-pages-and-pdfs)).
 
 ## Your first day
 
@@ -127,7 +128,7 @@ pixi run virtualcar  ──▶  everything the car provides, no windows (Carleto
 | `build` | compiles our ROS packages |
 | `test` | every test and the style check, on this computer only |
 | `lint` | checks our Python against ROS's style rules |
-| `docs` | builds the web pages and the PDFs into `docs/html/` (not in git) |
+| `docs` | builds the web pages and the PDFs into `docs/html/` (not in git), for reading offline; the published copy is <https://aav-2025-2026.github.io/ecolo-av/> |
 
 ### Start the virtual car: the others (this computer only)
 
@@ -199,7 +200,7 @@ Add `--demo` to `hud`, `map`, `debug-hud` or `hw-panel` for pretend data: no ROS
 | `record-drive` | record a mapping drive: every raw sensor at full rate, checked before, summarised after; `--sim` tests it in Ravensim ([docs](docs/recording.md)) |
 | `map-drive` | a map from a recorded drive, no ROS: KISS-SLAM's path with its loop closures, NDT's map and a 2D map, in 64 m chunks, placed by the GPS; `--merge` two or more drives ([docs](docs/maps-from-drives.md)) |
 | `map-area` | one area's map from several drives, offline: parked cars removed, what only one drive saw labelled `seen_in`; one `report.md` in `maps/<area>/` ([docs](docs/maps-from-drives.md#many-drives-of-one-area)) |
-| `map-edit` | the map editor (Bevy, no ROS): line up, delete parked cars in a box, label, approve and save as a new folder ([docs](docs/map-editor.md)) |
+| `map-edit` | the map editor (Bevy, no ROS): line up, delete parked cars in a box, label, approve and save as a new folder; or look at map tiles: `pixi run map-edit maps/campus/chunks` ([docs](docs/map-editor.md), [tiles](docs/map-tiles.md)) |
 | `label-drive` | (ml env) label what's around after a drive: OWLv2's boxes onto the lidar points, into `labels.yaml`; `--sim-drive` from Ravensim alone ([docs](docs/labelling.md)) |
 | `label-train` | (ml env) our small point segmenter from the reviewed `labels.yaml` ([docs](docs/labelling.md)) |
 | `twin-world` | a Ravensim world from a labelled map: then `pixi run sim world:=maps/twins/<name>/twin.sdf` ([docs](docs/labelling.md#the-twin-todo-253)) |

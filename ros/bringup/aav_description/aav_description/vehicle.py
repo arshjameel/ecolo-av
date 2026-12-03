@@ -1103,6 +1103,43 @@ def check_planner_search(search, planner='own'):
     return name
 
 
+# How the lane planner joins the car and the goal to the lane line (lane_join:=, with
+# lane_route; Ben, 1 Dec: "can we smooth it out"): lattice, the lattice's join and the
+# straight snap (the default since 16 Nov); smooth, a challenger: a quintic ease onto the
+# line over about 3 s at the planned speed (max_speed), at least 6 m, its sideways push
+# under 0.5 m/s² (aav_planner's join.rs; docs/own-planner.md, "The smooth join").
+LANE_JOINS = ('lattice', 'smooth')
+DEFAULT_LANE_JOIN = 'lattice'
+
+
+def check_lane_join(name):
+    """Return lane_join:= checked: lattice or smooth; empty gives DEFAULT_LANE_JOIN."""
+    name = (name or DEFAULT_LANE_JOIN).strip().lower()
+    if name not in LANE_JOINS:
+        raise ValueError(f'lane_join:={name}: one of {", ".join(LANE_JOINS)}')
+    return name
+
+
+# Where the lane planner's Lanelet2 lanes come from (lanes_from:=, with lane_route and
+# lane_graph:=lanelet2; Ben, 1 Dec: "chunked and loaded as we go"): osm, the whole map
+# read at the start (the default); tiles, a challenger (2 Dec): routed on the tiles' whole
+# road graph, the lane line from the map tiles' lanes/ chunks round the car and along the
+# route (aav_planner's tiled.rs; docs/map-tiles.md). Not lane_source:=, the costmap's.
+LANES_FROM = ('osm', 'tiles')
+DEFAULT_LANES_FROM = 'osm'
+
+
+def check_lanes_from(name, lane_graph='lanelet2'):
+    """Return lanes_from:= checked: osm or tiles (tiles with lane_graph:=lanelet2 only)."""
+    name = (name or DEFAULT_LANES_FROM).strip().lower()
+    if name not in LANES_FROM:
+        raise ValueError(f'lanes_from:={name}: one of {", ".join(LANES_FROM)}')
+    if name == 'tiles' and (lane_graph or '').strip() != 'lanelet2':
+        raise ValueError('lanes_from:=tiles needs lane_graph:=lanelet2 (the tiles hold '
+                         f'Lanelet2 lanes), not lane_graph:={lane_graph}')
+    return name
+
+
 def check_lattice_moves(moves):
     """Return lattice_moves:= checked (empty: nav2), or raise ValueError saying what to pick."""
     name = str(moves).strip().lower() or LATTICE_MOVES[0]
@@ -1575,8 +1612,9 @@ def behaviour_params(nav2, cfg, ego=None, max_speed=None, controller=DEFAULT_CON
     half_width are the body's front bumper and half its width plus the stop zone's margin;
     stop_gap is the stop zone's reach (STOP_ZONE_AHEAD): the obstacle's final stop.
     speed_loop: the spine's profile the stopping law's lag comes from (check_speed_loop).
-    The trajectory (trajectory:=true) keeps to ego's limits too, and to the body's
-    sideways one (track, cg_height, tyre_grip: ego_params's, as ego reads them).
+    The trajectory (trajectory:=true) keeps to ego's limits too (its jerk to max_jerk),
+    to the body's sideways one (track, cg_height, tyre_grip: ego_params's, as ego reads
+    them), and backing up to vehicle.yaml's max_reverse_speed.
     """
     server = nav2['controller_server']['ros__parameters']
     if max_speed:
@@ -1591,6 +1629,7 @@ def behaviour_params(nav2, cfg, ego=None, max_speed=None, controller=DEFAULT_CON
            'front': float(body['length'] - body['rear_overhang']),
            'half_width': float(body['width'] / 2.0 + STOP_ZONE_MARGIN),
            'stop_gap': float(STOP_ZONE_AHEAD),
+           'max_reverse_speed': float(v['max_reverse_speed']),
            'speed_loop': check_speed_loop(speed_loop)}
     for key in ('max_deceleration', 'max_jerk', 'max_acceleration', 'max_lateral_accel'):
         if ego and key in ego:
@@ -1820,6 +1859,68 @@ def check_car_command(value, tracker=None):
                          f'{", ".join(CAR_COMMAND_TRACKERS)} (not {tracker}): only they '
                          f'send a car command')
     return on
+
+
+# reference:= (1 Dec, the trajectories design's step 3): where the follower takes its
+# speed from. path (the default): the path's flat speed (vx_max, the cruise) and the road
+# ahead downstream, as before; trajectory: /world/trajectory's planned speed, a challenger.
+# The line followed is the path's either way.
+REFERENCES = ('path', 'trajectory')
+DEFAULT_REFERENCE = 'path'
+# The followers that read /world/trajectory (trajectory_topic).
+REFERENCE_TRACKERS = ('mppi_lag', 'mpc_lag_rs')
+TRAJECTORY_TOPIC = '/world/trajectory'
+
+
+def check_reference(value, tracker=None, trajectory=None):
+    """
+    Return reference:= checked: 'path' (empty too: the default) or 'trajectory'.
+
+    With a tracker, trajectory is refused for one that doesn't read it; with `trajectory`
+    (whether the behaviour planner publishes /world/trajectory: trajectory:=true and
+    behaviour:=true), it is refused when nothing would publish it: the follower would
+    quietly keep the path's speed.
+    """
+    text = str(value).strip().lower() or DEFAULT_REFERENCE
+    if text not in REFERENCES:
+        raise ValueError(f'reference:={value}: path or trajectory')
+    if text == 'trajectory':
+        if tracker is not None and tracker not in REFERENCE_TRACKERS:
+            raise ValueError(f'reference:=trajectory needs tracker:= one of '
+                             f'{", ".join(REFERENCE_TRACKERS)} (not {tracker}): only they '
+                             f'read {TRAJECTORY_TOPIC}')
+        if trajectory is not None and not trajectory:
+            raise ValueError('reference:=trajectory needs trajectory:=true and '
+                             f'behaviour:=true: the behaviour planner publishes '
+                             f'{TRAJECTORY_TOPIC}')
+    return text
+
+
+# The line mpc_lag_rs follows (2 Dec, a challenger): raw, the planner's path as it comes;
+# smooth, averaged over +-2 m first (the node's mpc_lag.smooth_window), so a lattice's small
+# steps don't become steering. On the pretend car (closed_loop.rs), a lattice's staircase at
+# 2 m/s: sway 0.175 raw, 0.070 smooth.
+MPC_LAG_REFERENCES = ('raw', 'smooth')
+DEFAULT_MPC_LAG_REFERENCE = 'raw'
+
+
+def check_mpc_lag_reference(value):
+    """Return mpc_lag_reference:= checked: raw or smooth (empty: raw)."""
+    text = str(value).strip().lower() or DEFAULT_MPC_LAG_REFERENCE
+    if text not in MPC_LAG_REFERENCES:
+        raise ValueError(f'mpc_lag_reference:={value}: {" or ".join(MPC_LAG_REFERENCES)}')
+    return text
+
+
+def check_mpc_lag_lateral_jerk(value):
+    """Return mpc_lag_lateral_jerk:= checked: the sideways jerk's weight, 0 to 1 (0: off)."""
+    try:
+        weight = float(value)
+    except ValueError:
+        raise ValueError(f'mpc_lag_lateral_jerk:={value}: a weight, such as 0.03') from None
+    if not 0.0 <= weight <= 1.0:
+        raise ValueError(f'mpc_lag_lateral_jerk:={value}: 0 to 1')
+    return weight
 
 
 def check_mpc_lag_corridor(value):

@@ -1,8 +1,14 @@
-# The docs as web pages and PDFs (tools/build_docs.py), built on GitHub and kept as an
-# artifact, not committed (Ben, 26 Nov: "anything generated can go away"). On every push
-# to main and by hand (Actions, docs, Run workflow). Not on pull requests: it is no check
-# that a pull request waits on, and it never slows the required ones (linux, arm, car-kit).
-# The pages: download the artifact `docs` from the run, unzip, open html/index.html.
+# The docs as web pages and PDFs (tools/build_docs.py), built on GitHub, never committed
+# (Ben, 26 Nov: "anything generated can go away"), and published with GitHub Pages
+# (issue #50, Arsh): https://aav-2025-2026.github.io/ecolo-av/
+#
+# Built on main only (Ben, 2 Dec: building on every pull request too "doesn't seem like a
+# good choice"): a push to main that touches the docs, or Run workflow on main, builds and
+# publishes the site. To look before a merge: pixi run docs on your own computer.
+#
+# The site is docs/html/ and docs/img/ side by side, as in the repository, so the pages'
+# ../img/ pictures work unchanged; --site sends links to code to GitHub. A repository
+# admin turns Pages on once: Settings, Pages, Source: GitHub Actions (docs/infrastructure.md).
 name: docs
 
 on:
@@ -11,10 +17,13 @@ on:
     paths: ['docs/**', 'tools/build_docs.py', 'pixi.toml', 'pixi.lock', '.github/workflows/docs.yml']
   workflow_dispatch:
 
-# One build at a time per branch: a newer push makes the older one pointless.
+permissions:
+  contents: read
+
+# One deploy at a time, in order; a deploy already running is never cut off half way.
 concurrency:
-  group: docs-${{ github.ref }}
-  cancel-in-progress: true
+  group: pages
+  cancel-in-progress: false
 
 defaults:
   run:
@@ -24,7 +33,7 @@ env:
   PIXI_VERSION: v0.81.0
 
 jobs:
-  docs:
+  build:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -39,15 +48,43 @@ jobs:
           [ -x "$HOME/.pixi/bin/pixi" ]
           echo "$HOME/.pixi/bin" >> "$GITHUB_PATH"
       # The docs environment only (Markdown and WeasyPrint): no ROS, a minute or two.
-      - name: pixi run docs
-        run: pixi run --locked -e docs docs
-      - name: Keep the pages and the PDFs
-        uses: actions/upload-artifact@v7
+      # The pages and every PDF; --site: links to code go to GitHub.
+      - name: pixi run docs --site
+        run: pixi run --locked -e docs docs --site
+      - name: Put the site together
+        run: |
+          mkdir site
+          cp -R docs/html site/html
+          cp -R docs/img site/img
+          # The site's address opens the start page.
+          cat > site/index.html <<'EOF'
+          <!DOCTYPE html>
+          <html lang="en"><head><meta charset="utf-8">
+          <title>AAV 2026-27 docs</title>
+          <meta http-equiv="refresh" content="0; url=html/index.html">
+          </head><body><a href="html/index.html">The docs</a></body></html>
+          EOF
+      - name: Set up Pages
+        if: github.ref == 'refs/heads/main'
+        uses: actions/configure-pages@v6
+      - name: Hand the site to Pages
+        if: github.ref == 'refs/heads/main'
+        uses: actions/upload-pages-artifact@v5
         with:
-          name: docs
-          # html/ and img/ side by side, as in docs/: the pages show ../img/ pictures.
-          path: |
-            docs/html/
-            docs/img/
-          retention-days: 90
-          if-no-files-found: error
+          path: site/
+
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - name: Publish
+        id: deploy
+        uses: actions/deploy-pages@v5

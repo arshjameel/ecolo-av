@@ -9,8 +9,10 @@ use car_model::{ActuatorConfig, CarState, Command as CarCommand, SpeedLoop, Spee
 use mpc_lag::corridor::Lines;
 use mpc_lag::model::lags_scaled;
 use mpc_lag::{
-    wrap, Corridor, CuspRules, Geared, Keep, Limits, MpcLag, Observed, Path, Settings, TrackError,
+    wrap, Corridor, CuspRules, Geared, Keep, Limits, MpcLag, Observed, Path, Reference, Settings,
+    TrackError,
 };
+use mppi_lag::{Trajectory, TrajectoryPoint};
 
 /// sim_car.py's LIMITS: ego's steering rate is the tighter one.
 const LIMITS: Limits = Limits {
@@ -98,11 +100,24 @@ fn follow(mpc: MpcLag, poses: &[(f64, f64, f64)], start: (f64, f64, f64), lag_sc
 
 /// As [`follow`], with the path's corridor from `corridor`.
 fn follow_in(
+    mpc: MpcLag,
+    poses: &[(f64, f64, f64)],
+    start: (f64, f64, f64),
+    lag_scale: f64,
+    corridor: impl Fn(&Path) -> Option<Corridor>,
+) -> Run {
+    follow_with(mpc, poses, start, lag_scale, corridor, |_, _| None)
+}
+
+/// As [`follow_in`], with a speed reference each tick from the car's (x, y)
+/// ([`MpcLag::set_speed_reference`]).
+fn follow_with(
     mut mpc: MpcLag,
     poses: &[(f64, f64, f64)],
     start: (f64, f64, f64),
     lag_scale: f64,
     corridor: impl Fn(&Path) -> Option<Corridor>,
+    reference: impl Fn(f64, f64) -> Option<Vec<f64>>,
 ) -> Run {
     let path = Path::new(poses).expect("a path");
     mpc.reset(path.clone());
@@ -144,6 +159,7 @@ fn follow_in(
             v: state.v,
             steer,
         };
+        mpc.set_speed_reference(reference(state.x, state.y));
         let t0 = Instant::now();
         let cmd = mpc.step(&seen, PERIOD).expect("a command");
         run.step_ms.push(t0.elapsed().as_secs_f64() * 1000.0);
@@ -458,6 +474,93 @@ fn it_stops_on_the_goal() {
     run.check_limits(3.0);
 }
 
+/// A trajectory along y = 0 to a stop at `stop` m, a point every 0.5 m: from rest at
+/// `accel`, `cruise` m/s at most, slowing at `accel` to 0 (the forward-backward pass).
+fn trajectory_to_a_stop(stop: f64, cruise: f64, accel: f64) -> Trajectory {
+    let n = (stop / 0.5).round() as usize;
+    let speeds: Vec<f64> = (0..=n)
+        .map(|i| {
+            let s = i as f64 * 0.5;
+            let up = (2.0 * accel * s).sqrt();
+            let down = (2.0 * accel * (stop - s).max(0.0)).sqrt();
+            cruise.min(up).min(down)
+        })
+        .collect();
+    let mut time = 0.0;
+    let mut points = Vec::new();
+    for (i, &v) in speeds.iter().enumerate() {
+        let next = speeds.get(i + 1).copied();
+        points.push(TrajectoryPoint {
+            x: i as f64 * 0.5,
+            y: 0.0,
+            speed: v,
+            accel: next.map_or(0.0, |w| (w * w - v * v) / (2.0 * 0.5)),
+            time,
+        });
+        if let Some(w) = next {
+            time += 2.0 * 0.5 / (v + w).max(1e-9);
+        }
+    }
+    Trajectory::new(points).expect("a trajectory")
+}
+
+/// Step 3 of the trajectories design (`reference:=trajectory`): a 30 m straight at a
+/// cruise of 3 m/s, and a trajectory that cruises at 1 m/s and stops at 12 m. The MPC
+/// plans for the trajectory's speed: it keeps near 1 m/s and stands near 12 m (the path
+/// goes on, so the goal is never reached). Without it: 3 m/s, and on past.
+#[test]
+fn it_tracks_a_trajectory_s_speed_to_its_stop() {
+    let traj = trajectory_to_a_stop(12.0, 1.0, 0.5);
+    let s = Settings::default();
+    let reference = |x: f64, y: f64| {
+        let foot = traj.foot(x, y);
+        Some(traj.reference(foot.time, s.period, s.horizon, 0.0).speeds)
+    };
+    let run = follow_with(
+        tracker(3.0),
+        &straight(30.0),
+        (0.0, 0.0, 0.0),
+        1.0,
+        |_| None,
+        reference,
+    );
+    let stood = run.rows.iter().map(|r| r[1]).fold(0.0, f64::max);
+    // Where it first asked a stop (set speed 0).
+    let asked_stop = run
+        .rows
+        .iter()
+        .find(|r| r[1] > 1.0 && r[7] < 1e-3)
+        .map_or(f64::INFINITY, |r| r[1]);
+    println!(
+        "with: top {:.2} m/s, asked 0 at {asked_stop:.2} m, stood at {stood:.2} m",
+        run.top_speed()
+    );
+    assert!(!run.reached);
+    assert!(run.top_speed() < 1.15, "top {:.2}", run.top_speed());
+    // It asks 0 before the stop and holds it (within the QP's 0.02 m/s drift once the
+    // car stands past the end); the pretend car's speed loop then coasts
+    // a little at a set speed of 0 (no brake held while still rolling), as at a path's
+    // end before the goal check stops the follower.
+    assert!(
+        (10.5..12.0).contains(&asked_stop),
+        "asked 0 at {asked_stop:.2}"
+    );
+    let after: Vec<f64> = run
+        .rows
+        .iter()
+        .filter(|r| r[1] >= asked_stop)
+        .map(|r| r[7])
+        .collect();
+    assert!(
+        after.iter().all(|&v| v < 0.05),
+        "held 0 from there: {after:?}"
+    );
+    assert!(stood < 13.0, "stood at {stood:.2}");
+    run.check_limits(3.0);
+    let flat = follow(tracker(3.0), &straight(30.0), (0.0, 0.0, 0.0), 1.0);
+    assert!(flat.reached && flat.top_speed() > 2.0);
+}
+
 #[test]
 fn it_keeps_the_commands_inside_a_dead_time() {
     // 0.1 s of steering dead time and the 0.1 s chain: four ticks of commands in its state.
@@ -500,6 +603,20 @@ fn it_refuses_bad_numbers() {
             ..Settings::default()
         }),
         Some(TrackError::Setting("latency"))
+    );
+    assert_eq!(
+        bad(Settings {
+            lateral_jerk: -0.1,
+            ..Settings::default()
+        }),
+        Some(TrackError::Setting("lateral_jerk"))
+    );
+    assert_eq!(
+        bad(Settings {
+            reference: Reference::Smooth { window: 0.0 },
+            ..Settings::default()
+        }),
+        Some(TrackError::Setting("reference"))
     );
     assert!(matches!(
         bad(Settings {
@@ -685,5 +802,250 @@ fn it_goes_forward_back_and_forward_again() {
     for (&(x, _, v), cusp) in run.changes.iter().zip([4.0, 1.0]) {
         println!("cusp at {cusp} m: changed at {x:.2} m, {v:.3} m/s");
         assert!((x - cusp).abs() < 0.3 && v.abs() <= 0.05, "at {x}, {v} m/s");
+    }
+}
+
+// --- Comfort: a calmer line and the sideways jerk (2 Dec) ---------------------------------
+//
+// The league's sway (tools/drive_metrics.py `sway()`): the sideways push (speed x turn rate)
+// on the true track thinned to 0.1 s, less its 4 s moving average, RMS; and the left-right
+// changes of the turn rate (beyond 0.03 rad/s) per 100 m.
+
+/// `[(t, value)]`'s moving average, `width` s wide, full windows only (drive_metrics.smooth).
+fn moving_average(series: &[(f64, f64)], width: f64) -> Vec<(f64, f64)> {
+    let (Some(first), Some(last)) = (series.first(), series.last()) else {
+        return Vec::new();
+    };
+    let half = width / 2.0 + 1e-9;
+    series
+        .iter()
+        .filter(|(t, _)| t - half >= first.0 - 2e-9 && t + half <= last.0 + 2e-9)
+        .map(|&(t, _)| {
+            let window: Vec<_> = series
+                .iter()
+                .filter(|(u, _)| (u - t).abs() <= half)
+                .collect();
+            let n = window.len() as f64;
+            (
+                window.iter().map(|w| w.0).sum::<f64>() / n,
+                window.iter().map(|w| w.1).sum::<f64>() / n,
+            )
+        })
+        .collect()
+}
+
+/// The value of `[(t, value)]` at `t`, read between its two nearest samples.
+fn value_at(series: &[(f64, f64)], t: f64) -> f64 {
+    let i = series.partition_point(|s| s.0 < t);
+    if i == 0 {
+        return series[0].1;
+    }
+    if i == series.len() {
+        return series[i - 1].1;
+    }
+    let (a, b) = (series[i - 1], series[i]);
+    a.1 + (b.1 - a.1) * (t - a.0) / (b.0 - a.0)
+}
+
+/// How a drive rode: the league's numbers, on the pretend car's true track.
+#[derive(Debug, Clone, Copy)]
+struct Ride {
+    /// m/s², RMS.
+    sway: f64,
+    /// Left-right changes per 100 m.
+    flips: f64,
+    /// m off the (raw) path at worst.
+    worst: f64,
+}
+
+impl Run {
+    fn ride(&self) -> Ride {
+        let mut thinned: Vec<&[f64; 8]> = Vec::new();
+        for r in &self.rows {
+            if thinned.last().is_none_or(|l| r[0] - l[0] >= 0.1 - 1e-9) {
+                thinned.push(r);
+            }
+        }
+        let (mut push, mut turning) = (Vec::new(), Vec::new());
+        for w in thinned.windows(2) {
+            let (a, b) = (w[0], w[1]);
+            let dt = b[0] - a[0];
+            let rate = wrap(b[3] - a[3]) / dt;
+            turning.push(rate);
+            push.push((b[0], (b[1] - a[1]).hypot(b[2] - a[2]) / dt * rate));
+        }
+        let means = moving_average(&push, 4.0);
+        let sway = (means
+            .iter()
+            .map(|&(t, m)| (value_at(&push, t) - m).powi(2))
+            .sum::<f64>()
+            / means.len() as f64)
+            .sqrt();
+        let metres: f64 = self
+            .rows
+            .windows(2)
+            .map(|w| (w[1][1] - w[0][1]).hypot(w[1][2] - w[0][2]))
+            .sum();
+        let signs: Vec<bool> = turning
+            .iter()
+            .filter(|r| r.abs() >= 0.03)
+            .map(|&r| r > 0.0)
+            .collect();
+        let flips = signs.windows(2).filter(|w| w[0] != w[1]).count() as f64;
+        Ride {
+            sway,
+            flips: 100.0 * flips / metres,
+            worst: self.worst_cross(),
+        }
+    }
+}
+
+/// Poses through `pts`, each heading toward the next (the last: from the one before).
+fn with_headings(pts: &[(f64, f64)]) -> Vec<(f64, f64, f64)> {
+    pts.iter()
+        .enumerate()
+        .map(|(i, &(x, y))| {
+            let (a, b) = match pts.get(i + 1) {
+                Some(&b) => ((x, y), b),
+                None => (pts[i - 1], (x, y)),
+            };
+            (x, y, (b.1 - a.1).atan2(b.0 - a.0))
+        })
+        .collect()
+}
+
+/// A lattice's staircase on a straight road: 40 m, a step of a 0.1 m cell sideways (over
+/// 0.3 m) every 2-4 m, left and right unevenly; a point every 0.05 m.
+fn staircase() -> Vec<(f64, f64, f64)> {
+    let steps = [
+        (4.0, 0.1),
+        (7.0, -0.1),
+        (9.0, -0.1),
+        (13.0, 0.1),
+        (16.0, 0.1),
+        (18.0, -0.1),
+        (22.0, 0.1),
+        (25.0, -0.1),
+        (27.0, -0.1),
+        (31.0, 0.1),
+        (34.0, 0.1),
+    ];
+    let pts: Vec<(f64, f64)> = (0..=800)
+        .map(|i| {
+            let x = i as f64 * 0.05;
+            let y = steps
+                .iter()
+                .map(|&(at, dy)| dy * ((x - at) / 0.3).clamp(0.0, 1.0))
+                .sum();
+            (x, y)
+        })
+        .collect();
+    with_headings(&pts)
+}
+
+/// A real bend: 10 m on, a quarter turn left of 8 m, 15 m on; with a lattice's wiggle on
+/// it, ±`wiggle` m sideways, a zigzag 2.5 m long (0: the clean bend).
+fn bend(wiggle: f64) -> Vec<(f64, f64, f64)> {
+    let r = 8.0;
+    let quarter = PI / 2.0 * r;
+    let n = ((25.0 + quarter) / 0.05) as usize;
+    let pts: Vec<(f64, f64)> = (0..=n)
+        .map(|i| {
+            let d = i as f64 * 0.05;
+            let (x, y, h) = if d < 10.0 {
+                (d, 0.0, 0.0)
+            } else if d < 10.0 + quarter {
+                let a = (d - 10.0) / r;
+                (10.0 + r * a.sin(), r - r * a.cos(), a)
+            } else {
+                (10.0 + r, r + d - 10.0 - quarter, PI / 2.0)
+            };
+            let phase = (d / 2.5).fract();
+            let off = wiggle * (4.0 * (phase - 0.5).abs() - 1.0);
+            (x - off * h.sin(), y + off * h.cos())
+        })
+        .collect();
+    with_headings(&pts)
+}
+
+fn calm(cruise: f64, reference: Reference, lateral_jerk: f64) -> MpcLag {
+    let settings = Settings {
+        cruise,
+        reference,
+        lateral_jerk,
+        ..Settings::default()
+    };
+    MpcLag::new(LIMITS, ActuatorConfig::default(), settings).expect("a tracker")
+}
+
+/// The smoothed line's window and the jerk weight the switches use (`mpc_lag_reference:=smooth`,
+/// `mpc_lag_lateral_jerk:=0.03`).
+const SMOOTH: Reference = Reference::Smooth { window: 2.0 };
+const JERK: f64 = 0.03;
+
+/// Raw, smooth, smooth + jerk on a lattice's staircase, a wiggly bend, a clean bend and
+/// the U-turn, at 1 and 2 m/s; printed (`-- --nocapture`). `CALM_SWEEP=1` adds the other
+/// windows and weights tried. The numbers are in the README.
+#[test]
+fn a_smoothed_line_and_the_jerk_cost_ride_calmer() {
+    let mut options: Vec<(String, Reference, f64)> = vec![
+        ("raw".to_owned(), Reference::Raw, 0.0),
+        ("smooth".to_owned(), SMOOTH, 0.0),
+        ("smooth+jerk".to_owned(), SMOOTH, JERK),
+    ];
+    if std::env::var("CALM_SWEEP").is_ok() {
+        for w in [0.5, 1.0, 1.5, 3.0] {
+            options.push((format!("smooth {w}"), Reference::Smooth { window: w }, 0.0));
+        }
+        for j in [0.001, 0.003, 0.01, 0.03, 0.1] {
+            options.push((format!("jerk {j}"), Reference::Raw, j));
+        }
+        for j in [0.01, 0.1] {
+            options.push((format!("smooth+jerk {j}"), SMOOTH, j));
+        }
+    }
+    let paths = [
+        ("staircase", staircase()),
+        ("wiggly bend", bend(0.05)),
+        ("clean bend", bend(0.0)),
+        ("u-turn", uturn()),
+    ];
+    for cruise in [1.0, 2.0] {
+        for (name, poses) in &paths {
+            let rides: Vec<Ride> = options
+                .iter()
+                .map(|(label, reference, jerk)| {
+                    let run = follow(calm(cruise, *reference, *jerk), poses, (0.0, 0.0, 0.0), 1.0);
+                    let r = run.ride();
+                    println!(
+                        "{name:11} {cruise} m/s {label:15} sway {:.3} m/s², {:4.1} left-right /100 m, {:.3} m off at worst",
+                        r.sway, r.flips, r.worst
+                    );
+                    assert!(run.reached, "{name} {label} at {cruise} m/s");
+                    run.check_limits(cruise);
+                    r
+                })
+                .collect();
+            let (raw, smooth, both) = (rides[0], rides[1], rides[2]);
+            // The small bends no longer steer: half the sway or less, fewer swings.
+            if name.starts_with("staircase") || name.starts_with("wiggly") {
+                assert!(
+                    smooth.sway < 0.5 * raw.sway,
+                    "{name}: {smooth:?} against {raw:?}"
+                );
+                assert!(smooth.flips <= raw.flips);
+                assert!(both.sway <= smooth.sway + 1e-3, "{name}: {both:?}");
+            }
+            // Never calmer by leaving the path: within 0.12 m (the U-turn's tight 3.6 m
+            // bends cut most: 0.15, and 0.22 with the jerk cost at 2 m/s).
+            let (near, near_both) = if *name == "u-turn" {
+                (0.15, 0.22)
+            } else {
+                (0.12, 0.12)
+            };
+            assert!(smooth.worst < near, "{name}: {smooth:?}");
+            assert!(both.worst < near_both, "{name}: {both:?}");
+            assert!(smooth.sway <= raw.sway && both.sway <= raw.sway, "{name}");
+        }
     }
 }

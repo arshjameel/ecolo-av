@@ -6,7 +6,8 @@ use costmap::cost::LETHAL;
 use costmap::lanes::EDGE_INSET;
 use costmap::{Grid, Road};
 use lattice_planner::jerk_pass::JerkSettings;
-use lattice_planner::lane::{Fallback, How, LaneRouter, LaneSettings};
+use lattice_planner::join::SmoothJoin;
+use lattice_planner::lane::{Fallback, How, JoinedBy, LaneRouter, LaneSettings};
 use lattice_planner::{scenes, Pose};
 
 /// A free 140 m x 140 m map (0.25 m cells, origin (-20, -20)).
@@ -92,7 +93,8 @@ fn a_car_on_its_lane_is_joined_straight() {
     assert!(gap <= 0.3, "{gap}");
     // The goal on the line's end: joined straight too, so no search either end.
     assert_eq!(got.plan.poses[got.plan.poses.len() - 1], goal);
-    assert_eq!(got.plan.iterations, 0);
+    assert_eq!(got.plan.iterations, 0); // 2 Dec: the plan says so (the planner's status "join": "straight straight").
+    assert_eq!(got.joins, Some((JoinedBy::Straight, JoinedBy::Straight)));
 }
 
 #[test]
@@ -322,4 +324,97 @@ fn a_loop_round_the_block_to_a_goal_close_by_is_the_lattices() {
         .plan(&planner, &free(), &from, &far, &never)
         .expect("a path");
     assert!(matches!(got.how, How::Lane(_)), "{:?}", got.how);
+}
+
+/// The L, its ends joined smoothly at `speed` m/s (`lane_join:=smooth`, 1 Dec).
+fn smooth(speed: f64) -> LaneRouter {
+    LaneRouter::new(
+        ell().roads().to_vec(),
+        LaneSettings {
+            smooth_join: Some(SmoothJoin {
+                speed,
+                ..SmoothJoin::default()
+            }),
+            ..LaneSettings::default()
+        },
+    )
+}
+
+#[test]
+fn the_smooth_join_eases_onto_the_lane_without_the_lattice() {
+    // 29 Nov: a car 1 m off its lane moved 1 m sideways in 2 m. Smooth: the same car
+    // eases over 6 m or more, the lattice not asked, and is on the lane's centre after.
+    let planner = scenes::planner(false);
+    let grid = free();
+    let start = Pose::new(5.0, -0.5, 0.0);
+    let goal = Pose::new(90.0, -1.5, 0.0);
+    let got = smooth(1.0)
+        .plan(&planner, &grid, &start, &goal, &never)
+        .expect("a path");
+    assert!(matches!(got.how, How::Lane(_)), "{:?}", got.how);
+    assert_eq!(got.plan.iterations, 0);
+    // 2 Dec: the plan says the car's end was eased on (so a run can tell it was used).
+    assert_eq!(got.joins.map(|j| j.0), Some(JoinedBy::Smooth));
+    let poses = &got.plan.poses;
+    assert_eq!(poses[0], start);
+    assert_eq!(poses[poses.len() - 1], goal);
+    // In the first 2 m: about 0.2 m sideways (the quintic over 6 m), not 1 m.
+    let early = poses
+        .iter()
+        .take_while(|p| p.x <= start.x + 2.0)
+        .map(|p| (p.y - start.y).abs())
+        .fold(0.0, f64::max);
+    assert!(early < 0.25, "{early}");
+    for p in poses.iter().filter(|p| p.x > 11.5) {
+        assert!((p.y + 1.5).abs() < 1e-6, "{p:?}");
+    }
+    let gap = poses
+        .windows(2)
+        .map(|w| (w[1].x - w[0].x).hypot(w[1].y - w[0].y))
+        .fold(0.0, f64::max);
+    assert!(gap <= 0.3, "{gap}");
+}
+
+#[test]
+fn the_smooth_join_grows_with_speed_and_from_the_far_side() {
+    let planner = scenes::planner(false);
+    let grid = free();
+    let goal = Pose::new(90.0, -1.5, 0.0);
+    // m along until the path stays within 1 cm of the lane's centre.
+    let joined = |router: &LaneRouter, start: Pose| {
+        let got = router
+            .plan(&planner, &grid, &start, &goal, &never)
+            .expect("a path");
+        assert!(matches!(got.how, How::Lane(_)), "{:?}", got.how);
+        let poses = &got.plan.poses;
+        let k = poses
+            .iter()
+            .rposition(|p| (p.y + 1.5).abs() > 0.01 && p.x < 80.0)
+            .expect("a join");
+        poses[k].x - start.x
+    };
+    let near = Pose::new(5.0, -0.5, 0.0);
+    let (slow, fast) = (joined(&smooth(1.0), near), joined(&smooth(3.0), near));
+    assert!((5.0..7.0).contains(&slow), "{slow}");
+    assert!(fast >= 8.5, "{fast}");
+    // From the other lane (3 m across, the car facing its way): longer still.
+    let far = joined(&smooth(3.0), Pose::new(5.0, 1.5, 0.0));
+    assert!(far > fast + 5.0, "{far} {fast}");
+}
+
+#[test]
+fn the_smooth_join_is_off_by_default() {
+    assert_eq!(LaneSettings::default().smooth_join, None);
+    // So a car 1 m off its lane is joined by the lattice, as before.
+    let planner = scenes::planner(false);
+    let got = ell()
+        .plan(
+            &planner,
+            &free(),
+            &Pose::new(5.0, -0.5, 0.0),
+            &Pose::new(90.0, -1.5, 0.0),
+            &never,
+        )
+        .expect("a path");
+    assert!(got.plan.iterations > 0);
 }

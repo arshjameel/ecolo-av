@@ -563,6 +563,7 @@ dependencies = [
  "behaviour-core",
  "car-model",
  "ego-core",
+ "mppi-lag",
  "serde_json",
  "spine-core",
 ]

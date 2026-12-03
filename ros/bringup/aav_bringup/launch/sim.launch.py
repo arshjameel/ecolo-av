@@ -123,6 +123,11 @@ bench's argument names:
                       a tick may use (empty: 0.05; 1: a plain distance limit)
                       mpc_lag_tube:=0: mpc_lag_rs's tube off (empty: 0.3 m, tuned
                       21 Nov: it leaves the car alone that near the path, less sway)
+                      mpc_lag_reference:=smooth: mpc_lag_rs follows the path
+                      smoothed over +-2 m, so a lattice's small steps don't steer (a
+                      challenger, 2 Dec; empty: raw)
+                      mpc_lag_lateral_jerk:=0.03: mpc_lag_rs's cost on the sideways
+                      jerk (a challenger, 2 Dec; empty: 0, off)
                       mpc_lag_corridor:=true: mpc_lag_rs keeps between its lane's two
                       lines, from the world's lane map (with path:=lane or
                       lane_costs:=true; a challenger, Ben 26 Nov); the tube elsewhere
@@ -177,6 +182,10 @@ bench's argument names:
                       lanes, their neighbours, the stop lines on the way. lanes_yaml: the
                       lane map's roads; a world with no Lanelet2 map uses them too.
                       Empty: the stack's choice (TODO 175, step 6)
+  lanes_from:=tiles   with lane_route and lane_graph:=lanelet2: the planner's lanes from
+                      the map tiles (maps/campus/chunks/lanes/) round the car and along the
+                      route, loaded as it goes, routed on the whole road graph (a
+                      challenger, 2 Dec); osm (the default): the .osm, whole
   local_chunks:=true  with costmap_chunks: the local costmap's static layer from the 3 x 3
                       chunks round the car too, so no costmap reads /map (TODO 175).
                       Empty: the stack's choice (true in ours since 16 Nov)
@@ -186,6 +195,10 @@ bench's argument names:
   lane_corners:=clothoid  with lane_route: the lane line's corners as clothoid, arc,
                       clothoid, the curvature continuous (TODO 211, a challenger: a tie
                       on University Drive); arc (the default): circle arcs
+  lane_join:=smooth   with lane_route: the car and the goal eased onto the lane line by a
+                      quintic over about 3 s at sim_speed (at least 6 m, its sideways push
+                      under 0.5 m/s²; a challenger, 1 Dec); lattice (the default): the
+                      lattice's join, or a straight 2 m one for a car on its lane
   things:=true        the lidar's cubes as things with an id, a speed and a memory, on
                       /world/things (aav_things_rs; voxels runs for it): only with nav:=true
                       and the lidar. The behaviour planner waits for what moves (a hold
@@ -295,8 +308,11 @@ bench's argument names:
                       (navigation.launch.py, ego.launch.py)
   trajectory:=true    a challenger (1 Dec), with behaviour: the behaviour planner also
                       publishes /world/trajectory, the road ahead with a planned speed,
-                      acceleration and time at each point; nothing reads it yet
-                      (navigation.launch.py)
+                      acceleration and time at each point (navigation.launch.py)
+  reference:=trajectory  a challenger (1 Dec), with trajectory:=true and behaviour: the
+                      follower (mppi_lag, mpc_lag_rs) takes its speed from the trajectory,
+                      the line it follows stays the path's; path, the default: the path's
+                      flat speed (navigation.launch.py)
   map_correction:=slow  the default since 29 Nov (Ben: the straight-line wander cut 3 to 4
                       times): the follower's held map -> odom, moved toward the newest slowly
                       (TODO 186); newest: each new path by the newest map -> odom
@@ -825,6 +841,8 @@ def launch_setup(context):
                                mppi_lag_batch=arg('mppi_lag_batch'),
                                mppi_lag_sampling=arg('mppi_lag_sampling'),
                                mpc_lag_tube=arg('mpc_lag_tube'),
+                               mpc_lag_reference=arg('mpc_lag_reference'),
+                               mpc_lag_lateral_jerk=arg('mpc_lag_lateral_jerk'),
                                mpc_lag_corridor=arg('mpc_lag_corridor'),
                                mpc_barriers=arg('mpc_barriers'),
                                mpc_barrier_gamma=arg('mpc_barrier_gamma'),
@@ -864,6 +882,7 @@ def launch_setup(context):
                                car_command=str(vehicle.check_car_command(
                                    arg('car_command'))).lower(),
                                trajectory=str(arg('trajectory').lower() == 'true').lower(),
+                               reference=vehicle.check_reference(arg('reference')),
                                map_correction=arg('map_correction'),
                                behaviour=str(flag['behaviour']).lower(),
                                behaviour_impl=vehicle.check_behaviour_impl(
@@ -879,8 +898,11 @@ def launch_setup(context):
                                speed_loop=model_loop,
                                lane_route=lane_route, lane_pass=arg('lane_pass'),
                                lane_corners=arg('lane_corners'),
+                               lane_join=vehicle.check_lane_join(arg('lane_join')),
                                lane_pass_shape=arg('lane_pass_shape'),
                                lane_graph=check_lane_graph(arg('lane_graph')),
+                               lanes_from=vehicle.check_lanes_from(
+                                   arg('lanes_from'), check_lane_graph(arg('lane_graph'))),
                                local_chunks=arg('local_chunks')))
     if ndt:
         # Scored only (measure controllers --ndt), unless ndt_ekf:=true: then ekf_global
@@ -1359,6 +1381,14 @@ def generate_launch_description():
                                           "its lane's two lines, from the world's lane map "
                                           '(path:=lane or lane_costs:=true; a challenger, '
                                           'Ben 26 Nov)'),
+        DeclareLaunchArgument('mpc_lag_reference', default_value='',
+                              description='with tracker:=mpc_lag_rs: raw (empty too) or '
+                                          'smooth: the path averaged over +-2 m before the '
+                                          'MPC follows it (a challenger, 2 Dec)'),
+        DeclareLaunchArgument('mpc_lag_lateral_jerk', default_value='',
+                              description='with tracker:=mpc_lag_rs: the weight of its cost '
+                                          'on the sideways jerk, 0 to 1; empty: 0, off (a '
+                                          'challenger, 2 Dec)'),
         DeclareLaunchArgument('mpc_lag_tube', default_value='',
                               description='with tracker:=mpc_lag_rs: m each side of the '
                                           'path where being off it costs nothing (the '
@@ -1476,6 +1506,16 @@ def generate_launch_description():
                               description="with lane_route: the lane line's corners, "
                                           'arc (circle arcs, the default) or clothoid '
                                           '(continuous curvature, TODO 211, a challenger)'),
+        DeclareLaunchArgument('lane_join', default_value=vehicle.DEFAULT_LANE_JOIN,
+                              description='with lane_route: how the car and the goal join '
+                                          'the lane line: lattice (the default) or smooth, a '
+                                          'quintic ease over about 3 s at sim_speed (a '
+                                          'challenger, 1 Dec)'),
+        DeclareLaunchArgument('lanes_from', default_value=vehicle.DEFAULT_LANES_FROM,
+                              description='with lane_route and lane_graph:=lanelet2: osm '
+                                          '(the whole map) or tiles, the lanes from the map '
+                                          "tiles' chunks round the car and along the route "
+                                          '(a challenger, 2 Dec)'),
         DeclareLaunchArgument('navigator', default_value=stacks.CHOSEN,
                               description="own (aav_navigator, in bt_navigator's place; "
                                           'docs/own-navigator.md), the only one since Nav2 '
@@ -1566,6 +1606,12 @@ def generate_launch_description():
                               description='true, with behaviour: /world/trajectory too, the '
                                           'road ahead with a planned speed, acceleration '
                                           'and time (a challenger, 1 Dec)'),
+        DeclareLaunchArgument('reference', default_value=vehicle.DEFAULT_REFERENCE,
+                              description="the follower's speed: path (the default) or "
+                                          'trajectory (a challenger, 1 Dec: '
+                                          "/world/trajectory's planned speed; needs "
+                                          'trajectory:=true, behaviour and mppi_lag or '
+                                          'mpc_lag_rs)'),
         DeclareLaunchArgument('goal_snap', default_value=vehicle.DEFAULT_GOAL_SNAP,
                               description="the planner's goal: off, the asked goal (the "
                                           'default); line, a goal less than one cell beside '

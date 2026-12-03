@@ -1,0 +1,23 @@
+[package]
+name = "map-tiles"
+description = "RavenTiles with every layer: a chunk's costmap, NDT, lanes, stop lines and static objects in one folder under one manifest; read back for the chunks wanted, lanes joined by id. No ROS."
+version = "0.1.0"
+edition = "2021"
+license = "TODO"
+publish = false
+
+# Its own workspace: a std crate beside map-chunks and lanelet-map, for the map editor, the
+# campus's writer and, later, the nodes that load the map as the car goes (docs/map-tiles.md).
+[workspace]
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_yaml_ng = "0.10"
+# MIT or Apache-2.0: a small read-only XML tree; each lanelet's text is copied as written.
+roxmltree = "0.20"
+# Ours: the 64 m chunks and the costmap's .pgm files.
+map-chunks = { path = "../map-chunks" }
+# Ours: Lanelet2's .osm read; the lanes joined back into one routing graph.
+lanelet-map = { path = "../lanelet-map" }
+# Ours: NDT's PCD files.
+ndt-core = { path = "../../../localization/aav_ndt/crates/ndt-core" }

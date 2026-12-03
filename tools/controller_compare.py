@@ -137,6 +137,7 @@ the controller's speed command and its first plan) and each run's launch log.
 """
 
 import argparse
+import collections
 import datetime
 import json
 import math
@@ -160,6 +161,7 @@ from ackermann_msgs.msg import AckermannDriveStamped  # noqa: E402
 from action_msgs.msg import GoalStatus  # noqa: E402
 from diagnostic_msgs.msg import DiagnosticStatus  # noqa: E402
 import drive_metrics  # noqa: E402
+import frames_ready  # noqa: E402
 from geographic_msgs.msg import GeoPose  # noqa: E402
 from geometry_msgs.msg import PoseWithCovarianceStamped, TwistStamped  # noqa: E402
 from nav2_msgs.action import ComputePathToPose, FollowGPSWaypoints, NavigateToPose  # noqa: E402
@@ -173,6 +175,7 @@ from robot_localization.srv import FromLL  # noqa: E402
 from std_msgs.msg import Bool, String  # noqa: E402
 from std_srvs.srv import Trigger  # noqa: E402
 import straight_metrics  # noqa: E402
+from tf2_msgs.msg import TFMessage  # noqa: E402
 import yaml  # noqa: E402
 
 # The campus tours' geofence: a 600 m circle round lot P4, as docs/routes.md runs it. The
@@ -295,6 +298,13 @@ STACKS = {
                              'plan_smoothing:=strong', 'map_correction:=slow',
                              'mppi_lag_steer_gamma:=0.05', 'costmap_chunks:=auto',
                              'lane_graph:=lanelet2']),
+    # own_calm_chunks_ll2 with the planner's lanes from the map tiles round the car
+    # (lanes_from:=tiles, 2 Dec, a challenger): the same routes, the lanes loaded as it goes.
+    'own_calm_chunks_ll2_tiles': ('tracker', 'mppi_lag',
+                                  ['planner:=own', 'costmap:=own', 'navigator:=own',
+                                   'plan_smoothing:=strong', 'map_correction:=slow',
+                                   'mppi_lag_steer_gamma:=0.05', 'costmap_chunks:=auto',
+                                   'lane_graph:=lanelet2', 'lanes_from:=tiles']),
     'own_calm_chunks_maps': ('tracker', 'mppi_lag',
                              ['planner:=own', 'costmap:=own', 'navigator:=own',
                               'plan_smoothing:=strong', 'map_correction:=slow',
@@ -312,6 +322,7 @@ STACK_LABELS = {'own': 'all-ours', 'own32': 'all-ours-32',
                 'own_calm_chunks': 'all-ours-calm-chunks',
                 'own_calm_chunks_kerbs': 'all-ours-calm-kerbs',
                 'own_calm_chunks_ll2': 'all-ours-calm-chunks-ll2',
+                'own_calm_chunks_ll2_tiles': 'all-ours-calm-chunks-ll2-tiles',
                 'own_calm_chunks_maps': 'all-ours-calm-chunks-maps',
                 'own_calm_chunks_local': 'all-ours-calm-chunks-local'}
 BOX = 1.0               # m: the bench's obstacle, a cube (aav_sim_models models/obstacle)
@@ -322,6 +333,7 @@ HELD_TIME = 20.0        # s (sim) the locks hold the car still before --gps-faul
 LEG_TIME = 60.0         # s for each leg, plus 4 s for every metre at the top speed
 TRACK_EVERY = 0.5       # s between the saved track's points
 SERIES_EVERY = 0.05     # s between --series' saved samples
+FRAMES_TIME = 60.0      # s (wall) for map -> odom -> base_link before the first goal
 REFUSED_TIME = 60.0     # s (wall) to keep asking a navigator that refuses the first goal
 # The test lot's drawing (tools/make_map.py made the map from it): the picture's background.
 MAP_SPEC = os.path.join(ROOT, 'ros', 'drivers', 'aav_navigation', 'maps',
@@ -441,6 +453,7 @@ class Recorder(Node):
         self.kiss, self.kiss_status, self.local = [], [], []
         self.diffusion = []  # each plan's status, with planner:=diffusion
         self.own_plans = []  # (total ms, cut) from our planner's status (planner:=own)
+        self.own_joins = []  # its "join" (lane plans: how each end met the lane line, 2 Dec)
         self.last_truth = self.glob = None
         self.seen = None     # place_car(): sim_place.move's {'truth', 'global'} while it runs
         self.lock, self.locked, self.states = None, False, set()
@@ -465,8 +478,11 @@ class Recorder(Node):
                                  self.on_voxels, 10)
         self.create_subscription(Odometry, '/localization/kiss_icp/odom',
                                  lambda m: self.on_odometry(self.kiss, m), 10)
-        self.create_subscription(Odometry, '/localization/odom/local',
-                                 lambda m: self.on_odometry(self.local, m), 10)
+        self.create_subscription(Odometry, frames_ready.ODOMETRY, self.on_local, 10)
+        # What a follower needs before it takes a path in map (2 Dec: the first goal was
+        # refused, "no map -> odom yet").
+        self.frames = frames_ready.FramesHeard()
+        self.create_subscription(TFMessage, '/tf', self.on_tf, 50)
         self.create_subscription(DiagnosticStatus, '/localization/kiss_icp/status',
                                  self.on_kiss_status, 10)
         self.create_subscription(DiagnosticStatus, '/drivers/nav/track/status',
@@ -504,7 +520,7 @@ class Recorder(Node):
         self.voxels = []
         self.kiss, self.kiss_status, self.local = [], [], []
         self.diffusion = []
-        self.own_plans = []
+        self.own_plans, self.own_joins = [], []
         self.locked, self.states, self.monitor_stops = False, set(), 0
         self.fence = set()
         self.pose_check = {}
@@ -577,12 +593,22 @@ class Recorder(Node):
                 self.own_plans.append((float(v['total_ms']), v.get('cut') == 'true'))
             except (KeyError, ValueError):
                 pass
+            if 'join' in v:
+                self.own_joins.append(v['join'])
 
     def on_odometry(self, samples, msg):
         if self.recording:
             p = msg.pose.pose.position
             samples.append((seconds(msg.header.stamp), p.x, p.y,
                             yaw_of(msg.pose.pose.orientation)))
+
+    def on_local(self, msg):
+        self.frames.odom(seconds(msg.header.stamp))
+        self.on_odometry(self.local, msg)
+
+    def on_tf(self, msg):
+        for t in msg.transforms:
+            self.frames.transform(t.header.frame_id, t.child_frame_id, seconds(t.header.stamp))
 
     def on_kiss_status(self, msg):
         if self.recording:
@@ -760,6 +786,17 @@ def plan_alone(rec, goal, lock_radius, client=None, name='/compute_path_to_pose'
     return out, []
 
 
+def knows_where(rec):
+    """
+    Wait until the follower could take a path in map; return [] or what is missing.
+
+    At most FRAMES_TIME s, for map -> odom -> base_link and the local odometry, fresh.
+    """
+    if rec.spin_for(FRAMES_TIME, lambda: not rec.frames.missing(rec.now())):
+        return []
+    return rec.frames.missing(rec.now())
+
+
 def ready(rec):
     """Wait until the sensor watchdog lets the car drive; clear a latch once. Return notes."""
     if not rec.watchdog:
@@ -808,10 +845,33 @@ def drive_leg(rec, pgid, goal, speed, body, obstacle, process='lib/aav_mppi_lag/
     start = rec.now()
     reached = False
     handle = rec.send_route(route) if route else rec.send(x, y, yaw)
+    tries, result = 0, None
+    while handle is not None and not route:
+        # 2 Dec: the follower may hear map -> odom a moment after this runner did; a goal
+        # refused for that, before the car moved, goes again (frames_ready).
+        result = handle.get_result_async()
+        sent = rec.now()
+        while not result.done() and rec.now() < sent + frames_ready.RETRY_WITHIN:
+            rclpy.spin_once(rec, timeout_sec=0.05)
+        if not result.done():
+            break
+        done = result.result()
+        why = getattr(done.result, 'error_msg', '') or ''
+        p = rec.last_truth.pose.pose.position
+        if done.status == GoalStatus.STATUS_SUCCEEDED or not frames_ready.refused_before_ready(
+                why, rec.now() - sent, math.hypot(p.x - here.x, p.y - here.y), tries):
+            break
+        tries += 1
+        notes.append(f'goal refused before the follower had map -> odom ({why}): sent again')
+        pause = rec.now() + 2.0
+        while rec.now() < pause:
+            rclpy.spin_once(rec, timeout_sec=0.05)
+        handle = rec.send(x, y, yaw)
     if handle is None:
         notes.append('the navigator refused the goal')
     else:
-        result = handle.get_result_async()
+        if result is None:
+            result = handle.get_result_async()   # (the retry's future, if it asked)
         # The simulator's time for the limit, and twice that in wall time in case it stalls.
         end_wall = time.monotonic() + 2.0 * timeout + 30.0
         still_since = None
@@ -861,6 +921,10 @@ def drive_leg(rec, pgid, goal, speed, body, obstacle, process='lib/aav_mppi_lag/
         cut = sum(1 for _, c in rec.own_plans if c)
         notes.append(f'planner {ms[len(ms) // 2]:.0f} ms a plan median, {ms[-1]:.0f} worst, '
                      f'{len(ms)} plans, {cut} cut at the costmap edge')
+    if rec.own_joins:
+        counts = collections.Counter(rec.own_joins)
+        notes.append('joins (car, goal): ' +
+                     ', '.join(f'{w} {n}' for w, n in counts.most_common()))
     if rec.locked:
         notes.append('the sensor watchdog stopped the car' +
                      (': ' + '; '.join(sorted(rec.states)) if rec.states else ''))
@@ -1096,6 +1160,11 @@ def straight_line(tour, leg_index):
 # research, off by default; mpc_barriers:= needs ghost:=true, and with no ghost placed the
 # barriers have nothing to keep off: what it costs on a plain road).
 TRACKER_VARIANTS = {'safe_mpc': ('mpc_lag_rs', ['ghost:=true', 'mpc_barriers:=true'])}
+# mpc_lag_rs calmer (2 Dec, challengers): mpc_smooth follows the path smoothed over +-2 m;
+# mpc_calm adds the cost on the sideways jerk (aav_mpc_lag's README, "Calm").
+TRACKER_VARIANTS['mpc_smooth'] = ('mpc_lag_rs', ['mpc_lag_reference:=smooth'])
+TRACKER_VARIANTS['mpc_calm'] = ('mpc_lag_rs', ['mpc_lag_reference:=smooth',
+                                               'mpc_lag_lateral_jerk:=0.03'])
 # <tracker>+keep: the same follower with the navigator keeping the line
 # (replan_from:=path, 29 Nov): a replan starts on the old path, not at the car.
 TRACKER_VARIANTS.update({f'{t}+keep': (t, ['replan_from:=path']) for t in vehicle.TRACKERS})
@@ -1299,6 +1368,13 @@ def session(tour, follower, args, out_dir, body, used, run=1):
             if not (up and rec.spin_for(UP_TIME, server.server_is_ready)):
                 print(f'   it never came up: see {log_path}', flush=True)
                 return [(tour, name, label, None, ['never came up'], {'run': run})
+                        for name, *_ in tour_legs(tour, args)]
+            lost = knows_where(rec)
+            if lost:
+                print(f'   the car never knew where it was after {FRAMES_TIME:.0f} s: '
+                      f'{"; ".join(lost)}: no goal sent (see {log_path})', flush=True)
+                why = f'no map -> odom -> base_link in {FRAMES_TIME:.0f} s: {"; ".join(lost)}'
+                return [(tour, name, label, None, [why], {'run': run})
                         for name, *_ in tour_legs(tour, args)]
             rec.spin_for(SETTLE)
             for k, (bx, by) in enumerate(plan.get('boxes', [])):

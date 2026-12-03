@@ -140,7 +140,7 @@ Closes #12
 | change `docs/interfaces.yaml` first when a topic changes | change a topic without the contract |
 | give a new or changed feature its row in `docs/features.md`, in the same commit | leave the features table behind |
 | give a new `pixi run` task its row in README.md's "Every command" | add a task nobody can find |
-| changed `docs/*.md`? commit the Markdown only (`pixi run docs` to look at the result) | commit `docs/html/`: it is built, not written (CI builds it on main) |
+| changed `docs/*.md`? commit the Markdown only (`pixi run docs` to look at the result) | commit `docs/html/`: it is built, not written (CI publishes it from main to <https://aav-2025-2026.github.io/ecolo-av/>) |
 | | commit `build/`, `install/`, `log/`, `target/` or `.pixi/` |
 | | commit keys, passwords, tokens or `.env` files: the repo is public |
 | | commit large data files: add a download step instead |
@@ -207,7 +207,8 @@ workflows** before CI starts.
 `docs/img/` skips the build and the Rust and ROS tests: `linux` runs the docs' checks
 (`tools/tests`, `docs/interfaces.md` and `docs/codemap.md` in sync), and `arm` and
 `car-kit` pass without running. One other file and it's the full run
-([Infrastructure](docs/infrastructure.md#ci-and-the-docs-only-run)).
+([Infrastructure](docs/infrastructure.md#ci-and-the-docs-only-run)). The docs site,
+<https://aav-2025-2026.github.io/ecolo-av/>, is rebuilt from `main` once it merges.
 
 **Reviewing someone else's:** read the description first, then the diff. Check that the
 tests cover the change, that names and topics follow [Conventions](docs/conventions.md),

@@ -700,3 +700,26 @@ def test_clipped_counts_ego_held_back_from_what_it_was_asked():
     # Asks over 0.5 s old don't count; nothing asked: NaN.
     assert math.isnan(m.clipped([(2.0, 0.0)], wanted))
     assert math.isnan(m.clipped(steering, []))
+
+
+def test_the_ride_scores_speed_changes_jerk_and_the_push_in_a_turn():
+    # Ben, 1 Dec: comfort - "the less acceleration the better". Speed up at 0.5 m/s^2 to
+    # 1 m/s on a straight, hold, then a 5 m radius turn at 1 m/s (0.2 m/s^2 sideways).
+    truth, t, x, v, yaw, y = [], 0.0, 0.0, 0.0, 0.0, 0.0
+    while t < 12.0:
+        v = min(1.0, 0.5 * t)
+        rate = 0.2 if t > 6.0 else 0.0
+        truth.append((t, x, y, yaw))
+        x += v * math.cos(yaw) * 0.02
+        y += v * math.sin(yaw) * 0.02
+        yaw += rate * 0.02
+        t += 0.02
+    r = m.ride(truth)
+    assert 0.1 < r['accel_rms_mps2'] < 0.5
+    assert abs(r['accel_peak_mps2'] - 0.5) < 0.1
+    assert abs(r['lateral_peak_mps2'] - 0.2) < 0.03
+    assert r['jerk_rms_mps3'] < 1.0
+    # A smoother start scores less jerk than a sudden one.
+    sudden = [(t, 0.0 if t < 2 else (t - 2.0), 0.0, 0.0) for t in [i * 0.02 for i in range(300)]]
+    assert m.ride(sudden)['jerk_rms_mps3'] > r['jerk_rms_mps3']
+    assert all(math.isnan(x) for x in m.ride([]).values())

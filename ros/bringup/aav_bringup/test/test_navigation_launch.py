@@ -408,6 +408,25 @@ def test_smooth_sampling_reaches_mppi_lag():
     width = vehicle.load()['vehicle']['body']['width']
     assert walls['corridor.half_width'] == width / 2.0
     assert walls['mpc_lag.tube'] == 0.3
+
+
+def test_calm_switches_reach_mpc_lag_rs():
+    # 2 Dec, challengers: off unless asked (the node's own: raw, no jerk cost).
+    plain = given(nav_nodes(tracker='mpc_lag_rs')['mpc_lag_rs'])
+    assert 'mpc_lag.reference' not in plain
+    assert 'mpc_lag.lateral_jerk' not in plain
+    assert 'mpc_lag.reference' not in given(
+        nav_nodes(tracker='mpc_lag_rs', mpc_lag_reference='raw')['mpc_lag_rs'])
+    calm = given(nav_nodes(tracker='mpc_lag_rs', mpc_lag_reference='smooth',
+                           mpc_lag_lateral_jerk='0.03')['mpc_lag_rs'])
+    assert calm['mpc_lag.reference'] == 'smooth'
+    assert calm['mpc_lag.lateral_jerk'] == 0.03
+    with pytest.raises(ValueError, match='mpc_lag_reference'):
+        nav_nodes(tracker='mpc_lag_rs', mpc_lag_reference='spline')
+    with pytest.raises(ValueError, match='mpc_lag_lateral_jerk'):
+        nav_nodes(tracker='mpc_lag_rs', mpc_lag_lateral_jerk='-1')
+    with pytest.raises(ValueError, match='mpc_lag_lateral_jerk'):
+        nav_nodes(tracker='mpc_lag_rs', mpc_lag_lateral_jerk='lots')
     # No lane map: the tube only.
     alone = given(nav_nodes(tracker='mpc_lag_rs', mpc_lag_corridor='true')['mpc_lag_rs'])
     assert 'corridor.lane_map' not in alone
@@ -555,6 +574,47 @@ def test_smooth_moves_reach_our_planner_with_its_smoother_off():
     assert s['smooth_path'] is True
     with pytest.raises(ValueError, match='16 headings only'):
         nav_nodes(planner='own', lattice_moves='smooth', lattice_headings='32')
+
+
+def test_lane_join_reaches_our_planner_lattice_by_default(tmp_path):
+    # Ben, 1 Dec ("can we smooth it out"): lane_join:=smooth, a challenger, eases the car
+    # onto the lane over about 3 s at max_speed; the lattice's join stays the default.
+    lanes = tmp_path / 'lanes.yaml'
+    lanes.write_text('roads:\n- name: road\n  width: 4.5\n  points: [[0, 0], [50, 0]]\n')
+
+    def block(**args):
+        return json.loads(given(nav_nodes(planner='own', lane_route=str(lanes), **args)[
+            'planner'])['settings'])['lanes']
+    assert block()['join'] == 'lattice' and 'join_speed' not in block()
+    smooth = block(lane_join='smooth', max_speed='2.5')
+    assert smooth['join'] == 'smooth' and smooth['join_speed'] == 2.5
+    assert block(lane_join='smooth')['join_speed'] == 1.0
+    with pytest.raises(ValueError, match='lane_join:='):
+        block(lane_join='sharp')
+
+
+def test_lanes_from_tiles_gives_our_planner_the_tiles_beside_the_lanelet2_map(tmp_path):
+    # 2 Dec: lanes_from:=tiles, a challenger: the planner's lanes from the map tiles round
+    # the car; the .osm whole by default.
+    folder = tmp_path / 'campus'
+    (folder / 'chunks').mkdir(parents=True)
+    lanes = folder / 'lanes.yaml'
+    lanes.write_text('roads:\n- name: road\n  width: 4.5\n  points: [[0, 0], [50, 0]]\n')
+    (folder / 'campus.osm').write_text('<osm/>')
+    (folder / 'chunks' / 'chunks.yaml').write_text('origin: [0, 0]\nsize: 64\n')
+
+    def block(**args):
+        return json.loads(given(nav_nodes(planner='own', lane_route=str(lanes), **args)[
+            'planner'])['settings'])['lanes']
+    osm = str(folder / 'campus.osm')
+    assert 'tiles' not in block(lane_graph='lanelet2')
+    assert block(lane_graph='lanelet2')['lanelet2'] == osm
+    tiled = block(lane_graph='lanelet2', lanes_from='tiles')
+    assert tiled['lanelet2'] == osm and tiled['tiles'] == str(folder / 'chunks')
+    with pytest.raises(ValueError, match='needs lane_graph:=lanelet2'):
+        block(lanes_from='tiles')
+    with pytest.raises(ValueError, match='lanes_from:='):
+        block(lane_graph='lanelet2', lanes_from='cloud')
 
 
 def test_planner_search_hybrid_gives_our_planner_the_hybrid_a_star_block():
@@ -876,3 +936,25 @@ def test_the_car_command_travels_beside_the_twist_only_when_asked():
         nav_nodes(tracker='mpc_lag', car_command='true')
     with pytest.raises(ValueError, match='car_command:='):
         nav_nodes(car_command='yes')
+
+
+def test_the_follower_tracks_the_trajectory_s_speed_only_when_asked():
+    # 1 Dec (the trajectories design, step 3): the path's speed by default.
+    off = nav_nodes(tracker='mppi_lag', behaviour='true', trajectory='true')
+    assert given(off['mppi_lag'])['trajectory_topic'] == ''
+    on = nav_nodes(tracker='mppi_lag', behaviour='true', trajectory='true',
+                   reference='trajectory')
+    assert given(on['mppi_lag'])['trajectory_topic'] == '/world/trajectory'
+    rs = nav_nodes(tracker='mpc_lag_rs', behaviour='true', trajectory='true',
+                   reference='trajectory')
+    assert given(rs['mpc_lag_rs'])['trajectory_topic'] == '/world/trajectory'
+    # Nothing would write it, or the follower can't read it: refused.
+    with pytest.raises(ValueError, match='needs trajectory:=true and behaviour:=true'):
+        nav_nodes(tracker='mppi_lag', behaviour='true', reference='trajectory')
+    with pytest.raises(ValueError, match='needs trajectory:=true and behaviour:=true'):
+        nav_nodes(tracker='mppi_lag', trajectory='true', reference='trajectory')
+    with pytest.raises(ValueError, match='reference:=trajectory needs tracker'):
+        nav_nodes(tracker='mpc_lag', behaviour='true', trajectory='true',
+                  reference='trajectory')
+    with pytest.raises(ValueError, match='path or trajectory'):
+        nav_nodes(reference='speed')

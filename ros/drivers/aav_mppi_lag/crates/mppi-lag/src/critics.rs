@@ -78,6 +78,9 @@ pub struct CriticData<'a> {
     pub footprint: &'a [(f64, f64)],
     /// m/s, the speed limits (vx_max, vx_min).
     pub vx_max: f64,
+    /// m/s at the end of each step, below `vx_max`: the trajectory's planned speed
+    /// (`reference:=trajectory`); `None`, or past its end: `vx_max`.
+    pub speed_caps: Option<&'a [f64]>,
     /// m/s.
     pub vx_min: f64,
     /// m: the tightest turn (wheelbase / tan(full lock)).
@@ -142,18 +145,24 @@ impl ConstraintCritic {
         } else {
             -d.vx_min.abs()
         };
+        let cap = |t: usize| {
+            d.speed_caps
+                .and_then(|caps| caps.get(t))
+                .map_or(d.vx_max, |&c| c.min(d.vx_max))
+        };
         let raw: f64 = r
             .speeds
             .iter()
             .zip(&r.steerings)
-            .map(|(&v, &steer)| {
+            .enumerate()
+            .map(|(t, (&v, &steer))| {
                 let wz = v * steer.tan() / d.wheelbase;
                 let tight = if wz.abs() > 1e-12 {
                     (d.min_turning_r - v.abs() / wz.abs()).max(0.0)
                 } else {
                     0.0
                 };
-                ((v - d.vx_max).max(0.0) + (min_vel - v).max(0.0) + tight) * d.dt
+                ((v - cap(t)).max(0.0) + (min_vel - v).max(0.0) + tight) * d.dt
             })
             .sum();
         weighted(raw, self.weight, self.power)
@@ -962,6 +971,7 @@ mod tests {
             costmap: None,
             footprint: &[],
             vx_max: 1.0,
+            speed_caps: None,
             vx_min: 0.0,
             min_turning_r: 2.86,
             lane: None,
@@ -989,6 +999,29 @@ mod tests {
         assert!(c.score(&d, &r) > 0.0);
         r.steerings.iter_mut().for_each(|s| *s = 0.4);
         assert_eq!(c.score(&d, &r), 0.0);
+    }
+
+    #[test]
+    fn constraint_holds_each_step_to_the_trajectory_s_speed() {
+        let path = straight_path();
+        let valid = vec![true; path.len() - 1];
+        // The plan slows: 1 m/s for 5 steps, then 0.5; past the caps' end, vx_max.
+        let caps = [1.0, 1.0, 1.0, 1.0, 1.0, 0.5, 0.5, 0.5];
+        let d = CriticData {
+            speed_caps: Some(&caps),
+            ..data(&path, &valid, Pose::default(), Pose::new(30.0, 0.0, 0.0))
+        };
+        let c = ConstraintCritic::default();
+        // At 1 m/s: 0.5 over for 3 steps (5-7), within vx_max for steps 8 and 9.
+        let cost = c.score(&d, &rollout(1.0, 0.0, 0.0, 10));
+        assert!((cost - 0.5 * 3.0 * DT * 4.0).abs() < 1e-9, "{cost}");
+        // A cap above vx_max is vx_max.
+        let high = [2.0; 10];
+        let d = CriticData {
+            speed_caps: Some(&high),
+            ..d
+        };
+        assert!((c.score(&d, &rollout(1.5, 0.0, 0.0, 10)) - 1.0).abs() < 1e-9);
     }
 
     #[test]

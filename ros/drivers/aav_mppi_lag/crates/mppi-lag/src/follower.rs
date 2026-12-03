@@ -23,6 +23,7 @@ use crate::lane::Lane;
 use crate::model::{wrap, CarModel, Command, Observation, Pose};
 use crate::optimizer::{NoValidControl, Optimizer, Plan, Scene, Settings};
 use crate::path::{Foot, GlobalPath, Inversion};
+use crate::trajectory::SpeedReference;
 
 /// m/s: slower than this, the car counts as stopped (at a cusp).
 const STOPPED: f64 = 0.05;
@@ -205,6 +206,8 @@ pub struct Follower<M: CarModel> {
     path: Option<GlobalPath>,
     /// The road ahead's lane, in odom, while the node has a fresh one.
     lane: Option<Lane>,
+    /// The trajectory's planned speed along the horizon, while the node has a fresh one.
+    speed: Option<SpeedReference>,
     estimate: Option<DrivenState<M::State>>,
     last: Command,
     goal: GoalCheck,
@@ -230,6 +233,7 @@ impl<M: CarModel + Clone> Follower<M> {
             footprint,
             path: None,
             lane: None,
+            speed: None,
             estimate: None,
             last: Command::default(),
             goal: GoalCheck::new(settings.xy_goal_tolerance, settings.yaw_goal_tolerance),
@@ -297,6 +301,20 @@ impl<M: CarModel + Clone> Follower<M> {
     /// Only `LaneCritic` reads it.
     pub fn set_lane(&mut self, lane: Option<Lane>) {
         self.lane = lane;
+    }
+
+    /// The speed reference to hold to (the trajectory's, a step of `model_dt` at a time
+    /// along the horizon: [`crate::Trajectory::reference`]), or `None`: `vx_max`, as
+    /// Nav2's. The line followed stays the path's.
+    pub fn set_speed_reference(&mut self, speed: Option<SpeedReference>) {
+        self.speed = speed;
+    }
+
+    /// (s a step, steps): the horizon a speed reference must cover.
+    #[must_use]
+    pub fn horizon(&self) -> (f64, usize) {
+        let s = self.optimizer.settings();
+        (s.model_dt, s.time_steps)
     }
 
     /// The behaviour planner holds the car for something moving near: standing is not a
@@ -411,6 +429,7 @@ impl<M: CarModel + Clone> Follower<M> {
             footprint: &self.footprint,
             tracking_unknown: s.tracking_unknown,
             lane: self.lane.as_ref(),
+            speed: self.speed.as_ref(),
         };
         let plan = match self.optimizer.evaluate(&state, &scene) {
             Ok(plan) => plan,

@@ -267,9 +267,11 @@ Pi link     INFO    NO FRAMES: right while the Pi's bridge is off
 SAFE TO GO ON to the next step
 ```
 
-[[untested]] Not run on a board yet. On the board, the text log's own prints wait on the
-UART, so the tick may come late now and then (`Late ticks`, INFO); the timing test in the
-board's README measures it.
+On the car (27 Nov, issue #53) the text log's own prints held the tick about 5 times a
+second, and the log came scrambled. Since 2 Dec every line waits in a queue and at most 96
+bytes go out a tick ([the USB log's budget](firmware.md#the-usb-logs-budget-2-dec-issue-53)),
+so a late tick is a `Late ticks` WARN; a scrambled line is counted (`Log lines`, WARN), and
+a CONFIG line seen only scrambled stops the check at Build. [[untested]] on the board.
 
 ## 3. Checks, wheels off the ground
 

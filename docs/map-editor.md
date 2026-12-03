@@ -5,15 +5,25 @@ won't be there next time (parked cars), labels what is, then **approves** it. Ph
 the [testing plan](testing-plan.md) (TODO 251). The maps come from
 [Maps from drives](maps-from-drives.md).
 
+## Open it
+
 ```sh
-pixi run map-drive bags/<drive>              # the drive's maps, into bags/<drive>/map/
-pixi run map-edit bags/<drive>/map           # the editor: no ROS, a laptop
+pixi run map-edit maps/campus/chunks         # the campus's tiles (pixi run campus first)
+pixi run map-drive bags/<drive>              # a drive's maps, into bags/<drive>/map/
+pixi run map-edit bags/<drive>/map           # the editor on them: no ROS, a laptop
 ```
 
-!!! warning "Not yet looked at on a screen"
+| Opens | What you see |
+|---|---|
+| a tiles folder (`maps/campus/chunks`) | the 7 x 7 chunks round `--around X,Y` (default 0,0; `--reach 3`): costmap, NDT, lanes, stop lines, objects ([Map tiles](map-tiles.md)) |
+| a drive's map folder | its NDT, 2D map, path, labels; its `chunks/` lanes and objects once saved |
+| either, with `--tiles DIR` | another tiles folder's lanes, stops and objects on top |
+
+!!! warning "Looked at on a screen only for the tiles"
     Built 19 Nov. Its logic is tested, and the proof below ran in Ravensim. The window
     itself was only started and closed (the Mac's screen was locked, so its own screenshot
-    came out black). Untested on a real drive.
+    came out black). On 2 Dec its own screenshot of the campus's tiles came out right
+    ([Map tiles](map-tiles.md)); the editing tools there were not tried. Untested on a real drive.
 
 ## What it looks like
 
@@ -44,6 +54,9 @@ The proof's edit, drawn from the saved files (not the window):
 | 64 m chunks | the chunks a save will write | `map-chunks`' grid |
 | Labels | each label's box and class | `labels.yaml` |
 | Path | the drive, red | `poses.tum` |
+| Lanes | lane lines (white; dashed where a lane change is allowed), kerbs (grey), stop lines (red), each lane's middle (faint blue: where routes run) | the tiles' `lanes/` |
+| Stop lines | each stop's bar across the road, red | the tiles' `stops/` |
+| Objects | each static object's outline, in its class's colour | the tiles' `objects/` |
 
 ## The tools
 
@@ -72,7 +85,8 @@ map opened is never written over; a folder already there is refused.
 | `poses.tum` | the path, moved with the map |
 | `labels.yaml` | the labels, in the map frame |
 | `edits.yaml` | every edit, in order, and what each changed |
-| `chunks/` | cut again, by the same code as `map-drive` (`map-chunks`, `ndt-core`) |
+| `chunks/` | cut again, by the same code as `map-drive` (`map-chunks`, `ndt-core`); with the labels as objects and, if the folder has a `lanes.osm`, its lanes ([Map tiles](map-tiles.md)) |
+| `lanes.osm` | the lane map, copied as it is, if the folder has one |
 | `closures.yaml`, `poses_slam.tum` | copied |
 
 **Lining up never moves points silently.** The map in memory stays as read. The move is
@@ -164,3 +178,4 @@ Room is left for the camera's labels, and the editor reads their fields already:
 |---|---|
 | `ros/bringup/aav_description/map-edit/` | the logic, no ROS, no window: load, the edits, undo, save, the layers' pictures; `map-edit-batch` |
 | `ros/hud/aav_dev_window/src/map_edit/` | the window (Bevy and egui, the developer window's setup), the binary `map_edit` |
+| `map-edit/src/tiles.rs`, `map-tiles/` | the tiles: labels saved as objects, a tiles folder opened as a map, the lanes, stops and objects drawn ([Map tiles](map-tiles.md)) |

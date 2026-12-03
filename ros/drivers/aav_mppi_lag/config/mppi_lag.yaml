@@ -35,7 +35,12 @@ mppi_lag:
     # was here, so with costmap:=own this node read Nav2's topic, which nobody published.
     # No road_ahead_topic here either: navigation.launch.py names /world/road_ahead (and adds
     # LaneCritic to the critics) only with behaviour:=true and a lane map.
-    road_ahead_timeout: 0.5     # s: an older road ahead is dropped (it comes at 10 Hz): no lane
+    road_ahead_timeout: 0.5     # s: an older road ahead is dropped (it comes at 10 Hz): no lane;
+                                # an older trajectory too: vx_max as the speed reference
+    # No trajectory_topic here: navigation.launch.py names /world/trajectory with
+    # reference:=trajectory (the trajectories design, step 3).
+    trajectory_lead: 0.3        # s: a step's command may ask the speed planned this much later
+                                # (it leads the speed loop's and the actuators' lags)
     measured_timeout: 0.5      # s: a measured steering, throttle or brake older than this is
                                 # dropped; the model keeps its own
     odom_timeout: 1.0           # s without odometry: give up the path

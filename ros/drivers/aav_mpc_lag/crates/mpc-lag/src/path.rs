@@ -132,6 +132,12 @@ impl Path {
         self.goal_yaw
     }
 
+    /// m either side over which the curvature is measured.
+    #[must_use]
+    pub fn bend(&self) -> f64 {
+        self.bend
+    }
+
     /// The points, repeated ones dropped.
     #[must_use]
     pub fn points(&self) -> &[(f64, f64)] {

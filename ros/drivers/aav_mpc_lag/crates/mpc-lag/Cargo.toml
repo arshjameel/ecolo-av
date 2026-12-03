@@ -19,3 +19,6 @@ behaviour-core = { path = "../../../aav_behaviour_rs/crates/behaviour-core" }
 
 [dev-dependencies]
 serde_json = "1"
+# The trajectory's speed reference (step 3), for the closed-loop test: the node builds it
+# with the same module (mppi-lag's `trajectory`), reused, not copied.
+mppi-lag = { path = "../../../aav_mppi_lag/crates/mppi-lag" }

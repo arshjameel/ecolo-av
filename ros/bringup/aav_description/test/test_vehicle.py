@@ -622,6 +622,8 @@ def test_behaviour_params_from_nav2_the_body_and_ego():
     # The trajectory's limits (1 Dec): ego's, and the body's for the sideways one.
     assert p['max_acceleration'] == ego['max_acceleration']
     assert p['max_lateral_accel'] == ego['max_lateral_accel']
+    # A reverse leg's cap (2 Dec): vehicle.yaml's, as ego's.
+    assert p['max_reverse_speed'] == cfg['vehicle']['max_reverse_speed']
     body = vehicle.ego_params(cfg)
     assert all(p[k] == body[k] for k in ('track', 'cg_height', 'tyre_grip'))
 
@@ -843,6 +845,25 @@ def test_our_hybrid_a_star_reads_nav2s_hybrid_block_the_radius_and_the_cells():
         vehicle.check_planner_search('hybrid', 'lattice')
     with pytest.raises(ValueError, match='pick one of'):
         vehicle.check_planner_search('rrt')
+
+
+def test_the_lane_join_is_the_lattices_unless_smooth_is_asked_for():
+    # Ben, 1 Dec: the smooth join is a challenger, off by default.
+    assert vehicle.DEFAULT_LANE_JOIN == 'lattice' == vehicle.check_lane_join('')
+    assert vehicle.check_lane_join(' Smooth ') == 'smooth'
+    with pytest.raises(ValueError, match='lane_join:=sharp: one of lattice, smooth'):
+        vehicle.check_lane_join('sharp')
+
+
+def test_the_lanes_come_from_the_osm_unless_tiles_are_asked_for():
+    # 2 Dec: lanes_from:=tiles is a challenger, off by default, with Lanelet2 only.
+    assert vehicle.DEFAULT_LANES_FROM == 'osm' == vehicle.check_lanes_from('')
+    assert vehicle.check_lanes_from(' Tiles ', 'lanelet2') == 'tiles'
+    assert vehicle.check_lanes_from('osm', 'lanes_yaml') == 'osm'
+    with pytest.raises(ValueError, match='lanes_from:=map: one of osm, tiles'):
+        vehicle.check_lanes_from('map')
+    with pytest.raises(ValueError, match='needs lane_graph:=lanelet2'):
+        vehicle.check_lanes_from('tiles', 'lanes_yaml')
 
 
 def test_lattice_takes_its_file_and_reverses_only_with_reversing():
@@ -1303,3 +1324,20 @@ def test_the_joystick_drivers_parameters_are_the_yamls_and_the_cars():
     assert 'something_else' not in got   # only what the Rust node declares
     with pytest.raises(ValueError, match='one teleop_twist_joy_node'):
         vehicle.joy_teleop_params({'/**/joy_node': {'ros__parameters': {}}}, cfg)
+
+
+def test_the_reference_is_the_path_by_default_and_the_trajectory_needs_its_writer():
+    # 1 Dec (docs/designs/2026-11-30_trajectories.md, step 3): a challenger, off.
+    assert vehicle.check_reference('') == 'path'
+    assert vehicle.check_reference(' Path ') == 'path'
+    assert vehicle.check_reference('trajectory') == 'trajectory'
+    for tracker in vehicle.REFERENCE_TRACKERS:
+        assert vehicle.check_reference('trajectory', tracker, True) == 'trajectory'
+    # The path needs nothing: any tracker, with or without a trajectory.
+    assert vehicle.check_reference('path', 'mpc_lag', False) == 'path'
+    with pytest.raises(ValueError, match='needs tracker'):
+        vehicle.check_reference('trajectory', 'mpc_lag', True)
+    with pytest.raises(ValueError, match='needs trajectory:=true and behaviour:=true'):
+        vehicle.check_reference('trajectory', 'mppi_lag', False)
+    with pytest.raises(ValueError, match='path or trajectory'):
+        vehicle.check_reference('speed')

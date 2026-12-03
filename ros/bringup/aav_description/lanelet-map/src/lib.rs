@@ -182,6 +182,25 @@ impl Lanelet {
     pub fn length(&self) -> f64 {
         self.centre.windows(2).map(|w| w[0].distance(w[1])).sum()
     }
+
+    /// Does it turn the car round: its way at the end more than [`TURN_ROUND_ANGLE`] from
+    /// its way at the start, in under [`TURN_ROUND_SPAN`] m (a dead end's turn onto the
+    /// road's other way, not a loop round a block)?
+    #[must_use]
+    pub fn turns_round(&self) -> bool {
+        let way = |a: Point, b: Point| (b.y - a.y).atan2(b.x - a.x);
+        let mut steps = self
+            .centre
+            .windows(2)
+            .filter(|w| w[0].distance(w[1]) > 1e-6)
+            .map(|w| way(w[0], w[1]));
+        let (Some(first), Some(last)) = (steps.next(), steps.next_back()) else {
+            return false;
+        };
+        let turned = (last - first + std::f64::consts::PI).rem_euclid(std::f64::consts::TAU)
+            - std::f64::consts::PI;
+        turned.abs() > TURN_ROUND_ANGLE && self.length() < TURN_ROUND_SPAN
+    }
 }
 
 /// What a rule says.
@@ -332,11 +351,21 @@ impl rstar::PointDistance for Segment {
     }
 }
 
-/// Points along the centre line: one every this far, at least (m).
+/// Points along a centre line matched by length: one every this far, at least (m).
 const CENTRE_STEP: f64 = 1.0;
 /// A lane change's cost, in metres of driving: a longer way round in the same lane wins
 /// over a change shorter than this.
 pub const LANE_CHANGE_COST: f64 = 10.0;
+/// A turn-round's cost, in metres of driving more than its own length (1 Dec): in a lane
+/// 3.5 m wide the car (3.6 m turning radius) turns round only in three or more moves,
+/// some backwards, about 40 s at the campus's 2.5 m/s. A way round the block shorter
+/// than this wins.
+pub const TURN_ROUND_COST: f64 = 100.0;
+/// rad: a lanelet turning the car more than this (150 degrees) in under
+/// [`TURN_ROUND_SPAN`] m turns it round ([`Lanelet::turns_round`]).
+pub const TURN_ROUND_ANGLE: f64 = 150.0 * std::f64::consts::PI / 180.0;
+/// m: see [`TURN_ROUND_ANGLE`].
+pub const TURN_ROUND_SPAN: f64 = 15.0;
 
 mod routing;
 pub use routing::{Place, Route, LANE_CHANGE_LENGTH};
@@ -605,6 +634,16 @@ impl LaneletMap {
             .collect()
     }
 
+    /// m a route pays to enter lanelet `id` beyond its length: [`TURN_ROUND_COST`] for a
+    /// turn-round, else 0.
+    fn entering(&self, id: Id) -> f64 {
+        if self.lanelets.get(&id).is_some_and(Lanelet::turns_round) {
+            TURN_ROUND_COST
+        } else {
+            0.0
+        }
+    }
+
     /// The lanelets that follow `id`.
     pub fn following(&self, id: Id) -> &[Id] {
         self.next.get(&id).map_or(&[], Vec::as_slice)
@@ -637,7 +676,8 @@ impl LaneletMap {
     }
 
     /// The best way by lanes from lanelet `from` to lanelet `to` (A*: driving length, a
-    /// lane change counted as `LANE_CHANGE_COST` m). `None` if there is no way.
+    /// lane change counted as `LANE_CHANGE_COST` m, a turn-round `TURN_ROUND_COST` m more).
+    /// `None` if there is no way.
     #[must_use]
     pub fn route(&self, from: Id, to: Id) -> Option<Vec<Id>> {
         let goal = self.lanelets.get(&to)?.centre.last().copied()?;
@@ -667,8 +707,12 @@ impl LaneletMap {
             let steps = self
                 .following(id)
                 .iter()
-                .map(|&n| (n, length(id)))
-                .chain(self.beside(id).iter().map(|&n| (n, LANE_CHANGE_COST)));
+                .map(|&n| (n, length(id) + self.entering(n)))
+                .chain(
+                    self.beside(id)
+                        .iter()
+                        .map(|&n| (n, LANE_CHANGE_COST + self.entering(n))),
+                );
             for (n, step) in steps {
                 let cost = here + step;
                 if best.get(&n).is_none_or(|&old| cost < old) {
@@ -731,15 +775,63 @@ impl PartialOrd for Open {
     }
 }
 
-/// The middle of two lines: each resampled to the same number of points by length.
+/// The middle of two lines. Drawn in pairs across the lane ([`drawn_across`]), the middle
+/// of each pair, and no more points: on a curve those lie on the lane's own middle, and a
+/// planner that rounds the line's corners finds them as far apart as they were drawn.
+/// Else each line resampled to the same number of points by length, one every
+/// [`CENTRE_STEP`] m or less, and the middle of those. On a curve the inner line is shorter
+/// than the outer, so by length a point on one meets one further round on the other, and
+/// the middle wanders off the lane's own (2 Dec: the joins of `tools/campus_lanelet.py`,
+/// drawn in pairs, turn at the car's radius only paired).
 fn centre_line(left: &[Point], right: &[Point]) -> Vec<Point> {
+    let middle = |(a, b): (&Point, &Point)| Point::new((a.x + b.x) / 2.0, (a.y + b.y) / 2.0);
+    if drawn_across(left, right) {
+        return left.iter().zip(right).map(middle).collect();
+    }
     let longest = line_length(left).max(line_length(right));
     let n = ((longest / CENTRE_STEP).ceil() as usize).max(1) + 1;
     let (l, r) = (resample(left, n), resample(right, n));
-    l.iter()
-        .zip(&r)
-        .map(|(a, b)| Point::new((a.x + b.x) / 2.0, (a.y + b.y) / 2.0))
-        .collect()
+    l.iter().zip(&r).map(middle).collect()
+}
+
+/// A pair's line may lean this far from square to the lane (the cosine): about 11 degrees.
+const ACROSS: f64 = 0.2;
+
+/// Are a lane's two lines drawn in pairs across it: as many points (two or more), and the
+/// line between each pair within [`ACROSS`] of square to the way the lane runs there (the
+/// steps before and after it, the two lines' added: at a corner, its bisector)?
+fn drawn_across(left: &[Point], right: &[Point]) -> bool {
+    if left.len() != right.len() || left.len() < 2 {
+        return false;
+    }
+    let unit = |(x, y): (f64, f64)| {
+        let n = x.hypot(y);
+        if n > 1e-9 {
+            (x / n, y / n)
+        } else {
+            (0.0, 0.0)
+        }
+    };
+    let steps: Vec<(f64, f64)> = left
+        .windows(2)
+        .zip(right.windows(2))
+        .map(|(l, r)| {
+            unit((
+                l[1].x - l[0].x + r[1].x - r[0].x,
+                l[1].y - l[0].y + r[1].y - r[0].y,
+            ))
+        })
+        .collect();
+    left.iter().zip(right).enumerate().all(|(i, (a, b))| {
+        let (before, after) = (
+            steps[i.saturating_sub(1).min(steps.len() - 1)],
+            steps[i.min(steps.len() - 1)],
+        );
+        let (dx, dy) = (before.0 + after.0, before.1 + after.1);
+        let (cx, cy) = (b.x - a.x, b.y - a.y);
+        let (along, across) = (dx.hypot(dy), cx.hypot(cy));
+        along > 1e-9 && across > 1e-9 && (dx * cx + dy * cy).abs() <= ACROSS * along * across
+    })
 }
 
 fn line_length(line: &[Point]) -> f64 {

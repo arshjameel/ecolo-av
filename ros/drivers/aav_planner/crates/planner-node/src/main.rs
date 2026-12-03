@@ -55,6 +55,18 @@
 //!             "goal_snap": "line" (goal_snap:=line, a challenger, 29 Nov): a goal less
 //!             than a cell beside the car's line is planned to the point on it
 //!             (lattice_planner::snap); "off" or left out: the asked goal.
+//!             "far_step": a goal off the costmap, off the lane map, is planned to a
+//!             step on the straight line ("straight", the lattice's) or down the road
+//!             ("grid", Hybrid-A*'s; lattice_planner::steps, 2 Dec).
+//!             "lanes"."join":
+//!             "smooth" (lane_join:=smooth): the car and the goal eased onto the lane
+//!             line over about 3 s at "join_speed" m/s (lattice_planner::join, a
+//!             challenger, 1 Dec); else the lattice joins them.
+//!             "lanes"."tiles": a tiles folder beside "lanelet2" (lanes_from:=tiles, a
+//!             challenger, 2 Dec): routed on the tiles' whole road graph, the lane line
+//!             from the lanes/ chunks round the car and along the route, loaded as it
+//!             goes (lattice_planner::tiled). A folder without lanes/ or a road graph:
+//!             the .osm, whole, and a warning saying why.
 //!
 //! A goal off the costmap (a global costmap made of the chunks round the car): the path
 //! goes as far as the way there stays on it (lattice_planner::steps), and the navigator's
@@ -73,8 +85,12 @@ use costmap::{Arrival, Grid};
 use futures::channel::oneshot;
 use lanelet_map::{LaneletMap, Origin};
 use lattice_planner::jerk_pass::JerkSettings;
-use lattice_planner::lane::{roads_from_json, How, LaneRouter, LaneSettings, CLOTHOID_TRANSITION};
+use lattice_planner::join::SmoothJoin;
+use lattice_planner::lane::{
+    roads_from_json, How, JoinedBy, LaneRouter, LaneSettings, CLOTHOID_TRANSITION,
+};
 use lattice_planner::steps;
+use lattice_planner::tiled::TiledLanes;
 use lattice_planner::{cusps, length, planner_from_json, Plan, PlanError, Pose};
 use rclrs::*;
 use ros_env::builtin_interfaces::msg::{Duration as DurationMsg, Time};
@@ -167,18 +183,37 @@ fn main() -> Result<()> {
                 } else {
                     0.0
                 },
+                // lane_join:=smooth: a quintic ease onto the line over about 3 s at the
+                // planned speed (a challenger, 1 Dec); else the lattice's join.
+                smooth_join: (block["join"].as_str() == Some("smooth")).then(|| SmoothJoin {
+                    speed: block["join_speed"].as_f64().unwrap_or(1.0),
+                    ..SmoothJoin::default()
+                }),
                 ..LaneSettings::default()
             };
+            // lanes_from:=tiles: {"lanelet2": ..., "tiles": "<folder>"}; the .osm if the
+            // folder can't give lanes (an older one: no lanes/), with why.
+            let tiled = block["tiles"].as_str().and_then(|dir| {
+                TiledLanes::open(std::path::Path::new(dir))
+                    .map_err(|e| {
+                        log_warn!(
+                            node.logger(),
+                            "lanes_from:=tiles: {e}; the lanes from the .osm, whole, instead"
+                        );
+                    })
+                    .ok()
+            });
             // lane_graph:=lanelet2: {"lanelet2": "<map.osm>"}; else lanes.yaml's roads.
-            Some(Arc::new(match block["lanelet2"].as_str() {
-                Some(osm) => {
+            Some(Arc::new(match (tiled, block["lanelet2"].as_str()) {
+                (Some(tiles), _) => LaneRouter::from_tiles(tiles, settings),
+                (None, Some(osm)) => {
                     let text =
                         std::fs::read_to_string(osm).with_context(|| format!("lanes: {osm}"))?;
                     let map = LaneletMap::from_osm(&text, Origin::default())
                         .map_err(|e| anyhow!("lanes: {osm}: {e}"))?;
                     LaneRouter::from_lanelets(map, settings)
                 }
-                None => LaneRouter::new(
+                (None, None) => LaneRouter::new(
                     roads_from_json(block).map_err(|e| anyhow!("lanes: {e}"))?,
                     settings,
                 ),
@@ -284,7 +319,7 @@ fn main() -> Result<()> {
                     let r = match &lanes {
                         Some(l) => l
                             .plan(&planner, &grid, &start, &goal, &stop)
-                            .map(|p| (p.plan, Some(p.how), p.cut, (p.route, p.stops))),
+                            .map(|p| (p.plan, Some((p.how, p.joins)), p.cut, (p.route, p.stops))),
                         None => steps::plan_toward(&planner, &grid, &start, &goal, &stop)
                             .map(|(p, cut)| (p, None, cut, (vec![start, goal], Vec::new()))),
                     };
@@ -354,7 +389,7 @@ fn main() -> Result<()> {
                     let r = match &lanes {
                         Some(l) => l
                             .plan_through(&planner, &grid, &start, &goal_poses, &stop)
-                            .map(|p| (p.plan, Some(p.how), p.cut, (p.route, p.stops))),
+                            .map(|p| (p.plan, Some((p.how, p.joins)), p.cut, (p.route, p.stops))),
                         None => planner
                             .plan_through(&grid, &start, &goal_poses, &stop)
                             .map(|p| {
@@ -700,12 +735,13 @@ impl Core {
         Ok((grid, start, goals, stamp))
     }
 
-    /// `how`: with a lane map, the lane or the lattice and why (the status's "how").
+    /// `how`: with a lane map, the lane or the lattice and why (the status's "how"), and
+    /// how each end met the lane line (the status's "join": head, tail).
     /// `cut`: the goal was off the costmap; `route`: the whole way, on its own topic.
     fn succeeded(
         &mut self,
         plan: &Plan,
-        how: Option<How>,
+        how: Option<(How, Option<(JoinedBy, JoinedBy)>)>,
         cut: bool,
         route: &[Pose],
         stops: &[(f64, f64)],
@@ -763,7 +799,10 @@ impl Core {
         if how.is_some() {
             values.push(kv("stops", stops.len().to_string()));
         }
-        match how {
+        if let Some((_, Some((head, tail)))) = how {
+            values.push(kv("join", format!("{} {}", head.word(), tail.word())));
+        }
+        match how.map(|(h, _)| h) {
             Some(How::Lane(m)) => {
                 values.push(kv("how", "lane".into()));
                 values.push(kv("lane_m", format!("{m:.1}")));
