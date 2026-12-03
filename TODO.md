@@ -211,7 +211,7 @@ Pages: [hud](docs/hud.md), [car screens](docs/car-screens.md), [web screens](doc
 
 ## 8. Needs the car or the hardware lead
 
-The steps: [car day](docs/car-day.md), [car setup](docs/car-setup.md).
+The steps: [try the car](docs/try-the-car.md), [car day](docs/car-day.md), [car setup](docs/car-setup.md).
 
 | # | What | Status |
 |---|---|---|

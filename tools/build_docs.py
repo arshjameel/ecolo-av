@@ -46,6 +46,8 @@ PAGES = [
     ('what-we-built.md', 'What we built',
      'The whole stack on one page, to share: each area, its numbers, what is next'),
     ('first-day.md', 'Your first day', 'Install, the turtle, rqt_graph, Ravensim, a goal'),
+    ('try-the-car.md', 'Try the car',
+     'The virtual car on a Mac, the web pages, the screens, the bench, then the real car'),
     ('git.md', 'Git', 'Rebasing, conflicts, worktrees; the flow is in CONTRIBUTING.md'),
     ('how-it-fits.md', 'How it fits', 'What each box does, and the safety layers'),
     ('stack-survey.md', 'The stack, surveyed',

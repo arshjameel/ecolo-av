@@ -152,6 +152,7 @@ For walls to plan around, start Ravensim with the test lot instead:
 | Write a driver | [Build a driver](howto-driver.md) |
 | Draw a map or tune a costmap | [Costmaps](costmaps.md) |
 | Look up a command | README's [Every command](../README.md#every-command) |
+| Try the virtual car, then the real one | [Try the car](try-the-car.md) |
 
 ## When something doesn't work
 
