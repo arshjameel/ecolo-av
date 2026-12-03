@@ -1784,23 +1784,6 @@ def check_ground(value):
 MPPI_LAG_SAMPLINGS = ('correlated', 'smooth')
 
 
-# m each side of the path where mpc_lag_rs leaves the car alone (the tube, Ben 21 Nov).
-# Tuned 21 Nov, 3 runs each: University Drive's sway 0.251 (none), 0.197 (0.1), 0.205
-# (0.2), 0.160 (0.3), 0.185 (0.4); the lot's unchanged (0.054); every leg reached.
-MPC_LAG_TUBE = 0.3
-
-
-def check_mpc_lag_tube(value):
-    """Return mpc_lag_tube:= checked: metres each side of the path, 0 to 1."""
-    try:
-        tube = float(value)
-    except ValueError:
-        raise ValueError(f'mpc_lag_tube:={value}: metres, such as 0.2') from None
-    if not 0.0 <= tube <= 1.0:
-        raise ValueError(f'mpc_lag_tube:={value}: 0 to 1 m')
-    return tube
-
-
 # The followers that send a car command beside each twist (car_topic): the steering angle
 # itself, so the smoother and ego need no atan, and turn the wheels at a standstill (1 Dec,
 # docs/designs/2026-11-30_trajectories.md, option C).

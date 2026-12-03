@@ -68,8 +68,9 @@ of the plan mirrored, `gears.rs`). Both reverse; `mpc_data` drives forward only.
 The one MPC has no switches that pick a variant (3 Dec): the smoothed line, the sideways
 jerk's cost and the barriers are always on, in its own `config/mpc_lag_rs.yaml`.
 `mpc_lag_reference:=`, `mpc_lag_lateral_jerk:=` and `mpc_barriers:=` went. Its tuning
-numbers stay: `mpc_lag_tube:=` (0.3 m), `mpc_barrier_gamma:=` (0.05), and the corridor,
-still a challenger, `mpc_lag_corridor:=true`.
+numbers are in that yaml too, not switches: the tube (0.3 m) and the barriers' gamma (0.05);
+`mpc_lag_tube:=` and `mpc_barrier_gamma:=` went. The corridor stays a switch, still a
+challenger: `mpc_lag_corridor:=true`.
 `steer:=mppi_lag_1k` (or `mppi_lag_batch:=1000`): `mppi_lag` with 1000 samples a tick, not
 2000: half the work, a challenger for the Orin (TODO 152).
 

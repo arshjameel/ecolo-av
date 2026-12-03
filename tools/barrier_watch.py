@@ -1,13 +1,12 @@
 #!/usr/bin/env python3
 """
-Watch the barriers in Ravensim: one drive past a ghost, three ways.
+Watch the barriers in Ravensim: one drive past a ghost, two ways.
 
 The MPC's barriers, always on (aav_mpc_lag's README, Barriers). This computer only (pixi
 runs it through tools/ros.sh --local, on a ROS domain of its own), so it never reaches a real car.
 
   pixi run barrier-watch mppi                  the default follower (mppi_lag), no barrier
-  pixi run barrier-watch step                  a hard distance limit: the rule with gamma 1
-  pixi run barrier-watch barrier               the barrier (gamma 0.05)
+  pixi run barrier-watch barrier               the barrier (gamma: mpc_lag_rs.yaml's 0.05)
   pixi run barrier-watch barrier --speed 3 --offset 0.4
   pixi run barrier-watch --side-by-side        mppi and barrier at once, two simulators
   Ctrl-C                                       stops everything it started
@@ -29,11 +28,9 @@ Options:
   --ahead M        the ghost's near edge, m past the front bumper at the start (15)
   --goal M         the goal, m straight ahead of the car (40)
   --radius M       the ghost's radius (0.25: a person 0.5 m wide)
-  --gamma G        with barrier: another share of the room a tick (0.05)
   --headless       no windows, and stop when the drive ends (tests)
   --dev-window     the whole developer window, live, in place of the navigation view
   --side-by-side   two runs at once, each its own simulator and domain: mppi and barrier
-                   (or --modes mppi,step)
   --keep S         with windows: stay open this long after the result (default: until Ctrl-C)
   name:=value      any other sim.launch.py switch, last so it wins (cameras:=true ...)
 
@@ -66,7 +63,6 @@ def options(argv):
     parser.add_argument('--ahead', type=float, default=15.0)
     parser.add_argument('--goal', type=float, default=40.0)
     parser.add_argument('--radius', type=float, default=0.25)
-    parser.add_argument('--gamma', type=float)
     parser.add_argument('--headless', action='store_true')
     parser.add_argument('--dev-window', action='store_true')
     parser.add_argument('--side-by-side', action='store_true')
@@ -141,7 +137,7 @@ def side_by_side(args, argv):
 
 
 def run(args, extra):
-    switches = barrier_run.launch_switches(args.mode, args.speed, args.gamma)
+    switches = barrier_run.launch_switches(args.mode, args.speed)
     # No cameras unless asked: nothing here looks through them, and the drive is the
     # same on a computer with no GPU.
     switches += ['cameras:=false', *extra]

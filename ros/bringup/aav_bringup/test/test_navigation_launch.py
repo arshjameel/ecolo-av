@@ -371,22 +371,11 @@ def test_the_per_kind_tracker_reaches_the_things_node():
 def test_smooth_sampling_reaches_mppi_lag():
     # TODO 212: mppi_lag_sampling:=smooth, a challenger; none: the node's own (correlated).
     assert 'sampling' not in given(nav_nodes(tracker='mppi_lag')['mppi_lag'])
-    # The tube (Ben, 21 Nov): mpc_lag_rs leaves the car alone near the path.
-    # Tuned 21 Nov: 0.3 m unless asked; 0 turns it off.
-    assert given(nav_nodes(tracker='mpc_lag_rs')['mpc_lag_rs'])['mpc_lag.tube'] == 0.3
-    tube = given(nav_nodes(tracker='mpc_lag_rs', mpc_lag_tube='0')['mpc_lag_rs'])
-    assert tube['mpc_lag.tube'] == 0.0
-    with pytest.raises(ValueError, match='mpc_lag_tube'):
-        nav_nodes(tracker='mpc_lag_rs', mpc_lag_tube='wide')
-    # The barriers: always on, their topics in the node's own yaml (none from the launch).
+    # The tube (Ben, 21 Nov) and the barriers' gamma: the node's own yaml, no launch switch
+    # (3 Dec, design F1).
     fenced = given(nav_nodes(tracker='mpc_lag_rs')['mpc_lag_rs'])
-    assert 'barriers.topic' not in fenced
-    # Their gamma: the node's own (0.05) unless asked; 1 is the plain distance limit.
-    assert 'barriers.gamma' not in fenced
-    step = given(nav_nodes(tracker='mpc_lag_rs', mpc_barrier_gamma='1')['mpc_lag_rs'])
-    assert step['barriers.gamma'] == 1.0
-    with pytest.raises(ValueError, match='mpc_barrier_gamma'):
-        nav_nodes(tracker='mpc_lag_rs', mpc_barrier_gamma='0')
+    for key in ('mpc_lag.tube', 'barriers.gamma', 'barriers.topic'):
+        assert key not in fenced, key
     # The corridor (Ben, 26 Nov; a challenger): off unless asked; then the lane map the
     # planner reads, and half the car's width from vehicle.yaml.
     assert 'corridor.lane_map' not in given(nav_nodes(tracker='mpc_lag_rs')['mpc_lag_rs'])
@@ -401,7 +390,6 @@ def test_smooth_sampling_reaches_mppi_lag():
     assert other['corridor.lane_map'] == '/x/lanes.yaml'
     width = vehicle.load()['vehicle']['body']['width']
     assert walls['corridor.half_width'] == width / 2.0
-    assert walls['mpc_lag.tube'] == 0.3
 
 
 def test_the_one_mpc_is_calm_and_fenced_from_its_own_yaml():
@@ -418,8 +406,13 @@ def test_the_one_mpc_is_calm_and_fenced_from_its_own_yaml():
     assert own['mpc_lag']['lateral_jerk'] == 0.03
     assert own['barriers']['topic'] == '/safety/ghost/marker'
     assert own['barriers']['things_topic'] == '/world/things'
+    # The tube, tuned 21 Nov (University Drive's sway 0.251 to 0.160), and the barriers'
+    # share of the room a tick: tuned here now, the launch switches gone (design F1).
+    assert own['mpc_lag']['tube'] == 0.3
+    assert 0.0 < own['barriers']['gamma'] <= 1.0
     declared = [a.name for a in NAV.generate_launch_description().get_launch_arguments()]
-    for gone in ('mpc_lag_reference', 'mpc_lag_lateral_jerk', 'mpc_barriers', 'live_swap'):
+    for gone in ('mpc_lag_reference', 'mpc_lag_lateral_jerk', 'mpc_barriers', 'live_swap',
+                 'mpc_lag_tube', 'mpc_barrier_gamma'):
         assert gone not in declared, gone
     # No lane map: the tube only.
     alone = given(nav_nodes(tracker='mpc_lag_rs', mpc_lag_corridor='true')['mpc_lag_rs'])

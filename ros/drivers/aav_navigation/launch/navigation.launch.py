@@ -80,13 +80,9 @@ Switches:
   mppi_lag_steer_gamma:=0.05  mppi_lag's steering control cost (TODO 168)
   mppi_lag_batch:=1000        mppi_lag's samples a tick (empty: 2000; TODO 152)
   mppi_lag_sampling:=smooth   mppi_lag samples the steering's change (TODO 212)
-  mpc_lag_tube:=0             mpc_lag_rs's tube off (empty: 0.3 m, tuned 21 Nov)
   mpc_lag_corridor:=true      mpc_lag_rs keeps between its lane's two lines (a challenger,
                               off by default): the room from the lane map (lane_route:=,
                               else lane_costs:=, else lane_map:=); the tube elsewhere
-  mpc_barrier_gamma:=1        mpc_lag_rs's barriers: the share of the room a tick may use,
-                              above 0 up to 1 (empty: the yaml's 0.05; 1: a plain distance
-                              limit, the "step")
   map_correction:=slow    the follower's held map -> odom moves toward the newest slowly
                           (TODO 186)
   speed_loop:=firm        the spine's speed loop profile the follower and the behaviour
@@ -156,7 +152,6 @@ Send a goal: click the world view's map (pixi run ravensim; publishes /goal_pose
 
 import atexit
 import json
-import math
 import os
 import tempfile
 
@@ -287,22 +282,6 @@ def diffusion_params(nav2, v, reversing):
             'min_radius': 0.95 * vehicle.min_turning_radius(v),
             'goal_xy': float(goal['xy_goal_tolerance']),
             'goal_yaw': float(goal['yaw_goal_tolerance'])}
-
-
-def barrier_gamma(text):
-    """
-    Return mpc_barrier_gamma:= as a number in (0, 1], or raise ValueError.
-
-    The barriers' gamma (aav_mpc_lag's README, Barriers), checked here so a wrong one stops
-    the launch, not the tracker after it started.
-    """
-    try:
-        gamma = float(text)
-    except ValueError:
-        gamma = math.nan
-    if not 0.0 < gamma <= 1.0:
-        raise ValueError(f'mpc_barrier_gamma:={text}: a number above 0, up to 1')
-    return gamma
 
 
 def nodes(context):
@@ -651,10 +630,8 @@ def nodes(context):
         # aav_mpc_lag (Rust): the one MPC, a challenger to mppi_lag. Its calm line, the
         # sideways jerk's cost and the barriers are always on: config/mpc_lag_rs.yaml.
         own = FindPackageShare('aav_mpc_lag').perform(context) + '/config/mpc_lag_rs.yaml'
-        # The tube (Ben, 21 Nov): no cost for being off the path within this many m.
-        tube = LaunchConfiguration('mpc_lag_tube').perform(context).strip()
-        extra = {'mpc_lag.tube': vehicle.check_mpc_lag_tube(tube) if tube
-                 else vehicle.MPC_LAG_TUBE}
+        # The tube (0.3 m) and the barriers' gamma are tuned in that yaml, not here.
+        extra = {}
         # The corridor (Ben, 26 Nov; a challenger, off by default): the room each side to
         # the lane's two lines, from the lane map the planner or the costmap reads.
         if vehicle.check_mpc_lag_corridor(
@@ -666,11 +643,6 @@ def nodes(context):
             else:
                 print('[navigation.launch.py] mpc_lag_corridor:=true, but no lane map '
                       '(lane_route:=, lane_costs:= or lane_map:=): the tube only', flush=True)
-        # The barriers (always on): the ghost and what the lidar sees, keep-out circles
-        # the plan may only creep up to. Their gamma can be tuned here.
-        gamma = LaunchConfiguration('mpc_barrier_gamma').perform(context).strip()
-        if gamma:
-            extra['barriers.gamma'] = barrier_gamma(gamma)
         actions.append(Node(
             package='aav_mpc_lag', executable='mpc_lag_rs', name='mpc_lag_rs', namespace='/',
             output='screen', respawn=True, respawn_delay=RESPAWN_DELAY,
@@ -892,19 +864,10 @@ def generate_launch_description():
                               description='with tracker:=mppi_lag: its samples a tick '
                                           "(batch_size); empty: nav2.yaml's 2000. 1000, a "
                                           'challenger: half the work a tick (TODO 152)'),
-        DeclareLaunchArgument('mpc_barrier_gamma', default_value='',
-                              description="with tracker:=mpc_lag_rs: its barriers' share "
-                                          'of the room to a thing a tick may use, above 0 '
-                                          "up to 1; empty: the node's yaml (0.05). 1: only "
-                                          'a distance limit'),
         DeclareLaunchArgument('mpc_lag_corridor', default_value='false',
                               description='with tracker:=mpc_lag_rs: true, it keeps between '
                                           "its lane's two lines (the lane map's; a "
                                           'challenger, Ben 26 Nov); false: the tube only'),
-        DeclareLaunchArgument('mpc_lag_tube', default_value='',
-                              description='with tracker:=mpc_lag_rs: m each side of the '
-                                          'path where being off it costs nothing; empty: '
-                                          '0.3 (tuned 21 Nov); 0: off'),
         DeclareLaunchArgument('mppi_lag_sampling', default_value='',
                               description='with tracker:=mppi_lag: correlated (empty too: '
                                           "the steering's noise AR(1)) or smooth (TODO 212, "

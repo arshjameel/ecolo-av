@@ -79,7 +79,7 @@ oscillate so much."
 | Setting | What |
 |---|---|
 | `mpc_lag.tube` (m; the node's own default 0 = off) | e_y is costed only beyond it: its target is e_y clipped to ±tube, so inside the tube the plan keeps the line it has. Heading, steering and speed are costed as before |
-| `mpc_lag_tube:=` | the launch's switch (sim.launch.py, navigation.launch.py). Empty: **0.3 m** (`vehicle.MPC_LAG_TUBE`, tuned 21 Nov: University Drive's sway 0.251 to 0.160, every leg); `0`: off |
+| `config/mpc_lag_rs.yaml` | **0.3 m** (tuned 21 Nov: University Drive's sway 0.251 to 0.160, every leg); `0`: off. Tuned there only: the launch switch `mpc_lag_tube:=` went on 3 Dec |
 
 Tested: `closed_loop.rs` `in_the_tube_it_holds_its_line_and_outside_it_comes_back` (0.15 m
 off: it keeps its line and steers less; 1 m off: back inside 0.25 m, at 1 and 3 m/s).
@@ -250,7 +250,7 @@ A thing is taken where it is now; its speed is not used yet (the design's O2).
 |---|---|---|
 | `barriers.topic`, `barriers.things_topic` | as above | empty: not read; both empty: no barriers |
 | `barriers.things_max` | 8 | the nearest things held at once (each is rows of the QP) |
-| `barriers.gamma` | 0.05 | the share of the room a tick may use; the launch's `mpc_barrier_gamma:=` sets it (1: a plain distance limit, the "step") |
+| `barriers.gamma` | 0.05 | the share of the room a tick may use, above 0 up to 1 (1: a plain distance limit); set in `config/mpc_lag_rs.yaml` (the launch switch `mpc_barrier_gamma:=` went on 3 Dec); the node refuses one outside |
 | `barriers.ahead` | 0.8 m | from base_link to the body's point |
 | `barriers.body_radius`, `barriers.margin` | 1.12 m, 0.2 m | the car's own radius from that point, and what is kept beyond it |
 | `barriers.stop_jerk` | 2.0 m/s³ | the stopping law's jerk (ego's) |
@@ -303,12 +303,10 @@ lookahead, and vehicle.yaml's actuators; nothing copied):
 | `map_correction` | the launch's switch (never in the yaml) |
 | `max_reverse_speed` | vehicle.yaml's with `reversing:=true`, else 0 (forward only) |
 | `trajectory_topic` | the launch's `reference:=trajectory` (the default since 3 Dec): `/world/trajectory`; else empty (off) |
-| `mpc_lag.tube` | the launch's `mpc_lag_tube:=` (empty: 0.3 m) |
-| `barriers.gamma` | the launch's `mpc_barrier_gamma:=`, only when asked (else the node's 0.05) |
 | `mpc_lag.speed_loop` | the spine's speed loop profile the car runs: the sim's `speed_loop:=` (`default`, `smooth`, `firm`; `lqi` is refused at launch); never in the yaml (TODO 163) |
 
 From `config/mpc_lag_rs.yaml`: `lateral_accel`, `odom_timeout`, the map correction's rates,
-`mpc_lag.*` (`horizon`, `q`, `r`, `r_rate`, `q_speed`, `r_speed`, `latency`, `reference`,
+`mpc_lag.*` (`horizon`, `q`, `tube`, `r`, `r_rate`, `q_speed`, `r_speed`, `latency`, `reference`,
 `smooth_window`, `lateral_jerk`; also `w_slack`, `terminal`, `substeps`, `max_iter`, `rho`,
 `sqp` at the node's defaults), `barriers.*` and `corridor.margin`. `aav_navigation`'s
 `test_launch_params.py` checks the file sets nothing the launch sets (the file would win).

@@ -15,6 +15,9 @@ mpc_lag_rs:
     mpc_lag:                  # steering and set speed through the car's lags
       horizon: 30             # ticks: 1.5 s at 20 Hz
       q: [1.0, 2.0, 0.05]     # on e_y (m), e_theta (rad), wheels - r (rad)
+      tube: 0.3               # m each side of the path where being off it costs nothing
+                              # (Ben, 21 Nov; tuned: University Drive's sway 0.251 to
+                              # 0.160); 0: off
       r: 0.2                  # on the command's distance from the bend's own steering
       r_rate: 1.0             # on each tick's change of steering command
       q_speed: 0.5            # on (v - the speed limit there)^2
@@ -33,8 +36,8 @@ mpc_lag_rs:
       topic: /safety/ghost/marker   # the ghost (ghost:=true)
       things_topic: /world/things   # what the lidar sees (things:=true)
       things_max: 8           # the nearest things held at once
-      # gamma: the share of the room a tick may use, the node's 0.05 (1: a distance limit);
-      # the launch's mpc_barrier_gamma:= sets it, so not here (this file would win).
+      gamma: 0.05             # the share of the room a tick may use, above 0 up to 1
+                              # (1: a plain distance limit); the node refuses others
       margin: 0.2             # m kept beyond the car's own radius
     # The corridor (Ben, 26 Nov; a challenger): off unless the launch's
     # mpc_lag_corridor:=true gives corridor.lane_map and corridor.half_width (vehicle.yaml).

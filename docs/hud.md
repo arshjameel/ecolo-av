@@ -843,7 +843,7 @@ The virtual test platform, treated like the real car ([Proving it](proving-it.md
 | | the navigation view | that map alone, for another monitor | `--nav` |
 | | the debug screen (raylib) | the in-car debug screen | `--debug` |
 | 2: the hardware | the hardware panel | the car's sensors, switches and lights | on; `--no-panel` |
-| 3: the tests | the ladder window | the rungs (1 at the top), the picked rung's steps, the one picked on the right with its graph; the one running highlighted ([the layout](proving-it.md#the-tests-screen-pixi-run-ladder-window), 29 Nov); and, in a tab of its own (RESEARCH), "The barrier watch: not a rung": `barrier-watch plain`, `step`, `barrier` | always |
+| 3: the tests | the ladder window | the rungs (1 at the top), the picked rung's steps, the one picked on the right with its graph; the one running highlighted ([the layout](proving-it.md#the-tests-screen-pixi-run-ladder-window), 29 Nov); and, in a tab of its own (RESEARCH), "The barrier watch: not a rung": `barrier-watch mppi`, `barrier` | always |
 
 The barrier watch's entries are simulator only, are not rungs, and record nothing: each opens a
 Ravensim of its own (its own ROS domain) with its own navigation view.
