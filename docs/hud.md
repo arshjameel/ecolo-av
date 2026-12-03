@@ -655,7 +655,7 @@ no glow.
 | Screen | In `initial_d` |
 |---|---|
 | HUD | the speed as an arcade gauge (white ticks, a red needle, red redline blocks), 7-segment digits, our logo, a faint car in lines behind |
-| Map | a night street map in greys; highways dark red; Carleton's campus a faint red; the plan **white**, the street route **red**; black boxes with white edges; the faint car at the foot of the right panel |
+| Map | a night street map: light grey roads (lighter the bigger the road) on near-black land, buildings a clear step lighter than the land, grass a muted green, water a dark blue (3 Dec: no more murky dark grey and dark green); highways red; Carleton's campus a faint red; the navigation map **teal** over the streets; the plan **white**, the street route **red**; black boxes with white edges; the faint car at the foot of the right panel |
 | Debug screen | black 3D view, grey ground grid, the lidar's cubes teal, the costmap's cubes red wireframes; black side panel with a white edge; the faint car at its foot |
 | Hardware panel | white words on black, dark grey buttons with white edges, square pills; the faint car bottom right |
 
@@ -714,6 +714,10 @@ For Initial D the tests also check every line and mark on each screen (2 Nov): t
 the goal and the street route on the map's ground, walls on free cells, the bars on
 their tracks, the 3D view's lines; that its surfaces are plain greys with no Catppuccin
 left; and that the e-stop's red stays far from amber, orange and the red roads.
+Since 3 Dec also the night map's layers (`the_night_maps_layers_stay_apart`): land, grass,
+water, buildings and roads each plainly apart (0.1 in OKLab), every road lighter than the
+buildings, and the teal navigation map seen on land, buildings and roads, its walls never
+mistaken for a major road.
 
 Latte's own green, yellow and peach are too light for words on white, so the theme
 darkens them (the test caught it).

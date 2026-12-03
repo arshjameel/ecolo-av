@@ -982,8 +982,9 @@ pub const CARLETON_RED: Rgba = Rgba::hex(0xe91c24);
 /// little lighter, to keep 4.5 : 1 over the car's lines; the e-stop's fill a touch
 /// deeper, for its white words.
 ///
-/// The map: a night street map in greys, highways dark red, Carleton's campus a faint
-/// red; Nav2's plan white, the street route red. The debug screen: a grey ground grid,
+/// The map: a night street map, light grey roads on dark slate land, buildings a step
+/// lighter, grass a muted green, water blue, highways red, Carleton's campus a faint red;
+/// the navigation map teal over it; the plan white, the street route red. The debug screen: a grey ground grid,
 /// the cubes teal on black, the costmap's cubes Carleton's red. Only the localizers keep
 /// Mocha's colours (blue, green, orange, purple, yellow), so a picture means the same
 /// in every theme. Nothing else comes from Catppuccin.
@@ -1049,30 +1050,37 @@ pub const INITIAL_D: Theme = {
             occupied: Rgba::hex(0x9a9a9a),
             unknown: Rgba::hex(0x080808),
         },
+        // Over the street map (3 Dec) the navigation map is teal, a hue no street has, so
+        // it reads over the grey roads: free cells a faint wash (white's wash made a
+        // murky grey sheet), occupied ones solid.
         grid_over_streets: GridColours {
-            free: white.alpha(22),
-            occupied: white.alpha(200),
+            free: Rgba::hex(0x3fc1b0).alpha(40),
+            occupied: Rgba::hex(0x3fc1b0).alpha(230),
             unknown: black.alpha(0),
         },
         grid_line: white.alpha(14),
         grid_line_over_streets: white.alpha(12),
+        // The street map at night (3 Dec, Ben: "weird dark grey and dark green"): still
+        // greys, but spread apart: a near-black land, buildings a clear step lighter, the
+        // roads light greys that brighten with their class (so a road never melts into
+        // the buildings beside it); grass a clear muted green, water a clear dark blue.
         streets: StreetColours {
-            land: Rgba::hex(0x0a0a0a),
-            green: Rgba::hex(0x0f1a12),
-            campus: CARLETON_RED.mix(Rgba::hex(0x0a0a0a), 95),
-            water: Rgba::hex(0x0b1620),
-            building: Rgba::hex(0x1c1c1c),
-            waterway: Rgba::hex(0x16293a),
+            land: Rgba::hex(0x121212),
+            green: Rgba::hex(0x2b5c3b),
+            campus: CARLETON_RED.mix(Rgba::hex(0x121212), 92),
+            water: Rgba::hex(0x1a4775),
+            building: Rgba::hex(0x343434),
+            waterway: Rgba::hex(0x2b5d84),
             casing: black,
-            label: grey,
+            label: Rgba::hex(0xd6d6d6),
             label_halo: black.alpha(230),
-            path: Rgba::hex(0x2a2a2a),
-            rail: Rgba::hex(0x3a3a3a),
-            service: Rgba::hex(0x333333),
-            minor: Rgba::hex(0x444444),
-            medium: Rgba::hex(0x5a5a5a),
-            major: Rgba::hex(0x727272),
-            highway: CARLETON_RED.mix(black, 50),
+            path: Rgba::hex(0x505050),
+            rail: Rgba::hex(0x6a6a6a),
+            service: Rgba::hex(0x5f5f5f),
+            minor: Rgba::hex(0x7b7b7b),
+            medium: Rgba::hex(0x9b9b9b),
+            major: Rgba::hex(0xc0c0c0),
+            highway: CARLETON_RED.mix(black, 30),
         },
 
         section: Rgba::hex(0x161616),
@@ -1550,6 +1558,44 @@ mod tests {
         );
         assert_eq!(t.pill(Tone::Off).fill, t.section);
         assert_eq!(t.pill(Tone::Go).fill, t.go_fill);
+    }
+
+    /// The night map (Initial D, the car's default) reads at a glance (3 Dec): land,
+    /// grass, water, buildings and roads each plainly apart (0.1 or more in OKLab), the
+    /// roads lighter than the buildings, and the navigation map over the streets apart
+    /// from the land and the roads it sits on.
+    #[test]
+    fn the_night_maps_layers_stay_apart() {
+        let t = ThemeName::InitialD.theme();
+        let s = t.streets;
+        let layers = [
+            ("land", s.land),
+            ("grass", s.green),
+            ("water", s.water),
+            ("building", s.building),
+            ("minor road", s.minor),
+            ("major road", s.major),
+        ];
+        for (i, (a, ca)) in layers.iter().enumerate() {
+            for (b, cb) in &layers[i + 1..] {
+                let d = ca.difference(*cb);
+                assert!(d >= 0.1, "{a} and {b} are only {d:.3} apart");
+            }
+        }
+        for road in [s.service, s.minor, s.medium, s.major] {
+            assert!(road.luminance() > s.building.luminance());
+        }
+        let over = t.grid_over_streets;
+        for (what, back) in [
+            ("land", s.land),
+            ("building", s.building),
+            ("minor road", s.minor),
+        ] {
+            let d = over.free.over(back).difference(back);
+            assert!(d >= 0.02, "free cells vanish on {what}: {d:.3}");
+            let d = over.occupied.over(back).difference(s.major);
+            assert!(d >= 0.1, "walls on {what} look like a major road: {d:.3}");
+        }
     }
 
     #[test]
