@@ -71,7 +71,7 @@ PAGES = [
     ('learn-speed.md', 'Learn: speed', 'How fast are we going? Wheels, IMU, GPS, lidar, the EKF'),
     ('learn-lidar.md', 'Learn: lidar', 'Points, cubes, the costmap, named objects, NDT, AMCL'),
     ('learn-control.md', 'Learn: control', 'Feedback loops, PID, Ackermann, limits, timeouts'),
-    ('learn-nav2.md', 'Learn: navigation',
+    ('learn-navigation.md', 'Learn: navigation',
      'Navigator, planner, path follower, costmaps, the stop zone'),
     ('learn-can.md', 'Learn: CAN', 'CAN from two wires to our DRIVE_CMD, byte by byte'),
     ('learn-state-space.md', 'Learn: state space',

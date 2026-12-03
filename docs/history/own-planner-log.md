@@ -78,3 +78,51 @@ so that was the lattice, as before (the status wasn't recorded).
 **Left:** a car coming the other way (the costmap sees only where it is now); a
 one-lane road (the lattice still leaves the road); a longer box (a parked car) and two in
 a row; `lane_map:=` with `LaneCritic` driven; the car.
+
+## Moved from own-planner.md on 3 Dec
+
+### In our simulator (8 Nov)
+
+`measure controllers --planners lattice own --reversing`, MPPI follows, 3 runs each.
+Before each leg, both planners plan **from the same spot on the same map**.
+
+#### The test lot (4 legs a tour)
+
+| | Nav2's lattice | Ours |
+|---|---|---|
+| Legs reached | **12 / 12** | **12 / 12** |
+| Tour time, 3 runs | 187, 186, 187 s | 182, 181, 189 s |
+| Path length, all legs | 135-138 m | 136-138 m |
+| Changes of direction, all legs | 2, 2, 2 | 3, 2, 4 |
+| Tightest turn | 3.52-3.54 m | 3.52-3.57 m |
+| Turns tighter than the car can | none | none |
+| One plan, the whole call (wall) | 4-41 ms | 3-37 ms |
+
+Same spot, same map, leg by leg: the lengths agree within 2 m (once 2.2 m: 44.2 against
+42.0 m), and the times within a few ms.
+
+#### The campus (3 legs, 2.5 m/s)
+
+| | Nav2's lattice | Ours |
+|---|---|---|
+| Legs reached | 3 / 9 | 4 / 9 |
+| "Out of the lot" (47 m), same spot | 7-12 ms | 2 ms |
+| "Along the road" (254 m), same spot | 138-151 ms | **168-195 ms** |
+| "Round the bend" (246 m, once), same spot | 780 ms | **914 ms** |
+
+- **Both failed the same way:** at the start of "along the road" MPPI said "Optimizer
+  fail to compute path" and Nav2 gave up (Nav2's planner 3 of 3, ours 2 of 3). The
+  follower, not the planner: both planned the same 254 m path. Then "round the bend"
+  started from wherever the car stopped, often too near the kerb to fit (both planners
+  said "start occupied").
+- **Ours is about 20 % slower on long legs.** Likely the per-move collision checks
+  (above). Both are far inside the 1 s replanning period and the 5 s limit.
+- TODO 140's P4-to-Fieldhouse route was not run: these legs already fail before the
+  planner matters.
+
+#### The verdict
+
+- **As good on the test lot:** the same legs, paths and times as Nav2's lattice.
+- **A little slower on the campus's long legs;** nothing there decides between them yet.
+- Nav2's lattice stays the default. Next: make ours faster (remember each node's check,
+  as Nav2 does, where it is safe), and Hybrid-A* for forward only.

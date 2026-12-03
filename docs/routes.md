@@ -168,7 +168,7 @@ stop on the corner already turned. Our car can't turn that tightly there.
 | Next (TODO 140) | Why |
 |---|---|
 | put a bend's waypoint a few metres *before* the corner, facing along the road in | no stop half-turned at a corner; the planner plans the turn itself |
-| or send one goal through all the points (`navigate_through_poses`) | no stop at each waypoint at all. **Our navigator does this** (the default since 17 Nov: `waypoints: pass_through`): 8 Nov, our simulator, 2 runs: it arrived 1 of 2 (263 s), Nav2 0 of 2 ([scores](own-navigator.md#the-campus-25-ms-2-runs)) |
+| or send one goal through all the points (`navigate_through_poses`) | no stop at each waypoint at all. **Our navigator does this** (the default since 17 Nov: `waypoints: pass_through`): 8 Nov, our simulator, 2 runs: it arrived 1 of 2 (263 s), Nav2 0 of 2 ([scores](history/own-stack-log.md#the-campus-25-ms-2-runs)) |
 | `stop:` points for the places, measured on the day | the middle of a building is not where a car pulls up |
 
 NDT was off in these runs (its campus floor is still TODO 121); the EKF used GPS.

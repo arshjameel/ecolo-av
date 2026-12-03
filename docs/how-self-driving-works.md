@@ -1349,7 +1349,7 @@ More: [survey](stack-survey.md#two-schools).
 |---|---|
 | see our scores for each algorithm | [The stack, surveyed](stack-survey.md) |
 | see how the parts join up | [How it fits](how-it-fits.md) |
-| learn one area slowly | [Learn: localization](learn-localization.md), [Learn: lidar](learn-lidar.md), [Learn: control](learn-control.md), [Learn: navigation](learn-nav2.md) |
+| learn one area slowly | [Learn: localization](learn-localization.md), [Learn: lidar](learn-lidar.md), [Learn: control](learn-control.md), [Learn: navigation](learn-navigation.md) |
 | know where each idea came from | [Acknowledgements](acknowledgements.md) |
 
 The pictures on this page are drawn by `tools/teach_figures.py`, from small made-up

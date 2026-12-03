@@ -2,14 +2,18 @@
 
 Ben, 7 Nov (0.3): **"have the algorithms know about lag"**.
 
-Nav2's MPPI plans as if the car obeys at once. It can't take our lag model without a C++
-plugin, and we write no C++. So MPPI is **ported to Rust**, with the lag in its model.
-It began as a trial beside Nav2's MPPI; since 14 Nov it is the follower in `stack:=ours`,
-and since Nav2 went (17 Nov, [as it was](history/nav2-as-it-was.md)) the only MPPI.
-The comparisons with Nav2's MPPI below are the record.
+MPPI tries 2000 futures through a model of the car and steers by a blend of the best.
+Nav2's MPPI plans as if the car obeys at once; ours, `aav_mppi_lag` in Rust, has the
+steering's and pedals' lag in its model. It is **the default path follower**, in Ravensim
+and on the car; the one MPC (`tracker:=mpc_lag_rs`) is its challenger ([The league](league.md)).
+
+History: a trial beside Nav2's MPPI from 7 Nov, the sim's follower 14 Nov, the only MPPI
+since Nav2 went on 17 Nov ([as it was](history/nav2-as-it-was.md)). The first scores against
+Nav2's MPPI (Gazebo 7 Nov, Ravensim 8 Nov) are in [the log](history/mppi-lag-log.md#in-gazebo)
+and [trials' log](history/trials-log.md#results-our-simulator-8-nov-the-lot-tour-3-runs-each).
 
 > **The short version**
-> - **Switch:** `tracker:=mppi_lag`. Package `aav_mppi_lag`.
+> - **Switch:** `tracker:=mppi_lag`, the default. Package `aav_mppi_lag`.
 > - **Reverses** (14 Nov) as Nav2's MPPI does, with `reversing:=true`: it stops at each
 >   cusp, then backs up ([below](#reversing)). The lot's turn back stalled at a cusp
 >   until the control cost was fixed (14 Nov, [Cusps](#cusps)).
@@ -19,14 +23,10 @@ The comparisons with Nav2's MPPI below are the record.
 > - **On very slow actuators** it keeps the path (0.1 m) where the lag-free MPPI **loses it**.
 > - **At vehicle.yaml's guesses** both stay within a few cm: the lag is small there.
 > - **Fast:** 1.7 ms a tick on an M4 Max (2000 samples x 56 steps); about 10 ms on the Orin.
-> - **Gazebo, 7 Nov:** not a fair test: on a loaded computer the odometry stalled and it gave up
->   ([the log](history/mppi-lag-log.md#in-gazebo)); while driving it was closer to the path (0.13 m against 0.20 m).
-> - **Our simulator, 8 Nov** (newer; the numbers live on other pages): the lot tour, 3 runs,
->   **11 of 12 legs** (Nav2's MPPI 8: [trials](history/trials-log.md#results-our-simulator-8-nov-the-lot-tour-3-runs-each)).
->   In an all-ours stack it passes the campus's first goal at 2.5 m/s and uses twice
->   Nav2's MPPI's CPU (33-39 % against 17-18 %: [our navigator](own-navigator.md#the-verdict)).
->   Open: TODO 152 (slow earlier near the goal, fewer futures, time it on the Orin).
-> - **Costmap:** our local costmap ([page](own-costmap.md)); Nav2's until 17 Nov.
+> - **CPU, 8 Nov:** twice Nav2's MPPI's (33-39 % against 17-18 %:
+>   [the log](history/own-stack-log.md#the-verdict)). Open: TODO 152 (fewer futures, time
+>   it on the Orin).
+> - **Costmap:** our local costmap ([page](own-costmap.md)).
 > - **No wiggle at speed** (15 Nov, TODO 168): at 2.5 m/s the steering noise sized for
 >   1 m/s made the steering jump side to side; it now shrinks with the speed
 >   ([Oscillation](history/mppi-lag-log.md#oscillation-the-cause)).
@@ -43,8 +43,9 @@ planner (ours) ──path──▶ navigator ──FollowPath──▶ mppi_lag 
         odometry, /vehicle/steering, throttle, brake ┘          ──▶ twist_mux ──▶ ego
 ```
 
-The same place as `aav_track`'s trackers: controller_server's `follow_path` is renamed
-`follow_path_unused`. Everything after `cmd_vel_nav` is unchanged: the safety chain too.
+It serves `follow_path`; the one MPC serves the same action in its place
+(`tracker:=mpc_lag_rs`). Everything after `cmd_vel_nav` is the same whichever runs: the
+safety chain too.
 
 ## The model
 
@@ -53,7 +54,7 @@ Each sample is rolled out through this, step by step:
 | Stage | What it does | From |
 |---|---|---|
 | ego | speed ramps at 1.0 up, 2.0 down m/s², either way; a change of direction passes through a stop; steering at 0.6 rad/s; holds the steering under 0.05 m/s | ego.yaml, `ackermann.py` |
-| speed loop | the spine's PI along the gear: throttle from the speed error, brake past a coast band, a hold brake at a stop; the gear changes only while stopped (until then it brakes) | spine-core's `default` (as Gazebo's `SpeedLoop`) |
+| speed loop | the spine's PI along the gear: throttle from the speed error, brake past a coast band, a hold brake at a stop; the gear changes only while stopped (until then it brakes) | spine-core's `default` |
 | dead times | each demand waits floor(t / dt + 0.5) steps | vehicle.yaml (0 until measured) |
 | throttle, brake | first-order lag, exact: level += (u - level)(1 - e^(-dt/lag)) | `throttle_lag`, `brake_lag` |
 | speed | max_accel x throttle (along the gear) - max_brake x brake - drag x v; the brake never reverses the car | `max_accel`, `max_brake`, `drag` |
@@ -184,7 +185,7 @@ Moved to [the mppi-lag log](history/mppi-lag-log.md#in-gazebo) on 18 Nov (a date
 
 Ben, 14 Nov: **"The car can reverse. I don't know why we keep setting it to no"**.
 
-With `reversing:=true`, `navigation.launch.py` sets it up as it sets Nav2's MPPI:
+With `reversing:=true` (the default), `navigation.launch.py` sets it up:
 
 | Setting | Forward only | Reversing |
 |---|---|---|
@@ -447,7 +448,7 @@ depth 1. This drives through navigation's slot: `/drivers/nav/lag_aware`.
 
 ```sh
 pixi run sim world:=test_lot tracker:=mppi_lag                   # reversing (the sim's default)
-pixi run sim-check --navigator own --planner own --costmap own --tracker mppi_lag --rear-obstacle
+pixi run sim-check --rear-obstacle
 pixi run measure controllers --trackers mppi_lag --controllers mppi --tours lot
 cd ros/drivers/aav_mppi_lag && cargo test --release -p mppi-lag
 ```
@@ -463,7 +464,7 @@ cd ros/drivers/aav_mppi_lag && cargo test --release -p mppi-lag
 | The forward legs with the new control cost | closer to the path without ROS; the simulator's tours again (forward only too) |
 | ego's jerk limit, sideways slow-down | not modelled (off at our speeds) |
 | The goal at speed, the CPU | passes a goal at 2.5 m/s; twice Nav2's MPPI's CPU (8 Nov; TODO 152) |
-| A gap in odometry | gives up after 1 s, as `aav_track` (Nav2's MPPI drove on) |
+| A gap in odometry | gives up after 1 s (Nav2's MPPI drove on) |
 | A live swap | it is its own node: `tracker:=` at launch only |
 | The lane's soft edge, opened | ✅ 16 Nov: while our planner passes something parked (status `how: pass`), the road ahead follows the pass and its left soft edge opens to the kerb there; `LaneCritic` reads it as sent ([own-planner.md](own-planner.md#passing-something-parked-16-nov)). Not yet driven with `lane_map:=` on |
 

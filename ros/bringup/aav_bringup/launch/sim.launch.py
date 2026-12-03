@@ -1320,7 +1320,7 @@ def generate_launch_description():
         DeclareLaunchArgument('reversing', default_value='true',
                               description='the car may drive backwards, at up to '
                                           "vehicle.yaml's max_reverse_speed "
-                                          '(docs/learn-nav2.md, Reversing)'),
+                                          '(docs/learn-navigation.md, Reversing)'),
         DeclareLaunchArgument('controller', default_value=stacks.CHOSEN,
                               description="mppi: nav2.yaml's MPPI block, which mppi_lag "
                                           "reads (Nav2's controller_server went, 17 Nov). "

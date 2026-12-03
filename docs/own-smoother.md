@@ -1,21 +1,24 @@
 # Our own velocity smoother
 
-Ben, 8 Nov: a velocity smoother that **knows it drives a car**, beside Nav2's, as the
-challenger at first. The default since 17 Nov, when Nav2's went
-([as it was](history/nav2-as-it-was.md)); the comparisons with Nav2's below are the record.
+The velocity smoother sits between the path follower and the stop zone. It caps the speed,
+the acceleration and the steering's rate, so the car is only asked for what it can do.
+Ours **knows it drives a car**: `aav_smoother`, in Rust, the only smoother in Ravensim and
+on the car.
 
 > **The short version**
-> - **Switch:** `smoother:=own`. Package `aav_smoother` (Rust).
+> - **Package:** `aav_smoother` (Rust). `smoother:=own`, the only choice.
 > - **What it is:** Nav2's `velocity_smoother` for the speed (limits, acceleration, the
 >   timeout, the deadband, open or closed loop), and the car's steering for the turn.
-> - **Drop-in:** the same node name, parameters and topics. Nothing downstream can tell.
-> - **Test lot, 3 runs each (all ours):** the same legs (10 of 12); ego clipped
->   **0-0.1 %** of the steering against **9-15 %** behind Nav2's; off the path 0.12 m
->   against 0.15 m; the tour 701 s against 890 s. Campus not run yet.
+> - **Drop-in:** Nav2's node name, parameters and topics. Nothing downstream can tell.
+> - **Score (8 Nov, test lot):** ego clipped **0-0.1 %** of the steering against 9-15 %
+>   behind Nav2's smoother ([the log](history/own-stack-log.md#the-smoothers-scores-8-nov-our-simulator)).
+
+History: built 8 Nov beside Nav2's, the only one since Nav2 went on 17 Nov
+([Nav2, as it was](history/nav2-as-it-was.md)).
 
 ## Why
 
-Nav2's smoother treats `v` and `w` as two separate dials, like a robot that turns on the
+Nav2's smoother (the one we started from) treats `v` and `w` as two separate dials, like a robot that turns on the
 spot. A car can't:
 
 | A car's limit | Nav2's smoother | Ours |
@@ -33,8 +36,8 @@ the tighter of the steering actuator's (`actuators.steer_rate`) and ego's ramp.
 
 ```
 follower (MPPI, mppi_lag, ...) ─▶ cmd_vel_nav ─▶ velocity_smoother ─▶ stop zone ─▶ /drivers/nav/cmd_vel
-                                                  (Nav2's, or ours
-                                                   under its name)
+                                                  (ours, under Nav2's
+                                                   node name)
 ```
 
 | Name | Type | For |
@@ -42,10 +45,9 @@ follower (MPPI, mppi_lag, ...) ─▶ cmd_vel_nav ─▶ velocity_smoother ─�
 | `cmd_vel_nav` | TwistStamped | in: the follower's command |
 | `/control/cmd_vel_smoothed` or `/drivers/nav/cmd_vel` | TwistStamped | out: to the stop zone, or to twist_mux |
 
-**How the swap works.** `navigation.launch.py smoother:=own` starts `car_smoother` with
-Nav2's node name, `velocity_smoother`, so it reads the same block of the tuned
-`nav2.yaml` and gets the same remappings. The lifecycle manager no longer waits for it:
-ours is not a lifecycle node.
+**How it starts.** `navigation.launch.py` starts `car_smoother` with Nav2's node name,
+`velocity_smoother`, so it reads that block of the tuned `nav2.yaml`. It is not a
+lifecycle node.
 
 ## One tick (20 Hz)
 
@@ -62,46 +64,13 @@ ours is not a lifecycle node.
 
 | What | Command |
 |---|---|
-| See it | `pixi run sim smoother:=own` |
-| Score it | `pixi run measure controllers --stacks own --smoothers nav2 own --tours lot --runs 3` |
+| See it | `pixi run sim` |
+| Score it | `pixi run measure controllers --stacks own --tours lot --runs 3` |
 | Its tests | `cd ros/drivers/aav_smoother && cargo test -p car-smoother` |
 
 The score's new row, **"Steering commands ego had to clip"**: the share of ego's steering
 commands more than 0.03 rad from the angle it was asked for (`atan(L w / v)` of
 `/control/cmd_vel`). Fewer is better: the car was asked for what it can do.
-
-## Scores (8 Nov, our simulator)
-
-All ours (`navigator:=own planner:=own costmap:=own tracker:=mppi_lag`), forward only, the
-test lot at 1 m/s, **3 runs each**, behind Nav2's smoother and behind ours.
-`pixi run measure controllers --stacks own --smoothers nav2 own --tours lot --runs 3`.
-
-| | Nav2's smoother | Ours |
-|---|---|---|
-| **legs reached** | 10 / 12 | 10 / 12 |
-| **steering commands ego had to clip** (mean of the legs) | **8.6-14.8 %** | **0-0.1 %** |
-| off the path, mean | 0.15 m | **0.12 m** |
-| off the path, worst | 0.92 m | **0.65 m** |
-| sway | 0.056 m/s² | 0.054 m/s² |
-| the whole tour | 890 s | **701 s** |
-
-| Leg | Nav2's: reached, time | Ours: reached, time |
-|---|---|---|
-| a left turn | 3 / 3, 24 s | 3 / 3, 24 s |
-| round the building | 3 / 3, **44-171 s** | 3 / 3, **44 s every run** |
-| turn back (the U-turn) | 1 / 3 | 1 / 3 |
-| home | 3 / 3, 59-71 s | 3 / 3, 60-70 s |
-
-- **Ego hardly ever clips ours.** Nav2's smoother passes on steering the wheels can't
-  reach that fast; ours asks only for what the steering can do.
-- **Steadier:** "round the building" took 44 s every time with ours; with Nav2's, two
-  runs of three wandered (106 s, 171 s).
-- **The U-turn is still the hard leg** (forward only, a 14 m lane): the follower and
-  planner's problem, not the smoother's.
-- **Not run yet** (cut short for car day, 9 Nov): the campus at 2.5 m/s, and
-  `tracker:=mppi_lag` under Nav2's navigator. `--stacks own --smoothers nav2 own
-  --tours campus --speed 2.5 --runs 2` and `--trackers mppi_lag --smoothers nav2 own`.
-- Ours is the only smoother since 17 Nov, in the sim and on the car.
 
 ## Where it came from
 

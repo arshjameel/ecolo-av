@@ -37,7 +37,7 @@ vehicle:
 
   max_reverse_speed: 0.50   # m/s backwards, for every driver: ego, Nav2 and the spine.
                             # Slow on purpose: the radar faces forward, so reversing is blind
-                            # (docs/learn-nav2.md)
+                            # (docs/learn-navigation.md)
 
   body:
     length: 2.00            # bumper to bumper. TODO measure
