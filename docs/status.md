@@ -205,14 +205,15 @@ are in `docs/history/audit-2026-10-10-*.md`.
 
 ## Next
 
-From the top of `TODO.md` (18 Nov) and [the testing plan](testing-plan.md).
+The work list is [TODO.md](../TODO.md): first the plan "A clean slate, then one stack"
+(Ben, 2 Dec), one phase a pull request. The "Next" of 18 Nov is in
+[the status log](history/status-log.md).
 
 | # | Next | TODO |
 |---|---|---|
-| 1 | ~~`nav2_amcl` out of `pixi.toml`~~ done 20 Nov (TODO 232); the one-option switches kept as hooks | 231, 232 |
-| 2 | The sim car's 14 % overshoot: which speed loop is the default | 163 |
-| 3 | Count CI's nightly `sim` job after the navigator's fix; then drop `continue-on-error` | 240, 23 |
-| 4 | Ours against stock, 3 runs each, the lot and the campus | 167 |
-| 5 | Our planner faster; reverse in a narrow street | 152, 174 |
-| 6 | The testing plan's phase A: `pixi run car-test --stands`; the debug screen | 246, 247 |
-| waits | The car (the hardware lead; being upgraded 18 Nov): the seven blockers, one drive recorded and scored | 157, 158, 173 |
+| 0 | The docs: one TODO, snapshots to history, [Try the car](try-the-car.md) | Phase 0 |
+| 1 | The coasting bug: a command of almost zero must brake (the watchdog's OVERSPEED) | Phase 1 |
+| 2 | Two designs: the one MPC; one lane map, ours | Phase 2 |
+| 3 | The trajectory, `replan_from:=path` and the smooth lane join the defaults; the one MPC built | Phase 3 |
+| 4 | One map: our lane format in the tiles; the Pi reads them from its own disk | Phase 4 |
+| waits | The car: the Orin on JetPack 7.2, then the ladder rung by rung | Phase 5 |

@@ -49,7 +49,7 @@ answer.
 | Proposal | Why |
 |---|---|
 | `TwistStamped` on every command topic (`/drivers/*/cmd_vel`, `/control/cmd_vel`) | `twist_mux` expects it, and the timestamp lets ego drop stale commands. The code already does this |
-| A car-safe Nav2: SmacPlannerHybrid with Regulated Pure Pursuit (or MPPI's Ackermann model), and no Spin in the behaviour tree | A car can't turn on the spot. The config already does this. (MPPI is the default follower since 22 Oct, the State Lattice the default planner since 1 Nov: see below. Since 17 Nov our ports do the same: no Spin, the lattice, `mppi_lag`) |
+| ~~A car-safe Nav2~~ (Nav2 went on 17 Nov; our planner and follower are car-only): SmacPlannerHybrid with Regulated Pure Pursuit (or MPPI's Ackermann model), and no Spin in the behaviour tree | A car can't turn on the spot. The config already does this. (MPPI is the default follower since 22 Oct, the State Lattice the default planner since 1 Nov: see below. Since 17 Nov our ports do the same: no Spin, the lattice, `mppi_lag`) |
 | The RC transmitter stays the top-priority override, in hardware | It works today, and doesn't depend on any computer |
 | The spine boots latched, and arms only on a 0 → 1 edge; a driver fault stops the car | A reboot or a glitch never restarts the car by itself. It's in `spine-core` since 10 Oct |
 | **The RC mode switch, three positions (TODO 48, 24 Oct):** CH6 (index 5, the 2025-26 `RC_EN_CH`) **low = computer, middle = RC via ROS, high = RC direct**; thresholds below 1301, 1301-1700, above 1700 (`ibus::RcMap::THREE_POSITION`). Needs a three-position switch on CH6 (the transmitter's aux-channel menu); a two-position switch still gives computer and RC direct. The team and the hardware lead decide; CH6's switch type and a free channel: question H10 ([audit questions](history/audit-questions.md)) | One switch, in the order of "how much the computer does". RC direct stays the fallback that needs no computer. Moving the switch from low to high passes RC via ROS, which drives only through ego's limits. Today's firmware builds keep the 2025-26 reading (>1500 = RC); only `--features uplink` reads three positions. Losing the RC in either RC position brakes (fault 256) |
@@ -280,7 +280,7 @@ The whole story, to explain to someone else: [What we decided, 18-19 Nov](histor
 | **PR #52 approved and `virtualcar` to main as one pull request** | the full test was green; the team reviews it there | Ben |
 ## Proposed in November: Ben's to decide
 
-Designs, **nothing of them built**.
+Designs. **2 Dec:** most of one shape and the whole car were built in stage 1 (19-20 Nov); what is left is in `TODO.md`.
 
 | Design | What it proposes | Waits on |
 |---|---|---|
@@ -359,7 +359,7 @@ From tonight's audits and the Mac work. They're small, but someone has to say ye
 | GPS driver | `ublox_gps` is the default now (Tentative, above); keep it, or go back to `ublox_dgnss` (the car only). With Q18 |
 | `/safety/estop` reliability (N2) | send it repeatedly, or make the mux hear it reliably |
 | Respawning device nodes (N3) | restart a sensor driver when it dies? |
-| The follower's lookahead (N7; Nav2's then) | its turn command flips sign about once a second in the sim. Still open: "the wiggle" (TODO 124, 149); the single-goal tree's replanning at 1 Hz is the suspect |
+| The follower's sway (N7) | was Nav2's lookahead; since 17 Nov `mppi_lag`. The sway is scored in the league; the one MPC is the next step (TODO, Phase 2.1) |
 | Package renames | the inherited packages' new names, in [Conventions](conventions.md) |
 | A `vendor/` folder | done: downloaded source stays out of git, `pixi run get vendor` fetches it again |
 | Stop signs as a twist_mux lock | priority 30: it holds navigation and the AI slot, never a person or a test script; 4 s stop, then 10 s to drive past. Built and working on the bench (Proposed) |
