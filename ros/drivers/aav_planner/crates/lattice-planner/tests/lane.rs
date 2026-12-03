@@ -72,9 +72,10 @@ fn along_the_lane_between_the_joins() {
 }
 
 #[test]
-fn a_car_on_its_lane_is_joined_straight() {
+fn a_car_on_its_lane_is_eased_on_without_a_search() {
     // Driving the lane (0.3 m off its centre, 10 degrees off): no lattice search at all,
-    // so no back-and-forth at a replan; the path starts at the car.
+    // so no back-and-forth at a replan; the path starts at the car. Since 3 Dec the smooth
+    // join eases it on (before, a straight 2 m step).
     let planner = scenes::planner(true);
     let grid = free();
     let start = Pose::new(30.0, -1.2, -10f64.to_radians());
@@ -91,10 +92,10 @@ fn a_car_on_its_lane_is_joined_straight() {
         .map(|w| (w[1].x - w[0].x).hypot(w[1].y - w[0].y))
         .fold(0.0, f64::max);
     assert!(gap <= 0.3, "{gap}");
-    // The goal on the line's end: joined straight too, so no search either end.
+    // The goal on the line's end: no search either end.
     assert_eq!(got.plan.poses[got.plan.poses.len() - 1], goal);
-    assert_eq!(got.plan.iterations, 0); // 2 Dec: the plan says so (the planner's status "join": "straight straight").
-    assert_eq!(got.joins, Some((JoinedBy::Straight, JoinedBy::Straight)));
+    assert_eq!(got.plan.iterations, 0); // 2 Dec: the plan says so (the planner's status "join": "smooth smooth").
+    assert_eq!(got.joins, Some((JoinedBy::Smooth, JoinedBy::Smooth)));
 }
 
 #[test]
@@ -326,15 +327,15 @@ fn a_loop_round_the_block_to_a_goal_close_by_is_the_lattices() {
     assert!(matches!(got.how, How::Lane(_)), "{:?}", got.how);
 }
 
-/// The L, its ends joined smoothly at `speed` m/s (`lane_join:=smooth`, 1 Dec).
+/// The L, its ends joined smoothly at `speed` m/s (the smooth join, 1 Dec).
 fn smooth(speed: f64) -> LaneRouter {
     LaneRouter::new(
         ell().roads().to_vec(),
         LaneSettings {
-            smooth_join: Some(SmoothJoin {
+            smooth_join: SmoothJoin {
                 speed,
                 ..SmoothJoin::default()
-            }),
+            },
             ..LaneSettings::default()
         },
     )
@@ -403,9 +404,10 @@ fn the_smooth_join_grows_with_speed_and_from_the_far_side() {
 }
 
 #[test]
-fn the_smooth_join_is_off_by_default() {
-    assert_eq!(LaneSettings::default().smooth_join, None);
-    // So a car 1 m off its lane is joined by the lattice, as before.
+fn the_smooth_join_is_the_only_join() {
+    // Ben, 2 Dec: "Smooth seems like the best choice. Lets remove the others" (3 Dec).
+    assert_eq!(LaneSettings::default().smooth_join, SmoothJoin::default());
+    // So a car 1 m off its lane is eased on at 1 m/s, the lattice not asked.
     let planner = scenes::planner(false);
     let got = ell()
         .plan(
@@ -416,5 +418,7 @@ fn the_smooth_join_is_off_by_default() {
             &never,
         )
         .expect("a path");
-    assert!(got.plan.iterations > 0);
+    assert_eq!(got.plan.iterations, 0);
+    assert_eq!(got.joins.map(|j| j.0), Some(JoinedBy::Smooth));
+    assert!(ell().describe().ends_with("joined smoothly at 1.0 m/s"));
 }
