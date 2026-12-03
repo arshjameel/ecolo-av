@@ -1025,7 +1025,7 @@ def generate_launch_description():
                                           'planned speed, acceleration and time; false: none'),
         DeclareLaunchArgument('reference', default_value=vehicle.DEFAULT_REFERENCE,
                               description="the follower's speed: trajectory (the default "
-                                          "since 3 Dec, untested on the car: "
+                                          'since 3 Dec, untested on the car: '
                                           "/world/trajectory's planned speed, where one is "
                                           "written; else the path's) or path (the "
                                           'fallback)'),

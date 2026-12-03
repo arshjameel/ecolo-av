@@ -1073,7 +1073,7 @@ def generate_launch_description():
                                           'speed, acceleration and time); false: none'),
         DeclareLaunchArgument('reference', default_value=vehicle.DEFAULT_REFERENCE,
                               description='where the follower takes its speed from: '
-                                          "trajectory (the default since 3 Dec: "
+                                          'trajectory (the default since 3 Dec: '
                                           "/world/trajectory's planned speed, with "
                                           'trajectory:=true, behaviour:=true and tracker:= '
                                           "mppi_lag or mpc_lag_rs; else the path's) or path "
