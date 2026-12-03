@@ -51,3 +51,21 @@ How the league works: [league](league.md). The day before: [2 Dec](league-result
 1. NDT as the default where a map exists (an NDT map for the campus, as for the lot).
 2. The MPC on Hybrid-A*'s paths: why 0.097.
 3. Three runs of the two best (`ndt` with each follower) on the campus too, before choosing the default follower.
+
+## The campus, the morning of 3 Dec
+
+The campus tour (3 long legs: out of the lot, along the road, round the bend), 2 runs each.
+Results in `~/aav-tests/2026-12-03-campus/`.
+
+| Run | MPPI legs | One MPC legs | MPC sway |
+|---|---|---|---|
+| NDT (`ndt_ekf:=true`) | 2/6 | **6/6** | 0.109 |
+| GPS + EKF (no NDT) | 3/6 | **6/6** | 0.114 |
+| MPPI `+flat` (`trajectory:=false reference:=path`) | **6/6** | — | — |
+| MPPI `+car` (`replan_from:=car`, trajectory on) | misses "along the road" | — | — |
+
+**MPPI with the trajectory's speed misses long campus legs** (no progress, error 105; about
+1 m off the path). With the flat speed it reaches all 6, about 0.3 m off. The one MPC
+tracks the same trajectory and reaches all 6. Not NDT, not `replan_from`: MPPI's reading of
+the trajectory (`reference:=trajectory`) on long roads. Until it is fixed, MPPI should run
+with `reference:=path` (TODO 3.1a), or the one MPC be the default follower.
