@@ -44,7 +44,7 @@ data-driven MPC stays in the repo, off and undocumented; EGM for the two designs
 
 | # | What | Status |
 |---|---|---|
-| 2.1 | **The one MPC:** `mpc_lag_rs` + calm (smooth reference, sideways jerk) + the barriers + the trajectory's speed + the steering's lag, slack and rate in its model; the lane edges as limits; what is deleted | 🔧 3 Dec: [the design](docs/designs/2026-12-03_one-mpc.md) written; EGM review pending |
+| 2.1 | **The one MPC:** `mpc_lag_rs` + calm (smooth reference, sideways jerk) + the barriers + the trajectory's speed + the steering's lag, slack and rate in its model; the lane edges as limits; what is deleted | ✅ 3 Dec: [the design](docs/designs/2026-12-03_one-mpc.md) written and EGM-reviewed ([review](docs/designs/2026-12-03_one-mpc_review.md)); code follow-ups 3.3a-3.3e |
 | 2.2 | **One lane map, ours:** the tiles' lane layer in our own format (each lane's centre and edges, next and neighbour lanes, stop lines, who gives way), a version in `chunks.yaml`; made from OpenStreetMap, fixed in our own map editor by driving; no XML, no JOSM, no Lanelet2 converter | ⬜ |
 
 ### Phase 3: the driving defaults
@@ -54,6 +54,11 @@ data-driven MPC stays in the repo, off and undocumented; EGM for the two designs
 | 3.1 | The trajectory (`trajectory:=true reference:=trajectory`) and `replan_from:=path` the defaults | the flat speed | ✅ 3 Dec: the three defaults flipped in `vehicle.py`, navigation, sim and car launches (and behaviour's parameter); `trajectory:=false`, `reference:=path`, `replan_from:=car` the fallback; `reference:=trajectory` gives the path's speed where no trajectory or follower reads it |
 | 3.2 | The smooth lane join the default | the lattice join (a `save/` tag first) | ✅ 3 Dec: the only join; `lane_join:=` and the lattice's join gone (`save/lattice-join`); the lattice joins only where the ease can't |
 | 3.3 | The one MPC built | the Python `mpc_lag`, `mpc_smooth`, `mpc_calm`, `safe_mpc` and their switches | ✅ 3 Dec: `mpc_lag_rs` with calm, the barriers (the ghost and `/world/things`), the trajectory's speed and the steering's deadband always on; `aav_track` and the variants gone (`save/mpc-variants`). Left: moving things in the barriers, the HUD's and developer window's live swap (nothing to swap), the rename to `mpc` |
+| 3.3a | The one MPC: the tube's 0.3 m into `config/mpc_lag_rs.yaml`; drop `mpc_lag_tube:=` and `mpc_barrier_gamma:=` (design F1) | two tuning switches | ⬜ |
+| 3.3b | Strip the debug HUD's key 1 and the developer window's SWAP: `aav_track`'s live swap, nothing to swap now (design F2) | dead controls | ⬜ |
+| 3.3c | Test the one MPC's `model.rs` against the shared `car-model` crate, not only the frozen `vectors.json` (design F3) | — | ⬜ |
+| 3.3d | The one MPC's worst tick with 8 things on the Orin (50 ms budget); its deadband test at vehicle.yaml's 0.005 rad (design F4) | — | ⬜ |
+| 3.3e | The one MPC's `barriers.topic` empty by default; `ghost:=true` sets it (design F5) | the ghost topic on the car | ⬜ |
 | 3.4 | The league: the one MPC against MPPI, both on the trajectory, 3 runs; the winner the default | — | ⬜ |
 | 3.5 | The trajectory's limits tuned (28 % more time a metre on 2 Dec) | — | ⬜ |
 | 3.6 | An NDT map of the lot (`pixi run ndt-map drive`), then NDT scored there | — | ⬜ |

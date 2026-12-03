@@ -97,7 +97,7 @@ command ─> dead time ─> deadband ─> motor (rate) ─> linkage (lag) ─> w
 |---|---|---|---|
 | Rate | `steer_rate` 0.8 rad/s (ego's 0.6 the limit) | yes | yes, and each command within it |
 | Lag | `steer_lag` 0.1 s | yes | yes |
-| Dead time | `steer_dead_time` (unset: 0) + `latency` 0.1 s | the queue | whole ticks |
+| Dead time | `steer_dead_time` (unset: 0) + the MPC's `mpc_lag.latency` 0.1 s (`config/mpc_lag_rs.yaml`) | the queue | whole ticks |
 | Offset | `steer_offset` 0 | yes | yes |
 | Deadband | `steer_deadband` 0.005 rad | yes | **since 3 Dec**: the prediction holds the motor's target for a smaller change; the slopes stay smooth (a deadband would flatten them). Not while a barrier is near: a plan held straight at a thing dead ahead has no side to turn to |
 

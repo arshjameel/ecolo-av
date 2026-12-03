@@ -53,7 +53,7 @@ Launch: `ros2 launch aav_navigation navigation.launch.py [args]`
 | `lattice_moves` | `nav2` | `smooth` (1 m/s) or `smooth_fast` (2.5 m/s), a trial: moves whose curvature changes no faster than the steering turns (`config/lattice_ackermann_smooth*.json`), and the lattice's smoother off |
 | `planner_search` | `lattice` | `hybrid`, a challenger: our planner runs Nav2's Hybrid-A* ported instead of the State Lattice, on `nav2.yaml`'s `GridBased` block (Reeds-Shepp with `reversing:=true`, else Dubins; `docs/own-planner.md`) |
 | `plan_around` | true | false: the planner sees only the map, so the car stops (stop tests) |
-| `tracker` | `mppi_lag` | the path follower: `mppi_lag` (`aav_mppi_lag`: Nav2's MPPI with the lag, the champion); a trial (`aav_track`): `mpc`, `mpc_full`, `mpc_lag` (pure pursuit, Stanley and LQR went on 26 Nov); or `mpc_lag_rs` (`aav_mpc_lag`). It serves `follow_path`. `aav_track`'s reverse since 19 Nov (TODO 174); `mpc_lag_rs` since 20 Nov (TODO 213; `docs/trials.md`) |
+| `tracker` | `mppi_lag` | the path follower: `mppi_lag` (`aav_mppi_lag`: Nav2's MPPI with the lag, the champion), or the one MPC, `mpc_lag_rs` (`aav_mpc_lag`, a challenger; its reverse since 20 Nov, TODO 213). It serves `follow_path`. `aav_track`'s Python MPCs went on 3 Dec (`save/mpc-variants`) |
 | `navigator`, `costmap`, `smoother` | `own` | ours, the only option each since Nav2 went (`docs/own-navigator.md`, `docs/own-costmap.md`, `docs/own-smoother.md`) |
 | `replan_hz` | 1 | how often the navigator replans while it drives; 0: plan once |
 | `replan_from` | `path` | where a replan for the same goal starts: `path` (29 Nov; the default since 3 Dec, Ben, 2 Dec): on the old path 2 m ahead of the car, so the follower is pulled back to the line, not the line moved to the car (`aav_navigator`'s README, "Keep the line"); `car` (Nav2's trees), the fallback |
@@ -89,7 +89,7 @@ Nodes started (all ours):
 | `costmap` (`aav_costmap`) | the local and global costmaps, `/drivers/nav/costmap/*` |
 | `planner` (`aav_planner`) | `/drivers/nav/planner/compute_path_to_pose` and `_through_poses`, `/plan`, `/is_path_valid` |
 | `navigator` (`aav_navigator`) | `/navigate_to_pose`, `/navigate_through_poses`, `/follow_waypoints`, `/follow_gps_waypoints`: plan, follow, replan, recover |
-| `mppi_lag` (`aav_mppi_lag`), or `track` (`aav_track`), or `mpc_lag_rs` (`aav_mpc_lag`) | `follow_path` -> `cmd_vel_nav` |
+| `mppi_lag` (`aav_mppi_lag`), or `mpc_lag_rs` (`aav_mpc_lag`) | `follow_path` -> `cmd_vel_nav` |
 | `velocity_smoother` (`aav_smoother`'s `car_smoother`) | `cmd_vel_nav` -> `/drivers/nav/cmd_vel`, or -> `/control/cmd_vel_smoothed` |
 | `stop_zone` (`aav_stop_zone`) | `/control/cmd_vel_smoothed` -> `/drivers/nav/cmd_vel`; `/safety/stop_zone/state`, `status`, `box` |
 | `stop_hold` (`aav_safety_rs`) | with the stop zone: holds its stops 1 s (`/safety/stop_hold/lock`) |
