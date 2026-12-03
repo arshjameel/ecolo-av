@@ -62,7 +62,7 @@ time (`ladder all --car` is refused), and recorded with `pixi run ladder record`
 
 ## 4. What to measure
 
-Each one is a weak point the simulator can't settle ([weak points](weak-points-2026-11-30.md)).
+Each one is a weak point the simulator can't settle ([weak points](history/weak-points-2026-11-30.md)).
 
 | Measure | How | Why |
 |---|---|---|

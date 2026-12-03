@@ -5,7 +5,7 @@ the best hybrid options. Check the internet for other options too", then "What i
 configuration ... score them individually and then score them together".
 
 Every option was scored in our simulator with **everything else at `stack:=ours`**, reversing
-on, on the same tours. The rule ([the league](league.md#how-a-challenger-wins)): a challenger
+on, on the same tours. The rule ([the league](../league.md#how-a-challenger-wins)): a challenger
 wins by a margin on 3 or more runs, with no column worse.
 
 ## Final configuration

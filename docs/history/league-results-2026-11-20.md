@@ -2,7 +2,7 @@
 
 Ben, 20 Nov: "Please work on phase 2". Stage 2 scores what stage 1 built, in Ravensim,
 reversing on, **3 runs each**, on Ben's Mac (M4 Max), one job at a time, overnight.
-Scores are tracked, not gates ([the league](league.md#how-a-challenger-wins)).
+Scores are tracked, not gates ([the league](../league.md#how-a-challenger-wins)).
 
 **How each was run.** `measure controllers` starts `stack:=best` (the champions) and changes
 one thing. So each challenger is compared with **the option it would replace**, run the
@@ -151,7 +151,7 @@ Stanley, LQR and pure pursuit: removed 26 Nov (Ben), tag `save/trackers-stanley-
 
 \* "The car doesn't fit at the start" (planner error 205): it had drifted near an edge.
 A tube of 1.2 m is refused by the launch (0 to 1 m). The corridor idea (two lines, not one):
-[the design](designs/2026-11-26_corridor.md).
+[the design](../designs/2026-11-26_corridor.md).
 
 Without `path:=lane` (the planner's own path) the same tour swayed much more: MPPI 0.223,
 Stanley 0.355, `mpc_lag_rs` 0.418, all 6/6. So the lane's centre is what calms it.

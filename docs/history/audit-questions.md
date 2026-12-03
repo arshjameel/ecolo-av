@@ -1,13 +1,13 @@
 # Friday's questions: what only the car can tell us
 
-> **Sections 1-7 are a snapshot from 16 October 2026.** The audits ran on 16 and 21 Oct ([16 Oct](history/audit-2026-10-16-car.md), [21 Oct](history/audit-2026-10-21-car.md)). What's true now: [Status](status.md). **Section 8 (H1-H10) is live:** questions for the hardware lead.
+> **Sections 1-7 are a snapshot from 16 October 2026.** The audits ran on 16 and 21 Oct ([16 Oct](audit-2026-10-16-car.md), [21 Oct](audit-2026-10-21-car.md)). What's true now: [Status](../status.md). **Section 8 (H1-H10) is live:** questions for the hardware lead.
 
 Every hardware question the code is waiting on, in one list for Friday 16 October. Each
 row says how to answer it and what the answer unblocks. Write the answers into
 `docs/history/audit-2026-10-16-car.md` (no passwords or keys).
 
 **You'll use it with:** [The hardware audit, step by step](audit-friday.md), and
-[Friday 16 Oct](history/friday-2026-10-16.md) for the plan of the day.
+[Friday 16 Oct](friday-2026-10-16.md) for the plan of the day.
 
 The ⚠️ rows matter most: they change what we buy, or whether it's safe to drive.
 
@@ -85,7 +85,7 @@ Every number in `ros/bringup/aav_description/config/vehicle.yaml` is a guess. Br
 | M6 | the GPS antenna, IMU, radar, each camera and the lidar: x forward, y left, z up from the ground under the rear axle | see `vehicle.yaml` |
 | M7 | mass: 4 bathroom scales, one under each wheel, add them up (or one scale, a wheel at a time, the others on blocks of the same height) | 181 kg, Ben's estimate (about 400 lb) |
 
-How to measure each, as a sheet to fill in: [Measure the car](measure-the-car.md).
+How to measure each, as a sheet to fill in: [Measure the car](../measure-the-car.md).
 
 ## 7. Power
 
@@ -97,18 +97,18 @@ How to measure each, as a sheet to fill in: [Measure the car](measure-the-car.md
 ## 8. The car's wiring, for the hardware lead (23 Oct)
 
 Ben's picture of the wiring (23 Oct), and what our code now assumes:
-[Today's wiring](can-plan.md#todays-wiring-23-october). **Not confirmed**: the hardware
+[Today's wiring](../can-plan.md#todays-wiring-23-october). **Not confirmed**: the hardware
 lead decides, and these answers may change it.
 
 | # | Question | Why it matters |
 |---|---|---|
 | H1 ⚠️ | Is the Motor Pi to ESP32 link serial (UART)? Which port, which speed? Is it the Pi called CORTEX (.120), which ran `uart_bridge` on 21 Oct? | `legacy_uart_bridge` assumes `/dev/ttyAMA0` at 115200 (D3); `motor_pi.yaml` |
 | H2 | Does the ESP32 read the steering angle? And the brake position? How (the Jrk G2s' feedback, a pot)? | `/vehicle/steering`'s measured angle, a better `/vehicle/odom` in turns (a yaw rate), and checking the actuators. The Rust firmware reads both Jrks' scaled feedback, and flags a Jrk with no feedback set up as unknown; the uplink (H9) sends it up. D6's `--get-settings` shows each Jrk's feedback mode |
-| H3 | What else is on the CAN bus, besides the wheel sensors? Their IDs and rates? | `aav.dbc`: new frames, and the bus load ([Bandwidth](bandwidth.md)). Their IDs must not clash with 0x010-0x201 |
+| H3 | What else is on the CAN bus, besides the wheel sensors? Their IDs and rates? | `aav.dbc`: new frames, and the bus load ([Bandwidth](../bandwidth.md)). Their IDs must not clash with 0x010-0x201 |
 | H4 | The wheel sensors' Arduino: which board and CAN chip? One Arduino for both wheels, or one each? Does it send `aav.dbc` 0x200 and 0x201 as they are (CRC-8, counter, 100 Hz)? | the Orin decodes only those frames; a wrong checksum is dropped and counted |
 | H5 | Can the wheel sensors tell direction (two sensors per wheel, quadrature)? | `direction_known`: today the Orin signs the speed from the last command, which is wrong when the car is pushed or rolls back |
 | H6 | Is the 2025-26 wheel encoder (the Pico 2, UDP to the Motor Pi) still on the car? | it is off in `motor_pi.yaml`; turn it on only where the CAN wheel sensors aren't |
 | H7 | The CAN bus: 500 kbit/s? Terminated at both ends? Which interface on the Orin (`can0`, the 40-pin header's CAN, a USB adapter)? | `spine.launch.py interface:=`, and `ip link set can0 up type can bitrate 500000` |
 | H8 | Will the ESP32 ever move onto CAN (the KEFC plan), or stay on the Motor Pi? | `actuators:=can` stays ready for it; until then `uart` |
-| H9 ⚠️ | Is the ESP32's **TX1 (GPIO17, MicroMod pad 17)** wired to the Motor Pi's RX (`/dev/ttyAMA0`'s RX, GPIO15 on a Pi)? The 2025-26 C++ set it up as TX and never sent anything, so the wire may be missing. 3.3 V both sides, a common ground? | the **uplink** (TODO 50, 48): mode, faults, the counter's echo, the Jrks' positions, the RC sticks. Built and tested in the emulator, but off (`--features uplink`, `uplink: true` in `legacy.yaml`) until this is yes ([the bench](esp32-bench.md#the-uplink-and-the-rc-modes-on-the-bench)) |
-| H10 | The RC transmitter: is CH6 (the 2025-26 `RC_EN_CH`, index 5) a two- or a three-position switch? If two, can a three-position switch be put on CH6 in the aux-channel menu, or is another channel free (CH7-CH10)? What are the receiver's failsafe values? (Q7) | the proposed three modes: low computer, middle **RC via ROS**, high RC direct ([decisions](decisions.md), Proposed). The channel and its thresholds are one line in the firmware (`ibus::RcMap::THREE_POSITION`) |
+| H9 ⚠️ | Is the ESP32's **TX1 (GPIO17, MicroMod pad 17)** wired to the Motor Pi's RX (`/dev/ttyAMA0`'s RX, GPIO15 on a Pi)? The 2025-26 C++ set it up as TX and never sent anything, so the wire may be missing. 3.3 V both sides, a common ground? | the **uplink** (TODO 50, 48): mode, faults, the counter's echo, the Jrks' positions, the RC sticks. Built and tested in the emulator, but off (`--features uplink`, `uplink: true` in `legacy.yaml`) until this is yes ([the bench](../esp32-bench.md#the-uplink-and-the-rc-modes-on-the-bench)) |
+| H10 | The RC transmitter: is CH6 (the 2025-26 `RC_EN_CH`, index 5) a two- or a three-position switch? If two, can a three-position switch be put on CH6 in the aux-channel menu, or is another channel free (CH7-CH10)? What are the receiver's failsafe values? (Q7) | the proposed three modes: low computer, middle **RC via ROS**, high RC direct ([decisions](../decisions.md), Proposed). The channel and its thresholds are one line in the firmware (`ibus::RcMap::THREE_POSITION`) |

@@ -33,7 +33,7 @@ Publishes   vehicle/sim/cmd_vel        geometry_msgs/Twist (bridged to /model/aa
                                   every sensor Ravensim gives (the sensor nodes' too), is SIM
                                   (sources.py)
 
-Sensor faults on purpose (faults.py, docs/full-simulation.md step 6): fault.odom (ok,
+Sensor faults on purpose (faults.py, docs/history/full-simulation.md step 6): fault.odom (ok,
 stop, freeze, nan), set while it runs (pixi run sim-fault odom stop), changes what
 /vehicle/odom and /vehicle/wheels carry. The other sensors' faults are their nodes'.
 Actuator faults on purpose (TODO 159, the actuator model only): fault.steer (ok, stuck),
@@ -41,7 +41,7 @@ fault.throttle (ok, stuck), fault.brake (ok, weak, dead), between the speed loop
 firmware's outputs) and the car; /vehicle/steering, throttle and brake still say what was
 asked as their command, and what the car did as measured.
 
-The actuator model (actuator_model.py, docs/full-simulation.md step 3) sits between
+The actuator model (actuator_model.py, docs/history/full-simulation.md step 3) sits between
 ego and Ravensim: a stand-in for the spine's speed loop turns ego's speed into throttle and
 brake, and the model turns those, and ego's steering angle, into what the car does, with
 the numbers in vehicle.yaml's `actuators:` section. actuator_model:=false gives the old
@@ -49,7 +49,7 @@ behaviour instead, to compare: the speed within Ravensim's old limits, an instan
 The simulator follows the model's speed and turn rate, so the model limits. No
 command for cmd_timeout s: the target speed drops to 0, as the spine's watchdog.
 
-The spine in the loop (spine:=true, docs/full-simulation.md step 4): ego's commands go
+The spine in the loop (spine:=true, docs/history/full-simulation.md step 4): ego's commands go
 to spine_bridge instead, and over the CAN topics to spine_sim, which runs the spine's own
 firmware logic (spine-core). Its outputs come here, to the actuator model's actuators
 (Actuators.drive: its speed loop is skipped), and what Ravensim's car does goes back to

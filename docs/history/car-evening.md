@@ -1,7 +1,7 @@
 # Tonight: drive as is, and record everything
 
 !!! note "A record: this was the plan for 6 November"
-    What happened that evening: [the 6 Nov audit](history/audit-2026-11-06-car.md) (a fuse
+    What happened that evening: [the 6 Nov audit](audit-2026-11-06-car.md) (a fuse
     and a circuit board, then the car moved; no bag was recorded). Use this page again
     only to drive the 2025-26 stack as is. To put our software on: [Rolling out](rollout.md).
 
@@ -22,7 +22,7 @@ driving is data we don't have yet.**
 |---|---|
 | The C++ has **no timeout**: if the Pi, the bridge or the wire dies, the last throttle stays | The stop is a person: the Kar-Tech stop, in hand, whenever the car has power |
 | The RC transmitter has no timeout either | Turning it off does not stop the car |
-| The runbook says the C++ is "never the joystick or the ground" ([car day](car-day.md)) | Tonight is the **hardware lead's and Ben's decision**. Write down who decided |
+| The runbook says the C++ is "never the joystick or the ground" ([car day](../car-day.md)) | Tonight is the **hardware lead's and Ben's decision**. Write down who decided |
 | The throttle's strength is a guess | Empty lot, walking pace at first, a safety driver in the seat |
 
 Before moving on the ground: ask S1-S3 (what the stops cut, the brake without power, what stops a

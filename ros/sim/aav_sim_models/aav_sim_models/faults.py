@@ -2,7 +2,7 @@
 Sensor faults on purpose, in Ravensim: what a broken sensor sends instead. No ROS here.
 
 Each of Ravensim's sensor nodes passes its sensor on through a Fault (NODES;
-docs/full-simulation.md step 6; docs/simulation.md, "Sensor failures on purpose"). Set one
+docs/history/full-simulation.md step 6; docs/simulation.md, "Sensor failures on purpose"). Set one
 while the sim runs:
 
     pixi run sim-fault gps stop        (ros2 param set /sim_gps fault.gps stop)

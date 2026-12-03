@@ -503,7 +503,7 @@ What it shows:
   passes car 1 with its middle at y = 0.7 to 1.0, 0.6 to 0.9 m clear of it.
 - Car 2 needs no move: the car is back in its lane by x = 130, 8 m before car 2.
 - The two follower settings are alike here: the road is short and straight, and the
-  drift `slow` fixes grows over a longer straight ([league results](league-results-2026-11-29.md)).
+  drift `slow` fixes grows over a longer straight ([league results](history/league-results-2026-11-29.md)).
 
 **And in the whole suite**: `pixi run ladder all --sim` in the same simulator (run 5's,
 domain 223): rungs 1, 2, 3, 4, **5** and 7 PASS, in order; rung 5 0.51 m from car 1, no

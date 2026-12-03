@@ -9,8 +9,8 @@ sensor failures on purpose, replay. The other simulation pages:
 
 | Page | Covers |
 |---|---|
-| [Sim and the car](sim-and-car.md) | what is simulated, what is real, which nodes swap |
-| [Full simulation](full-simulation.md) | the 15 Oct plan (options A-C) and what was built from it |
+| [Sim and the car](history/sim-and-car.md) | what is simulated, what is real, which nodes swap |
+| [Full simulation](history/full-simulation.md) | the 15 Oct plan (options A-C) and what was built from it |
 | [Ravensim](own-simulator.md), [its cameras](own-simulator-cameras.md) | Ravensim, in Rust and Bevy: the only one since 16 Nov |
 | [Bench mode](bench.md), [CARLA](carla.md) | the car's own graph on stand-ins; photo-real towns |
 
@@ -254,7 +254,7 @@ pixi run sim-check --spine                # tests it (3 more minutes)
 | Arming | always armed | `/spine/arm`, as on the car |
 | `/system/source` | SIM (`sim_adapter`) | SIM (`spine_bridge`, `source:=sim`) |
 
-Stop times in full: [Full simulation](full-simulation.md#stop-times-the-direct-path-vs-the-spine).
+Stop times in full: [Full simulation](history/full-simulation.md#stop-times-the-direct-path-vs-the-spine).
 
 ### A screen as a heartbeat: `watch_screens:=`
 

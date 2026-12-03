@@ -135,7 +135,7 @@ link.rs:167), and `/vehicle/brake_actuator/raw` is already published but unread 
 this gets past the latch on a real board: Unverified. Try it in QEMU first.
 
 *Needed:* a paper brake sheet before any page. Pololu's tools first (Reviewer: `jrk2cmd --status`,
-`docs/audit-questions.md:33`).
+`docs/history/audit-questions.md:33`).
 
 **B6. The Pi's UART isn't ready, and no step says so.** Checked.
 

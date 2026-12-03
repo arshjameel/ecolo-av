@@ -495,5 +495,5 @@ timing, then stands, then the ground, with the e-stop person. **Not run.**
 - `docs/designs/2026-11-01_road-to-0.2.md`: the direction (learned parts inside a layer,
   the classic stack as the guard) and review finding 7 (ideas to 0.3)
 - `docs/designs/2026-10-28_research-picks.md`, pick 3: Simplex and runtime assurance
-- `docs/controllers.md`, Planners; `docs/trials.md`, Planners, 30 Oct; `docs/path-followers.md`
+- `docs/controllers.md`, Planners; `docs/trials.md`, Planners, 30 Oct; `docs/history/path-followers.md`
 - `docs/history/conversation.md`, 1 November: the diffusion planner

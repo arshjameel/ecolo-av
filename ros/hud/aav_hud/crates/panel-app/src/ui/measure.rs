@@ -1,5 +1,5 @@
 //! The MEASURE page (TODO 71): speed and distance since RESET, a tape run typed in, and
-//! the wheel diameter's check (docs/know-the-car.md, test 3). The logic is panel-core's
+//! the wheel diameter's check (docs/history/know-the-car.md, test 3). The logic is panel-core's
 //! `measure`; this only draws it.
 //!
 //! ```text

@@ -146,7 +146,7 @@ it gone either. Once the car backs away and it is in view, it ages again: 10 s.
 
 ### A held car backs up and looks (30 Nov, TODO 319)
 
-Weak point 4 ([30 Nov](weak-points-2026-11-30.md)): `sim-check --kerb` failed 2 of 2. The
+Weak point 4 ([30 Nov](history/weak-points-2026-11-30.md)): `sim-check --kerb` failed 2 of 2. The
 car stopped 1.2 m before the kerb (good), but once the kerb was taken away it never moved
 again: the kerb was under every beam, so it was kept for good. The navigator's back up
 (1 m) never brought it into view, and driving on brought it back under every beam.

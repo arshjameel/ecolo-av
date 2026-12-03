@@ -425,7 +425,7 @@ Built and scored later that night, with two more causes found: [the goal snap](#
 
 Ben, 29 Nov: "Yes, as a switch, then score." `goal_snap:=line` (planner, navigation, sim
 and car launch files; **off by default**, not changed). How it works: [our own
-planner](own-planner.md#the-goal-snap-goal_snapline-29-nov-a-challenger).
+planner](../own-planner.md#the-goal-snap-goal_snapline-29-nov-a-challenger).
 
 ### What it fixes: three causes, not one
 

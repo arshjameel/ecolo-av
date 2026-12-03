@@ -24,9 +24,9 @@ each one's README has its topics.
 | `aav_localization` | localization | the two EKFs and `navsat_transform`: configuration only | [[works]] turtle, Gazebo and the bench | new |
 | `aav_gps_heading_rs` | localization | `gps_heading`: the heading from the GPS receiver's velocity, for `ekf_global`; Rust (the Python removed 20 Nov) | [[works]] against `course.py`'s answers, to the bit; [[untested]] on the car | new: a port of `aav_gps_heading` |
 | `aav_localization_health_rs` | localization | `localization_health`: warn-only checks on what the EKFs read and say; Rust (the Python removed 20 Nov) | [[works]] against the Python's answers; Ravensim's road world | new: a port of `aav_localization_health` |
-| `aav_ndt` | localization | NDT in Rust, a trial (`ndt:=true`): where the car is on a saved lidar map; never TF | built 29 Oct; a trial, off by default ([Trials](trials.md)) | new |
-| `aav_kiss_icp` | localization | KISS-ICP lidar odometry, a trial (`kiss_icp:=true`): how far the car moved, from the lidar alone | built 30 Oct; a trial, off by default ([Trials](trials.md)) | new, around stock KISS-ICP (MIT) |
-| `aav_amcl_rs` | localization | AMCL in Rust, the default (18 Nov; stock `nav2_amcl` removed 20 Nov): a particle filter on the 2D map and the scan, a trial (`amcl:=true`); never TF | [[works]] Ravensim, the lot: a tie with stock, 3 runs each ([Trials](history/trials-log.md#18-nov-amcl-in-rust-against-stock)) | new: a port of Nav2's `nav2_amcl` |
+| `aav_ndt` | localization | NDT in Rust, a trial (`ndt:=true`): where the car is on a saved lidar map; never TF | built 29 Oct; a trial, off by default ([Trials](../trials.md)) | new |
+| `aav_kiss_icp` | localization | KISS-ICP lidar odometry, a trial (`kiss_icp:=true`): how far the car moved, from the lidar alone | built 30 Oct; a trial, off by default ([Trials](../trials.md)) | new, around stock KISS-ICP (MIT) |
+| `aav_amcl_rs` | localization | AMCL in Rust, the default (18 Nov; stock `nav2_amcl` removed 20 Nov): a particle filter on the 2D map and the scan, a trial (`amcl:=true`); never TF | [[works]] Ravensim, the lot: a tie with stock, 3 runs each ([Trials](trials-log.md#18-nov-amcl-in-rust-against-stock)) | new: a port of Nav2's `nav2_amcl` |
 | `aav_lane_pose` | localization | `lane_pose`: the lane finder's offset in its lane, against the lane map, as a sideways pose for the global EKF | ours' default since 17 Nov (TODO 155); [[untested]] on the car | new |
 | `aav_teleop` | drivers | joystick → `/drivers/joy/cmd_vel`, plus an e-stop button | [[untested]] | new; the button map from 2025-26 `joy_teleop_ackerman` |
 | `aav_rc` | drivers | the RC transmitter, on "RC via ROS", as a driver (priority 95, proposed) | built 24 Oct; off until the hardware lead confirms the wire (H9) | new |
@@ -37,14 +37,14 @@ each one's README has its topics.
 | `aav_language` | drivers | plain English: a local model plans drive tools, you say yes | [[works]] Gazebo and the turtle | new |
 | `aav_navigation` | drivers | our navigation, set up for a car (each node a port of a Nav2 server), and the maps | [[works]] goals reached in Ravensim | new |
 | `aav_routes` | drivers | street routes (Valhalla) as GPS waypoints for the navigator; directions on the campus (`router:=campus`) | [[works]] in Gazebo | new |
-| `aav_track` | drivers | trial path followers in `mppi_lag`'s place (`tracker:=` mpc, mpc_full, mpc_lag; pure pursuit, Stanley and LQR went on 26 Nov) | built 29 Oct; trials, off by default ([Trials](trials.md)) | new |
+| `aav_track` | drivers | trial path followers in `mppi_lag`'s place (`tracker:=` mpc, mpc_full, mpc_lag; pure pursuit, Stanley and LQR went on 26 Nov) | built 29 Oct; trials, off by default ([Trials](../trials.md)) | new |
 | `aav_mpc_lag` | drivers | `mpc_lag_rs`: `aav_track`'s lag-aware MPC in Rust, a challenger (`tracker:=mpc_lag_rs`) | built 15 Nov; scored 16 Nov ([league](league-results-2026-11-16.md)) | new: a port of `aav_track`'s `mpc_lag` |
-| `aav_mppi_lag` | drivers | Nav2's MPPI in Rust, on a car model that knows the actuators' lag (`tracker:=mppi_lag`) | built 7 Nov; the default follower ([its page](mppi-lag.md)) | new: a port of Nav2's MPPI (`PROVENANCE.md`) |
-| `aav_costmap` | drivers | our own costmap in Rust (`costmap:=own`) | built 8 Nov; the only one since 17 Nov ([its page](own-costmap.md)) | new: a port of Nav2's `costmap_2d` layers |
-| `aav_planner` | drivers | our own path planner in Rust (`planner:=own`): Nav2's Smac State Lattice ported | built 8 Nov; the default ([its page](own-planner.md)) | new: a port of Nav2's planner |
-| `aav_navigator` | drivers | our own navigator in Rust (`navigator:=own`): what `bt_navigator` and `waypoint_follower` do | built 8 Nov; the only one since 17 Nov ([its page](own-navigator.md)) | new |
-| `aav_smoother` | drivers | our own velocity smoother in Rust (`smoother:=own`): the turn rate from where the wheels can be | built 8 Nov; the only one since 17 Nov ([its page](own-smoother.md)) | new |
-| `aav_diffusion_planner` | drivers | a trial planner (`planner:=diffusion`): a model draws paths, a guard checks them, the lattice's path otherwise | built 2 Nov; a trial, off by default ([Trials](trials.md)) | new |
+| `aav_mppi_lag` | drivers | Nav2's MPPI in Rust, on a car model that knows the actuators' lag (`tracker:=mppi_lag`) | built 7 Nov; the default follower ([its page](../mppi-lag.md)) | new: a port of Nav2's MPPI (`PROVENANCE.md`) |
+| `aav_costmap` | drivers | our own costmap in Rust (`costmap:=own`) | built 8 Nov; the only one since 17 Nov ([its page](../own-costmap.md)) | new: a port of Nav2's `costmap_2d` layers |
+| `aav_planner` | drivers | our own path planner in Rust (`planner:=own`): Nav2's Smac State Lattice ported | built 8 Nov; the default ([its page](../own-planner.md)) | new: a port of Nav2's planner |
+| `aav_navigator` | drivers | our own navigator in Rust (`navigator:=own`): what `bt_navigator` and `waypoint_follower` do | built 8 Nov; the only one since 17 Nov ([its page](../own-navigator.md)) | new |
+| `aav_smoother` | drivers | our own velocity smoother in Rust (`smoother:=own`): the turn rate from where the wheels can be | built 8 Nov; the only one since 17 Nov ([its page](../own-smoother.md)) | new |
+| `aav_diffusion_planner` | drivers | a trial planner (`planner:=diffusion`): a model draws paths, a guard checks them, the lattice's path otherwise | built 2 Nov; a trial, off by default ([Trials](../trials.md)) | new |
 | `aav_behaviour_rs` | drivers | `behaviour` in Rust, the default (Ben, 16 Nov; the Python removed 20 Nov): the same topics and answers | [[works]] against the Python's answers, and in Ravensim | new: a port of `aav_behaviour` |
 | `aav_command_mux` | command_mux | twist_mux: the priorities, the e-stop lock and the other locks | [[works]] | new |
 | `aav_mux_state` | command_mux | `command_mux_state` (Rust): who twist_mux passes on, its age, the locks on and whom they hold (TODO 247) | [[works]] beside a real twist_mux (its colcon test) and in the sim; [[untested]] on the car | new: twist_mux's rule, rewritten in Rust |
@@ -60,8 +60,8 @@ each one's README has its topics.
 | `aav_joy_teleop_rs` | drivers | the joystick as an Ackermann driver, a challenger to `teleop_twist_joy` (1 Dec, `joy_teleop:=ackermann`, off): the stick the wheels' angle, and a car command | [[works]] in the joystick chain test; [[untested]] in Ravensim and on the car | new: teleop_twist_joy's rules, in Rust |
 | `aav_turtlesim` | sim | turtlesim, steered like the car | [[works]] | new |
 | `aav_sim_models` | sim | Ravensim's car behind the real car's topics: the adapters, worlds and models (`aav_gazebo` until 16 Nov) | [[works]] headless | new |
-| `aav_simulator` | sim | Ravensim, our own simulator in Rust: the only one since Gazebo went (16 Nov) | passed every `sim-check` leg Gazebo passes, 8 Nov ([its page](own-simulator.md)) | new |
-| `aav_sim_cameras` | sim | Ravensim's cameras (Bevy, offscreen; needs a GPU). A cargo program, not a colcon package | built 7-8 Nov ([its page](own-simulator-cameras.md)) | new |
+| `aav_simulator` | sim | Ravensim, our own simulator in Rust: the only one since Gazebo went (16 Nov) | passed every `sim-check` leg Gazebo passes, 8 Nov ([its page](../own-simulator.md)) | new |
+| `aav_sim_cameras` | sim | Ravensim's cameras (Bevy, offscreen; needs a GPU). A cargo program, not a colcon package | built 7-8 Nov ([its page](../own-simulator-cameras.md)) | new |
 | `aav_carla` | sim | a CARLA adapter (CARLA's Python client) | [[untested]] never run against a server | new |
 | `aav_spine_sim` | sim | the spine on a laptop: the firmware's logic on a model car (Rust) | [[works]] | new |
 | `aav_bench` | sim | pretend sensors: IMU, GPS, battery, camera, radar, lidar | [[works]] | new |
@@ -70,7 +70,7 @@ each one's README has its topics.
 | `aav_safety_rs` | safety | `geofence`, `stop_hold` and `goal_leash` in Rust, the defaults (19 Nov; the Python removed 20 Nov) | [[works]] against the Python's answers, to the bit; [[untested]] on the car | new: a port of `aav_safety`'s three nodes |
 | `aav_watchdog_rs` | safety | `sensor_watchdog` in Rust, the default (Ben, 16 Nov; the Python removed 20 Nov): the same topics and answers | [[works]] against the Python's answers, tick by tick | new: a port of `aav_safety`'s watchdog |
 | `aav_ghost` | safety | ghost obstacles: a pretend person only navigation sees | [[works]] in Gazebo | new |
-| `aav_stop_zone` | safety | the stop zone (Rust): zeroes navigation's command when the radar or lidar sees points just ahead, or goes silent; the lock since 17 Nov | [[works]] in Ravensim: stopped every time Nav2's `collision_monitor` did, in its shadow run ([Nav2, as it was](history/nav2-as-it-was.md)) | new: a port of Nav2's `collision_monitor` |
+| `aav_stop_zone` | safety | the stop zone (Rust): zeroes navigation's command when the radar or lidar sees points just ahead, or goes silent; the lock since 17 Nov | [[works]] in Ravensim: stopped every time Nav2's `collision_monitor` did, in its shadow run ([Nav2, as it was](nav2-as-it-was.md)) | new: a port of Nav2's `collision_monitor` |
 | `aav_interfaces` | ecolo_msgs | our 13 messages (such as `VehicleStatus`, `DataSource`, `Heartbeat`) and 2 actions (`ScriptedDrive`, `DriveToPoint`) | [[works]] builds | new |
 | `aav_bringup` | bringup | the six profiles, `stack.launch.py`, the machine files | [[works]] turtle, sim, replay, bench | new |
 | `aav_run_info` | bringup | `run_info`: which algorithms this run uses, on `/system/algorithms`, for the screens | built 3 Nov | new |
@@ -82,7 +82,7 @@ each one's README has its topics.
 | `aav_voxels_rs` | perception | `voxels` in Rust: the lidar as 0.25 m cubes, a drop-in for `aav_voxels`' (`voxels_impl:=rust`) | [[works]] against the Python's answers | new: a port of `aav_voxels` |
 | `aav_lidar_rs` | perception | `lidar_scan` in Rust: the roof lidar's cloud flattened to a 720-ray scan for the costmap and the stop zone; the only one (the Python removed 22 Nov) | [[works]] against the Python's answers | new: a port of `aav_lidar` |
 | `aav_things_rs` | perception | `things` in Rust: the cubes as tracked things, a drop-in for `aav_things`' (`things_impl:=rust`) | [[works]] against the Python's answers | new: a port of `aav_things` |
-| `aav_detector_rs` | perception | the detector in Rust, a challenger (`detector_impl:=rust`): RF-DETR's ONNX through ONNX Runtime ([ONNX](onnx.md)) | [[works]] in Ravensim (Core ML); TensorRT [[untested]] | new: a port of `aav_detector`'s `detector` |
+| `aav_detector_rs` | perception | the detector in Rust, a challenger (`detector_impl:=rust`): RF-DETR's ONNX through ONNX Runtime ([ONNX](../onnx.md)) | [[works]] in Ravensim (Core ML); TensorRT [[untested]] | new: a port of `aav_detector`'s `detector` |
 | `aav_lane_finder` | perception | the lane finder's launch file, config and Python maths (OpenCV); its node removed 22 Nov | [[works]] on the bench | new |
 | `aav_lane_finder_rs` | perception | `lane_finder` in Rust, the default (18 Nov; the Python removed 22 Nov): the lane lines in the camera's pictures, as `/perception/lane/geometry`; no OpenCV | [[works]] the Python's lanes on 45 pictures; 3.7 % of a core against 17.4 % in Ravensim | new: a port of `aav_lane_finder` |
 | `aav_lane_geometry` | perception | the `LaneGeometry` message (its lane follower removed 19 Nov, TODO 264) | [[works]] | 2025-26 `Lane_Detection_ROS2` |
@@ -100,7 +100,7 @@ each one's README has its topics.
 | stock `ublox_dgnss` | a u-blox F9P on USB | `/sensors/gps/fix` | `gps_driver:=ublox_dgnss`. Not in Pixi: the car only |
 | `aav_radar_ti` | `/dev/aav/radar_cmd`, `/dev/aav/radar_data` | `/sensors/radar/points` | its configs are indoor demos |
 | `aav_battery_victron` | `/dev/aav/battery` | `/vehicle/battery` | |
-| `aav_camera_stream`: `camera_stream_<camera>` | the camera Pi's RTSP stream (MediaMTX) | `/perception/detections` | the car's two front cameras; RF-DETR inside each node, so no raw pictures on the network ([camera pipeline](camera-pipeline.md)) |
+| `aav_camera_stream`: `camera_stream_<camera>` | the camera Pi's RTSP stream (MediaMTX) | `/perception/detections` | the car's two front cameras; RF-DETR inside each node, so no raw pictures on the network ([camera pipeline](../camera-pipeline.md)) |
 | stock `velodyne` driver | the roof VLP-16's UDP packets | `/sensors/lidar/points` | `lidar:=true` (on by default on the car); untested with the real lidar |
 | stock `usb_cam` (`cameras.launch.py`) | `/dev/aav/camera_left`, `_right` | `/sensors/camera/front_left/image_raw`, `/sensors/camera/front_left/camera_info` | a USB camera only; Linux only; the 2024-25 calibrations |
 | stock `nmea_navsat_driver` (`gps_nmea.launch.py`) | `/dev/aav/gps` | `/sensors/gps/fix` | `gps_driver:=nmea`: any NMEA receiver |
@@ -120,18 +120,18 @@ each one's README has its topics.
 |---|---|---|---|
 | `aav_teleop` | `/drivers/joy/joy` | `/drivers/joy/cmd_vel` (while the trigger is held), `/safety/estop` | the button numbers are still TODO |
 | keyboard (`tools/keyboard.sh`) | your keys | `/drivers/keyboard/cmd_vel` | `pixi run keyboard` |
-| `aav_actuator_tests` | `/vehicle/odom`, `/vehicle/steering`, `/throttle`, `/brake`, `/wheels`, the IMU, `/localization/odom/local`, GPS, `/safety/estop`, `/control/cmd_vel`, `/system/source` | `/drivers/tests/cmd_vel` | `pixi run actuator-test`: the stage 3-4 tests; prints `vehicle.yaml` lines ([Actuator tests](actuator-tests.md)) |
+| `aav_actuator_tests` | `/vehicle/odom`, `/vehicle/steering`, `/throttle`, `/brake`, `/wheels`, the IMU, `/localization/odom/local`, GPS, `/safety/estop`, `/control/cmd_vel`, `/system/source` | `/drivers/tests/cmd_vel` | `pixi run actuator-test`: the stage 3-4 tests; prints `vehicle.yaml` lines ([Actuator tests](../actuator-tests.md)) |
 | `aav_scripted` | `/localization/odom/local` | `/drivers/scripted/cmd_vel` | the action `/scripted_drive` |
-| `aav_drive_to_point_rs`: `point_driver` | `/localization/odom/global`, `/sensors/gps/fix`, `/safety/estop`, the watchdog's lock, `/system/source`, `/control/cmd_vel` | `/drivers/point/cmd_vel` | the action `/drive_to_point`; calls `/fromLL` for a lat/lon B. `pixi run drive-to-point` ([A to B](a-to-b.md)) |
+| `aav_drive_to_point_rs`: `point_driver` | `/localization/odom/global`, `/sensors/gps/fix`, `/safety/estop`, the watchdog's lock, `/system/source`, `/control/cmd_vel` | `/drivers/point/cmd_vel` | the action `/drive_to_point`; calls `/fromLL` for a lat/lon B. `pixi run drive-to-point` ([A to B](../a-to-b.md)) |
 | `aav_language` | your words; odometry, GPS, `/diagnostics`, `/vehicle/status` | `/safety/estop` (true only) | calls `/scripted_drive` and `/follow_gps_waypoints`; never publishes a velocity |
 | `aav_navigation` | `/localization/odom/local`, `/map`, `/goal_pose` | `/drivers/nav/cmd_vel`, `/plan` | Smac State Lattice (Hybrid-A* if forward only) and MPPI (or Regulated Pure Pursuit); GPS waypoints through `/follow_gps_waypoints` |
-| `aav_command_mux` (twist_mux) | every `/drivers/<driver>/cmd_vel`, `/safety/estop` | `/control/cmd_vel` | priorities: [Build a driver](howto-driver.md) |
+| `aav_command_mux` (twist_mux) | every `/drivers/<driver>/cmd_vel`, `/safety/estop` | `/control/cmd_vel` | priorities: [Build a driver](../howto-driver.md) |
 | `aav_ego_rs`: `ego` | `/control/cmd_vel` | `/ego/actuator_cmd`, 50 times a second | 1.0 m/s top speed, ±0.5 rad, brakes after 0.3 s without a command |
-| `aav_io_mux_rs` | `/ego/actuator_cmd`, `/system/source`, who publishes each sensor | `/control/<target>/actuator_cmd`, `/system/sensor_mux/state`, `/safety/output_mux/state` | the real car's commands only while every source is REAL: [Sources and targets](sources-and-targets.md) |
+| `aav_io_mux_rs` | `/ego/actuator_cmd`, `/system/source`, who publishes each sensor | `/control/<target>/actuator_cmd`, `/system/sensor_mux/state`, `/safety/output_mux/state` | the real car's commands only while every source is REAL: [Sources and targets](../sources-and-targets.md) |
 
 ## Perception
 
-[Perception](perception.md) has the details.
+[Perception](../perception.md) has the details.
 
 | Package | Reads | Publishes | Notes |
 |---|---|---|---|
@@ -151,11 +151,11 @@ Only one runs at a time.
 | `aav_legacy` | UART frames to today's ESP32 (`/dev/ttyAMA0`): 13 bytes today, or version 2 (17 bytes) with the output mux's heartbeat | `encoder_udp`: the 2025-26 wheel encoder's UDP packets into `/vehicle/odom` (off on the car since 23 Oct: the wheels are on CAN) |
 | `aav_turtlesim` | `/turtle1/cmd_vel` | |
 | `aav_sim_models` | `/vehicle/sim/cmd_vel` | turns Ravensim's IMU and GPS into `/sensors/imu/data_raw` and `/sensors/gps/fix` |
-| `aav_carla` | CARLA's Python client (TCP to the server) | the same sensor topics as Ravensim; untested ([CARLA](carla.md)) |
+| `aav_carla` | CARLA's Python client (TCP to the server) | the same sensor topics as Ravensim; untested ([CARLA](../carla.md)) |
 
 ## Bench mode
 
-[Bench mode](bench.md) runs the car's software with these stand-ins for the hardware.
+[Bench mode](../bench.md) runs the car's software with these stand-ins for the hardware.
 
 | Package | Stands in for | Notes |
 |---|---|---|
@@ -199,5 +199,5 @@ colcon ignores `firmware/`. It's built with cargo, PlatformIO or the Pico SDK.
 
 | Part | What it is |
 |---|---|
-| `ros/hud/aav_hud` | the HUD in Rust (raylib and rclrs): the driving screen, the e-stop button, GPS and topic health (`pixi run hud --demo`); and the map window (`pixi run map --demo`). [HUD](hud.md) |
+| `ros/hud/aav_hud` | the HUD in Rust (raylib and rclrs): the driving screen, the e-stop button, GPS and topic health (`pixi run hud --demo`); and the map window (`pixi run map --demo`). [HUD](../hud.md) |
 | `archive/2026-27-flutter-hud/` | the 2025-26 Flutter app and its Flask back end, archived 25 Oct (Q29). Not built |

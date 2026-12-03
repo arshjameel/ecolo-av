@@ -24,19 +24,19 @@ moves the car.**
 | You are | Start with |
 |---|---|
 | after what we built, on one page to share | [What we built](what-we-built.md) |
-| after the release we are working toward | [0.4-rc1: start here](release-0.4.md) |
-| after everything on one page | [Overview](overview.md) |
-| after what this version does, at a glance | [Release notes](release-notes.md) |
+| after the release we are working toward | [0.4-rc1: start here](history/release-0.4.md) |
+| after everything on one page | [Overview](history/overview.md) |
+| after what this version does, at a glance | [Release notes](history/release-notes.md) |
 | after what works today, and what's next | [Status](status.md); the work list is `TODO.md` |
 | after where it's heading | two designs, proposed, not built: [one shape](designs/2026-11-13_one-shape.md), [the whole car](designs/2026-11-14_the-whole-car.md) |
-| new to the team | [Getting started](getting-started.md) (30 minutes), then [Your first day](first-day.md) and your card in [Starting points](team.md) |
+| new to the team | [Your first day](first-day.md) and your card in [Starting points](team.md) |
 | making a change | [CONTRIBUTING.md](../CONTRIBUTING.md): fork, branch, pull request, merge queue |
 | new to the car, or to ROS | [The car, box by box](learn-car.md), then [A command's journey](learn-journey.md); words in the [Glossary](glossary.md) |
 | a professor, or anyone with a question | [Questions people ask](faq.md) |
 | going to the car | [Car day](car-day.md): the runbook, session by session, and `pixi run car-day-check` |
-| looking for what the car audit found (16 Oct) | [The hardware audit](audit-friday.md) |
+| looking for what the car audit found (16 Oct) | [The hardware audit](history/audit-friday.md) |
 | putting the whole thing together | [Infrastructure](infrastructure.md), then [The plan](plan.md) and [Decisions](decisions.md) |
-| looking for what a package does | [Packages](packages.md); the deeper cards in [Every module](modules.md) |
+| looking for what a package does | [Packages](history/packages.md); the deeper cards in [Every module](modules.md) |
 | writing a driver, or drawing a map | [Build a driver](howto-driver.md), [Costmaps](costmaps.md) |
 | testing the car's software without the car | [Simulation](simulation.md), [Bench mode](bench.md); every swappable part: [Switches](switches.md) |
 | working on cameras, the detector, stop signs or lanes | [Perception](perception.md) |
@@ -67,7 +67,7 @@ our car uses it.
 ## Try it in five minutes
 
 The full hour, with rqt_graph, Ravensim and a goal, is [Your first day](first-day.md).
-On a Mac or on Linux, once [pixi is installed](run.md):
+On a Mac or on Linux, once [pixi is installed](first-day.md):
 
 ```bash
 pixi run build       # compile our packages

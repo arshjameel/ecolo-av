@@ -3,7 +3,7 @@
 Senura's runbook (17 Nov), checked against the repo the same night by Ben's session.
 One page, in order. Each step links to the car-day section that has the details.
 The night before, the whole Motor Pi path ran on a Mac against the ESP32 in QEMU:
-[the rehearsal](rehearsal-2026-11-18.md) (what passed, what didn't, the morning's checklist).
+[the rehearsal](history/rehearsal-2026-11-18.md) (what passed, what didn't, the morning's checklist).
 
 !!! danger "On stands, e-stops in hand"
     The ESP32 drives the brake, throttle, steering and direction. The Rust firmware has
@@ -98,7 +98,7 @@ session 6 anyway. `services` refuses while the 2025-26 `aav_serial_bridge` is en
 
 Since 17 Nov the Motor Pi's nodes run in Rust by default. The bridge and the RC driver
 have the Python as a fall-back, one switch away; the others have none since 20 and 22 Nov
-([0.4 on the car](release-0.4-rc1.md)):
+([0.4 on the car](history/release-0.4-rc1.md)):
 
 | Node | Fall-back |
 |---|---|
@@ -108,7 +108,7 @@ have the Python as a fall-back, one switch away; the others have none since 20 a
 | The joystick's check (joy_alive) | none since 20 Nov: the Python was removed (`save/python-safety-nodes`) |
 | The stop-sign watcher | none since 22 Nov: the Python was removed (`save/python-fallbacks-1`) |
 | The point driver (on the Orin, not the Motor Pi) | none since 22 Nov: the Python was removed (`save/python-fallbacks-1`) |
-| The others (ego, the watchdog...) | the list in [0.4 on the car](release-0.4-rc1.md) |
+| The others (ego, the watchdog...) | the list in [0.4 on the car](history/release-0.4-rc1.md) |
 
 ## Rollback
 

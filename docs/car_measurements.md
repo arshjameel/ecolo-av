@@ -131,7 +131,7 @@ x, height = vehicle.centre_of_mass(v, front=FL + FR, rear=RL + RR,
 
 ## Look at it
 
-You need Jazzy installed and the workspace built: see [Run it](run.md).
+You need Jazzy installed and the workspace built: see [Your first day](first-day.md).
 
 ```bash
 ros2 launch aav_description view.launch.py

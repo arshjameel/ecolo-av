@@ -165,7 +165,7 @@ The car runs one ROS graph across several computers. Each one starts `pixi run c
 
 | Machine | Runs | Today |
 |---|---|---|
-| `orin` (Jetson AGX Orin) | the car's model, mux, ego, scripted and point drivers, the roof lidar, the two camera streams (RF-DETR inside), the stop-sign watcher, localization, our navigation, the CAN bus (wheels), the web page | JetPack 6 (Ubuntu 22.04; JetPack 7.2 or newer next, the hardware lead's call) and the 2025-26 Humble software. Ours goes on beside it from the car kit; not yet run on the real Orin ([Rolling out](rollout.md)) |
+| `orin` (Jetson AGX Orin) | the car's model, mux, ego, scripted and point drivers, the roof lidar, the two camera streams (RF-DETR inside), the stop-sign watcher, localization, our navigation, the CAN bus (wheels), the web page | JetPack 6 (Ubuntu 22.04; JetPack 7.2 or newer next, the hardware lead's call) and the 2025-26 Humble software. Ours goes on beside it from the car kit; not yet run on the real Orin ([Rolling out](history/rollout.md)) |
 | `motor_pi` | the legacy bridge to today's ESP32 (UART); the 2025-26 UDP encoder is off since 23 Oct. `motor_pi_alone`: the same Pi without the Orin, for the stands | Ubuntu 22.04; the 2025-26 Humble bridge was running it on 6 Nov (the audit) |
 | `localization` | the IMU and GPS drivers, on the Pi they are plugged into | 13 Nov: the car drove with only the localization update installed ([Ben's messages](history/messages-2026-11-13.md)) |
 | `laptop` | the safety driver's joystick, and its own detector (`-e ml`) | any laptop with Pixi |
@@ -293,7 +293,7 @@ It is not a pull request check, so it never slows one down.
 |---|---|
 | `https://aav-2025-2026.github.io/ecolo-av/` | opens the start page |
 | `…/html/<page>.html` | each page; the menu and the links between pages |
-| `…/html/aav-docs.pdf` | every page in one PDF; the shared PDFs beside it (`aav-what-we-built.pdf`, `aav-0.4-guide.pdf`...) |
+| `…/html/aav-docs.pdf` | every page in one PDF; the shared PDFs beside it (`aav-what-we-built.pdf`, `aav-testing-plan.pdf`...) |
 | `…/img/` | the pictures, beside `html/` as in `docs/` |
 
 **Links on the site.** The site holds only `docs/html/` and `docs/img/`, so the build runs
@@ -379,5 +379,5 @@ needs a sign-in: on the run's page, or `gh run download <run id> -n sim-logs`.
 | Ben's requests, word for word | `docs/history/messages-*.md` |
 | The audits of the inherited code, the firmware and the live system | `docs/history/audit-2026-10-10-*.md` |
 | The audits at the car (16 Oct, 21 Oct, 6 Nov) | `docs/history/audit-*-car.md` |
-| What's next | `TODO.md` and [Work](work.md) |
+| What's next | `TODO.md` and [Work](history/work.md) |
 | What changed, and why | `git log` |

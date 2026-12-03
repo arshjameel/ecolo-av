@@ -34,7 +34,7 @@ The design doc, *AAV 2026–27 Autonomy Stack — Architecture & Plan* (Claude D
 |---|---|---|
 | ego → one backend directly | ego → **output mux** → one backend; a **sensor mux** checks every source is real | `ros/io_mux/`, `interfaces.yaml` `/control/car/actuator_cmd` |
 | "Nothing runs end to end" | turtle, Gazebo and bench run end to end; **the car: still nothing** | `status.md` |
-| We write ego, the spine bridge, scripted, adapters, aav_legacy | also: `aav_goto`, `aav_routes`, `aav_language`, `aav_actuator_tests`, `aav_rc`, `aav_gps_heading`, `aav_safety`, `aav_ghost`, `aav_hud`, perception, 37 packages | `ros/*/`, `docs/packages.md` |
+| We write ego, the spine bridge, scripted, adapters, aav_legacy | also: `aav_goto`, `aav_routes`, `aav_language`, `aav_actuator_tests`, `aav_rc`, `aav_gps_heading`, `aav_safety`, `aav_ghost`, `aav_hud`, perception, 37 packages | `ros/*/`, `docs/history/packages.md` |
 | First milestone: GPS A→B with Nav2 | A→B is **`aav_goto`** (own pure pursuit + a braking curve); Nav2 follows street routes and lot goals | `ros/drivers/aav_goto/`, `docs/a-to-b.md` |
 
 ### Decisions
@@ -97,7 +97,7 @@ Every topic now starts with its area (Ben, 15 Oct; `docs/naming.md`).
 
 ### The ROS graph
 
-The doc says we write three nodes. We now write about 25 nodes (see `docs/packages.md`).
+The doc says we write three nodes. We now write about 25 nodes (see `docs/history/packages.md`).
 Its graph drawings miss the muxes, the safety locks, perception and the HUD.
 
 ### How ROS talks to firmware (CAN)
@@ -197,7 +197,7 @@ needs that neither the doc nor the repo covers, or covers only as a question.
 
 ### Hardware integration: questions for the hardware lead
 
-These are **questions**, not decisions. Most are already in `docs/audit-questions.md`;
+These are **questions**, not decisions. Most are already in `docs/history/audit-questions.md`;
 the last three are new.
 
 | # | Question | Unblocks |
@@ -326,7 +326,7 @@ partly answered 8; still open 19.
 19. Frames: add `lidar_link`, camera links, `radar_link`.
 
 ### The ROS graph
-20. "We write three of the nodes" → "We write about 25; see `docs/packages.md`." Redraw both graphs.
+20. "We write three of the nodes" → "We write about 25; see `docs/history/packages.md`." Redraw both graphs.
 
 ### How ROS talks to firmware
 21. Draft CAN map → `aav.dbc` v0.2.0: add 0x200/0x201 and the CRC-8 + counter.

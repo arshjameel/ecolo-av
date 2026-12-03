@@ -332,7 +332,7 @@ REPLAN_ONCE_HZ = 1e-4
 # Where the navigator's replan for the same goal starts (replan_from:=, 29 Nov): car, from
 # the car (Nav2's trees, the default); path, from the old path 2 m ahead of the car
 # (REJOIN_AHEAD), while the car is within REJOIN_MAX_GAP of it, so a follower's error is
-# taken out, not kept (docs/league-results-2026-11-29.md, "Straight lines").
+# taken out, not kept (docs/history/league-results-2026-11-29.md, "Straight lines").
 REPLAN_FROM = ('car', 'path')
 DEFAULT_REPLAN_FROM = 'car'
 REJOIN_AHEAD = 2.0
@@ -353,7 +353,7 @@ def check_replan_from(name):
 # The planner's goal snap (goal_snap:=, 29 Nov): off, the asked goal (Nav2's way, the
 # default); line, a challenger: a goal ahead, facing the car's way and less than one cell
 # beside the car's line is planned to the point on that line, so the lattice doesn't
-# swerve near it (aav_planner's snap.rs; docs/league-results-2026-11-29.md, "The goal
+# swerve near it (aav_planner's snap.rs; docs/history/league-results-2026-11-29.md, "The goal
 # snap"). The navigator still judges arrival against the asked goal.
 GOAL_SNAPS = ('off', 'line')
 DEFAULT_GOAL_SNAP = 'off'
@@ -370,7 +370,7 @@ def check_goal_snap(name):
 # The follower's tuning block in nav2.yaml (controller_server's FollowPath): mppi, Nav2's
 # MPPI block, which mppi_lag and the trackers read. Nav2's controller_server, and with it
 # Regulated Pure Pursuit (rpp), went with Nav2 on 17 Nov (TODO 184): its scores are in
-# docs/league-results-2026-11-16.md and docs/history/nav2-as-it-was.md.
+# docs/history/league-results-2026-11-16.md and docs/history/nav2-as-it-was.md.
 CONTROLLERS = ('mppi',)
 DEFAULT_CONTROLLER = 'mppi'
 # nav2_tuned's layouts of FollowPath: mppi, the MPPI block copied there (what the launch

@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """
-Draw the pictures for docs/whats-new.md.
+Draw the pictures for docs/history/whats-new.md.
 
 Four diagrams (Graphviz) and seven charts (matplotlib), into docs/img/whats-new-*.svg
 and *.png. The 3 November ones (the plan, diffusion against the lattice, the defaults)
-are for docs/release-0.2.md.
+are for docs/history/release-0.2.md.
 
     pixi run python3 tools/whats_new_figures.py
 

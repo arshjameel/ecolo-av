@@ -125,7 +125,7 @@ Each package's `PROVENANCE.md` says which repository and commit; `docs/older-cod
 
 ## Looked at for the league (16 Nov)
 
-Read, not used yet: the survey in [the league's scores](league-results-2026-11-16.md#the-survey-open-source-we-havent-tried).
+Read, not used yet: the survey in [the league's scores](history/league-results-2026-11-16.md#the-survey-open-source-we-havent-tried).
 Each has a TODO row to port its idea.
 
 | Source | Licence | Kind | Where we used it |

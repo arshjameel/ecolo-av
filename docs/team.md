@@ -22,7 +22,7 @@ files you'll work in, and the open questions you own. Everyone starts with
 
 | | |
 |---|---|
-| Read first | [How it fits](how-it-fits.md), [Infrastructure](infrastructure.md), [Decisions](decisions.md), [Work](work.md) |
+| Read first | [How it fits](how-it-fits.md), [Infrastructure](infrastructure.md), [Decisions](decisions.md), [Work](history/work.md) |
 | Run first | everything in [Your first day](first-day.md), on a Mac and on Linux |
 | First tasks | 1. A team meeting: accept or change each Proposed decision, and name an owner per area (Q33). 2. Secrets (Q34) and backups of the Orin and the Pis. 3. A plan for Jazzy on the car (Q24): Pixi on today's Ubuntu 22.04 first. 4. One `ROS_DOMAIN_ID` for everyone. (Done: `ecolo-av` is on GitHub, `AAV-2025-2026/ecolo-av`, public, with CI) |
 | Files | `CLAUDE.md`, `pixi.toml`, `docs/interfaces.yaml`, `ros/bringup/aav_bringup/`, `tools/` |

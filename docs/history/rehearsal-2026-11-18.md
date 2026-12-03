@@ -115,7 +115,7 @@ One page. **Never with `car orin` running too:** two muxes would both drive.
 | 7 | ESP32 log (laptop USB) | `LINK` lines | `frames=` rising, `bad=0`, `counter=` moving |
 | 8 | Laptop | `export ROS_DOMAIN_ID=42`, then `pixi run keyboard` | wheels turn at 0.3 m/s at most, both ways |
 | 9 | Laptop, to watch | `export ROS_DOMAIN_ID=42`, then `pixi run tools/ros.sh ros2 launch aav_hud hw_panel.launch.py stands:=true` | the panel sees the car |
-| 10 | Stands | [Car day 6c](car-day.md#session-6-the-esp32), then [A9](car-day.md#session-9-the-first-drive-on-stands) 3.1-3.9, then [A9b](car-day.md#a9b-the-joystick-on-stands) | each as written |
+| 10 | Stands | [Car day 6c](../car-day.md#session-6-the-esp32), then [A9](../car-day.md#session-9-the-first-drive-on-stands) 3.1-3.9, then [A9b](../car-day.md#a9b-the-joystick-on-stands) | each as written |
 
 If a Rust node misbehaves, restart the launch with its fall-back:
 

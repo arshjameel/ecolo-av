@@ -89,7 +89,7 @@ Nav2 went on 17 Nov; we ported its parts to Rust, each knowing it drives a car:
 | P1 | **Nobody plans in time.** The planner's path has no times; a walker crossing means stop and wait, never "pass behind them" | sim-check `--moving`, rung 7 |
 | P2 | **The speed loop doesn't know what's coming.** It gets a speed, not the acceleration wanted: it reacts, and overshoots | weak point 2: 1 m/s peaks at 1.14, 11-13 s to settle |
 | P3 | **Steering can't be asked for at a standstill** | Q27 |
-| P4 | **The line, not the follower, was most of the sway**: the line moved under the car (fixed: `map_correction:=slow`), and the lattice's 0.8 m swerve near the goal (`goal_snap`, a switch) | [league, 29 Nov](../league-results-2026-11-29.md) |
+| P4 | **The line, not the follower, was most of the sway**: the line moved under the car (fixed: `map_correction:=slow`), and the lattice's 0.8 m swerve near the goal (`goal_snap`, a switch) | [league, 29 Nov](../history/league-results-2026-11-29.md) |
 | P5 | **Behaviour does two jobs.** It decides the rules *and* enforces a speed cap from the stopping law ("room left − stopping distance ≥ 0"), the same barrier-shaped function the guard checks | `aav_behaviour_rs`, `stop_law` |
 | P6 | **The wrong side of the road** costs more only with a challenger: the lane costs layer (off in the champion), or the lane-centre planner (`path:=lane`, ours) | `stacks.yaml` |
 | P7 | **Slow speeds steer wrong** (Ben, 1 Dec). Ego's angle is `atan(wheelbase × turn ÷ speed)`: below 0.05 m/s the wheels hold where they are; just above it, a small number over a small number, so a little noise swings the wheels. A person on the panel steers only while creeping | `ego-core` `ackermann.rs` (`min_speed_for_steering`) |

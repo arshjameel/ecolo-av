@@ -6,7 +6,7 @@ waits for the cameras' calibration and the Orin's move to JetPack 7.2 (Q24).
 
 | For | Read |
 |---|---|
-| The choices behind it: which detector, what else was tried | [Perception options](perception-and-hud-map.md), [Model comparison](model-comparison.md) |
+| The choices behind it: which detector, what else was tried | [Perception options](history/perception-and-hud-map.md), [Model comparison](model-comparison.md) |
 | The front cameras' path from the camera Pi | [Camera pipeline](camera-pipeline.md) |
 | What navigation does with the points | [Costmaps](costmaps.md) |
 

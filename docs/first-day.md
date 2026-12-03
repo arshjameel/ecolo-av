@@ -148,10 +148,10 @@ For walls to plan around, start Ravensim with the test lot instead:
 |---|---|
 | Know what to work on | [Starting points](team.md) |
 | Understand the whole stack | [How it fits](how-it-fits.md), then [Infrastructure](infrastructure.md) |
-| Know what each package does | [Packages](packages.md) |
+| Know what each package does | [Packages](history/packages.md) |
 | Write a driver | [Build a driver](howto-driver.md) |
 | Draw a map or tune a costmap | [Costmaps](costmaps.md) |
-| Look up a command | [Run it](run.md) |
+| Look up a command | README's [Every command](../README.md#every-command) |
 
 ## When something doesn't work
 
@@ -163,3 +163,8 @@ For walls to plan around, start Ravensim with the test lot instead:
 | The turtle doesn't move | click into the keyboard terminal and hold the key; see [when nothing moves](simulation.md#when-nothing-moves) |
 | macOS asks whether `python3` or a ROS program may accept connections | click Allow |
 | Two laptops see each other's robots | give each its own `ROS_DOMAIN_ID`, 0–101 (safe on Linux; Fast DDS breaks above 232) |
+| Odd build errors after `git pull` | delete `build/`, `install/` and `log/`, then `pixi run build` |
+| Two computers can't see each other | the same `ROS_DOMAIN_ID` on both: see [Platforms](platforms.md) |
+| Another computer can't see my sim or bench | on purpose: the stand-ins stay on their computer. To share one: `AAV_DISCOVERY=SUBNET pixi run sim` |
+| Nodes hang at start-up (only with `AAV_RMW=fastdds`) | stop every ROS program, then `pixi run fastdds shm clean` |
+| Something else | `pixi run doctor` checks the network and the setup ([Your Mac](mac.md)) |

@@ -921,7 +921,7 @@ the worst metres off the car's line in the last 15 m before the goal.
 | west 105 m, the car 1.3 deg off west | -0.09 | 0.00 | **0.93** | 0.00 | 1-3 |
 | west 55 m | 0.00 | 0.00 | 0.00 | 0.00 | |
 
-The scores in the simulator: [league results, 29 Nov](league-results-2026-11-29.md#the-goal-snap-29-nov-late).
+The scores in the simulator: [league results, 29 Nov](history/league-results-2026-11-29.md#the-goal-snap-29-nov-late).
 
 ## What's missing
 

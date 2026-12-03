@@ -1,4 +1,4 @@
-"""Crop and shrink the developer window screenshots for docs/release-0.4-guide.md."""
+"""Crop and shrink the developer window screenshots for docs/history/release-0.4-guide.md."""
 import sys
 
 from PIL import Image

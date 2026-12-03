@@ -93,15 +93,15 @@ The open work outside the plan above, in 12 sections. One line a row; the page l
 in each row has the details. A row keeps its old number where code or docs cite it
 ("TODO 175"); a new row has none. Every row as it was before 2 Dec, word for word:
 [todo-done](docs/history/todo-done.md#the-whole-list-as-it-was-on-2-dec-before-the-clean-slate).
-The other to-do lists were merged in here on 2 Dec: [team-todo](docs/team-todo.md) (A1-E3),
+The other to-do lists were merged in here on 2 Dec: [team-todo](docs/history/team-todo.md) (A1-E3),
 [the plan's T-tasks](docs/plan.md), [the testing plan](docs/testing-plan.md),
-[weak points](docs/weak-points-2026-11-30.md), [wrap-up](docs/wrap-up.md#6-the-order),
+[weak points](docs/history/weak-points-2026-11-30.md), [wrap-up](docs/wrap-up.md#6-the-order),
 [status](docs/status.md), [the CAN plan](docs/can-plan.md#still-to-confirm-from-the-pdf) and
 [tests](docs/tests.md).
 
 ## 1. Weak points in the simulator
 
-From [weak points, 30 Nov](docs/weak-points-2026-11-30.md#what-to-fix-next); each scored before and after.
+From [weak points, 30 Nov](docs/history/weak-points-2026-11-30.md#what-to-fix-next); each scored before and after.
 
 | # | What | Status |
 |---|---|---|

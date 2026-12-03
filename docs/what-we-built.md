@@ -17,7 +17,7 @@ campus end to end, and beat Nav2 (the standard ROS navigation stack) on the same
 
 | What | Ours | The yardstick | From |
 |---|---|---|---|
-| Legs reached, 3 tours (lot, campus, University Drive), in Ravensim | **30 of 30** (3 runs) | Nav2: 14 of 20 (2 runs) | [League, 16 Nov](league-results-2026-11-16.md#nav2s-last-yardstick) |
+| Legs reached, 3 tours (lot, campus, University Drive), in Ravensim | **30 of 30** (3 runs) | Nav2: 14 of 20 (2 runs) | [League, 16 Nov](history/league-results-2026-11-16.md#nav2s-last-yardstick) |
 | Off the path, on average, campus tour | **0.17 m** | Nav2: 0.83 m | the same |
 | Time over the centre line, University Drive | **0 %** | Nav2: 13 %; other planners 45-74 % | the same |
 | A 0.3 m kerb across the road, in Ravensim | seen 8.4 m out, **stopped 0.80-0.82 m before it** | before: drove into it | [Kerbs](kerbs.md) |
@@ -26,7 +26,7 @@ campus end to end, and beat Nav2 (the standard ROS navigation stack) on the same
 | The behaviour planner in Rust against Python | **1.3 %** | 9.0 % | the same |
 | Lidar cubes in Rust: one turn of 28,800 points | **0.53 ms** | 4.29 ms in Python | the same |
 | RavenTiles: the global costmap's memory, campus | **145 MB** | 474 MB, one whole map | `TODO.md` 175 |
-| RavenTiles: NDT ready at start-up | **0.02 s** | 2.5 s, one whole map | [Release 0.4](release-0.4.md) |
+| RavenTiles: NDT ready at start-up | **0.02 s** | 2.5 s, one whole map | [Release 0.4](history/release-0.4.md) |
 
 ## The picture
 
@@ -234,8 +234,8 @@ Everything we learned from or copied: [Acknowledgements](acknowledgements.md).
 
 | Page | For |
 |---|---|
-| [0.4-rc1](release-0.4.md) | the release, one command per job |
-| [The league's scores](league-results-2026-11-16.md) | every option, scored |
+| [0.4-rc1](history/release-0.4.md) | the release, one command per job |
+| [The league's scores](history/league-results-2026-11-16.md) | every option, scored |
 | [How it fits](how-it-fits.md) | each box in detail |
 | [Status](status.md) | what works, what doesn't yet |
 | [Safety case](safety-case.md) | every hazard and its number |

@@ -1,16 +1,16 @@
 # Work: what's done, and what needs doing
 
-> **A snapshot from 10 October 2026**, kept as a record. What's true now: [Status](status.md), [The plan](plan.md) and `TODO.md`.
+> **A snapshot from 10 October 2026**, kept as a record. What's true now: [Status](../status.md), [The plan](../plan.md) and `TODO.md`.
 >
-> Since then: releases 0.2 (3 Nov) and 0.3 (9 Nov: our own simulator, and our own costmap, planner, navigator and smoother beside Nav2); the car drove on 13 Nov with only the localization update installed. What's next is at the top of `TODO.md`; two designs are proposed, not built: [one shape](designs/2026-11-13_one-shape.md) and [the whole car](designs/2026-11-14_the-whole-car.md).
+> Since then: releases 0.2 (3 Nov) and 0.3 (9 Nov: our own simulator, and our own costmap, planner, navigator and smoother beside Nav2); the car drove on 13 Nov with only the localization update installed. What's next is at the top of `TODO.md`; two designs are proposed, not built: [one shape](../designs/2026-11-13_one-shape.md) and [the whole car](../designs/2026-11-14_the-whole-car.md).
 
 Where the project stands on 10 October 2026: the plan in five phases, the next twelve
 steps, what's done, and the work left in each area. Who owns each area is Q33: see
-[Starting points](team.md).
+[Starting points](../team.md).
 
 ## The plan
 
-![The roadmap: five phases, with a gate between each](img/roadmap.svg)
+![The roadmap: five phases, with a gate between each](../img/roadmap.svg)
 
 ## Where we are
 
@@ -60,7 +60,7 @@ From the design doc's next steps, in order.
 - Steps 1–4 above: secrets, backups, the car's inventory, the team meeting. Step 5, the repo, is done.
 - One `ROS_DOMAIN_ID` for the car and every laptop.
 - The car's computers on Jazzy: Pixi on today's Ubuntu 22.04 first, then the reflash to JetPack 7.2 after a backup (Q24).
-- Merge the older code into `aav` folder by folder: see [The older code](older-code.md).
+- Merge the older code into `aav` folder by folder: see [The older code](../older-code.md).
 
 ### Today's car: the legacy path
 
@@ -73,7 +73,7 @@ From the design doc's next steps, in order.
 
 - Choose the microcontroller, the board and the owner (Q10–Q13).
 - Try the Pico 2 program (`boards/pico2`) on a spare Pico 2 with a 3.3 V MCP2515 module: `pixi run pico spine build`. If the team picks an STM32, write its board program the same way: it implements `spine-board`'s `Board` trait.
-- Decide: the steering on an e-stop (hold, or centre as the old firmware did); the brake after boot; the RC gear switch's brake. Each is one constant in `spine-core` now. [Firmware](firmware.md) has the details.
+- Decide: the steering on an e-stop (hold, or centre as the old firmware did); the brake after boot; the RC gear switch's brake. Each is one constant in `spine-core` now. [Firmware](../firmware.md) has the details.
 - Tune the speed loop on the car: on the bench it lags a ramp by about a second.
 - Wire CAN: a transceiver on the Orin (or a USB adapter), 120 Ω at each end (Q14, Q15).
 - Calibrate the steering (Q2), the brake (Q3) and the throttle (Q4).
@@ -110,20 +110,20 @@ From the design doc's next steps, in order.
 
 - Find the 2024-25 team's trained `best.pt`, and back up the 2025-26 detector from the Orin.
 - ~~Write the lane finder~~: done 11 Oct, `aav_lane_finder`. Next: tune it on the real camera's pictures.
-- Identify the cameras (Q22); fill in their udev names; calibrate them (`pixi run calibrate-camera`, [how](camera-calibration.md)): the stop-sign distance (4.7 m) then uses their lens.
+- Identify the cameras (Q22); fill in their udev names; calibrate them (`pixi run calibrate-camera`, [how](../camera-calibration.md)): the stop-sign distance (4.7 m) then uses their lens.
 - TensorRT on the Orin, after the reflash (Q24): `python3 tools/build_engine.py` there.
 
 ### The HUD
 
 - ~~Keep the Flutter app or not (Q29)~~: answered. The raylib HUD replaced it (Ben, 15 Oct); the app, its back end and its boot scripts were archived on 25 Oct (`archive/2026-27-flutter-hud/`).
-- Try the raylib HUD and the map window on the car's screens ([The two screens](car-screens.md)).
-- The map database downloads with `pixi run get places`; street routes come from Valhalla ([Street routes](routes.md)).
+- Try the raylib HUD and the map window on the car's screens ([The two screens](../car-screens.md)).
+- The map database downloads with `pixi run get places`; street routes come from Valhalla ([Street routes](../routes.md)).
 
 ### Simulation
 
 - Look at the developer window (`pixi run ravensim`) on a Mac, and say what they show.
 - Make the bench's model car match the measured car (Q1-Q5), once it's measured.
-- CARLA on the NVIDIA computer: the adapter is ready ([CARLA](carla.md), Q31).
+- CARLA on the NVIDIA computer: the adapter is ready ([CARLA](../carla.md), Q31).
 
 ## Risks to keep in mind
 

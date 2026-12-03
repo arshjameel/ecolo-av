@@ -17,7 +17,7 @@ Navigation as one more driver: goals in, /drivers/nav/cmd_vel (TwistStamped) out
       [use_sim_time:=false] [autostart:=true]
 
 Our own nodes only (Nav2 deleted, 17 Nov, TODO 184; its scores:
-docs/league-results-2026-11-16.md and docs/history/nav2-as-it-was.md). None is a
+docs/history/league-results-2026-11-16.md and docs/history/nav2-as-it-was.md). None is a
 lifecycle node: each respawns 1 s after it dies, and while one is down the car stops.
 
   map_server        the map, latched on /map (aav_costmap's, as Nav2's read it)

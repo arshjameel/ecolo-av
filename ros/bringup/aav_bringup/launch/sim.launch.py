@@ -143,7 +143,7 @@ bench's argument names:
                       only: with reversing:=false (docs/trials.md); mppi_lag reverses too
   costmap:=own, navigator:=own, smoother:=own, controller:=mppi
                       each the only option since Nav2 went (17 Nov, TODO 184; its scores:
-                      docs/league-results-2026-11-16.md)
+                      docs/history/league-results-2026-11-16.md)
   behaviour:=false    no behaviour planner (on by default with stack:=ours). On:
                       the behaviour states and a speed cap on the follower from the stopping law
                       (aav_behaviour_rs, a trial: docs/stopping.md); it also sends the road ahead

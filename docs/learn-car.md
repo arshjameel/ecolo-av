@@ -13,7 +13,7 @@ talks on. Today, and after the KEFC changes.
     A box marked *photos* is "from the photos, not yet checked". The audits of 16 and
     21 October checked some ([16 Oct](history/audit-2026-10-16-car.md),
     [21 Oct](history/audit-2026-10-21-car.md)); what's still open is in
-    [Audit questions](audit-questions.md).
+    [Audit questions](history/audit-questions.md).
 
 !!! note "None of our code has run on the car yet"
     The car still runs the 2025-26 team's code, on ROS 2 Humble. Our code (Jazzy) runs in
@@ -81,7 +81,7 @@ The [Glossary](glossary.md) explains each word.
 ![The control board: a Pi 4, the ESP32 MicroMod, two Jrk G2](img/car/control-board.jpg)
 
 The board already has a white CAN plug, labelled CANH / CANL (*photos*). Is its
-transceiver chip (U7) fitted? Still to check ([Audit questions](audit-questions.md)).
+transceiver chip (U7) fitted? Still to check ([Audit questions](history/audit-questions.md)).
 
 ## The sensors
 

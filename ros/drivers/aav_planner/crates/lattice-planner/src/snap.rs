@@ -2,7 +2,7 @@
 //! beside the start's line is planned to the point on that line beside it.
 //!
 //! Why: on a straight the lattice swerves 0.8 m out and back in the last 8 m
-//! (docs/league-results-2026-11-29.md, "The goal snap"). Three causes, all Nav2's:
+//! (docs/history/league-results-2026-11-29.md, "The goal snap"). Three causes, all Nav2's:
 //!
 //! | Cause | When | What `line` does |
 //! |---|---|---|

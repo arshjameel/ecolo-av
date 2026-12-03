@@ -14,7 +14,7 @@ is not counted in the weak points.
 | 1 | **The stop at B on the real car is unmeasured.** In the sim the point driver stops 0.03-0.20 m from B (18 of 18 drives). But the sim's GPS is 0.5 m of white noise with no bias; the car's is 1-3 m, no RTK; and today's car coasts in `open` | sim: 0.03-0.20 m; car: none | **car** | car-day test 4.3 (5 stops from 1 m/s) and 10 point drives to a tape mark (TODO 316) |
 | 2 | **The speed loop overshoots and settles slowly.** Every 1 m/s drive tops out at 1.14 m/s; the speed steps overshoot 10-16 % and take 11-13 s to come within 5 %; the watchdog said "speed OVER" 3 times in 5 min of driving | +14 % at 1 m/s | sim first, then car | score `speed_loop:=smooth` against `default` on the speed steps and rung 3 (TODO 308, 317) |
 | 3 | **The heading when the car sets off.** The GPS-only global EKF (the champion) had the heading 8-17° wrong (leg 1, 2 runs) just after setting off, on the campus; in the lot the follower saw map -> odom turn 11-34° at once, 5 times in 5 min. With NDT: 1-2° | 17° worst | sim, then car (worse GPS) | hold the global heading until the car has moved a few metres, or take the IMU's turn (TODO 318) |
-| 4 | ✅ **Fixed 30 Nov** ([how](kerbs.md#a-held-car-backs-up-and-looks-30-nov-todo-319): back up 4.86 m and look; `--kerb` 2 of 2). **Something that goes away keeps holding the car.** A 0.3 m kerb: the car stops 1.2-1.3 m before it (good), but once the kerb is gone it never moves again (2 of 2: 140 s of "no progress", the goal aborted). The post beside the bumper faded to 84 of 100 in the local costmap | 2 of 2 stuck | sim | let a kerb seen while standing expire as the rest do; "a held car always gets out" (TODO 319) |
+| 4 | ✅ **Fixed 30 Nov** ([how](../kerbs.md#a-held-car-backs-up-and-looks-30-nov-todo-319): back up 4.86 m and look; `--kerb` 2 of 2). **Something that goes away keeps holding the car.** A 0.3 m kerb: the car stops 1.2-1.3 m before it (good), but once the kerb is gone it never moves again (2 of 2: 140 s of "no progress", the goal aborted). The post beside the bumper faded to 84 of 100 in the local costmap | 2 of 2 stuck | sim | let a kerb seen while standing expire as the rest do; "a held car always gets out" (TODO 319) |
 | 5 | **The whole global costmap every second, twice.** On the campus with the champion costmap (no chunks): 41 MB a second on `/global` and 41 MB on `/global_raw`, 82 MB/s; the costmap node 30 % of a core, 480 MB | 82 MB/s | sim | send the whole map once, then updates; or make the chunks (ours' pick) the champion (TODO 320) |
 
 What is fine (no weak point found): every sensor fault and lock fires; the car reverses
@@ -76,7 +76,7 @@ noise), then `measure atob` on its 18 CSVs.
 
 **What the sim can't say:** the car's GPS error (1-3 m, biased, no RTK), how the car
 brakes (`open` coasts), the wheel speed and the steering's pull. Gate 4's blockers 1-7
-in the [weak links](designs/2026-11-04_weak-links.md) all still stand.
+in the [weak links](../designs/2026-11-04_weak-links.md) all still stand.
 
 ## 3. Localization: the campus tour
 
@@ -195,7 +195,7 @@ the RC pad's topics must be live on the bench, but nothing on the bench starts t
 | Model | Result | ms (CPU / Core ML) |
 |---|---|---|
 | RF-DETR (detector) FP32 | ok, 99.3 % on Core ML | 26.5 / 7.8 |
-| RF-DETR FP16 on Core ML | **FAIL: 7 boxes lost** (known, [ONNX](onnx.md#fp16): keep FP32 on the Mac) | 9.5 |
+| RF-DETR FP16 on Core ML | **FAIL: 7 boxes lost** (known, [ONNX](../onnx.md#fp16): keep FP32 on the Mac) | 9.5 |
 | diffusion planner, both | PASS | 61 / 9.2 |
 | learned lanes, both | PASS | 5.5 / 1.7 |
 

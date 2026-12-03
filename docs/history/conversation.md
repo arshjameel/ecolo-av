@@ -1314,7 +1314,7 @@ Ben: "All the perception stack maybe, what part does what. When sitting at the c
 ### "Raylib for the HUD: ... yes". "any other questions?" A release statement, in point form. (11:58)
 
 - **Raylib: Decided.** The HUD becomes one Rust program, raylib and rclrs, that is also its ROS node; the Flutter app stays until it matches. The next free helper, after the board drivers.
-- **The release statement:** a new docs page, [Release notes](../release-notes.md): every project merged in or replaced, the models, the firmware, the Rust ports, Macs, Core ML and MCP, ego and the Ackermann model, the EKFs, the drivers, bridges and simulators, the tests and the docs, and what's left for the first pass.
+- **The release statement:** a new docs page, [Release notes](release-notes.md): every project merged in or replaced, the models, the firmware, the Rust ports, Macs, Core ML and MCP, ego and the Ackermann model, the EKFs, the drivers, bridges and simulators, the tests and the docs, and what's left for the first pass.
 - **"streedview?":** nothing by that name exists. The closest: the HUD's offline map and place search, its camera page, the bench's drawn road, Gazebo's road (in progress). Asked Ben what he meant.
 - **Claude's questions for Ben:** the repo's visibility and a licence; what "street view" means; when someone can get to the car; a spare Pico 2 and a 3.3 V CAN module; the brake after boot; whether to copy today's decisions into the design doc.
 - **The helpers:** Ben's message stopped all three at 11:58; they restarted at 12:00 from their branches.
@@ -1654,7 +1654,7 @@ real car refuses it: what the car does about a lost Mac is still TODO 116.
 A: Their stack drives; ours only gets the recordings. The C++ has no timeout, so the runbook says
 never on the ground with it: tonight is the hardware lead's and Ben's decision, with the Kar-Tech
 stop in hand. Record on each computer, and drive what gives us numbers we only have as guesses:
-`docs/car-evening.md`.
+`docs/history/car-evening.md`.
 
 ## 7 November: debugging the hardware
 

@@ -43,7 +43,7 @@ Every algorithm has the same card:
 | **Retired** | no longer runs; why is in the card |
 | **Studied** | read, not built |
 
-The numbers come from these pages: [the league's scores](league-results-2026-11-16.md),
+The numbers come from these pages: [the league's scores](history/league-results-2026-11-16.md),
 [the trials](history/trials-log.md), [Features](features.md), and the area pages linked in
 each section.
 
@@ -198,7 +198,7 @@ The full story: [Maps and position](maps-and-position.md), [Learn: localization]
 | **What we found** | Gazebo, 3 runs each: the EKF's error **17 cm → 1.6 cm**. GPS off: 1.2 m drift without NDT; 1-3 cm with it. League, 16 Nov: University Drive sway 0.046 against 0.064 m/s², off the path 0.03 against 0.10 m. But a stop on the last leg in 2 of 3 runs, and one reverse at the box |
 | **Strengths** | calmer on every tour; the best combination in the league |
 | **Weaknesses** | not better on every column; needs an NDT map; the GPS still leads, so a drift still pulls |
-| **Status** | **Challenger**: "close", not a swap by the rule ([league](league-results-2026-11-16.md#final-configuration)) |
+| **Status** | **Challenger**: "close", not a swap by the rule ([league](history/league-results-2026-11-16.md#final-configuration)) |
 
 ### NDT leads, the GPS checks (`pose_source:=ndt`, `aav_pose_check`)
 

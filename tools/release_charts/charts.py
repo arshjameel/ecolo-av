@@ -1,4 +1,4 @@
-"""Charts for docs/release-0.4-guide.md (static PNGs for the PDF)."""
+"""Charts for docs/history/release-0.4-guide.md (static PNGs for the PDF)."""
 import sys
 
 import matplotlib

@@ -3,7 +3,7 @@
 A page to explain the last two days to someone else: what we chose, why, and what is
 still open. Ben's own words are in `docs/history/messages-2026-11-18.md` and
 `messages-2026-11-19.md`. The short version of each decision is also in
-[Decisions](decisions.md#decided-on-18-19-november).
+[Decisions](../decisions.md#decided-on-18-19-november).
 
 > **The short version**
 > 1. **Keep every commit.** The team's merge queue squashed Ben's work; the fork now protects the full history.
@@ -47,7 +47,7 @@ still open. Ben's own words are in `docs/history/messages-2026-11-18.md` and
 ## 3. The testing plan
 
 Ben's prof wanted "a full automated testing system". The plan:
-[The testing plan](testing-plan.md) (`aav-testing-plan.pdf`).
+[The testing plan](../testing-plan.md) (`aav-testing-plan.pdf`).
 
 ```text
  0 after the install ─▶ A stands ─▶ B hallway ─▶ C recording ─▶ D maps ─▶ E editor ─▶ F labels ─▶ G campus twin
@@ -55,7 +55,7 @@ Ben's prof wanted "a full automated testing system". The plan:
 
 | Phase | What | Built? |
 |---|---|---|
-| **0** | [After the install](after-install.md): every laptop, each car computer, the car together | ✅ the checklist |
+| **0** | [After the install](../after-install.md): every laptop, each car computer, the car together | ✅ the checklist |
 | **A** | On stands, one command (`car-test --stands`): every sensor, steering, throttle, **faults on purpose**, losing the Orin too | ✅ passes in Ravensim |
 | **B** | **The transfer functions** in the winter hallway: speed up, coast, brake, steer | ✅ in Ravensim |
 | **C** | Record a drive: every raw sensor at full rate (`record-drive`) | ✅ (needs ~**87 GB an hour**: a big SSD) |

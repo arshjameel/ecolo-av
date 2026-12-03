@@ -6,10 +6,10 @@ turn, 20 times a second.
 !!! note "A record from 22-29 Oct, with Nav2 and Gazebo"
     This page is how we chose MPPI over Regulated Pure Pursuit, in Nav2's
     `controller_server`, in Gazebo. Both are gone: Gazebo on 16 Nov, Nav2 on 17 Nov
-    ([Nav2, as it was](history/nav2-as-it-was.md), [Gazebo, as it was](history/gazebo-as-it-was.md)).
+    ([Nav2, as it was](nav2-as-it-was.md), [Gazebo, as it was](gazebo-as-it-was.md)).
     Today the follower is ours, in Rust: **MPPI with the actuators' lag** (`aav_mppi_lag`,
-    [page](mppi-lag.md)), in Ravensim. MPC and `mpc_lag` are trials
-    (`tracker:=`, [Trials](trials.md)); pure pursuit, Stanley and LQR went on 26 Nov. The lessons below still hold.
+    [page](../mppi-lag.md)), in Ravensim. MPC and `mpc_lag` are trials
+    (`tracker:=`, [Trials](../trials.md)); pure pursuit, Stanley and LQR went on 26 Nov. The lessons below still hold.
 
 > **The short version**
 > - **MPPI** won (22 Oct): it tries 2000 possible futures every cycle through a model of the car, and picks the best blend. It turns to a goal's heading; it costs more computer. Ours (`mppi_lag`) is it, ported, with the lag in its model.
@@ -143,7 +143,7 @@ the reason beside each):
 | The car looped at goals it had reached: the EKF put it 0.6 m off (GPS noise 0.5 m), over the 0.5 m tolerance | goals count within 1.0 m: as good as GPS without RTK. Tighten with RTK |
 | Pure Pursuit arrives facing the wrong way (it aims only at a point) | MPPI is the default |
 
-![Run e: both controllers reach all four goals. Pure Pursuit loops twice at the first; for the U-turn both swing out east](img/controllers-lot-after.svg)
+![Run e: both controllers reach all four goals. Pure Pursuit loops twice at the first; for the U-turn both swing out east](../img/controllers-lot-after.svg)
 
 Four lot runs after them (the EKF recorded too). The Fast DDS stalls (see "Found on the
 way") spoiled one:
@@ -161,12 +161,12 @@ Still open:
 |---|---|
 | **Stuck facing a wall** | after a loop or a wide turn the collision monitor stops the car facing a wall, and forward only it can't get out. A person has to. These were real near misses, not false stops, so the fix is a way out: reversing (Nav2's back-up). **On for the car since 22 Oct**, where the lidar watches behind it |
 | **The U-turn, forward only** | in the 14 m lane, MPPI went wide or round the building in 3 of 4 runs; Pure Pursuit managed it in 2. With reversing it works (below) |
-| ~~The box in the lane~~ | done, 03:40: the planner now sees the radar and lidar. Both controllers drove round the box, 2.6 m (Pure Pursuit) and 3.8 m (MPPI) clear, and reached the goal ([Costmaps](costmaps.md)) |
+| ~~The box in the lane~~ | done, 03:40: the planner now sees the radar and lidar. Both controllers drove round the box, 2.6 m (Pure Pursuit) and 3.8 m (MPPI) clear, and reached the goal ([Costmaps](../costmaps.md)) |
 
 ## With reversing: three-point turns, 22 October, 04:35
 
 `--reversing` lets Nav2 back up, as it may in Gazebo, on the bench, and since 22 Oct on
-the car, where the lidar watches behind it ([Reversing](learn-nav2.md#reversing)). At first MPPI never reversed. Three settings stopped it:
+the car, where the lidar watches behind it ([Reversing](../learn-nav2.md#reversing)). At first MPPI never reversed. Three settings stopped it:
 
 | What went wrong | Fix (only when reversing) |
 |---|---|
@@ -182,7 +182,7 @@ Run n, the whole lot tour, both controllers: **all 8 goals reached**.
 | Driven | 22.9 m | 34.9 m |
 | Reversals | 10, with 4 stops: it dithers at each cusp | 2: one clean three-point turn, but wide |
 
-![Run r, reversing allowed: both make the U-turn by backing up; MPPI's turn is wider](img/controllers-lot-reversing.svg)
+![Run r, reversing allowed: both make the U-turn by backing up; MPPI's turn is wider](../img/controllers-lot-reversing.svg)
 
 Run q (05:10), the same with ego's new jerk limit: **all 8 goals again**. MPPI's first goal
 cost it a back-up (72 s, was 30): it drove past the goal (the EKF was right then, within
@@ -196,7 +196,7 @@ speed) because reversing comes slowly, just after a stop: where GPS tells the he
 least. The fix is a heading source (PLAN M9).
 
 Run r (06:04), after the global EKF's heading was fixed (yaw noise 0.01,
-[Learn: localization](learn-localization.md)): **all 8 goals**, and the EKF's worst
+[Learn: localization](../learn-localization.md)): **all 8 goals**, and the EKF's worst
 heading per leg 7-16° (runs n and q: 14-76°). MPPI's tour: 29, 53, 71 and 65 s, no
 detours; its way home took 65 s (was 94-102). The picture above is this run.
 
@@ -213,7 +213,7 @@ Forward only **after the EKF fix**, two runs:
 The EKF's heading was good in both (worst 12°), so it was not the only cause. Forward
 only, a U-turn in a 14 m lane is still about a coin toss; backing up makes it reliable.
 
-![Run s, forward only, after the EKF fix: both make the U-turn as a loop; MPPI's is wider. In run t MPPI's loop met the north wall](img/controllers-lot-forward-ekf.svg)
+![Run s, forward only, after the EKF fix: both make the U-turn as a loop; MPPI's is wider. In run t MPPI's loop met the north wall](../img/controllers-lot-forward-ekf.svg)
 
 Still to do: MPPI drives on east a few metres before it backs up, where the plan backs
 up at once. The car may reverse since 22 Oct (Ben), where the lidar watches behind it. It was
@@ -225,7 +225,7 @@ off by default on the car from 26 Oct; on again since 1 Nov (`car.launch.py`
 Gazebo's test lot on Ben's Mac (M4 Max), headless, 1 m/s, forward only, with MPPI's
 settings from "Making MPPI drive" below. One run each: read small differences as noise.
 
-![Where each controller took the car in the test lot](img/controllers-lot.svg)
+![Where each controller took the car in the test lot](../img/controllers-lot.svg)
 
 | Goal | Regulated Pure Pursuit | MPPI |
 |---|---|---|
@@ -234,7 +234,7 @@ settings from "Making MPPI drive" below. One run each: read small differences as
 | Turn back in the 14 m lane (20, 42, facing west) | ❌ still stuck at the corner (forward only, no way out) | ❌ drove 16 m east and round; stopped by the collision monitor near the building |
 | Home (0, 0) | ❌ still stuck | ❌ the sensor watchdog stopped Nav2: the IMU and wheel speed silent for 0.5-0.8 s (see "Found on the way") |
 
-![The box in the lane](img/controllers-box.svg)
+![The box in the lane](../img/controllers-box.svg)
 
 | The box in the lane | Regulated Pure Pursuit | MPPI |
 |---|---|---|
@@ -289,7 +289,7 @@ path. The settings and their reasons are in `nav2.yaml`, above the `MPPI` block.
   Mac 77% idle. Splitting Gazebo's adapter into one node per sensor (as on the car) didn't
   stop it. A bare publisher and subscriber beside Gazebo showed why: the publisher always
   on time, its messages up to 0.48 s late through Fast DDS, never over 0.05 s through
-  Cyclone DDS. Cyclone is the default since 23 Oct ([Your Mac](mac.md#why-we-use-cyclone-dds)).
+  Cyclone DDS. Cyclone is the default since 23 Oct ([Your Mac](../mac.md#why-we-use-cyclone-dds)).
 - **The global EKF is up to 0.7 m off** in Gazebo (0.5 m GPS noise), its heading up to
   25°. In the slow stretches of the night's drives its heading stayed under 6°: the ±20°
   above was a car creeping for many seconds. The comparison now reports both per leg.

@@ -353,7 +353,7 @@ centre. Outside, the cost rises as before. Tuned 21 Nov: **w = 0.3 m** is the de
 | The Rust MPC | `ros/drivers/aav_mpc_lag/` (`tracker:=mpc_lag_rs`), 1.6 ms a tick |
 | The Python one | `aav_track` (`tracker:=mpc_lag`), 6.8 ms |
 | Reversing | cut at cusps, a backwards stretch mirrored (20 Nov) |
-| League, 21 Nov | every leg, the closest to the path, but **2x MPPI's sway** ([results](league-results-2026-11-20.md#mpc-against-mppi-21-nov-todo-213)) |
+| League, 21 Nov | every leg, the closest to the path, but **2x MPPI's sway** ([results](history/league-results-2026-11-20.md#mpc-against-mppi-21-nov-todo-213)) |
 
 ### Better
 

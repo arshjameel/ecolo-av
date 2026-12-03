@@ -118,7 +118,7 @@ card is in [Every module](modules.md). To read the originals:
 | Check the branch first: `git -C <repo> branch -a` | the working code is often not on `main` (AAV_cortex: `6-pico2-aav-firmware`; Motor-Control: `FinalRev`) |
 | Start from the `PROVENANCE.md` of the module that came from it | it names the repo, branch and commit we copied, and every change since |
 | When a search hits a token, key or password, close the file | write down only where it is and what kind (the "Red flags" table). Never paste it into notes, chat or an AI app |
-| Don't run the old scripts or flash the old firmware from the clones | some reach the car's WiFi or flash a board; the car's own copies are what Friday's [audit](audit-friday.md) records |
+| Don't run the old scripts or flash the old firmware from the clones | some reach the car's WiFi or flash a board; the car's own copies are what Friday's [audit](history/audit-friday.md) records |
 | Expect the old topic names (`/cmd_vel`, `/gps/fix`, ...) | they're Humble-era; ours start with their area ([Topic areas](naming.md)) |
 
 ## Bringing more code in

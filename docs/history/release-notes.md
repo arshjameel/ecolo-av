@@ -3,9 +3,9 @@
 <p class="release-line">The AAV 2026–27 autonomy stack · 3 November 2026</p>
 
 > **A snapshot from 3 November 2026.** Release 0.3 merged on 9 November:
-> [what landed](#release-03-what-landed-9-november). What's true now: [Status](status.md) and [Features](features.md).
+> [what landed](#release-03-what-landed-9-november). What's true now: [Status](../status.md) and [Features](../features.md).
 >
-> **Nav2 and Gazebo, named below, are gone**: Gazebo on 16 Nov, Nav2 on 17 Nov. Today: Ravensim and our stack (`stack:=ours`). What each was: [Nav2, as it was](history/nav2-as-it-was.md), [Gazebo, as it was](history/gazebo-as-it-was.md).
+> **Nav2 and Gazebo, named below, are gone**: Gazebo on 16 Nov, Nav2 on 17 Nov. Today: Ravensim and our stack (`stack:=ours`). What each was: [Nav2, as it was](nav2-as-it-was.md), [Gazebo, as it was](gazebo-as-it-was.md).
 
 <div class="pitch"><p><b>Sim-complete, car-ready.</b> Four screens of our own, a cockpit
 in Lichtblick, a joystick that stops when the pad dies, a Rust ESP32 that brakes in
@@ -66,7 +66,7 @@ Five screens. Each one: the picture, the command, what it shows, what it's for.
 
 ### The HUD
 
-![The HUD in Initial D](img/hud-initial-d.png)
+![The HUD in Initial D](../img/hud-initial-d.png)
 
 | | |
 |---|---|
@@ -76,7 +76,7 @@ Five screens. Each one: the picture, the command, what it shows, what it's for.
 
 ### The map
 
-![The map in Initial D](img/map-initial-d.png)
+![The map in Initial D](../img/map-initial-d.png)
 
 | | |
 |---|---|
@@ -86,7 +86,7 @@ Five screens. Each one: the picture, the command, what it shows, what it's for.
 
 ### The debug screen
 
-![The debug screen in Initial D](img/debug-hud-initial-d.png)
+![The debug screen in Initial D](../img/debug-hud-initial-d.png)
 
 | | |
 |---|---|
@@ -96,7 +96,7 @@ Five screens. Each one: the picture, the command, what it shows, what it's for.
 
 ### The hardware panel
 
-![The hardware panel in Initial D](img/hw-panel-initial-d.png)
+![The hardware panel in Initial D](../img/hw-panel-initial-d.png)
 
 | | |
 |---|---|
@@ -110,7 +110,7 @@ The hardware panel's second page: press **Tab**.
 
 | Passed | Stopped on a stiff spot |
 |---|---|
-| ![The calibration page after a passed check](img/hw-panel-calibration.png) | ![The calibration page stopped on resistance](img/hw-panel-calibration-stopped.png) |
+| ![The calibration page after a passed check](../img/hw-panel-calibration.png) | ![The calibration page stopped on resistance](../img/hw-panel-calibration-stopped.png) |
 
 | | |
 |---|---|
@@ -120,7 +120,7 @@ The hardware panel's second page: press **Tab**.
 
 ### The cockpit (the Drive screen)
 
-![The cockpit in Lichtblick: the Algorithms table, the localizers, the cubes](img/cockpit-drive.jpg)
+![The cockpit in Lichtblick: the Algorithms table, the localizers, the cubes](../img/cockpit-drive.jpg)
 
 | | |
 |---|---|
@@ -132,7 +132,7 @@ The hardware panel's second page: press **Tab**.
 
 | On the map | Peeking on the panel | After a passed check |
 |---|---|---|
-| ![The robot as the car on the map](img/robot-map.png) | ![The eyes peeking](img/robot-eyes-panel.png) | ![The robot drives along the bottom](img/robot-driving.png) |
+| ![The robot as the car on the map](../img/robot-map.png) | ![The eyes peeking](../img/robot-eyes-panel.png) | ![The robot drives along the bottom](../img/robot-driving.png) |
 
 | | |
 |---|---|
@@ -192,7 +192,7 @@ The hardware panel's second page: press **Tab**.
 - The EKFs' arrows and NDT's scan (two scripts inside the layout).
 - NDT's map and KISS-ICP's cloud: no topic yet. The debug screen shows them.
 
-More: [Watch from a laptop](history/foxglove-as-it-was.md#cockpit).
+More: [Watch from a laptop](foxglove-as-it-was.md#cockpit).
 
 ## How to use it
 
@@ -211,7 +211,7 @@ start again.
 
 ### (b) The hardware test in front of the car
 
-**On stands: all four wheels off the ground.** From [Car day](car-day.md), A6-A9b.
+**On stands: all four wheels off the ground.** From [Car day](../car-day.md), A6-A9b.
 
 **Who stands where**
 
@@ -235,7 +235,7 @@ start again.
 
 | Step | What | With |
 |---|---|---|
-| A6 | the steering actuator's ends and centre | Pololu's program over USB (Way A; the Jrk G2's); the [sheet](actuator-tests.md#the-sheet) |
+| A6 | the steering actuator's ends and centre | Pololu's program over USB (Way A; the Jrk G2's); the [sheet](../actuator-tests.md#the-sheet) |
 | A7 | the brake holds, with the power on and off | by hand |
 | A8 | the Rust ESP32 flashed, then 14 checks; roll back on the first failure | the hardware lead's OK, Ben on a call |
 | A9 | the keyboard: forward, back, left, let go, every e-stop | `pixi run keyboard` |
@@ -307,9 +307,9 @@ Bags stay out of git. Record all of car day.
 | 1 | `pixi run measure controllers --tours lot` | each planner and follower on the same routes: legs finished, time |
 | 2 | `pixi run measure controllers --planners lattice diffusion --reversing --tours lot` | two planners side by side |
 | 3 | `pixi run measure atob <bag>` | one A-to-B run scored |
-| 4 | Replay a car-day bag with a trial on and off (`ndt_ekf`, `kiss_ekf`, `voxels`) | the best, on real data ([tests 4.22](tests.md#4e-record-the-lot-the-maps-and-the-scores)) |
+| 4 | Replay a car-day bag with a trial on and off (`ndt_ekf`, `kiss_ekf`, `voxels`) | the best, on real data ([tests 4.22](../tests.md#4e-record-the-lot-the-maps-and-the-scores)) |
 
-A trial becomes the default only with its numbers ([Trials](trials.md)).
+A trial becomes the default only with its numbers ([Trials](../trials.md)).
 
 ## The words, spelled out
 
@@ -393,8 +393,8 @@ A trial becomes the default only with its numbers ([Trials](trials.md)).
 | NDT-EKF the default of the test-lot demos | 95 |
 | The cockpit's missing layers: the EKFs' arrows, NDT's scan and map | 87 |
 
-When 0.2 is done: every box on [the 0.2 checklist](car-day.md#ready-for-car-day-the-02-checklist).
-The full list: [TODO.md](../TODO.md).
+When 0.2 is done: every box on [the 0.2 checklist](../car-day.md#ready-for-car-day-the-02-checklist).
+The full list: [TODO.md](../../TODO.md).
 
 ## Coming in 0.3
 
@@ -435,7 +435,7 @@ The full list: [TODO.md](../TODO.md).
 ## Release 0.3: what landed (9 November)
 
 > **A snapshot from 9 November 2026**, when pull request #27 merged. Short on purpose:
-> the numbers are on each page, and in [TODO.md](../TODO.md)'s 0.3 sections.
+> the numbers are on each page, and in [TODO.md](../../TODO.md)'s 0.3 sections.
 
 **The car's defaults are kept.** Everything new is a trial beside the default, off or
 simulator-only: [Rolling out](rollout.md) says what changes on the car. "It drives", the
@@ -443,20 +443,20 @@ first line of "Coming in 0.3" above, is not in this release.
 
 | New in 0.3 | Switch | State on 8 Nov | Page |
 |---|---|---|---|
-| Our own simulator, in Rust, with its cameras | the default; `simulator:=gazebo` for Gazebo | passed every `sim-check` leg Gazebo passes; needs a GPU for its cameras | [Our simulator](own-simulator.md), [its cameras](own-simulator-cameras.md) |
-| Our own costmap, planner, navigator and velocity smoother, in Rust | `costmap:=own`, `planner:=own`, `navigator:=own`, `smoother:=own` | trials, scored beside Nav2's in our simulator; Nav2's stay the default | [costmap](own-costmap.md), [planner](own-planner.md), [navigator](own-navigator.md), [smoother](own-smoother.md) |
-| MPPI and MPC that know the actuators' lag | `tracker:=mppi_lag`, `tracker:=mpc_lag` | trials | [MPPI with lag](mppi-lag.md), [Trials](history/trials-log.md#lag-aware-mpc-7-nov-mpc_lag) |
-| One car model, ego's lag lead and trace, the squiggly line | `lag_lead:` (simulator only) | built; the lead waits for the car's measured numbers | [One car model](car-model.md), [HUD](hud.md#the-squiggly-line-ahead) |
-| One stopping law, the behaviour planner, the stop-point check | `behaviour:=true`; `sim-check --stop-point` | a trial, off by default | [How the car stops](stopping.md) |
-| The adaptive brake, for a heavier car | `adaptive_brake:=true` (simulator) | a simulator trial; the brake's real limits wait for the car | [A heavier car](stopping.md#4-a-heavier-car-the-adaptive-brake) |
-| The diffusion planner, behind its guard | `planner:=diffusion`; on the car only with `diffusion_trial:=true`, 0.5 m/s at most | 88 % of plans from the model in the simulator; the car trial not run | [Trials](history/trials-log.md#diffusion-7-8-nov-the-u-turn-the-orin-the-car) |
-| The campus world, directions on it, lane drives scored | `world:=campus` (after `pixi run campus`), `router:=campus`, `measure lane` | simulator; P4 to the Fieldhouse reached 1 of 2 with our navigator | [The campus](campus.md), [Routes](routes.md#on-the-campus) |
-| The hardware debug plan: ESP32 status lines, the link check, the graphs page | `pixi run link-check`, `pixi run esp first-check`, `esp walk` | built | [Hardware debug](hardware-debug.md) |
+| Our own simulator, in Rust, with its cameras | the default; `simulator:=gazebo` for Gazebo | passed every `sim-check` leg Gazebo passes; needs a GPU for its cameras | [Our simulator](../own-simulator.md), [its cameras](../own-simulator-cameras.md) |
+| Our own costmap, planner, navigator and velocity smoother, in Rust | `costmap:=own`, `planner:=own`, `navigator:=own`, `smoother:=own` | trials, scored beside Nav2's in our simulator; Nav2's stay the default | [costmap](../own-costmap.md), [planner](../own-planner.md), [navigator](../own-navigator.md), [smoother](../own-smoother.md) |
+| MPPI and MPC that know the actuators' lag | `tracker:=mppi_lag`, `tracker:=mpc_lag` | trials | [MPPI with lag](../mppi-lag.md), [Trials](trials-log.md#lag-aware-mpc-7-nov-mpc_lag) |
+| One car model, ego's lag lead and trace, the squiggly line | `lag_lead:` (simulator only) | built; the lead waits for the car's measured numbers | [One car model](../car-model.md), [HUD](../hud.md#the-squiggly-line-ahead) |
+| One stopping law, the behaviour planner, the stop-point check | `behaviour:=true`; `sim-check --stop-point` | a trial, off by default | [How the car stops](../stopping.md) |
+| The adaptive brake, for a heavier car | `adaptive_brake:=true` (simulator) | a simulator trial; the brake's real limits wait for the car | [A heavier car](../stopping.md#4-a-heavier-car-the-adaptive-brake) |
+| The diffusion planner, behind its guard | `planner:=diffusion`; on the car only with `diffusion_trial:=true`, 0.5 m/s at most | 88 % of plans from the model in the simulator; the car trial not run | [Trials](trials-log.md#diffusion-7-8-nov-the-u-turn-the-orin-the-car) |
+| The campus world, directions on it, lane drives scored | `world:=campus` (after `pixi run campus`), `router:=campus`, `measure lane` | simulator; P4 to the Fieldhouse reached 1 of 2 with our navigator | [The campus](../campus.md), [Routes](../routes.md#on-the-campus) |
+| The hardware debug plan: ESP32 status lines, the link check, the graphs page | `pixi run link-check`, `pixi run esp first-check`, `esp walk` | built | [Hardware debug](../hardware-debug.md) |
 | IMU and GPS on the localization Pi (Senura) | `pixi run car localization` | built | [Rolling out](rollout.md) |
 
 ## Release 0.1: the first pass (11 October)
 
-> **A snapshot from 11 October 2026.** What's true now: [Status](status.md) and [Features](features.md).
+> **A snapshot from 11 October 2026.** What's true now: [Status](../status.md) and [Features](../features.md).
 
 <p class="release-line">The AAV 2026–27 autonomy stack · 11 October 2026</p>
 

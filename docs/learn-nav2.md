@@ -116,7 +116,7 @@ goal ─► plan ─► follow ─► plan again, at most every second
 |---|---|
 | **No spin** | a car can't turn on the spot |
 | **Back up only with reversing** | 1 m at 0.25 m/s, after the wait; only when something sees behind the car |
-| **Keep the path for the last 8 m** | a path planned a few metres from the goal is often a loop for a car: the car circled goals ([TODO 17](path-followers.md#circling-a-goal-found-and-fixed-29-october-todo-17)) |
+| **Keep the path for the last 8 m** | a path planned a few metres from the goal is often a loop for a car: the car circled goals ([TODO 17](history/path-followers.md#circling-a-goal-found-and-fixed-29-october-todo-17)) |
 
 ## Reversing
 

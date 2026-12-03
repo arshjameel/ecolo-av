@@ -2,7 +2,7 @@
 """
 Controller comparison: our followers and the trial trackers over the same routes, simulated.
 
-Nav2 went on 17 Nov (TODO 184): its last scores are in docs/league-results-2026-11-16.md,
+Nav2 went on 17 Nov (TODO 184): its last scores are in docs/history/league-results-2026-11-16.md,
 and every run since is on our own stack (stack:=best, the champions).
 
 Each drives the test lot, headless, and is measured against where the car really was.
@@ -110,7 +110,7 @@ For each tour and controller it:
    with --ndt, /localization/ndt/pose and /localization/ndt/status; with --kiss-icp,
    /localization/kiss_icp/odom and status, and ekf_local's /localization/odom/local;
 4. stops the simulator by its process group, and clears Fast DDS's shared memory
-   (docs/path-followers.md).
+   (docs/history/path-followers.md).
 
 Tours (map frame: the car starts at 0, 0 facing east; the walls, building and parked cars
 are aav_sim_models worlds/test_lot.sdf):
@@ -1298,7 +1298,7 @@ def session(tour, follower, args, out_dir, body, used, run=1):
                f'world:={plan.get("world", "test_lot")}',
                # Every run on the champions' stack (best), then the piece under test on
                # top: each column differs from the next only in what it names. Until 17 Nov
-               # this was Nav2's stock stack (docs/league-results-2026-11-16.md).
+               # this was Nav2's stock stack (docs/history/league-results-2026-11-16.md).
                'stack:=best',
                f'tracker:={controller}' if kind == 'tracker' else f'controller:={controller}',
                # Forward only (MPPI dithered between forward and back at the start,

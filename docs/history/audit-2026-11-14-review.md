@@ -21,7 +21,7 @@ backup has happened since 7 Nov; `features.md` row by row.
 | 28 Oct to 3 Nov | "interface for interacting with the sensors and actuators directly ... on a stand" | `hw_panel`, steering calibration, preflight | never run on the car (TODO 67) |
 | 28-29 Oct | "merge the voxels with the camera feed"; "merge cubes that related like a stop sign" | cubes on the screens | no cube-to-object naming (now TODO 156) |
 | 1 Nov | "login to each node, upgrade the os, and install our code" | `car_setup.sh`, a dry run | Day B not started; the first real install broke (PR #28) |
-| 1 Nov | "drive 10m stragith. then mesaure how far it actually went" | `docs/know-the-car.md`, tests 4.1-4.5 | none run: every car number is still a guess |
+| 1 Nov | "drive 10m stragith. then mesaure how far it actually went" | `docs/history/know-the-car.md`, tests 4.1-4.5 | none run: every car number is still a guess |
 | 3 Nov | "release note like an advertisement"; "definisions like what is ndt, mppi" | `aav-release-notes.pdf` | TODO 97, 98 open; four screenshots missing |
 | 4 Nov | "Braking, clock, speed profile, tracking and CBF filter" | the behaviour planner and stop law, sim only | the brake wish (101), clocks (100), the filter; the tracker is paused |
 | 5 Nov | "a single screen ... and a list of algo so you can swap" | the Bevy window | the algorithm list, SWAP, cancel a goal, the console (TODO 114) |
@@ -30,7 +30,7 @@ backup has happened since 7 Nov; `features.md` row by row.
 | 5 Nov | screens "send heartbeats to the esp32 fsm" | `watch_screens:=`, sim only | the car refuses it; a lost Mac is undecided (TODO 116) |
 | 5 Nov, 13 Nov | "why does the car occolate so much?" | two causes ruled out | no fix (TODO 124, 149) |
 | 5 Nov | "test each one and find the best combination" | scores per trial | the league (TODO 150) |
-| 6 Nov | "any things that would help us like bag files" | `docs/car-evening.md` | no bag recorded (now TODO 157) |
+| 6 Nov | "any things that would help us like bag files" | `docs/history/car-evening.md` | no bag recorded (now TODO 157) |
 | 6-7 Nov | "send commands and read comments directly from the esp32 over wifi"; "graph it over time" | a plan | nothing built (TODO 126) |
 | 13 Nov | "AlpaMayo Edge ... instead of yolo" | answered 14 Nov, in the whole car's "Not doing" | — |
 | 13 Nov | "fix it so I can merge them both" | Ben's two commits on #28 | #28 and #29 both open |
@@ -103,7 +103,7 @@ What blocks the full suite, by the records:
 | 3 | The Rust ESP32 firmware isn't flashed; the C++ has no command timeout | TODO 45 |
 | 4 | Which Pi is the Motor Pi (H1) | `docs/car-day.md` |
 | 5 | The Orin's CAN is down, so no wheel speed | `audit-2026-11-06-car.md` |
-| 6 | The people aren't named; the hardware lead's questions (H2-H5, H8-H10) are unanswered | `docs/audit-questions.md` |
+| 6 | The people aren't named; the hardware lead's questions (H2-H5, H8-H10) are unanswered | `docs/history/audit-questions.md` |
 | 7 | `vehicle.yaml` still holds guesses | `docs/car_measurements.md` |
 
 ## 6. Questions

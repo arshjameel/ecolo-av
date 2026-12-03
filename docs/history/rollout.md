@@ -1,8 +1,8 @@
 # Rolling out on the car
 
 How our code goes onto the car: the names, the order, and each computer's steps.
-The full steps, with sign-offs: [Car day](car-day.md), [Car setup](car-setup.md) and
-[The ESP32 on the bench](esp32-bench.md). **Back up first, every time.**
+The full steps, with sign-offs: [Car day](../car-day.md), [Car setup](../car-setup.md) and
+[The ESP32 on the bench](../esp32-bench.md). **Back up first, every time.**
 
 !!! note "Where the car is (checked 14 Nov)"
     Written 8 Nov, for Monday 9 Nov. **The repo has no record of that day.** By the
@@ -51,12 +51,12 @@ The plan for Monday 9 Nov, still the order: **the ESP32 and the Motor Pi first.*
 
 | # | Step | Where it's written | The way back |
 |---|---|---|---|
-| 0 | At home: `pixi run car-day-check` all OK; the car kit on a USB stick | [A0](car-day.md#session-0-before-leaving-at-home) | |
-| 1 | Back up: an image of the Motor Pi's SD card; the ESP32's flash (below) | [A2](car-day.md#a2-back-up-every-machine) | |
-| 2 | The Motor Pi: our stack from the kit (below) | [A5 4e](car-day.md#4e-the-motor-pi) | the SD image |
-| 3 | The Motor Pi's UART ready: console off, theirs off. **Needs Ben's OK** | [A7b](car-day.md#a7b-the-motor-pis-uart-ready) | its table's last column |
-| 4 | The ESP32: back up, flash the Rust, the first check, the checks on stands | [A8](car-day.md#session-6-the-esp32), `pixi run esp walk` | flash the backup |
-| 5 | Drive on stands, the joystick or the keyboard, on the Motor Pi alone | [A9b](car-day.md#a9b-the-joystick-on-stands) | |
+| 0 | At home: `pixi run car-day-check` all OK; the car kit on a USB stick | [A0](../car-day.md#session-0-before-leaving-at-home) | |
+| 1 | Back up: an image of the Motor Pi's SD card; the ESP32's flash (below) | [A2](../car-day.md#a2-back-up-every-machine) | |
+| 2 | The Motor Pi: our stack from the kit (below) | [A5 4e](../car-day.md#4e-the-motor-pi) | the SD image |
+| 3 | The Motor Pi's UART ready: console off, theirs off. **Needs Ben's OK** | [A7b](../car-day.md#a7b-the-motor-pis-uart-ready) | its table's last column |
+| 4 | The ESP32: back up, flash the Rust, the first check, the checks on stands | [A8](../car-day.md#session-6-the-esp32), `pixi run esp walk` | flash the backup |
+| 5 | Drive on stands, the joystick or the keyboard, on the Motor Pi alone | [A9b](../car-day.md#a9b-the-joystick-on-stands) | |
 | 6 | Later: the Orin, the localization Pi, the cameras, the dashboard | below | each one's image |
 
 **Without the Orin** (steps 4-5): the Motor Pi runs everything,
@@ -73,10 +73,10 @@ stay as they were.** The new pieces are off, or run only in the simulator.
 | ESP32 firmware | Same behaviour (one line changed, for the car model) | `CONFIG` line at boot |
 | Motor Pi setup | No change | `car_setup.sh motor_pi check` |
 | Ego (Orin) | **New:** the lag lead, the 2 s trace ahead, the stop point | `/ego/trace`, `/ego/stop_point` |
-| Navigation | Ours since 17 Nov: costmap, planner, navigator, `mppi_lag`, smoother, stop zone (Nav2 deleted) | [Nav2, as it was](history/nav2-as-it-was.md) |
-| MPC with lag, the other trials | Simulator switches only | [Switches](switches.md) |
-| Diffusion planner | **Locked off.** `diffusion_trial:=true` turns it on, capped at 0.5 m/s | [A12](car-day.md#a12-the-diffusion-planners-trial) |
-| Adaptive brake | Refused with the ESP32 (the firmware brakes). Needs A7's brake limits first | [Stopping](stopping.md) |
+| Navigation | Ours since 17 Nov: costmap, planner, navigator, `mppi_lag`, smoother, stop zone (Nav2 deleted) | [Nav2, as it was](nav2-as-it-was.md) |
+| MPC with lag, the other trials | Simulator switches only | [Switches](../switches.md) |
+| Diffusion planner | **Locked off.** `diffusion_trial:=true` turns it on, capped at 0.5 m/s | [A12](../car-day.md#a12-the-diffusion-planners-trial) |
+| Adaptive brake | Refused with the ESP32 (the firmware brakes). Needs A7's brake limits first | [Stopping](../stopping.md) |
 
 **Test ego on stands first** (A9b), before the car drives on the ground with the Orin.
 

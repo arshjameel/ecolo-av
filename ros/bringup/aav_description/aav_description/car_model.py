@@ -16,7 +16,7 @@ Two ways in:
     top (x, y, yaw). ego's trace is predict's list.
   - Actuators(cfg, loop): the same step held in an object, as sim_adapter steps it at
     50 Hz (Gazebo's time) and sends Gazebo the speed and steering it gives
-    (docs/full-simulation.md, option A):
+    (docs/history/full-simulation.md, option A):
 
     ego's speed ──> SpeedLoop ──> throttle %, brake % ──> Actuators ──> speed  ──> Gazebo
     ego's angle ─────────────────────────────────────> Actuators ──> angle  ──> Gazebo
