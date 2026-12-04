@@ -109,7 +109,7 @@ Can't find a word? Search this page (Ctrl+F or ⌘F). Missing one? Add a row, in
 | mock | a pretend sensor or board, for tests | `mock_imu`, `spine_sim` |
 | Motor-Pi | the Raspberry Pi 4 that drives the ESP32 today, over UART | the 2025-26 path |
 | MPC | model-predictive control: each tick, solve for the best next few seconds of steering and speed on a model of the car, then use only the first step. Trials here (`tracker:=mpc`, `mpc_lag`) | `ros/drivers/aav_track`, [Trials](trials.md) |
-| MPPI | Model-predictive path integral: our path follower (since 22 Oct). It tries thousands of futures through a model of the car. Nav2's until 14 Nov; since then our Rust port, which knows the actuators' lag (`tracker:=mppi_lag`, [its page](mppi-lag.md)) | [path followers](path-followers.md) |
+| MPPI | Model-predictive path integral: our path follower (since 22 Oct). It tries thousands of futures through a model of the car. Nav2's until 14 Nov; since then our Rust port, which knows the actuators' lag (`tracker:=mppi_lag`, [its page](mppi-lag.md)) | [path followers](history/path-followers.md) |
 | Nav2 | ROS 2's stock navigation stack: plans a path and follows it. Ours until 17 Nov; each of its parts is now a Rust port of ours ([as it was](history/nav2-as-it-was.md)). We keep `nav2_msgs` and `nav2_amcl` | `ros/drivers/aav_navigation` |
 | `NavSatFix` | a ROS message: latitude, longitude, altitude | `/sensors/gps/fix` |
 | `navsat_transform` | turns GPS fixes into map x and y, and back | `/localization/gps/odom` |
@@ -138,7 +138,7 @@ Can't find a word? Search this page (Ctrl+F or ⌘F). Missing one? Add a row, in
 | raylib | a small graphics library; our Rust HUD uses it | `ros/hud/aav_hud` |
 | RC | Radio Control: a hand-held transmitter | the FlySky override |
 | RF-DETR | a neural network that finds objects in a picture; RF-DETR Nano is our default detector | `aav_detector`, `aav_camera_stream` |
-| Regulated Pure Pursuit | a Nav2 controller: steers toward a point ahead on the path. Ours until 22 Oct; gone with Nav2 (17 Nov). Our pure pursuit, `tracker:=pure_pursuit`, removed 26 Nov (Ben), tag `save/trackers-stanley-lqr-pp-2026-11-26` (`aav_drive_to_point` still steers by it) | [path followers](path-followers.md) |
+| Regulated Pure Pursuit | a Nav2 controller: steers toward a point ahead on the path. Ours until 22 Oct; gone with Nav2 (17 Nov). Our pure pursuit, `tracker:=pure_pursuit`, removed 26 Nov (Ben), tag `save/trackers-stanley-lqr-pp-2026-11-26` (`aav_drive_to_point` still steers by it) | [path followers](history/path-followers.md) |
 | REP-103, REP-105 | ROS's rules for units and frames | `CLAUDE.md` |
 | RoboStack | ROS 2 packaged for Pixi and conda | `pixi.toml` |
 | ROS 2 | Robot Operating System: programs (nodes) that talk over topics | everywhere |

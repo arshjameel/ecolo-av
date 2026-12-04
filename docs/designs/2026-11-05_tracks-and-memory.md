@@ -6,7 +6,9 @@
   * **Part A (radar tracking): paused** by Ben, 5 Nov. Nothing on tracking happens until the
     stopping design is done and the radar is confirmed on the car.
   * **Part B (blind-zone memory): proposed; after TODO 93 is diagnosed; awaiting Ben.**
-  * Nothing here is built, and nothing here has been run. TODO 103, 93.
+  * **2 Dec:** built later, another way: the things tracker (`aav_things_rs`, rung 7) and
+    the kerb memory that forgets what the lidar sees through (TODO 319). Not built as
+    written here. TODO 103, 93.
 
 Ben, 4 Nov: "I would say all 5 are important. Braking, clock, speed profile, tracking and CBF
 filter (i just don't know what this is)".

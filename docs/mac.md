@@ -55,7 +55,7 @@ Hold `i` to drive.
 !!! warning "The car must run Jazzy too"
   Today's car still runs the 2025-26 software on ROS 2 Humble, and Humble and Jazzy
   don't mix. On 13 Nov only the localization update of ours was on it, not the full
-  suite. Put this stack on the car first: [Rolling out](rollout.md), and
+  suite. Put this stack on the car first: [Rolling out](history/rollout.md), and
   [Platforms](platforms.md) for with or without a reflash.
 
 | # | Do this | Why |

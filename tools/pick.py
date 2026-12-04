@@ -45,7 +45,7 @@ FOLLOWERS = [
      ['tracker:=mpc_lag', 'reversing:=false']),
     ('mpc_lag_rs', 'ours: the same MPC in Rust, a challenger (about 7 times faster)',
      ['tracker:=mpc_lag_rs', 'reversing:=false']),
-    ('mpc_data', "research (Ben's, outside the capstone): an MPC from the car's own "
+    ('mpc_data', "not used by the stack: an MPC from the car's own "
      'driving data (DeePC), forward only',
      ['tracker:=mpc_data', 'reversing:=false']),
 ]

@@ -1,6 +1,6 @@
 //! The research watch: the barrier comparison, started from the tests screen.
 //!
-//! Outside the capstone's scope: Ben's MASc research (`docs/barriers.md`). It is not a
+//! The MPC's barriers, off by default (`aav_mpc_lag`'s README, "Barriers"). It is not a
 //! rung, has no place in the ladder's JSON and never touches the saved progress: the
 //! window starts `pixi run barrier-watch`'s program, which opens a simulator of its own
 //! on a ROS domain of its own, on this computer only. There is no car side.
@@ -8,7 +8,7 @@
 use std::{path::Path, process::Command};
 
 /// The words over these entries on the screen.
-pub const HEADING: &str = "Outside the capstone's scope: Ben's MASc research";
+pub const HEADING: &str = "The barrier watch: not a rung";
 /// What a reader must know before pressing one.
 pub const RULE: &str = "Simulator only. Not a rung of the ladder: nothing is recorded, and \
                         no progress changes. Each opens a Ravensim of its own and its \
@@ -141,7 +141,7 @@ mod tests {
             );
             assert!(!line.contains("--rviz"), "{line}");
         }
-        assert!(HEADING.contains("Outside the capstone's scope"));
+        assert!(HEADING.contains("not a rung"));
         assert!(RULE.contains("Simulator only"));
     }
 }

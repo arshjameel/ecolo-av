@@ -1,7 +1,7 @@
 # Every module, explained
 
 One card for every ROS package in `ros/` and every crate and board in `firmware/`. Each
-card answers the same nine questions. [Packages](packages.md) is the short version, in
+card answers the same nine questions. [Packages](history/packages.md) is the short version, in
 tables; this page goes deeper. Written 15 October 2026, checked 25 October, with the
 topic names by area ([Topic areas](naming.md)). 51 packages build with colcon (counted
 14 Nov), and two more are plain cargo programs; 24 of the newest have a

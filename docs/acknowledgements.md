@@ -125,7 +125,7 @@ Each package's `PROVENANCE.md` says which repository and commit; `docs/older-cod
 
 ## Looked at for the league (16 Nov)
 
-Read, not used yet: the survey in [the league's scores](league-results-2026-11-16.md#the-survey-open-source-we-havent-tried).
+Read, not used yet: the survey in [the league's scores](history/league-results-2026-11-16.md#the-survey-open-source-we-havent-tried).
 Each has a TODO row to port its idea.
 
 | Source | Licence | Kind | Where we used it |
@@ -175,7 +175,7 @@ not yet). The papers the guide names; the ones we built on are in the tables abo
 
 ## The data-driven MPC (29 Nov)
 
-Outside the capstone's scope (Ben's MASc research, off by default): `aav_mpc_data`.
+Used by `aav_mpc_data` only (off by default, not used by the stack).
 
 | Source | Licence | Kind | Where we used it |
 |---|---|---|---|

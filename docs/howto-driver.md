@@ -5,6 +5,10 @@ learned model. Every driver publishes the same kind of message on its own topic,
 `twist_mux` picks one. This page builds a small example driver, `aav_circle`, from an
 empty folder to a turtle driving in circles.
 
+> The example is Python, to keep it short. New nodes for the car are Rust (Ben, 16 Nov:
+> "lets remove python were possible"): for a Rust driver, read
+> [`aav_joy_teleop_rs`](../ros/drivers/aav_joy_teleop_rs/README.md).
+
 ## What a driver does, and doesn't
 
 | A driver does | A driver doesn't |

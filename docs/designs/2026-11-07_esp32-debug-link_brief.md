@@ -7,7 +7,8 @@
 
 Ben chose this order on 7 Nov: the second review's steps, with the graphs in `hw_panel`. This section
 wins over everything below it. Review: `docs/designs/2026-11-07_esp32-debug-link_review-2.md`.
-Nothing is built.
+**2 Dec:** built another way: the hardware panel's graphs of the Pi-to-ESP32 path,
+`pixi run link-check`, and the web screens ([design](2026-11-27_web-screens.md)).
 
 **The aim:** see whether the Pi passes its messages to the ESP32 correctly, and take the car's
 measurements, one part at a time.

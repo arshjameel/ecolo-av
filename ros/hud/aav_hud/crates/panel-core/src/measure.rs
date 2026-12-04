@@ -1,5 +1,5 @@
 //! The MEASURE page (TODO 71): speed and distance, a tape measure typed in, and what it
-//! says about `wheel_diameter` (docs/know-the-car.md, test 3: "10 m straight, by tape",
+//! says about `wheel_diameter` (docs/history/know-the-car.md, test 3: "10 m straight, by tape",
 //! within 1 %).
 //!
 //! The panel never writes vehicle.yaml: SAVE writes a file for a person to copy, as the

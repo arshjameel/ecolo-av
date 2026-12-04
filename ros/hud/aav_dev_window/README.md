@@ -36,7 +36,7 @@ Then PLOTS, EVENTS, DIAGNOSTICS and CAR, what Foxglove and RViz showed
 | `src/pages.rs` | the world view's four pages, row by row, from `debug-core`'s `DebugState`: no Bevy, no egui, tested |
 | `src/pretend.rs` | pretend data, as a `Feed`: no Bevy, no ROS, tested |
 | `src/plots.rs`, `src/events.rs`, `src/diagnostics.rs`, `src/car_frames.rs` | the PLOTS, EVENTS, DIAGNOSTICS and CAR tabs' logic: no Bevy, no egui, no ROS, tested |
-| `src/scene.rs` | the scene's title: pictures a second, the car moving or standing still, or NO NEW PICTURE (29 Nov, [why](../../../docs/hud.md#the-3d-screen-never-updated-29-nov)): no Bevy, no egui, no ROS, tested |
+| `src/scene.rs` | the scene's title: pictures a second, the car moving or standing still, or NO NEW PICTURE (29 Nov, [why](../../../docs/history/hud-log.md#the-3d-screen-never-updated-29-nov)): no Bevy, no egui, no ROS, tested |
 | `src/radar.rs` | the map's Radar layer: radar_link to base_link, the clusters' boxes: no Bevy, no ROS, tested |
 | `src/map_nav.rs` | how the map panel moves: follow the car, the whole map, or free; drag, wheel, pinch, F: no Bevy, no egui, tested |
 | `src/chunks.rs` | the chunks loaded (`map_chunks::wanted`), their outlines, labels and saved maps: no Bevy, no egui, tested |

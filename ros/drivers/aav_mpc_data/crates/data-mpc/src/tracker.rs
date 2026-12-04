@@ -1,8 +1,8 @@
 //! The data-driven tracker: it learns the car from its own driving, then plans with DeePC;
 //! when the data stops being rich enough, it stops the car.
 //!
-//! Outside the capstone's scope: Ben Woodhead's own research, toward his MASc thesis. Not a
-//! team deliverable, and nothing in the stack turns it on.
+//! Off by default:
+//! nothing in the stack turns it on.
 //!
 //! ```text
 //!            data rich (rank check)               data poor

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Make one of the sim's sensors or actuators fail on purpose, or mend it
-# (docs/full-simulation.md step 6). Run it next to `pixi run sim`, on the same ROS domain.
+# (docs/history/full-simulation.md step 6). Run it next to `pixi run sim`, on the same ROS domain.
 #
 # usage: pixi run sim-fault <sensor or actuator> <mode>
 #   sensor: gps, imu, odom (the wheels), radar; camera, lidar (need `pixi run sim faults:=true`)

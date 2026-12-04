@@ -23,14 +23,14 @@ one computer.
     | When | What | Record |
     |---|---|---|
     | 16, 21 Oct | read-only audits | [16 Oct](history/audit-2026-10-16-car.md), [21 Oct](history/audit-2026-10-21-car.md) |
-    | 6 Nov | drove the 2025-26 stack as is; nothing flashed ([Car evening](car-evening.md)) | [6 Nov](history/audit-2026-11-06-car.md) |
-    | 9 Nov | a car day was planned ([Rolling out](rollout.md)) | **none in the repo** |
+    | 6 Nov | drove the 2025-26 stack as is; nothing flashed ([Car evening](history/car-evening.md)) | [6 Nov](history/audit-2026-11-06-car.md) |
+    | 9 Nov | a car day was planned ([Rolling out](history/rollout.md)) | **none in the repo** |
     | by 11 Nov | our kit on the localization Pi; its first install broke on `aav_hud` (PR #28) | [14 Nov review](history/audit-2026-11-14-review.md), section 5 |
     | 13 Nov | the car drove "with only the localization update installed"; the full suite isn't on it | `history/messages-2026-11-13.md` |
 
     So A2's backups, A7b, A8 (the Rust ESP32) and Day B are still to do, by the records.
     **Which page when:** this one for a whole day at the car, in order;
-    [Rolling out](rollout.md) for the short version and for a newer version later;
+    [Rolling out](history/rollout.md) for the short version and for a newer version later;
     [Car setup](car-setup.md) for one computer; [Car install](car-install.md) for what the
     kit is and how to undo it.
 
@@ -117,7 +117,7 @@ Our stack runs in **ROS domain 42**, so it never mixes with theirs (domain 0).
 | A8 ✍ | **The Rust ESP32**, on stands | [session 6](#session-6-the-esp32) | laptop person, e-stop person, hardware lead | A2, A5, A7, A7b; H1 🔒 |
 | A9 | The keyboard, then the **joystick**, on stands | [session 9](#session-9-the-first-drive-on-stands), [A9b](#a9b-the-joystick-on-stands) | safety driver, e-stop person, laptop person | A8 |
 | A10 ✍ | **The ground, at walking pace** | [A10](#a10-the-ground-at-walking-pace) | all five | A6-A9 passed |
-| A11 | The car tests and the lot's map | [Know the car](know-the-car.md) | all five | A10 |
+| A11 | The car tests and the lot's map | [Know the car](history/know-the-car.md) | all five | A10 |
 | A12 ✍ | **The diffusion planner's trial** (0.3), its own day; not run yet | [A12](#a12-the-diffusion-planners-trial) | safety driver, e-stop person, laptop person, approver | A11; 4.23-4.26 with the lattice |
 | any | The camera Pi; CAN, read-only; Foxglove | sessions [5](#session-5-the-camera-pi), [7](#session-7-can-read-only), [8](#session-8-watch-the-car-from-a-laptop) | 1 each | A5 |
 | all day | What to record | [session 10](#session-10-what-to-record) | laptop person | |
@@ -127,7 +127,7 @@ Autonomy (navigation goals on the ground) comes after A11, on another day: [Ever
 
 ## Ready for car day (the 0.2 checklist)
 
-0.2 is "car-ready" when every box here is ticked. [Release 0.2](release-notes.md#whats-left) links here.
+0.2 is "car-ready" when every box here is ticked. [Release 0.2](history/release-notes.md#whats-left) links here.
 
 | ☐ | Check | How |
 |---|---|---|
@@ -361,7 +361,7 @@ table, a pen. The hardware lead decides these: write down what they say, don't a
 | P1 | **`.211`:** what is it for? Can we leave it alone? | the machines table |
 | L1 | The steering actuator's current limit for A6, and the brake actuator's: which numbers? | A6, A7 |
 
-All the other questions: [audit questions](audit-questions.md).
+All the other questions: [audit questions](history/audit-questions.md).
 
 **Stop point:** the answers written down, with who said them.
 
@@ -532,7 +532,7 @@ ground move**, with whatever firmware is on the ESP32 now. Wheels off the ground
 
 **Stop point:** 1-2 pass; 3-8 written down. Rows 6-8 are what the brake needs, like the
 steering's ends: the safe range a stronger stop may use when the car is loaded. The brake's strength is measured on the
-ground later (tests 4.3, [Know the car](know-the-car.md)).
+ground later (tests 4.3, [Know the car](history/know-the-car.md)).
 
 ## A7b · The Motor Pi's UART, ready
 
@@ -863,7 +863,7 @@ the deadman but **no timeout anywhere**: we don't use it.
 | 2 | The Kar-Tech stop, rolling slowly | it stops; the distance written down | no more ground today |
 | 3 | 10 m straight, slowly | it drives straight (or the pull written down) | |
 
-Then the car tests and the map: [Know the car](know-the-car.md) (A11), bagged with the lidar.
+Then the car tests and the map: [Know the car](history/know-the-car.md) (A11), bagged with the lidar.
 
 ## A12 · The diffusion planner's trial (0.3) {#a12-the-diffusion-planners-trial}
 
@@ -1096,7 +1096,7 @@ can't). At the drive, Ben's MacBook is the ground station: it does everything el
 | # | Do | You should see | If not |
 |---|---|---|---|
 | 1 | Which CARLA: `docker images \| grep carla`, or the folder's name (`CarlaUE4` = 0.9.x, `CarlaUnreal` = 0.10); `lsb_release -d; nvidia-smi` | the version, Ubuntu's, the GPU and its memory: write them in the machines table | 0.10 needs 16 GB of video memory; Carleton's map needs 0.9.16 ([CARLA](carla.md)) |
-| 2 | Clone ecolo-av, then `pixi run build` and `pixi run test` | all green | as on any laptop ([Getting started](getting-started.md)) |
+| 2 | Clone ecolo-av, then `pixi run build` and `pixi run test` | all green | as on any laptop ([Your first day](first-day.md)) |
 | 3 | CARLA's server, headless ([CARLA](carla.md), steps 1-2), its Python client the same version | the server listens on 2000 | the client must match the server |
 | 4 | **The rehearsal:** `pixi run carla-car host:=127.0.0.1`, then the car day's own steps: the keyboard, a scripted drive, a goal, a goal behind (the U-turn) | the car drives each, in CARLA | write down what failed: fix it before the day |
 
@@ -1139,5 +1139,5 @@ reboots into recovery mode and is off for the whole copy. Not possible at the dr
 | The write-up, no secrets | `docs/history/audit-<date>-car.md`, like [21 Oct's](history/audit-2026-10-21-car.md) |
 | The numbers | `vehicle.yaml`; then `pixi run test` and the developer window's CAR tab |
 | The car's linear model, refit | `pixi run python3 tools/vehicle_model.py`: new poles and margins from the measured lags ([The car as a linear model](vehicle-model.md)) |
-| The answers | `docs/audit-questions.md`; the hardware lead's in `docs/can-plan.md` |
+| The answers | `docs/history/audit-questions.md`; the hardware lead's in `docs/can-plan.md` |
 | Gate 1 and Gate 2 | [The plan](plan.md) |

@@ -233,7 +233,7 @@ scan fits both equally well.
 **In our car:** `aav_ndt` (Rust). NDT into the EKF: **challenger**. NDT leads, the GPS
 checks (TODO 210): **challenger**: it drove every GPS fault in Ravensim, 12 of 12 legs.
 Numbers: [survey](stack-survey.md#3-localization-where-am-i),
-[what we decided](decisions-2026-11-19.md#4-where-am-i-ndt-leads-the-gps-checks).
+[what we decided](history/decisions-2026-11-19.md#4-where-am-i-ndt-leads-the-gps-checks).
 
 From: P. Biber, W. Straßer, IROS 2003; M. Magnusson, PhD thesis, Örebro, 2009.
 
@@ -341,7 +341,7 @@ fits each guess.
 | **Transformer MCL** | a transformer helps the particle filter | **studied**: needs real maps to train on |
 
 Our AMCL's scan model is a swappable part, so one can be tried later
-([what we decided](decisions-2026-11-19.md#learned-localization-studied-not-built)).
+([what we decided](history/decisions-2026-11-19.md#learned-localization-studied-not-built)).
 
 ## 4. Perception: "what's around me?"
 
@@ -819,7 +819,7 @@ a guard checks every one before use.
 | learns what is hard to write as rules | needs a GPU on the car |
 
 **In our car:** `planner:=diffusion`, **challenger**, a **path** planner, not a rival to
-MPPI ([what we decided](decisions-2026-11-19.md#mppi-and-diffusion-are-not-rivals)).
+MPPI ([what we decided](history/decisions-2026-11-19.md#mppi-and-diffusion-are-not-rivals)).
 
 #### Which follower, at a glance
 

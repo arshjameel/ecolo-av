@@ -1314,7 +1314,7 @@ Ben: "All the perception stack maybe, what part does what. When sitting at the c
 ### "Raylib for the HUD: ... yes". "any other questions?" A release statement, in point form. (11:58)
 
 - **Raylib: Decided.** The HUD becomes one Rust program, raylib and rclrs, that is also its ROS node; the Flutter app stays until it matches. The next free helper, after the board drivers.
-- **The release statement:** a new docs page, [Release notes](../release-notes.md): every project merged in or replaced, the models, the firmware, the Rust ports, Macs, Core ML and MCP, ego and the Ackermann model, the EKFs, the drivers, bridges and simulators, the tests and the docs, and what's left for the first pass.
+- **The release statement:** a new docs page, [Release notes](release-notes.md): every project merged in or replaced, the models, the firmware, the Rust ports, Macs, Core ML and MCP, ego and the Ackermann model, the EKFs, the drivers, bridges and simulators, the tests and the docs, and what's left for the first pass.
 - **"streedview?":** nothing by that name exists. The closest: the HUD's offline map and place search, its camera page, the bench's drawn road, Gazebo's road (in progress). Asked Ben what he meant.
 - **Claude's questions for Ben:** the repo's visibility and a licence; what "street view" means; when someone can get to the car; a spare Pico 2 and a 3.3 V CAN module; the brake after boot; whether to copy today's decisions into the design doc.
 - **The helpers:** Ben's message stopped all three at 11:58; they restarted at 12:00 from their branches.
@@ -1654,7 +1654,7 @@ real car refuses it: what the car does about a lost Mac is still TODO 116.
 A: Their stack drives; ours only gets the recordings. The C++ has no timeout, so the runbook says
 never on the ground with it: tonight is the hardware lead's and Ben's decision, with the Kar-Tech
 stop in hand. Record on each computer, and drive what gives us numbers we only have as guesses:
-`docs/car-evening.md`.
+`docs/history/car-evening.md`.
 
 ## 7 November: debugging the hardware
 
@@ -1728,7 +1728,7 @@ car's dash screen has the hardware page (F2) since 25 Nov, with every button `hw
 | The map's page, SIM or BENCH | everything, as before (`pixi run screens --sim`) |
 | `hw_panel` on a laptop | everything, under its own rules, as before |
 
-Built in panel-core's `controls` ([who may do what, where](hud.md#who-may-do-what-where)).
+Built in panel-core's `controls` ([who may do what, where](../hud.md#who-may-do-what-where)).
 
 ## 29 November: the website's look and control
 
@@ -1762,6 +1762,42 @@ stand half the road met and 1 m back. Which wins?
 its road at most). A lane with a stop sign ends on its line, where the world paints it;
 every lane ends outside the road it meets, so the join still curves
 ([own-planner](../own-planner.md#how-far-a-lane-stops-short-2-dec)).
+
+## 2 December: one MPC, the trajectory, a clean slate
+
+Ben's words: [messages, 2 Dec](messages-2026-12-02.md). The car went out on 2 Dec with the
+new controls: "The performace was way better".
+
+**Q (Ben):** the street map said NO MAP YET. Where does `/map` come from, and is the map
+streamed over?
+
+**A:** `/map` is the whole campus as a picture (an OccupancyGrid, about 41 MB), not the
+car's place; our map server sends it once, latched, from the Orin. The Orin isn't upgraded
+yet (JetPack 7.2), so nothing of ours ran there: no `/map`, no EKFs. Over WiFi to the Pi
+it is a bad idea: the Pi should read the map tiles from its own disk.
+
+**Q:** is Lanelet2 a step up? Then (Ben): "lanelet is feeling like an extra part that we
+are already building the chunked map and we can likely do better on our own"; "We don't
+want xml and JOSM. We can jsut create our own map editor".
+
+**A:** In features, yes: each lane its own centre and edges, neighbours, one way, stop
+lines and right of way, the standard format (Autoware, editors) to fix by driving. In the
+scores, not yet: calmer on the lot (0.020 against 0.026), worse on University Drive (0.070
+against 0.056). **Decided:** one lane map, the tiles' own lane layer in our own format
+(each lane's centre and edges, next and neighbour lanes, stop lines, who gives way), made
+from OpenStreetMap and fixed by driving with the lidar and cameras, in our own map editor.
+No XML, no JOSM, no Lanelet2 converter; `lanes.yaml` and the Lanelet2 switches go once it
+drives as well.
+
+**Decisions (Ben, 2 Dec):**
+
+| # | Decision |
+|---|---|
+| 1 | One MPC with every feature (calm and safe, the barriers too), "the best all merged together into a single version"; no 3 or 4 MPCs and switches |
+| 2 | The data-driven MPC is not for this project |
+| 3 | A page for Arsh, `docs/try-the-car.md`: the virtual car, then the real car (hardware in the loop), with the debugging screens |
+| 4 | Build nothing yet (EGM maybe for the design). First write everything down and clean up: one TODO, the docs as a whole, a clean slate |
+| 5 | The smooth lane join the default, the others removed; the trajectory "a game changer": get it working; `replan_from:=path` the default |
 
 ## Open threads
 
@@ -1848,4 +1884,5 @@ Checked 13 Nov against the code, `TODO.md`, the audits and the pull requests. **
   - whether the 8-spoke encoder can hold walking pace; Still open: the Orin's CAN was down on 6 Nov, so no wheel frame has been seen.
   - the IR sensor spacing needed for quadrature;
   - the Orin module part number, before JetPack 7.2.
-- **Lanelet2 in Ravensim (1 Dec):** the joins and junction starts fixed offline; remake the map (`pixi run campus`), then score `own_calm_chunks_ll2` against `own_calm_chunks` on the campus and University Drive.
+- **Lanelet2 in Ravensim (1 Dec):** **Folded 2 Dec:** scored (lot 0.020, University 0.070 against 0.056; [league](../league-results-2026-12-02.md)); now TODO's Lanelet2 row: why University sways more, then a map fixed by driving.
+- **A clean slate (2 Dec):** one MPC (the barriers in), the trajectory and the smooth join the defaults, the Pi's map from disk, the coasting bug (OVERSPEED), Arsh's page. Nothing built until Ben says; `TODO.md`, "A clean slate, then one stack".

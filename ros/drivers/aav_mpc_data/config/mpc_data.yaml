@@ -1,6 +1,6 @@
 # mpc_data's own settings: the data-driven MPC (DeePC).
-# Outside the capstone's scope: Ben Woodhead's own research, toward his MASc thesis. Not a
-# team deliverable, and nothing in the stack turns it on (only tracker:=mpc_data does).
+# Off by default:
+# nothing in the stack turns it on (only tracker:=mpc_data does).
 #
 # navigation.launch.py adds the rest (vehicle.mpc_data_params): the speed, the ramps, the
 # goal and progress checks from nav2.yaml; the wheelbase, full lock and steering rate from

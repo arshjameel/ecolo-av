@@ -118,7 +118,7 @@ bench's argument names:
                       mppi_lag_batch:=1000: mppi_lag's samples a tick (empty: 2000),
                       a challenger: half the work a tick (TODO 152; steer:=mppi_lag_1k)
                       mpc_barriers:=true: with tracker:=mpc_lag_rs ghost:=true, the
-                      MPC keeps off the ghost (research, off by default)
+                      MPC keeps off the ghost (off by default)
                       mpc_barrier_gamma:=1: with mpc_barriers, the share of the room
                       a tick may use (empty: 0.05; 1: a plain distance limit)
                       mpc_lag_tube:=0: mpc_lag_rs's tube off (empty: 0.3 m, tuned
@@ -143,7 +143,7 @@ bench's argument names:
                       only: with reversing:=false (docs/trials.md); mppi_lag reverses too
   costmap:=own, navigator:=own, smoother:=own, controller:=mppi
                       each the only option since Nav2 went (17 Nov, TODO 184; its scores:
-                      docs/league-results-2026-11-16.md)
+                      docs/history/league-results-2026-11-16.md)
   behaviour:=false    no behaviour planner (on by default with stack:=ours). On:
                       the behaviour states and a speed cap on the follower from the stopping law
                       (aav_behaviour_rs, a trial: docs/stopping.md); it also sends the road ahead
@@ -1371,11 +1371,11 @@ def generate_launch_description():
                                           "nav2.yaml's 2000 when nothing sets it"),
         DeclareLaunchArgument('mpc_barriers', default_value='false',
                               description='with tracker:=mpc_lag_rs ghost:=true: true, the '
-                                          'MPC keeps off the ghost (research, off by default)'),
+                                          'MPC keeps off the ghost (off by default)'),
         DeclareLaunchArgument('mpc_barrier_gamma', default_value='',
                               description='with mpc_barriers:=true: the share of the room '
                                           'a tick may use, above 0 up to 1 (empty: 0.05; '
-                                          '1: a plain distance limit; research)'),
+                                          '1: a plain distance limit; off by default)'),
         DeclareLaunchArgument('mpc_lag_corridor', default_value='false',
                               description='with tracker:=mpc_lag_rs: true, it keeps between '
                                           "its lane's two lines, from the world's lane map "

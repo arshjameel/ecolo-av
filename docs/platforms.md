@@ -1,11 +1,11 @@
 # Platforms: Ubuntu, the car's computers, networking
 
 Every computer runs ROS 2 Jazzy. On the car's computers the target is Ubuntu 24.04 with
-the official packages. On a Mac or any other Linux, use Pixi: see [Run it](run.md).
+the official packages. On a Mac or any other Linux, use Pixi: see [Your first day](first-day.md).
 
 **Today (13 Nov):** the car's computers are still on Ubuntu 22.04 (the Orin: JetPack 6)
 with the 2025-26 Humble software (21 Oct and 6 Nov audits). Our Jazzy goes on beside it
-from the car kit, one computer at a time: [Rolling out](rollout.md).
+from the car kit, one computer at a time: [Rolling out](history/rollout.md).
 
 **18 Nov (Ben):** the Orin will move to **JetPack 7.2 or newer**. When to reflash is the
 hardware lead's call; the team was upgrading the car that day.
@@ -83,7 +83,7 @@ the ESP32, and the CAN bus goes to the Orin with the wheel sensors on it
 |---|---|
 | `orin.yaml` | description, mux, ego, scripted, drive_to_point, the roof lidar (Velodyne), localization, navigation; the two front camera streams (`camera_stream`, RF-DETR inside each) and the stop-sign watcher; the CAN bus (`spine_bridge role:=sensors`: the wheels) |
 | `motor_pi.yaml` | `legacy_uart_bridge`: the ESP32 is wired to it. The joystick too (`teleop`): it is plugged into this Pi (seen 21 Nov); a laptop's own joystick is instead of it, never beside it. The 2025-26 UDP encoder (`encoder_udp`) is off: the wheels are on CAN now |
-| `motor_pi_alone.yaml` | the Motor Pi without the Orin, for the stands: mux, ego, the stop-sign watcher, the joystick, `legacy_uart_bridge`. Never beside the Orin's stack ([Rolling out](rollout.md)) |
+| `motor_pi_alone.yaml` | the Motor Pi without the Orin, for the stands: mux, ego, the stop-sign watcher, the joystick, `legacy_uart_bridge`. Never beside the Orin's stack ([Rolling out](history/rollout.md)) |
 | `localization.yaml` | the IMU and GPS drivers only, on the localization Pi they are plugged into; the Orin does the maths |
 | `dash.yaml` | the two screens, the HUD and the street map (`hud`, `map`), on the dash Pi. At boot its `aav-hud` and `aav-map` units start them ([The two screens](car-screens.md)); the file is the same by hand. Never both at once |
 | `camera_pi.yaml` | nothing in ROS: a camera Pi sends its cameras with MediaMTX, and the Orin reads the streams. The file says so, and keeps `camera` (usb_cam) for a test |

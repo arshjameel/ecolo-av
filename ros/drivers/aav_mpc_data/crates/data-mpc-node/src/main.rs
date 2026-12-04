@@ -1,8 +1,8 @@
 //! mpc_data: the data-driven MPC (DeePC), in the follower's FollowPath place. A challenger
 //! beside aav_mpc_lag, chosen only by navigation.launch.py tracker:=mpc_data.
 //!
-//! Outside the capstone's scope: Ben Woodhead's own research, toward his MASc thesis. Not a
-//! team deliverable, and nothing in the stack turns it on.
+//! Off by default:
+//! nothing in the stack turns it on.
 //!
 //! Action      follow_path                 nav2_msgs/action/FollowPath: the navigator's, a new
 //!                                         goal each time the planner replans (the newest
@@ -66,7 +66,7 @@ fn main() -> Result<()> {
     let s = &config.settings;
     log_info!(
         node.logger(),
-        "the data-driven MPC (DeePC; research, off by default) follows paths every {} s, up \
+        "the data-driven MPC (DeePC; off by default) follows paths every {} s, up \
          to {} m/s; {} samples back, {} ahead, {} kept; forward only",
         s.period,
         s.cruise,

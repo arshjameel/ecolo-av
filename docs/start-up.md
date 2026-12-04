@@ -1,6 +1,6 @@
 # How it all fits: bottom-up, and what happens at start-up
 
-Written 15 October 2026, checked 25 October; the machine files, the simulator and the car's state brought up to date 14 November. Read [Sim and the car](sim-and-car.md)
+Written 15 October 2026, checked 25 October; the machine files, the simulator and the car's state brought up to date 14 November. Read [Sim and the car](history/sim-and-car.md)
 and [Maps and position](maps-and-position.md) first, or after: they go
 deeper on two parts of this page.
 
@@ -138,13 +138,13 @@ A part that can't run there (no device, no model file, no PyTorch) is **skipped 
 | try perception | `pixi run -e ml sim-check --perception` |
 | see what the car sees | `pixi run hud` next to the bench or Ravensim |
 | drive A to B | [A to B](a-to-b.md) |
-| choose models, or put a map on the HUD | [Perception options](perception-and-hud-map.md) |
+| choose models, or put a map on the HUD | [Perception options](history/perception-and-hud-map.md) |
 
 ## 5. The gaps, in one list
 
 | Gap | Blocks | Next step |
 |---|---|---|
-| Only the localization update is on the car (it drove with it on 13 Nov) | everything else on the car | [Rolling out](rollout.md), one computer at a time; [car day](car-day.md) |
+| Only the localization update is on the car (it drove with it on 13 Nov) | everything else on the car | [Rolling out](history/rollout.md), one computer at a time; [car day](car-day.md) |
 | The camera streams and the lidar driver are untested on the car | cameras and lidar on the car | the car day; RF-DETR on the Orin waits for the reflash (Q24) |
 | No steering sensor | closed-loop steering | the KTC-100 (KEFC) |
 | Wheel speed: the Arduino's CAN frames never seen yet | good odometry | the car day: `candump can0` on the Orin |

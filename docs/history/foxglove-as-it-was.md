@@ -38,7 +38,7 @@ The bridge itself, `foxglove_bridge`, is MIT and already in our Pixi environment
 | 3 | **Layouts → Import from file**: pick one from `tools/foxglove/` (below) |
 
 Lichtblick's Mac app isn't notarized: the first time, right-click it in Applications →
-Open → Open ([Your Mac](mac.md#watch-without-ros-lichtblick)).
+Open → Open ([Your Mac](../mac.md)).
 
 ## Which layout
 
@@ -60,7 +60,7 @@ all as a single screen and then hardware as a seperate screen. Just the stuff we
 control."). Every driving detail on one screen, like Foxglove's nuScenes demo. For
 Ravensim, the bench, a replayed bag, and the car (watch only).
 
-![The cockpit in Lichtblick, live in Gazebo's test lot, 3 Nov: the Algorithms table, the localizers, the cubes](img/cockpit-drive.jpg)
+![The cockpit in Lichtblick, live in Gazebo's test lot, 3 Nov: the Algorithms table, the localizers, the cubes](../img/cockpit-drive.jpg)
 
 *3 Nov, in Lichtblick, live: `pixi run sim world:=test_lot foxglove:=true voxels:=true
 ndt:=true kiss_icp:=true amcl:=true`, driving to a goal 18 m ahead.*
@@ -87,7 +87,7 @@ ndt:=true kiss_icp:=true amcl:=true`, driving to a goal 18 m ahead.*
 | Map | the EKF (blue) and the raw GPS (orange) | `/localization/gps/fix`, `/sensors/gps/fix` |
 | 3D | the car, lidar scan, voxel cubes, local costmap, the map (`/map`), plan, goal, radar, stop zone | as in Driving, plus `/perception/voxels/cubes`, `/map` |
 | 3D: localizers | each one's pose: local EKF blue, global EKF green (arrows over the roof), NDT purple, AMCL orange (with their covariance); NDT's scan (purple dots: the scan where NDT puts the car) | `/localization/odom/local`, `.../global`, `/localization/ndt/pose`, `/localization/amcl/pose` |
-| **Algorithms** | which planner, path follower, obstacles, EKF inputs, NDT, KISS-ICP and AMCL this run uses | `/system/algorithms` ([aav_run_info](../ros/bringup/aav_run_info/README.md)) |
+| **Algorithms** | which planner, path follower, obstacles, EKF inputs, NDT, KISS-ICP and AMCL this run uses | `/system/algorithms` ([aav_run_info](../../ros/bringup/aav_run_info/README.md)) |
 | Speed plot | the wheels, the local EKF and KISS-ICP (the lidar's own speed) against the asked speed | `/vehicle/odom`, `/localization/odom/local`, `/localization/kiss_icp/odom`, `/control/cmd_vel` |
 | Steering plot | asked against measured | `/vehicle/steering` |
 | Tab **Localizers** | NDT and KISS-ICP: green OK, amber WARN, red LOST, grey off; NDT's state in words | `/localization/ndt/status`, `/localization/kiss_icp/status` |
@@ -105,14 +105,14 @@ ndt:=true kiss_icp:=true amcl:=true`, driving to a goal 18 m ahead.*
 ### Where this is heading
 
 Written for 0.2 (3 Nov). **Changed 5 Nov (Ben):** the debug screen goes into the Bevy
-developer window (`pixi run dev-window`, [design](designs/2026-11-05_one-window.md)), not
+developer window (`pixi run dev-window`, [design](../designs/2026-11-05_one-window.md)), not
 into this cockpit. 0.3 merged on 9 Nov with the cockpit as it was.
 
 | Screen | 0.2 | The 3 Nov plan for 0.3 |
 |---|---|---|
 | **Drive** (this cockpit) | the simulator's view, the goal, the cubes, the localizers, which algorithms run | absorbs the debug screen: NDT's map and match, the kept cubes (dropped 5 Nov: above) |
-| **Hardware** (the [hardware panel](hud.md#the-hardware-panel)) | every sensor, simple buttons, the steering's ends | stays separate: the lowest level, wired |
-| **HUD** and **map** | in the car | stay in the car ([The car's screens](car-screens.md)) |
+| **Hardware** (the [hardware panel](../hud.md#the-hardware-panel)) | every sensor, simple buttons, the steering's ends | stays separate: the lowest level, wired |
+| **HUD** and **map** | in the car | stay in the car ([The car's screens](../car-screens.md)) |
 
 ### Send a goal (sim, bench)
 
@@ -169,7 +169,7 @@ list in `ros/bringup/aav_bringup/config/foxglove_bridge.yaml`.
 ## Bandwidth: the WiFi list
 
 The bridge sends only what a panel opens. The danger is one click on a big topic over the
-car's WiFi, about 2.5 MB/s for every laptop together ([Bandwidth](bandwidth.md)). So the
+car's WiFi, about 2.5 MB/s for every laptop together ([Bandwidth](../bandwidth.md)). So the
 list leaves these out:
 
 | Left out | Size | Watch instead |

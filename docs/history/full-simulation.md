@@ -5,10 +5,10 @@ Gazebo with all the sensors, and build the full pipeline." This page says what w
 what's missing, and how the car's measurements feed in.
 
 **This page is the 15 Oct plan and its record.** How to run the simulation today:
-[Simulation](simulation.md). What swaps between sim, bench and car: [Sim and the car](sim-and-car.md).
-Since 8 Nov `pixi run sim` starts [Ravensim](own-simulator.md), which plays
+[Simulation](../simulation.md). What swaps between sim, bench and car: [Sim and the car](sim-and-car.md).
+Since 8 Nov `pixi run sim` starts [Ravensim](../own-simulator.md), which plays
 Gazebo's part on the same topics; Gazebo was removed on 16 Nov ([Gazebo, as it
-was](history/gazebo-as-it-was.md)). The results below were measured on Gazebo.
+was](gazebo-as-it-was.md)). The results below were measured on Gazebo.
 
 > **The short version**
 > - **Most of it exists.** Gazebo already plays the car: IMU, GPS, wheel speed, three cameras, the radar, the lidar. The same EKFs, Nav2, perception and HUD run on it.
@@ -26,8 +26,8 @@ was](history/gazebo-as-it-was.md)). The results below were measured on Gazebo.
 | 4 | The spine in the loop | ✅ 15 Oct: `pixi run sim spine:=true`. ego's commands go over the CAN frames to the spine's own firmware logic, then the actuator model. `pixi run sim-check --spine` passes: its timeout, both e-stops and arming stop the car ([below](#the-spine-in-the-loop-step-4)) |
 | 4b | Today's car in the loop | ✅ 29 Oct: `pixi run sim esp32:=true`. ego's commands go through the car's own UART bridge and the 2025-26 C++ ESP32 firmware's logic (its throttle ramp and brake), then the actuator model. `pixi run sim-check --drive-to-point-only --esp32 pi` passes ([below](#todays-car-in-the-loop-step-4b)) |
 | 5 | The lidar into Nav2 | ✅ 15 Oct: `lidar_scan` (`aav_lidar`) flattens the roof lidar into a 2D scan; the local costmap's `lidar_layer` and `collision_monitor` read it. `lidar:=true` in Gazebo, and on the car (the stock `velodyne` driver, since 20 Oct). With the radar off, the lidar alone stopped the car 0.16-0.55 m before a post |
-| 6 | Sensor failures on purpose | ✅ 15 Oct: `pixi run sim-fault <sensor> <fault>`, and the sensor watchdog (`aav_safety`): it stops Nav2 and the AI slot, and says why on the HUD and the map window. All 13 faults stopped the car on 15 Oct, the watchdog's own death and frozen wheels too; on 24 Oct, with the HUD's heartbeat added, all 25 checks passed three times ([the table](simulation.md#what-the-car-does-before-and-after)) |
-| 7 | The actuator test script (`tests.md` 1.10) | ✅ 15 Oct: `pixi run actuator-test <test> --sim`, all 9 tests in Gazebo; they give back the model's numbers ([docs/actuator-tests.md](actuator-tests.md)). It found Gazebo's IMU blind to the car's acceleration: fixed in `sim_adapter` |
+| 6 | Sensor failures on purpose | ✅ 15 Oct: `pixi run sim-fault <sensor> <fault>`, and the sensor watchdog (`aav_safety`): it stops Nav2 and the AI slot, and says why on the HUD and the map window. All 13 faults stopped the car on 15 Oct, the watchdog's own death and frozen wheels too; on 24 Oct, with the HUD's heartbeat added, all 25 checks passed three times ([the table](../simulation.md#what-the-car-does-before-and-after)) |
+| 7 | The actuator test script (`tests.md` 1.10) | ✅ 15 Oct: `pixi run actuator-test <test> --sim`, all 9 tests in Gazebo; they give back the model's numbers ([docs/actuator-tests.md](../actuator-tests.md)). It found Gazebo's IMU blind to the car's acceleration: fixed in `sim_adapter` |
 | 8-10 | the real numbers, the test lot, forces | not started. Beside them, since: a Carleton world from OpenStreetMap (`pixi run campus`, `world:=campus`), not a survey of the test lot; and Ravensim, whose car rides slopes and stops at kerbs (8 Nov), still with no forces |
 
 Tested (15 Oct, Ben's Mac):
@@ -243,11 +243,11 @@ pixi run sim-check --drive-to-point-only --esp32 pi     # proves it
 ## Sensor failures: before and after
 
 Each fault while Nav2 drives, with the watchdog and without it: the whole table, with
-the 24 Oct results, is in [Simulation](simulation.md#what-the-car-does-before-and-after).
+the 24 Oct results, is in [Simulation](../simulation.md#what-the-car-does-before-and-after).
 How to make a fault, and what the watchdog watches:
-[Simulation](simulation.md#sensor-failures-on-purpose).
+[Simulation](../simulation.md#sensor-failures-on-purpose).
 
-**Later on 15 Oct** ([docs/simulation.md](simulation.md#if-the-watchdog-itself-dies)):
+**Later on 15 Oct** ([docs/simulation.md](../simulation.md#if-the-watchdog-itself-dies)):
 
 | Gap | Now |
 |---|---|
@@ -262,4 +262,4 @@ same tests on the car, on stands.
 ## Faster drives in Gazebo (15 Oct)
 
 `pixi run sim world:=test_lot sim_speed:=3`: ego and Nav2 up to 3 m/s (5 at most), in
-Gazebo only. The real car keeps 1 m/s. Details: [docs/simulation.md](simulation.md).
+Gazebo only. The real car keeps 1 m/s. Details: [docs/simulation.md](../simulation.md).

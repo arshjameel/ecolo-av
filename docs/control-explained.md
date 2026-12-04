@@ -353,7 +353,7 @@ centre. Outside, the cost rises as before. Tuned 21 Nov: **w = 0.3 m** is the de
 | The Rust MPC | `ros/drivers/aav_mpc_lag/` (`tracker:=mpc_lag_rs`), 1.6 ms a tick |
 | The Python one | `aav_track` (`tracker:=mpc_lag`), 6.8 ms |
 | Reversing | cut at cusps, a backwards stretch mirrored (20 Nov) |
-| League, 21 Nov | every leg, the closest to the path, but **2x MPPI's sway** ([results](league-results-2026-11-20.md#mpc-against-mppi-21-nov-todo-213)) |
+| League, 21 Nov | every leg, the closest to the path, but **2x MPPI's sway** ([results](history/league-results-2026-11-20.md#mpc-against-mppi-21-nov-todo-213)) |
 
 ### Better
 
@@ -448,7 +448,7 @@ V' < 0. Then x must go to 0. This is the "maths proof it will resolve".
 
 - **Barrier functions (CBF)**, the safety filter idea: like Lyapunov, but proving the car
   never **enters** a bad set (the kerb, another car), instead of always reaching a good
-  one. Each follower's look-ahead is checked against the barriers (outside the capstone's scope: Ben's MASc research).
+  one. The MPC's barriers do this (off by default; `aav_mpc_lag`'s README).
 
 ## 9. The EKF: where am I?
 
@@ -523,7 +523,7 @@ heading.
 | 4 | **A speed feedforward** from the measured throttle map | faster speed response | 1 |
 | 5 | **Tune the EKFs' Q and R** from recorded drives | where-am-I | car day's bags |
 | 6 | **The costmap in the MPC's cost** (kerb wall, yellow line) | lane keeping | after car day |
-| 7 | **The safety filter** (barriers) on every program driver | safety | outside the capstone's scope: Ben's MASc research |
+| 7 | **The safety filter** (barriers) on every program driver | safety | built, in shadow, off by default |
 
 ## Glossary
 

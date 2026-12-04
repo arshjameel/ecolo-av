@@ -1,7 +1,7 @@
 """
 Draw the barriers' runs as one HTML page of graphs.
 
-Outside the capstone's scope: Ben's MASc research.
+The MPC's barriers, off by default (aav_mpc_lag's README, Barriers).
 
     AAV_BARRIER_OUT=/tmp/barrier-traces cargo test --release -p mpc-lag --test barrier \
         the_traces -- --ignored          (in ros/drivers/aav_mpc_lag: writes the CSVs)

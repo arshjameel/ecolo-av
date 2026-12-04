@@ -22,10 +22,10 @@ The work left is in `TODO.md` and [The plan](plan.md).
 | 16, 21 Oct | two read-only audits: every computer, port and connection | `docs/history/audit-2026-10-16-car.md`, `audit-2026-10-21-car.md` |
 | 6 Nov | "drive as is", nothing of ours flashed or installed: the car didn't move (a fuse and a circuit board, Ben), then moved forward | `docs/history/audit-2026-11-06-car.md` |
 | 13 Nov | the car drove "and stopped well" (Ben), with **only the localization update installed**. The full suite isn't on the car yet | `docs/history/messages-2026-11-13.md`: no recording, numbers or audit page in the repo yet |
-| 18 Nov | the team upgraded the car (Ben: "People are upgrading the car now"). 0.4-rc1 was ready to install ([on the car](release-0.4-rc1.md)); the ESP32 flash and Motor Pi upgrade rehearsed the night before, the ESP32 in QEMU ([rehearsal](rehearsal-2026-11-18.md)). The Orin moves to JetPack 7.2 or newer: the hardware lead's call | no result of that day in the repo yet: until one is, our stack is [[untested]] on the car |
+| 18 Nov | the team upgraded the car (Ben: "People are upgrading the car now"). 0.4-rc1 was ready to install ([on the car](history/release-0.4-rc1.md)); the ESP32 flash and Motor Pi upgrade rehearsed the night before, the ESP32 in QEMU ([rehearsal](history/rehearsal-2026-11-18.md)). The Orin moves to JetPack 7.2 or newer: the hardware lead's call | no result of that day in the repo yet: until one is, our stack is [[untested]] on the car |
 
 So every row below is [[untested]] on the car unless it says otherwise. What goes on the
-car, in what order: [Rolling out](rollout.md).
+car, in what order: [Rolling out](history/rollout.md).
 
 ## Each box in the picture
 
@@ -45,7 +45,7 @@ car, in what order: [Rolling out](rollout.md).
 | Drive to point: GPS A to B (15 Oct) | `aav_drive_to_point`: the `/drive_to_point` action, `pixi run drive-to-point` | [[works]] in Gazebo: `sim-check --drive-to-point` drove to 10, 30 and 60 m targets at any angle, at 1 and 3 m/s, every stop within 0.4 m of B by Gazebo's truth, braking at 1.4-1.6 m/s² for a plan of 1.5 (half `max_brake`); a cancel, the e-stop and a GPS fault each stopped it. [[untested]] on the bench and the car ([A to B](a-to-b.md)) |
 | Plain English | `aav_language`: a drive tool server (MCP) and a local model (MLX) | [[works]] in Gazebo and the turtle, 15 Oct: "drive 10 m forward" drove 10.02 m in Gazebo, a 90° turn turned 87.6°. Asks before it moves; refuses the real car without `--car`. [[untested]] on the bench and the car ([Plain English](plain-english.md)) |
 | Navigation (Nav2 until 17 Nov; ours since, [Nav2, as it was](history/nav2-as-it-was.md)) | `aav_navigation` | [[works]] in Gazebo: goals of 8 m and 9.5 m reached; on the bench, 40 m past a stop sign. Reversing (`reversing:=true`): on in the simulators and on the bench; on the car by default again since 1 Nov (Ben; off 26 Oct-1 Nov; until the wheels tell direction, H5, the speed's sign is the last command's), where the lidar watches behind it, with a stop zone behind the rear bumper ([[works]] in Gazebo: `sim-check --rear-obstacle` stopped 0.75 m short of a post); its settings are tested; [[works]] in Gazebo, 15 Oct: a goal 5 m behind the car succeeded twice, backing straight up, ego's command never past -0.5 m/s |
-| Path followers (22 Oct) | Nav2's MPPI or Regulated Pure Pursuit until 17 Nov (deleted with Nav2: `aav_mppi_lag` since); `pixi run measure controllers` | [[works]] in Gazebo: in the lot both reached all 4 goals in the best run; MPPI reached the first goal cleanly in every run. `sim-check --obstacle` passes with MPPI. Open: stuck facing a wall after a wide turn (forward only); MPPI's forward U-turn ([Path followers](path-followers.md)). [[untested]] on the Orin |
+| Path followers (22 Oct) | Nav2's MPPI or Regulated Pure Pursuit until 17 Nov (deleted with Nav2: `aav_mppi_lag` since); `pixi run measure controllers` | [[works]] in Gazebo: in the lot both reached all 4 goals in the best run; MPPI reached the first goal cleanly in every run. `sim-check --obstacle` passes with MPPI. Open: stuck facing a wall after a wide turn (forward only); MPPI's forward U-turn ([Path followers](history/path-followers.md)). [[untested]] on the Orin |
 | twist_mux | `aav_command_mux` | [[works]] |
 | Sensor mux and output mux (23 Oct) | `aav_io_mux`: `source:=`, `target:=`, `stack.launch.py` | [[works]] in its tests: with Gazebo announcing SIM, the real backend (`spine_bridge`) sent no drive frame. In every profile: the turtle drove through it; `sim-check` and `bench-check` passed with it (23 Oct, on a busy Mac). [[untested]] on the car ([Sources and targets](sources-and-targets.md)) |
 | ego | `aav_ego` | [[works]] |
@@ -137,7 +137,7 @@ page. All of these are trials or sim-only unless the row says "default".
 | Developer window (5 Nov) | `ros/hud/aav_dev_window` (Bevy; a crate, not a ROS package), `pixi run dev-window` | [[works]] live on Gazebo, with goals through its gates (5 Nov). 15 Nov: the things with their names (key K), the lanes and the chunks: built, never looked at on a screen. Left: the algorithm list, SWAP |
 | The Drive screen's algorithms table (3 Nov) | `aav_run_info` -> `/system/algorithms`; the developer window's ALGORITHMS tab (the Lichtblick cockpit until 28 Nov) | [[works]] live in Gazebo's test lot, 3 Nov. The bench doesn't start it |
 | Switch picker (29 Oct) | `pixi run pick` | [[works]] 3 Nov: 23 of 23 switches each drove a leg in Gazebo |
-| Car setup, the rollout, "Know the car" (1-8 Nov) | `tools/car_setup.sh <role>`, [Rolling out](rollout.md), [Know the car](know-the-car.md) | [[untested]] on a car computer |
+| Car setup, the rollout, "Know the car" (1-8 Nov) | `tools/car_setup.sh <role>`, [Rolling out](history/rollout.md), [Know the car](history/know-the-car.md) | [[untested]] on a car computer |
 | Radar and battery drivers (ported 9 Oct) | `aav_radar_ti`, `aav_battery_victron` | [[untested]] need the devices |
 
 ## Since 20 November
@@ -155,8 +155,8 @@ Ravensim on Ben's MacBook unless the row says so; none of it on the car yet.
 | The ESP32 page's bench (27 Nov; the hardware panel's features 28 Nov) | `bench-core` (firmware) | [[works]] in its 37 tests and on the virtual car's ESP32 in Ravensim (`esp32_impl:=rust`); no board runs it yet (TODO 289, step 5) |
 | The radar survives a short frame (28 Nov) | `aav_radar_ti` | [[works]] in its test; [[untested]] on the radar (TODO 290) |
 
-| The follower corrects its line slowly (29 Nov) | `map_correction:=slow`, the default in the sim and on the car | [[works]] the straight-line wander 0.63 to 0.18 m RMS, every leg on the lot and the box ([league](league-results-2026-11-29.md)) |
-| The weak points (30 Nov) | every area scored once ([weak points](weak-points-2026-11-30.md)) | five ranked; TODO 316-321 |
+| The follower corrects its line slowly (29 Nov) | `map_correction:=slow`, the default in the sim and on the car | [[works]] the straight-line wander 0.63 to 0.18 m RMS, every leg on the lot and the box ([league](history/league-results-2026-11-29.md)) |
+| The weak points (30 Nov) | every area scored once ([weak points](history/weak-points-2026-11-30.md)) | five ranked; TODO 316-321 |
 | A held car backs up and looks (30 Nov) | the navigator's 4.86 m back up; the kerb memory's `forget_seen_gone` | [[works]] `sim-check --kerb-only` 2 of 2 (was 0 of 2), `--lidar-obstacle`, `--rear-obstacle` ([kerbs](kerbs.md#a-held-car-backs-up-and-looks-30-nov-todo-319)) |
 
 ## Since 16 November
@@ -165,7 +165,7 @@ Ravensim on a Mac unless the row says so; none of it on the car yet.
 
 | Box | Implemented by | Status |
 |---|---|---|
-| **Our own stack, the only one** (Nav2 deleted 17 Nov, Gazebo 16 Nov) | `stack:=ours`: our costmap, planner, navigator, `mppi_lag`, smoother, stop zone, map server | [[works]] in Ravensim: the league's final, 16 Nov, 30 of 30 legs on three tours ([League scores](league-results-2026-11-16.md)) |
+| **Our own stack, the only one** (Nav2 deleted 17 Nov, Gazebo 16 Nov) | `stack:=ours`: our costmap, planner, navigator, `mppi_lag`, smoother, stop zone, map server | [[works]] in Ravensim: the league's final, 16 Nov, 30 of 30 legs on three tours ([League scores](history/league-results-2026-11-16.md)) |
 | Rust by default (16-18 Nov) | ego, behaviour, the watchdog, localization_health, the muxes, the Motor Pi's bridge and RC, `lidar_scan`, things, `joy_alive`, the stop-sign watcher, the lane finder, the point driver, `arm_when_open`, `camera_stream`, AMCL. Only three Python fall-backs are left since 22 Nov: the Motor Pi's bridge (`legacy_impl:=python`), RC (`rc_impl:=python`) and `camera_stream` (`camera_stream_impl:=python`); the other Python nodes were removed on 20 and 22 Nov | [[works]] against the Python's answers (shared vectors) and in Ravensim; [[untested]] on the car ([Languages](languages.md)) |
 | AMCL in Rust (18 Nov) | `aav_amcl_rs`, `amcl_impl:=rust` (stock removed 20 Nov) | [[works]] the lot, 3 runs each: a tie with stock (5-9 cm a leg). `nav2_amcl` still in `pixi.toml` (TODO 232) |
 | The lane's centre as the path (16 Nov) | `path:=lane`, ours' default | [[works]] University Drive, 3 runs: 0 % over the centre line ([Our planner](own-planner.md)) |
@@ -205,14 +205,15 @@ are in `docs/history/audit-2026-10-10-*.md`.
 
 ## Next
 
-From the top of `TODO.md` (18 Nov) and [the testing plan](testing-plan.md).
+The work list is [TODO.md](../TODO.md): first the plan "A clean slate, then one stack"
+(Ben, 2 Dec), one phase a pull request. The "Next" of 18 Nov is in
+[the status log](history/status-log.md).
 
 | # | Next | TODO |
 |---|---|---|
-| 1 | ~~`nav2_amcl` out of `pixi.toml`~~ done 20 Nov (TODO 232); the one-option switches kept as hooks | 231, 232 |
-| 2 | The sim car's 14 % overshoot: which speed loop is the default | 163 |
-| 3 | Count CI's nightly `sim` job after the navigator's fix; then drop `continue-on-error` | 240, 23 |
-| 4 | Ours against stock, 3 runs each, the lot and the campus | 167 |
-| 5 | Our planner faster; reverse in a narrow street | 152, 174 |
-| 6 | The testing plan's phase A: `pixi run car-test --stands`; the debug screen | 246, 247 |
-| waits | The car (the hardware lead; being upgraded 18 Nov): the seven blockers, one drive recorded and scored | 157, 158, 173 |
+| 0 | The docs: one TODO, snapshots to history, [Try the car](try-the-car.md) | Phase 0 |
+| 1 | The coasting bug: a command of almost zero must brake (the watchdog's OVERSPEED) | Phase 1 |
+| 2 | Two designs: the one MPC; one lane map, ours | Phase 2 |
+| 3 | The trajectory, `replan_from:=path` and the smooth lane join the defaults; the one MPC built | Phase 3 |
+| 4 | One map: our lane format in the tiles; the Pi reads them from its own disk | Phase 4 |
+| waits | The car: the Orin on JetPack 7.2, then the ladder rung by rung | Phase 5 |

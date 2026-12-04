@@ -62,7 +62,6 @@ but this tour should be run again on a quiet machine before judging `mpc` there.
 | **The strongest challenger** | `mpc_lag_rs` | every leg; about 6 times less CPU (0.81 ms a tick, 5 %): worth it on the Orin. Its worst miss on the campus (3.40 m) is what to fix |
 | `mpc_lag` (Python) | keep as the reference for `mpc_lag_rs` | 2 legs lost on the lot; the Rust twin does as well or better |
 | `mpc` | a challenger | every leg once the computer was quiet; sway like `mpc_lag_rs` |
-| `mpc_data` (research, off) | not in this league | its own lot league is in its README (11/12 legs) |
 
 ## Run again on a quiet machine (29 Nov, 13:54 to 14:20)
 
@@ -99,7 +98,7 @@ straightens out". So a new tour, `straight`, and new scores beside the old ones.
 | The car | put standing still at each leg's start (`sim_place.py`'s move); up to 3 m/s, as the dry run |
 | The scores | `tools/straight_metrics.py` (no ROS, tested): against the line through the goal, along its heading |
 | Its folder | `log/straight-league/` (not in git) |
-| `safe_mpc` | **research, off by default**: `mpc_lag_rs` with `mpc_barriers:=true ghost:=true`. No ghost was placed, so its barriers had nothing to keep off: this is what they cost on a plain road |
+| `safe_mpc` | **off by default**: `mpc_lag_rs` with `mpc_barriers:=true ghost:=true`. No ghost was placed, so its barriers had nothing to keep off: this is what they cost on a plain road |
 
 Every follower reached every goal: 9 of 9 legs each.
 
@@ -107,7 +106,7 @@ Every follower reached every goal: 9 of 9 legs each.
 
 Mean, then the worst leg. Smaller is better.
 
-| | mppi_lag | mpc_lag_rs | mpc_lag | mpc | safe_mpc (research) |
+| | mppi_lag | mpc_lag_rs | mpc_lag | mpc | safe_mpc (off) |
 |---|---:|---:|---:|---:|---:|
 | Furthest off the line, first 5 m (m) | **0.05** / 0.14 | 0.07 / 0.21 | 0.08 / 0.26 | 0.10 / 0.41 | 0.11 / 0.29 |
 | Heading off the line, first 5 m (deg) | **1.2** / 2.3 | **1.2** / 3.1 | 2.1 / 5.3 | 1.7 / 5.9 | 3.0 / 7.2 |
@@ -116,7 +115,7 @@ From a standstill on the line, nobody swings much: at most 0.4 m and 7 deg.
 
 ### The steady wander, after the first 10 m (legs 1 and 2)
 
-| | mppi_lag | mpc_lag_rs | mpc_lag | mpc | safe_mpc (research) |
+| | mppi_lag | mpc_lag_rs | mpc_lag | mpc | safe_mpc (off) |
 |---|---:|---:|---:|---:|---:|
 | Off the line, RMS (m) | 0.44 / 0.69 | 0.62 / 1.03 | 0.51 / 0.59 | 0.55 / 0.98 | **0.43** / 0.62 |
 | Off the line, worst (m) | **0.79** / 1.08 | 1.27 / 1.57 | 1.03 / 1.31 | 1.24 / 2.49 | 1.07 / 1.60 |
@@ -126,7 +125,7 @@ to 1 to 2.5 m, off a straight road's centre line. The road is 6 m wide: 2.5 m is
 
 ### The steering's activity, from moving off (legs 1 and 2)
 
-| | mppi_lag | mpc_lag_rs | mpc_lag | mpc | safe_mpc (research) |
+| | mppi_lag | mpc_lag_rs | mpc_lag | mpc | safe_mpc (off) |
 |---|---:|---:|---:|---:|---:|
 | Ego's steering rate, RMS (rad/s) | **0.185** / 0.202 | 0.191 / 0.220 | 0.208 / 0.253 | 0.209 / 0.247 | 0.205 / 0.260 |
 | Sway, the whole tour (m/s²) | 0.192 | 0.243 | 0.224 | **0.185** | 0.253 |
@@ -134,7 +133,7 @@ to 1 to 2.5 m, off a straight road's centre line. The road is 6 m wide: 2.5 m is
 
 ### The recovery: from 1 m off, turned 5 deg out (leg 3, 3 runs)
 
-| | mppi_lag | mpc_lag_rs | mpc_lag | mpc | safe_mpc (research) |
+| | mppi_lag | mpc_lag_rs | mpc_lag | mpc | safe_mpc (off) |
 |---|---:|---:|---:|---:|---:|
 | Heading off the line, first 5 m (deg) | 14.7 / 29.6 | 15.6 / 23.2 | **5.7** / 6.7 | 17.2 / 24.2 | 19.2 / 30.8 |
 | Crossed to the other side (m) | 1.36 / **2.52** | 0.91 / 1.31 | **0.67** / 1.37 | 0.79 / 1.14 | 1.02 / 1.20 |
@@ -172,7 +171,7 @@ Neither fixes it. The smoother halves the recovery's heading swing but crosses f
 
 ## The lot, as a check (2 runs each, 1 m/s)
 
-| | mppi_lag | mpc_lag_rs | safe_mpc (research) | mpc | mpc_lag |
+| | mppi_lag | mpc_lag_rs | safe_mpc (off) | mpc | mpc_lag |
 |---|---:|---:|---:|---:|---:|
 | Legs reached | **8/8** | **8/8** | **8/8** | **8/8** | 7/8 |
 | Sway (m/s²) | **0.024** | 0.048 | 0.053 | 0.073 | 0.056 |
@@ -191,7 +190,7 @@ out). `log/straight-lot/`.
 |---|---|---|
 | The default follower | **keep `mppi_lag`** | the steadiest from a standstill (0.05 m, 1.2 deg), the least steering, the smallest worst wander (0.79 m); smoothest on the lot |
 | Its weak spot | the recovery | it crossed the line by up to 2.5 m. `mpc_lag` recovers best (5.7 deg, 0.67 m) |
-| The safe MPC (`safe_mpc`, research, off by default) | not for the default | with nothing to keep off it rides like `mpc_lag_rs`, a little rougher (sway 0.253, recovery 19 deg) |
+| The safe MPC (`safe_mpc`, off by default) | not for the default | with nothing to keep off it rides like `mpc_lag_rs`, a little rougher (sway 0.253, recovery 19 deg) |
 | **The smallest fix** (built the same evening as a switch, `replan_from:=path`: scored below) | **the plan, not the follower**: when the car is near its last path, the navigator should keep that path's line (replan from the path, not from the car), so a follower's error is taken out, not kept | the ratchet above. Scored below: it takes the ratchet out, but the wander stays: **not the default** |
 | Then | a lane map of the proving ground, once the lane join is a smooth S-bend (`vehicle.s_bend_length`), not 1 m in 2 m | with a map the plan's reference is the centre line; today's join is too sharp to use |
 
@@ -426,7 +425,7 @@ Built and scored later that night, with two more causes found: [the goal snap](#
 
 Ben, 29 Nov: "Yes, as a switch, then score." `goal_snap:=line` (planner, navigation, sim
 and car launch files; **off by default**, not changed). How it works: [our own
-planner](own-planner.md#the-goal-snap-goal_snapline-29-nov-a-challenger).
+planner](../own-planner.md#the-goal-snap-goal_snapline-29-nov-a-challenger).
 
 ### What it fixes: three causes, not one
 

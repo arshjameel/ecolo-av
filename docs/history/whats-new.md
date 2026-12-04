@@ -2,12 +2,12 @@
 
 > **Frozen on 1 November, as history.** From 0.2 on, what's new goes in [the release notes](release-notes.md).
 >
-> **Nav2 and Gazebo, named below, are gone**: Gazebo on 16 Nov, Nav2 on 17 Nov. Today: Ravensim and our stack (`stack:=ours`). What each was: [Nav2, as it was](history/nav2-as-it-was.md), [Gazebo, as it was](history/gazebo-as-it-was.md).
+> **Nav2 and Gazebo, named below, are gone**: Gazebo on 16 Nov, Nav2 on 17 Nov. Today: Ravensim and our stack (`stack:=ours`). What each was: [Nav2, as it was](nav2-as-it-was.md), [Gazebo, as it was](gazebo-as-it-was.md).
 
 Everything the last few pull requests added (#13 to #19, and the branch after), by area;
 then the best version to take to the car, what's left for CARLA, and which Ubuntu each
-computer should run. Every feature, with who built it: [Features](features.md). How to
-switch each trial on: [Switches](switches.md).
+computer should run. Every feature, with who built it: [Features](../features.md). How to
+switch each trial on: [Switches](../switches.md).
 
 > **The short version**
 > - **Screens:** a hardware panel with simple buttons, and a debug screen that shows what the car sees in 3D.
@@ -17,7 +17,7 @@ switch each trial on: [Switches](switches.md).
 > - **Talking to it:** a local Qwen model with our own harness, and MCP so Claude can drive the sim.
 > - Everything here has run in Gazebo; **none of it has driven the real car yet.**
 
-![The stack: blue boxes are what the last few pull requests built](img/whats-new-stack.svg)
+![The stack: blue boxes are what the last few pull requests built](../img/whats-new-stack.svg)
 
 *Blue: built in the last few pull requests. Grey: there before.*
 
@@ -30,7 +30,7 @@ switch each trial on: [Switches](switches.md).
 Every sensor's number from its own node, and very simple buttons: speed up and down,
 left, right, centre, stop. The car moves only while you **hold** Space (or GO).
 
-![The hardware panel in Gazebo](img/hw-panel-gazebo.png)
+![The hardware panel in Gazebo](../img/hw-panel-gazebo.png)
 
 | What | Why | Status |
 |---|---|---|
@@ -44,7 +44,7 @@ Left: the lidar as cubes in 3D, and where each localizer thinks the car is. Righ
 lidar map from above, and NDT's match. New on 1 Nov: **Nav2's cubes** in red (key V), and
 **localization health**.
 
-![The debug screen: cubes, localizers, Nav2's cubes and the health checks](img/debug-hud-health.png)
+![The debug screen: cubes, localizers, Nav2's cubes and the health checks](../img/debug-hud-health.png)
 
 | Colour | Who says where the car is |
 |---|---|
@@ -65,7 +65,7 @@ lidar map from above, and NDT's match. New on 1 Nov: **Nav2's cubes** in red (ke
 
 ## Localization: where am I?
 
-![Localization: the point cloud feeds NDT and KISS-ICP, beside the two EKFs](img/whats-new-localization.svg)
+![Localization: the point cloud feeds NDT and KISS-ICP, beside the two EKFs](../img/whats-new-localization.svg)
 
 | Piece | What it does | Switch | Result in Gazebo | Status |
 |---|---|---|---|---|
@@ -77,21 +77,21 @@ lidar map from above, and NDT's match. New on 1 Nov: **Nav2's cubes** in red (ke
 | **AMCL** (stock) | a particle filter on a 2D map | `amcl:=true` | lost itself: the EKF wins | built |
 | **Health checks** (Betsi) | warns on gyro bias, a tilted IMU, bad GPS, wrong frames | `health:=true` | on the debug screen, in `pixi run check` | sim |
 
-![NDT keeps the global EKF to 1.6 cm, with or without the GPS](img/whats-new-ndt.png)
+![NDT keeps the global EKF to 1.6 cm, with or without the GPS](../img/whats-new-ndt.png)
 
-![KISS-ICP drifts 8 times less than the wheels, in Gazebo](img/whats-new-odometry.png)
+![KISS-ICP drifts 8 times less than the wheels, in Gazebo](../img/whats-new-odometry.png)
 
 ### NDT, in one picture
 
 The map becomes blobs; a new scan slides and turns until it sits on them.
 
-![NDT: the map, its blobs, a new scan, and the match](img/learn-ndt.png)
+![NDT: the map, its blobs, a new scan, and the match](../img/learn-ndt.png)
 
 ### ICP, in one picture
 
 Each scan point pairs with its nearest map point; move to close the pairs; repeat.
 
-![ICP: pair the points, then move to close the pairs](img/learn-icp.png)
+![ICP: pair the points, then move to close the pairs](../img/learn-icp.png)
 
 ## Perception: what's around?
 
@@ -102,11 +102,11 @@ Each scan point pairs with its nearest map point; move to close the pairs; repea
 | **Lane finder** (classic OpenCV, no model) | finds the lane from the camera | 0.78 ms a picture | sim |
 | Radar clustering (Rust) | radar points into objects | the same answers as the C++, bit for bit | sim |
 
-![RF-DETR finds a stop sign twice as far away as YOLO](img/whats-new-detector.png)
+![RF-DETR finds a stop sign twice as far away as YOLO](../img/whats-new-detector.png)
 
-![RF-DETR finds the stop sign on the bench camera](img/bench-stop-sign.png)
+![RF-DETR finds the stop sign on the bench camera](../img/bench-stop-sign.png)
 
-![The lane finder: the camera, and its bird's-eye view](img/lane-finder.png)
+![The lane finder: the camera, and its bird's-eye view](../img/lane-finder.png)
 
 ## Navigation in 2D and 3D: the lidar for Nav2
 
@@ -119,7 +119,7 @@ The lidar sends about 29,000 points ten times a second. Nav2 reads them one of t
 | Sees height? | no | yes: a kerb, a table edge; a leaning car doesn't see the road |
 | Result in Gazebo | the default | stopped 0.44 m before a post; 4 of 4 legs; 6 ms a cloud |
 
-![The roof lidar from above: one sweep](img/sim-lidar.png)
+![The roof lidar from above: one sweep](../img/sim-lidar.png)
 
 ## Navigation: the route and the steering
 
@@ -133,19 +133,19 @@ The lidar sends about 29,000 points ten times a second. Nav2 reads them one of t
 | Smac 2D | no | 2 of 4 (forward only) | trial |
 | NavFn, Theta* | no | not tried | trial |
 
-![The lattice drives the lot tour 29 s quicker than Hybrid-A*](img/whats-new-planners.png)
+![The lattice drives the lot tour 29 s quicker than Hybrid-A*](../img/whats-new-planners.png)
 
 The lattice strings together short moves our car can really make, worked out from
 `vehicle.yaml` (`pixi run python3 tools/lattice_primitives.py`):
 
-![The lattice's moves for our car](img/lattice-primitives.png)
+![The lattice's moves for our car](../img/lattice-primitives.png)
 
 ### Path followers: who steers along it
 
 `tracker:=pure_pursuit` (or `stanley`, `lqr`, `mpc`) swaps them; in Gazebo, live, with
 keys 1-4 on the debug screen.
 
-![Legs finished by each path follower, forward only](img/whats-new-followers.png)
+![Legs finished by each path follower, forward only](../img/whats-new-followers.png)
 
 MPPI finished fewest, but stays the default: it reads the costmap, so it steers round
 obstacles; the trackers only follow the line.
@@ -156,11 +156,11 @@ On again on the car since 1 Nov, at 0.5 m/s at most, only where the lidar watche
 Forward only, a U-turn in a narrow lane fails about half the time; reversing, the car
 makes a three-point turn (16 of 16 legs with the lattice).
 
-![The lot tour with reversing](img/controllers-lot-reversing.svg)
+![The lot tour with reversing](../img/controllers-lot-reversing.svg)
 
 ## Talking to the car
 
-![Talking to the car: Qwen on the laptop, Claude through MCP](img/whats-new-language.svg)
+![Talking to the car: Qwen on the laptop, Claude through MCP](../img/whats-new-language.svg)
 
 | Piece | What it does | Status |
 |---|---|---|
@@ -172,7 +172,7 @@ makes a three-point turn (16 of 16 legs with the lattice).
 ## The best version: what goes on the car
 
 One pick per job: the car's defaults. The trials stay as switches; real data decides
-them next ([Every test](tests.md), 4e: record the lot, then score them on replay).
+them next ([Every test](../tests.md), 4e: record the lot, then score them on replay).
 
 | Job | The best version | Why | Next in line, and what it waits for |
 |---|---|---|---|
@@ -195,7 +195,7 @@ tested against a pretend server only: **it has never met a real one.**
 
 | # | Left | Who | Size |
 |---|---|---|---|
-| 1 | **Which CARLA** is on the desktop: `CarlaUE4` = 0.9.x, `CarlaUnreal` = 0.10. Its Python client, the same version, in our environment ([CARLA](carla.md), step 2) | the lab | 30 min |
+| 1 | **Which CARLA** is on the desktop: `CarlaUE4` = 0.9.x, `CarlaUnreal` = 0.10. Its Python client, the same version, in our environment ([CARLA](../carla.md), step 2) | the lab | 30 min |
 | 2 | **The first real run:** `pixi run carla-car host:=127.0.0.1` with the server up; drive with the keyboard, then a Nav2 goal | the lab | 1 h |
 | 3 | **A `carla` profile in the graph check** (`pixi run check carla`): the contract doesn't list which topics must be live in CARLA yet | Claude, now | small |
 | 4 | **The new switches in `carla.launch.py`:** it passes reversing, but not `planner`, `tracker`, `voxels`, `kiss_icp`, `kiss_ekf` (it gets Nav2's defaults) | Claude, now | small |
@@ -205,7 +205,7 @@ tested against a pretend server only: **it has never met a real one.**
 | 8 | **NDT in CARLA:** needs a lidar map of the CARLA town (`ndt-map` drives Gazebo only today) | Claude | half a day |
 
 Not on the list, on purpose: CARLA's own ROS 2 (`--ros2`) stalls on Jazzy, so our adapter
-talks to CARLA through its Python client instead ([CARLA](carla.md), "Other ways").
+talks to CARLA through its Python client instead ([CARLA](../carla.md), "Other ways").
 
 ## The computers: which Ubuntu
 
@@ -229,7 +229,7 @@ push). Upgrading is the hardware lead's call (Q24).
 | Tool | Does |
 |---|---|
 | `pixi run pick` | a menu of every switch above, in plain words; it runs the command |
-| [Switches](switches.md) | every switch on one page |
-| [Trials](trials.md) | every result, and how it was measured |
+| [Switches](../switches.md) | every switch on one page |
+| [Trials](../trials.md) | every result, and how it was measured |
 | `pixi run check <profile>` | the running graph against the contract, then the health line |
 | `pixi run python3 tools/whats_new_figures.py` | redraws this page's diagrams and charts |

@@ -3,7 +3,7 @@
 How a change gets from your laptop into `main`. Everyone follows the same steps,
 maintainers included.
 
-New here? Set up your laptop first: [Getting started](docs/getting-started.md) (30 minutes).
+New here? Set up your laptop first: [Your first day](docs/first-day.md).
 
 ## The flow
 

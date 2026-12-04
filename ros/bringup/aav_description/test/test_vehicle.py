@@ -506,7 +506,7 @@ def test_trackers_sit_beside_the_controllers_and_mppi_lag_is_the_default():
     assert vehicle.check_tracker('mppi_lag', reversing=True) == 'mppi_lag'
     assert vehicle.check_tracker('mpc_full', reversing=True) == 'mpc_full'
     assert vehicle.check_tracker('mpc_lag_rs', reversing=True) == 'mpc_lag_rs'
-    # mpc_data (research, off by default) drives forward only.
+    # mpc_data (off by default) drives forward only.
     assert set(vehicle.FORWARD_ONLY_TRACKERS) == {'mpc_data'}
     assert vehicle.check_tracker('mpc_data') == 'mpc_data'
     with pytest.raises(ValueError, match='forwards only'):

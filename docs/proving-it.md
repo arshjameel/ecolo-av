@@ -111,21 +111,6 @@ still runnable, and they never open or shut a rung.
 | the whole stack drives in the simulator | `pixi run sim-check` (its own simulator, no picture) | `stack` |
 | the bench stand-in: the real boards, no car | `pixi run bench-check` | `bench` |
 
-### What happened to the old rungs and their saved results
-
-Until 23 Nov the rungs were named after places. The progress file is **never rewritten**;
-old lines are read like this:
-
-| Old rung | Now | Its old results |
-|---|---|---|
-| `stands` | rung 1 (the same run, the same pass mark) | still rung 1's |
-| `code`, `stack`, `bench` | the checks above, under the same names | still theirs |
-| `hallway`, `lot`, `route` | gone | kept in the file, **not shown**; `pixi run ladder` says how many. Not mapped forward: those passes were judged by their own sessions' pass marks, which are not the pass marks of rungs 2 to 4 |
-
-Their commands still work from a terminal (`pixi run car-test --hallway --sim`, `--lot`,
-`pixi run measure controllers --tours lot`). Rungs 2 and 3 run some of the lot's tests
-(`car-test --lot --rung`); rung 4 its own drive.
-
 ## The proving ground (29 Nov)
 
 Ben, 29 Nov, watching `ladder all --sim` on the road world: "the white ground with fog and
@@ -479,40 +464,6 @@ Neither car can be passed on its kerb side: 0.6 m is left there, the car is 1.0 
 | The path driven over the plan, on the painted road | from above, map frame: the painted cars, kerbs and left half shaded; the first plan (dashed), the true path |
 | The room to the nearest painted thing | along the road: the body's room to the nearest car or kerb (solid), the 0.3 m mark (dashed) |
 
-### The runs (29 Nov, Ben's MacBook)
-
-The dry run's simulator, headless (`tools/dry_run.py`'s `SIM_ARGS`, ROS domain 223,
-`tools/ros.sh --local`), then `pixi run ladder run 4` (PASS: 21.1 m, 0.14 m off the plan),
-then `pixi run ladder run 5`. The default stack (`stack:=ours`) already follows with
-`map_correction:=slow` (its steering, `mppi_lag_1k`; the follower's parameter read back:
-true). Runs 4 and 5: the simulator started again with the switch. **PASS all five.**
-
-| Run | Follower's map correction | Nearest: car 1 | car 2 | right kerb | left kerb | Furthest left passing car 1 | Stops | Left outside the zone | Stopped from the goal |
-|---|---|---|---|---|---|---|---|---|---|
-| 1 | slow (the default) | 0.64 m | 1.35 m | 1.00 m | 1.62 m | y = 0.78 | 0 | 0 % of 45 m | 0.66 m |
-| 2 | slow | 0.86 m | 1.52 m | 0.83 m | 1.39 m | y = 1.01 | 0 | 0 % | 0.75 m |
-| 3 | slow | 0.62 m | 1.38 m | 0.91 m | 1.67 m | y = 0.73 | 0 | 0 % | 0.72 m |
-| 4 | `map_correction:=newest` | 0.79 m | 1.06 m | 0.86 m | 1.44 m | y = 0.96 | 0 | 0 % | 0.94 m |
-| 5 | `map_correction:=slow`, given by hand | 0.62 m | 1.17 m | 0.92 m | 1.50 m | y = 0.87 | 0 | 0 % | 0.77 m |
-
-Each drive: about 70 m in 29 s of the simulator's clock (`sim_speed:=3`), 3 plans.
-
-What it shows:
-
-- The plan goes left only as far as it must: the left half costs 120 more, so the car
-  passes car 1 with its middle at y = 0.7 to 1.0, 0.6 to 0.9 m clear of it.
-- Car 2 needs no move: the car is back in its lane by x = 130, 8 m before car 2.
-- The two follower settings are alike here: the road is short and straight, and the
-  drift `slow` fixes grows over a longer straight ([league results](league-results-2026-11-29.md)).
-
-**And in the whole suite**: `pixi run ladder all --sim` in the same simulator (run 5's,
-domain 223): rungs 1, 2, 3, 4, **5** and 7 PASS, in order; rung 5 0.51 m from car 1, no
-stop, 0 % left outside the zone.
-
-Not run yet: on the car (needs the painted topic on the car, and a place to paint).
-The tests window draws rung 5's two lines, not yet the painted cells under them (the
-report page draws both).
-
 ## Rung 7: Things around the car, moving ones too
 
 **The question: does it find them and follow them, and does it stop for a person who could
@@ -734,7 +685,7 @@ Pictures: the window's own screenshots, pretend data (`--pretend`, `--rung`, `--
 | right: **BEFORE YOU START** | the checks that move no car, a mark and a **Run** each; **The simulated car**: on stands or on the ground, and its one button | as before |
 | right: **ON THE CAR** | the car's result, its command as text, "a person starts a car test" | **Copy** only |
 | right: **BY HAND** | write down a result by hand | `pixi run ladder record ...` |
-| right: **RESEARCH** | the barrier watch, outside the capstone's scope | as before |
+| right: **RESEARCH** | the barrier watch (the MPC's barriers, off by default): not a rung | as before |
 | bottom: **messages** | the run's lines, newest at the bottom; during a session typed in a terminal, its newest lines | |
 
 | Rule | |
@@ -775,7 +726,7 @@ screen" = the ladder window beside the simulator you can see.
 | 3: map the hallway | ❌ no | `record-drive --sim` starts its own simulator from a terminal; no rung, no button |
 | 4: the hallway, empty (phase B) | ✅ yes | **ran: 12 of 12 passes, the fitted model matched all 12**. Not as the car: nobody turns the car round (no slope from both ways), no NDT, the "hallway" is open ground |
 | 5: the hallway, a person aboard | 🟡 partly, not run | `pixi run dry-run payload:=80` then the hallway rung should do it; nothing records the weight (TODO 257) |
-| 6: the lot | ✅ yes, in the simulator | the whole session passes with the `default` speed loop, 6 of 6 (23 Nov), since `speed-up`, `brake` and `throttle-map` hold their top speed 2.5 s before slowing ([why](actuator-tests.md#why-it-fails-23-nov), TODO 275). Not as the car: no room limit, and nobody turns it round |
+| 6: the lot | ✅ yes, in the simulator | the whole session passes with the `default` speed loop, 6 of 6 (23 Nov), since `speed-up`, `brake` and `throttle-map` hold their top speed 2.5 s before slowing ([why](history/actuator-tests-log.md#why-it-fails-23-nov), TODO 275). Not as the car: no room limit, and nobody turns it round |
 | 7: a campus mapping drive | ❌ no | a person drives it; `record-drive --sim` is a terminal's |
 | 8: offline processing | ❌ no | no car and no simulator in it: laptops, hours |
 | 9: the car drives itself | 🟡 partly | the **route** rung runs one scored drive round the test lot through the whole stack (**ran: every goal reached, exit 0**), in its own simulator with **no picture**, not on the campus, not on a map of ours |
@@ -899,3 +850,5 @@ A challenger replaces the default only by [the league's rules](league.md#how-a-c
 | 10 | ~~The stage-4 tests stop themselves above 1 m/s in Ravensim~~: done 23 Nov, the tests hold their top speed 2.5 s; the runaway rule and the speed loop unchanged. Left: the `default` loop still overshoots (11 % at 1 m/s), TODO 27 | 275 |
 | 11 | ~~Nobody puts the simulated car back on the start line~~ done 28 Nov: the ladder puts it at each rung's start (`tools/sim_place.py`). Left: a test run by hand still drives on from where the car is | 273, 309 |
 | 9 | On stands the simulator's free-wheel mass (20 kg) and drag are guesses; its odometry reads the rear wheels, today's car the front | 49b, and a stands measurement |
+
+Older test records and scores: [the log](history/proving-it-log.md).

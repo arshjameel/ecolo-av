@@ -1,16 +1,16 @@
 # Perception models, the lidar, and a map on the HUD
 
 > **A snapshot from 15 October 2026: the options we weighed, and why.** It is not how
-> things run now. What runs today, and who reads each topic: [Perception](perception.md).
-> Also [Status](status.md), [Camera pipeline](camera-pipeline.md) and
-> [the HUD's map window](hud.md#the-map-window-big-screen).
+> things run now. What runs today, and who reads each topic: [Perception](../perception.md).
+> Also [Status](../status.md), [Camera pipeline](../camera-pipeline.md) and
+> [the HUD's map window](../hud.md#the-map-window-big-screen).
 >
 > Still open from this page (13 Nov): lidar clusters, a 3D detector, camera + lidar
 > together, a per-pixel road mask (`segmenter`), and the recorded-drive model test.
 
 Written 15 October 2026. **Since then:** the detector is RF-DETR Nano, not YOLO
 (Ben, 23 Oct), as TensorRT on the Orin and Core ML on a Mac: see
-[Perception](perception.md#models). YOLO stays as `detector:=yolo`. It answers:
+[Perception](../perception.md#models). YOLO stays as `detector:=yolo`. It answers:
 
 1. YOLO, OpenCV, or the previous teams' trained models?
 2. What do we do with the lidar? Can we just download a model?
@@ -21,8 +21,8 @@ Written 15 October 2026. **Since then:** the detector is RF-DETR Nano, not YOLO
 > - **Use stock YOLO for objects** (answered 23 Oct: RF-DETR Nano by default; YOLO with `detector:=yolo`): one model, run as TensorRT on the Orin and Core ML on a Mac. **Keep OpenCV for lane lines** (already done: under 1 ms a frame).
 > - **The previous teams' trained model is lost** (`best.pt` was on someone's laptop) and knew one label. Start from stock, and train our own later only if the stock one fails on our recordings.
 > - **Lidar: no model to start.** Put its points straight into the costmap and the stop zone. Clustering next. A downloaded 3D detector last, and only if needed.
-> - **Per-pixel, for where the road is: NVIDIA's CitySemSegFormer** (a ready ONNX file), run with ONNX Runtime, not Isaac ROS: Isaac ROS isn't on Jazzy for the Orin yet (since then: Isaac ROS 4.6 supports the Orin on JetPack 7.2, [Perception](perception.md#isaac-ros-nvidia)).
-> - **A map on the HUD: yes.** The raylib HUD can draw offline map tiles with the car's GPS dot on top. (Answered: built 15-16 Oct as [the map window](hud.md#the-map-window-big-screen).)
+> - **Per-pixel, for where the road is: NVIDIA's CitySemSegFormer** (a ready ONNX file), run with ONNX Runtime, not Isaac ROS: Isaac ROS isn't on Jazzy for the Orin yet (since then: Isaac ROS 4.6 supports the Orin on JetPack 7.2, [Perception](../perception.md#isaac-ros-nvidia)).
+> - **A map on the HUD: yes.** The raylib HUD can draw offline map tiles with the car's GPS dot on top. (Answered: built 15-16 Oct as [the map window](../hud.md#the-map-window-big-screen).)
 
 ## 1. Camera perception: which tool for which job
 
@@ -68,7 +68,7 @@ YOLO is AGPL-3.0.
 The photos show **ribbon (CSI) cameras** on the Pi 5s. Our camera driver, `usb_cam`, only
 reads **USB** cameras. The camera Pis need a libcamera driver instead, such as `camera_ros`.
 (Answered: the audits of 16 and 21 Oct found MediaMTX on the camera Pi. Both front ribbon
-cameras are on one Pi 5: MediaMTX → `aav_camera_stream` on the Orin, [Camera pipeline](camera-pipeline.md).)
+cameras are on one Pi 5: MediaMTX → `aav_camera_stream` on the Orin, [Camera pipeline](../camera-pipeline.md).)
 
 ## 3. The lidar: three steps
 
@@ -112,8 +112,8 @@ known.
 |---|---|
 | The 2025-26 Flutter app's map page (`flutter_map`) | written; it needs a tile server on the dash Pi, which isn't in git (answered: archived 25 Oct, Q29) |
 | `ottawa.db`: 606,628 places for the search box | `pixi run get places` |
-| OSRM road routes | Docker on the dash Pi; data not in git (answered: [Street routes](routes.md), Valhalla, since) |
-| The raylib HUD (ours) | speed, e-stop, GPS panel, camera, topic health. **No map yet** (answered: [the map window](hud.md#the-map-window-big-screen), built since) |
+| OSRM road routes | Docker on the dash Pi; data not in git (answered: [Street routes](../routes.md), Valhalla, since) |
+| The raylib HUD (ours) | speed, e-stop, GPS panel, camera, topic health. **No map yet** (answered: [the map window](../hud.md#the-map-window-big-screen), built since) |
 
 ### How the raylib HUD would draw one
 
@@ -149,7 +149,7 @@ that ... nvidia has some per pixel object detection models."
 | **Drivable area + lanes** | road and lane pixels | TwinLiteNet, YOLOPv2 | a cheap road mask for a small car |
 
 Per-pixel is what our costmap is missing: the planner doesn't know where the road is (outside the lane map) (see
-[Maps and position](maps-and-position.md)). A road mask, projected onto
+[Maps and position](../maps-and-position.md)). A road mask, projected onto
 the ground, becomes a costmap layer: off-road = high cost.
 
 ### NVIDIA's options

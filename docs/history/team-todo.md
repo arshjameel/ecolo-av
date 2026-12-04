@@ -1,8 +1,8 @@
 # The team's work list, after Friday's audit
 
-> **A snapshot from 15 October 2026**, kept as a record: its "Audit says", "Who" and "Done" columns were never filled in. What's true now: [Status](status.md), [The plan](plan.md) and `TODO.md`. The audits ran on 16 and 21 Oct and 6 Nov (`docs/history/audit-*-car.md`). The steps at the car are now [Car day](car-day.md), [Car setup](car-setup.md) and [Rolling out](rollout.md).
+> **A snapshot from 15 October 2026**, kept as a record: its "Audit says", "Who" and "Done" columns were never filled in. What's true now: [Status](../status.md), [The plan](../plan.md) and `TODO.md`. The audits ran on 16 and 21 Oct and 6 Nov (`docs/history/audit-*-car.md`). The steps at the car are now [Car day](../car-day.md), [Car setup](../car-setup.md) and [Rolling out](rollout.md).
 >
-> **Nav2 and Gazebo, named below, are gone**: Gazebo on 16 Nov, Nav2 on 17 Nov. Today: Ravensim and our stack (`stack:=ours`). What each was: [Nav2, as it was](history/nav2-as-it-was.md), [Gazebo, as it was](history/gazebo-as-it-was.md).
+> **Nav2 and Gazebo, named below, are gone**: Gazebo on 16 Nov, Nav2 on 17 Nov. Today: Ravensim and our stack (`stack:=ours`). What each was: [Nav2, as it was](nav2-as-it-was.md), [Gazebo, as it was](gazebo-as-it-was.md).
 
 Written 15 October 2026, **before** the audit, as a draft. After Friday, update it from
 what the audit found: tick the "Audit says" column, fix each task's size, and put a name
@@ -66,7 +66,7 @@ Tick a task by moving it to "Done" at the bottom, with the date and the commit.
 | 7 | Then A3 | ☐ |
 | ↩ | **Way back:** restore the full image with `l4t_backup_restore.sh` | |
 
-Details: [docs/platforms.md](platforms.md), "Moving the Orin to JetPack 7.2".
+Details: [docs/platforms.md](../platforms.md), "Moving the Orin to JetPack 7.2".
 
 ## B. The drive path: throttle, steering, brake, e-stop
 
@@ -76,7 +76,7 @@ Details: [docs/platforms.md](platforms.md), "Moving the Orin to JetPack 7.2".
 | B2 | ⚠️ **A command timeout on the ESP32**: no command for 100 ms → brake. Either flash the Rust ESP32 (`boards/esp32-umod`, merged 15 Oct) after its bench plan, or add a timeout to today's firmware. Close the open update page | M | Ben's go-ahead to flash; a spare ESP32 for the bench (`docs/esp32-bench.md`) | unplug the Motor-Pi's UART while driving on stands → the car brakes | | |
 | B3 | **The e-stop input**: wire the e-stop to the board, so the firmware knows | S | audit S1 (what the Kar-Tech and the mushroom cut) | press each e-stop → `/vehicle/status` shows it | | |
 | B4 | **Brake safe state**: what the brake does with power cut, and at boot | S | audit S2; the Jrk G2 settings (D6) | written in `vehicle.yaml` / the firmware; tested on stands | | |
-| B5 | **Calibrate** steering (centre, full lock each way), throttle (deadband, top speed), brake (travel). The tests are a script: `pixi run actuator-test <test> --stands`, then in the lot ([docs/actuator-tests.md](actuator-tests.md)) | M | B1; the Jrk settings (D6, N9); measurements (M5) | `vehicle.yaml` has measured numbers; the scripted drive goes straight within 0.5 m over 10 m | | |
+| B5 | **Calibrate** steering (centre, full lock each way), throttle (deadband, top speed), brake (travel). The tests are a script: `pixi run actuator-test <test> --stands`, then in the lot ([docs/actuator-tests.md](../actuator-tests.md)) | M | B1; the Jrk settings (D6, N9); measurements (M5) | `vehicle.yaml` has measured numbers; the scripted drive goes straight within 0.5 m over 10 m | | |
 | B6 | **Steering position feedback**: the actuator's own pot, or the KTC-100. The 2024-25 firmware read it from the steering Jrk G2 (`getScaledFeedback()`, docs/older-code.md): try that first | M | audit D6, D7 (wire count) | steering angle in `/vehicle/status`, within 1° | | |
 | B7 | **CAN (the KEFC plan)**: **the hardware lead decides** (CAN or not, the wheel boards, the 100 ms timeout), then order the parts | M | audit C1 (is U7 wired to the ESP32?); the hardware lead's decision. The ROS side is ready: CAN v0.2.0 (wheel speed frames, 100 ms timeout) and `spine_bridge`'s `/vehicle/wheels` merged 15 Oct (`can-v2-work`) | `candump` shows the spine's frames on the Orin | | |
 | B8 | **The first drive on the ground**, walking pace, empty lot, safety driver | S | B1, B2, B3, B5 | `a-to-b.md` test 5: a scripted 10 m at 0.5 m/s | | |
@@ -109,7 +109,7 @@ Details: [docs/platforms.md](platforms.md), "Moving the Orin to JetPack 7.2".
 
 ### D4 in detail: the two screens
 
-How it works: [docs/car-screens.md](car-screens.md). Two systemd *user* units start
+How it works: [docs/car-screens.md](../car-screens.md). Two systemd *user* units start
 `hud` and `map` at login, each with `--fullscreen --monitor <name>`.
 
 | Ready (15 Oct, tested on a Mac) | The audit must confirm |

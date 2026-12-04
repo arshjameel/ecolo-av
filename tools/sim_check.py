@@ -4,7 +4,7 @@ Sim check: start the road world headless, then test the car's whole graph in it.
 
 Ravensim, our own simulator, and our own stack. Gazebo went on 16 Nov (its last scores:
 docs/history/gazebo-as-it-was.md); Nav2 on 17 Nov (TODO 184; its last scores:
-docs/league-results-2026-11-16.md).
+docs/history/league-results-2026-11-16.md).
 
     pixi run sim-check                     (about 2 minutes, on this computer only)
     pixi run -e ml sim-check --perception  (adds the detector and the stop sign: 2 more minutes)

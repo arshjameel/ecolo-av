@@ -9,7 +9,7 @@
 //! ```
 //!
 //! Planning from the car keeps each follower's error: on an empty map the new plan is a
-//! straight line at the car's own offset (a ratchet, `docs/league-results-2026-11-29.md`
+//! straight line at the car's own offset (a ratchet, `docs/history/league-results-2026-11-29.md`
 //! "Straight lines"). Planning from the old line pulls the follower back to it.
 
 use crate::Pose;

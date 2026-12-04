@@ -34,7 +34,7 @@ until its picture is out, when tools/software_gl.sh draws them (Mesa's lavapipe,
 too slow for real time). The world then runs slower than real time, and every camera gets
 its full rate in sim time. true or false sets it either way.
 
-spine:=true puts the spine in the loop (docs/full-simulation.md step 4): the car's own
+spine:=true puts the spine in the loop (docs/history/full-simulation.md step 4): the car's own
 spine_bridge takes ego's commands instead of sim_adapter, and spine_sim (car:=ravensim)
 runs the spine's firmware logic (spine-core) on its CAN frames,
 on the simulated clock:

@@ -1,6 +1,6 @@
 //! The goal snap (`goal_snap:=line`) on the swerve it is for: the proving ground's
 //! straight, its goal at (10, 0) on a cell edge (the map's origin -100 m, 0.25 m cells),
-//! the car 40 m back and a little to one side (docs/league-results-2026-11-29.md, "The
+//! the car 40 m back and a little to one side (docs/history/league-results-2026-11-29.md, "The
 //! swerve near the goal").
 
 use costmap::cost::FREE;

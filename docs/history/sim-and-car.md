@@ -2,13 +2,13 @@
 
 > **A record of 13 November.** Gazebo went on 16 Nov, Nav2 on 17 Nov, collision_monitor
 > became our stop zone: where this page says Gazebo, read Ravensim; Nav2, our navigation.
-> Today: [Status](status.md), [How it fits](how-it-fits.md), and for the next car day
-> [Before the live car test](before-the-car.md).
+> Today: [Status](../status.md), [How it fits](../how-it-fits.md), and for the next car day
+> [Before the live car test](../before-the-car.md).
 
 Written 15 October 2026, checked 25 October and 13 November. **This page:** what is
-simulated, what is real, and which layer swaps. How to run it: [Simulation](simulation.md);
-the plan behind it: [Full simulation](full-simulation.md); the simulator: [Ravensim](own-simulator.md), our own (Gazebo until 16 Nov:
-[Gazebo, as it was](history/gazebo-as-it-was.md)). Where it says Gazebo, it was measured
+simulated, what is real, and which layer swaps. How to run it: [Simulation](../simulation.md);
+the plan behind it: [Full simulation](full-simulation.md); the simulator: [Ravensim](../own-simulator.md), our own (Gazebo until 16 Nov:
+[Gazebo, as it was](gazebo-as-it-was.md)). Where it says Gazebo, it was measured
 there before 16 Nov; Ravensim plays the same part. It answers three questions:
 
 1. How far did we get with Gazebo?
@@ -19,7 +19,7 @@ there before 16 Nov; Ravensim plays the same part. It answers three questions:
 > - **Gazebo works**, and it **does produce sensor data**: an IMU, a GPS, wheel speed, a camera, a radar and a lidar, all on `main`.
 > - The three cameras, the radar and the lidar are in the **road world** and the **parking lot**: `pixi run sim world:=road` or `world:=test_lot` (all on by default since 15 Oct; `lidar:=false` drops the lidar).
 > - **The car's lidar** is a roof Velodyne VLP-16: the stock `velodyne` driver, on by default on the car, untested with the real lidar.
-> - **Almost none of our code has run on the real car.** On 13 Nov the car drove with only the localization update installed ([Status](status.md)): no recording or numbers in the repo yet. Everything else "works" in simulation or on the bench only.
+> - **Almost none of our code has run on the real car.** On 13 Nov the car drove with only the localization update installed ([Status](../status.md)): no recording or numbers in the repo yet. Everything else "works" in simulation or on the bench only.
 > - The point of simulation: the **same nodes** run in all three places. Only the bottom layer changes.
 
 ## 1. The big idea: swap the bottom layer
@@ -73,7 +73,7 @@ Gazebo sensor → ros_gz_bridge → /gazebo/... → one node per sensor → the 
 
 `sim_adapter` (the car), `sim_imu`, `sim_gps` and `sim_radar` rename everything to the **same names the real drivers use** (`/sensors/gps/fix`, `/sensors/imu/data_raw`, `/vehicle/odom`). The software above can't tell the difference. One process each, as each sensor on the car has its own driver.
 
-![The simulated car in Gazebo](img/gazebo-car.png)
+![The simulated car in Gazebo](../img/gazebo-car.png)
 
 ### In the road world (`pixi run sim world:=road`)
 
@@ -86,11 +86,11 @@ Merged from the branch `wt/sim-full` on 15 Oct. Rates measured on Ben's Mac, on 
 | A radar on the grill (a lidar shaped like it) | `/sensors/radar/points` (via `/vehicle/sim/radar/points`) | 10 Hz | ✅ |
 | A 16-beam lidar on the roof | `/sensors/lidar/points` | 10 Hz | ✅ on by default (15 Oct): all sensors together pass on a quiet Mac. Earlier failures came from other programs competing |
 
-![What the three simulated cameras see](img/sim-cameras.png)
+![What the three simulated cameras see](../img/sim-cameras.png)
 
 - **Cameras and lidars on a Mac:** they render without a window, and didn't crash.
 - **Checked by** `pixi run sim-check`: every check passes, on 15 Oct.
-- **Details:** [Simulation](simulation.md): every sensor's noise, the lidar, what isn't simulated.
+- **Details:** [Simulation](../simulation.md): every sensor's noise, the lidar, what isn't simulated.
 
 ### Not simulated at all
 
@@ -121,7 +121,7 @@ Merged from the branch `wt/sim-full` on 15 Oct. Rates measured on Ben's Mac, on 
 |---|---|---|
 | **The car runs ROS 2 Humble; we use Jazzy** | the two can't talk on one network (Q24) | reflash the Orin, or run our Jazzy through Pixi on its Ubuntu 22.04 (`pixi run car-kit`) |
 | **What runs on each computer** | surveyed in the audits of 16 and 21 Oct (`docs/history/audit-2026-10-16-car.md`, `audit-2026-10-21-car.md`) | done |
-| **The drive path is still the 2025-26 one** | Motor-Pi + the C++ ESP32 over UART. Our `aav_legacy` backend speaks it, but has never been tried | the [car day](car-day.md) |
+| **The drive path is still the 2025-26 one** | Motor-Pi + the C++ ESP32 over UART. Our `aav_legacy` backend speaks it, but has never been tried | the [car day](../car-day.md) |
 | **The CAN bus has only sensors** | the wheel sensors' Arduino on the Orin's CAN; no CAN spine yet | the hardware lead |
 
 ## 6. Today vs after the KEFC changes
@@ -140,7 +140,7 @@ Merged from the branch `wt/sim-full` on 15 Oct. Rates measured on Ben's Mac, on 
 
 1. **Done 15 Oct:** the Gazebo camera, radar and lidar, merged into `main`.
 2. **Done 16 and 21 Oct:** the audits found what really runs.
-3. **Next ([car day](car-day.md)):** get our stack onto the car, either Jazzy on the Orin or Pixi, and listen first: `ros2 topic hz /sensors/gps/fix`.
+3. **Next ([car day](../car-day.md)):** get our stack onto the car, either Jazzy on the Orin or Pixi, and listen first: `ros2 topic hz /sensors/gps/fix`.
 4. **Then:** drive on stands through `aav_legacy`, before any CAN work.
 5. **Then:** the KEFC parts, the CAN bench with a CANable, one board at a time.
 
@@ -159,4 +159,4 @@ Merged from the branch `wt/sim-full` on 15 Oct. Rates measured on Ben's Mac, on 
 | The bench instead | `pixi run bench`, then `pixi run bench-check` |
 | The HUD on top of it | `pixi run hud` |
 
-More detail: [Simulation](simulation.md), [Bench mode](bench.md), [Status](status.md).
+More detail: [Simulation](../simulation.md), [Bench mode](../bench.md), [Status](../status.md).

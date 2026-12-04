@@ -6,7 +6,7 @@ Written 15 October 2026. **Hand this to whoever measures the car.** Fill in the
 Some are measured since 1 Nov (Betsi: the wheelbase, both tracks, the IMU, the lidar, the
 GPS's height); the rest are still guesses. Which is which:
 [Car measurements](car_measurements.md#what-is-measured-and-what-is-still-a-guess).
-This page is the **tape-measure sheet**; the driving tests are [Know the car](know-the-car.md).
+This page is the **tape-measure sheet**; the driving tests are [Know the car](history/know-the-car.md).
 
 > **The short version**
 > - **Everything is measured from one spot: on the floor, under the middle of the rear axle.** We call it the **zero point**.

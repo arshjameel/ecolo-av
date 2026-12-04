@@ -73,7 +73,7 @@ Ours stopped the car 0.93 m before the radar's box (Nav2's 0.91 m, the round bef
 ## The last scores
 
 Nav2's last whole-stack scores, against ours, are in
-[the league's scores, 16 Nov](../league-results-2026-11-16.md). In short:
+[the league's scores, 16 Nov](league-results-2026-11-16.md). In short:
 
 | Level | Nav2 | Ours |
 |---|---|---|

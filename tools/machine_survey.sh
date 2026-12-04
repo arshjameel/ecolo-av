@@ -13,7 +13,7 @@
 # - never probes I2C (i2cdetect): the actuators share the bus. It only lists /sys;
 # - `sudo -n`: uses sudo only if it needs no password, and never asks.
 # Secrets: lines that look like a password, token or key are cut to "<redacted>". Still
-# read the output before sharing it (docs/audit-friday.md).
+# read the output before sharing it (docs/history/audit-friday.md).
 #
 # Linux (Ubuntu, Raspberry Pi OS, JetPack). On QNX or a Mac, many sections print nothing.
 

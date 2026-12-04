@@ -4,7 +4,7 @@ Written 1 November 2026, for a student on their own. Ben, 1 Nov: "we are going t
 to each node, upgrade the os, and install our code. Make sure we setup the boot process".
 This page sets up **one computer**. **Which one, and when:** [Car day](car-day.md) owns the
 order; the upgrades are its [Day B](car-day.md#day-b-upgrades-and-the-reflash). The short
-version, and how to put a newer version on later: [Rolling out](rollout.md).
+version, and how to put a newer version on later: [Rolling out](history/rollout.md).
 
 > **The short version**
 > - **One script per computer:** `bash car_setup.sh <role>`. With no `--apply` it only prints what it would do.
@@ -89,7 +89,7 @@ An upgrade in place: no new card. Car day's [Day B](car-day.md#day-b-upgrades-an
 Pi OS can't become Ubuntu in place: that is a **new SD card** with Ubuntu Server 24.04
 (Raspberry Pi Imager → Other general-purpose OS → Ubuntu).
 
-The camera Pis **stay on Pi OS** ([What's new](whats-new.md#the-computers-which-ubuntu)):
+The camera Pis **stay on Pi OS** ([What's new](history/whats-new.md#the-computers-which-ubuntu)):
 they run no ROS, and the Pi camera works best on Pi OS. So for them:
 `bash car_setup.sh camera_pi upgrade --apply`, then `services --apply` (MediaMTX at boot,
 the Orin's time).

@@ -22,11 +22,11 @@ see it. About 15 minutes to read.
 | Speed | 7 heavy nodes in Rust; the detector through ONNX |
 
 The words: a **champion** is the default; a **challenger** runs beside it and takes over
-only when it wins on the same routes ([the league](league.md)).
+only when it wins on the same routes ([the league](../league.md)).
 
 ## Ravensim, our simulator
 
-![Ravensim's chase camera on the campus, graphics:=pretty, our stack driving (17 Nov)](img/release-0.4-ravensim.jpg)
+![Ravensim's chase camera on the campus, graphics:=pretty, our stack driving (17 Nov)](../img/release-0.4-ravensim.jpg)
 
 | Question | Answer |
 |---|---|
@@ -37,13 +37,13 @@ only when it wins on the same routes ([the league](league.md)).
 | **How to see it** | `pixi run ravensim` (an empty world; `world:=road` for the road), or `pixi run campus` once, then `pixi run ravensim world:=campus` |
 | **Without a GPU** | put `tools/software_gl.sh` in front: the clock waits for each camera picture |
 
-The campus before `graphics:=pretty`, for comparison ([Looks](own-simulator.md#looks-graphicspretty-17-nov)):
+The campus before `graphics:=pretty`, for comparison ([Looks](../own-simulator.md#looks-graphicspretty-17-nov)):
 
-![The campus, before graphics:=pretty](img/ravensim-campus-before.png)
+![The campus, before graphics:=pretty](../img/ravensim-campus-before.png)
 
 ## The developer window
 
-![The developer window, live on Ravensim's campus, our stack driving down University Drive (17 Nov)](img/release-0.4-dev-window.jpg)
+![The developer window, live on Ravensim's campus, our stack driving down University Drive (17 Nov)](../img/release-0.4-dev-window.jpg)
 
 | Panel | What it shows |
 |---|---|
@@ -62,7 +62,7 @@ The campus before `graphics:=pretty`, for comparison ([Looks](own-simulator.md#l
 
 ## RavenTiles: the map in chunks
 
-![The map panel on the campus: the 64 m chunks loaded round the car (blue squares), the lane lines, the route (light blue), the plan (green)](img/release-0.4-map.jpg)
+![The map panel on the campus: the 64 m chunks loaded round the car (blue squares), the lane lines, the route (light blue), the plan (green)](../img/release-0.4-map.jpg)
 
 | Question | Answer |
 |---|---|
@@ -93,11 +93,11 @@ The campus before `graphics:=pretty`, for comparison ([Looks](own-simulator.md#l
 | **Why** | one planner over the whole campus was too slow and too big; each level now looks only as far as it needs |
 | **Numbers** | the middle level: 20 of 20 legs, the same as the whole map; Lanelet2 routes in under 1 ms (998 lanes on the campus) |
 | **Left** | far campus goals in steps stay a challenger (TODO 175) |
-| **Read more** | [Three levels](designs/2026-11-15_three-levels.md) |
+| **Read more** | [Three levels](../designs/2026-11-15_three-levels.md) |
 
 ## Lanes: keep right
 
-![A campus road in Ravensim: the car keeps the right lane, the centre line on its left](img/ravensim-campus-after.png)
+![A campus road in Ravensim: the car keeps the right lane, the centre line on its left](../img/ravensim-campus-after.png)
 
 | Question | Answer |
 |---|---|
@@ -109,7 +109,7 @@ The campus before `graphics:=pretty`, for comparison ([Looks](own-simulator.md#l
 
 ## Kerbs
 
-![Where the car stopped before a 0.3 m kerb](img/release-0.4-kerbs.png)
+![Where the car stopped before a 0.3 m kerb](../img/release-0.4-kerbs.png)
 
 | Question | Answer |
 |---|---|
@@ -118,11 +118,11 @@ The campus before `graphics:=pretty`, for comparison ([Looks](own-simulator.md#l
 | **Numbers** | a 0.3 m kerb seen 8.4 m out; a 0.15 m kerb from 4.7 m; a 0.10 m kerb: not seen |
 | **Default?** | yes, in `stack:=ours` (sim) since 16 Nov. Not on the car yet |
 | **How to see it** | `pixi run sim-check --kerb-only` |
-| **Read more** | [Kerbs](kerbs.md) |
+| **Read more** | [Kerbs](../kerbs.md) |
 
 ## Things, and stopping for moving things
 
-![The developer window's lidar view: the cubes by height, and the things as boxes (orange: one being tracked)](img/release-0.4-things.jpg)
+![The developer window's lidar view: the cubes by height, and the things as boxes (orange: one being tracked)](../img/release-0.4-things.jpg)
 
 | Question | Answer |
 |---|---|
@@ -176,7 +176,7 @@ The locks are **never swapped out**. A latch is cleared only by a person: `pixi 
 
 ## Localization: where am I
 
-![ekf (today) against ndt_ekf (next) on University Drive](img/release-0.4-localization.png)
+![ekf (today) against ndt_ekf (next) on University Drive](../img/release-0.4-localization.png)
 
 | Question | Answer |
 |---|---|
@@ -188,7 +188,7 @@ The locks are **never swapped out**. A latch is cleared only by a person: `pixi 
 
 ## Our own stack, in place of Nav2 and Gazebo
 
-![The league: ours against Nav2's last score](img/release-0.4-league.png)
+![The league: ours against Nav2's last score](../img/release-0.4-league.png)
 
 | Replaced | By | When |
 |---|---|---|
@@ -201,11 +201,11 @@ The locks are **never swapped out**. A latch is cleared only by a person: `pixi 
 | **Why** | Ben, 14 Nov: "We want to run everythign ourselves in rust and/or python" |
 | **Drop-in** | our navigator serves the same action names, so no goal sender can tell |
 | **Kept** | small, proven stock parts: `robot_localization`, `twist_mux`, teleop |
-| **What it was** | [Nav2, as it was](history/nav2-as-it-was.md), [Gazebo, as it was](history/gazebo-as-it-was.md) |
+| **What it was** | [Nav2, as it was](nav2-as-it-was.md), [Gazebo, as it was](gazebo-as-it-was.md) |
 
 ## Rust ports
 
-![CPU of one core, Python against Rust, in Ravensim](img/release-0.4-rust-cpu.png)
+![CPU of one core, Python against Rust, in Ravensim](../img/release-0.4-rust-cpu.png)
 
 | Node | Rust package | Default in Rust |
 |---|---|---|
@@ -225,7 +225,7 @@ The locks are **never swapped out**. A latch is cleared only by a person: `pixi 
 
 ## The detector through ONNX
 
-![RF-DETR Nano, ms a picture](img/release-0.4-detector.png)
+![RF-DETR Nano, ms a picture](../img/release-0.4-detector.png)
 
 | Question | Answer |
 |---|---|
@@ -233,7 +233,7 @@ The locks are **never swapped out**. A latch is cleared only by a person: `pixi 
 | **Why** | one model file for every computer; train in PyTorch, run anywhere; TensorRT on the Orin later |
 | **Numbers** | the same boxes as Python (overlap 0.9999); **8.0 ms** a picture against 14.7 ms today; the GPU does the work |
 | **Default?** | no: a challenger. It builds on macOS only for now; the Python detector stays the default |
-| **Read more** | [ONNX from Rust](onnx.md) |
+| **Read more** | [ONNX from Rust](../onnx.md) |
 
 ## The league's scores
 
@@ -294,15 +294,15 @@ The queue of 17 Nov night, as it stands on 18 Nov:
 | 5 | **The survey's picks** | smooth MPPI (212), an MPC that reverses (213), passing with a jerk limit (214), the ground ring by ring (215), Kinematic-ICP (216), a motion model per thing (217) | ⬜ |
 
 The newest order is at the top of `TODO.md` ("What is next"), and the testing plan
-([The testing plan](testing-plan.md)) is what the car does next.
+([The testing plan](../testing-plan.md)) is what the car does next.
 
-Then the car: the blockers, car day, one drive recorded and scored ([Car day](car-day.md)).
+Then the car: the blockers, car day, one drive recorded and scored ([Car day](../car-day.md)).
 
 ## Read more
 
 | Page | For |
 |---|---|
-| [What we built](what-we-built.md) | the whole stack, every area's numbers |
+| [What we built](../what-we-built.md) | the whole stack, every area's numbers |
 | [0.4-rc1: start here](release-0.4.md) | one command per job |
 | [0.4-rc1 on the car](release-0.4-rc1.md) | install, check first, the blockers |
-| [Features](features.md) | every feature, why, and who built it |
+| [Features](../features.md) | every feature, why, and who built it |

@@ -217,7 +217,7 @@ The design decides subtree or node; the two pages disagree today (review, findin
 |---|---|---|
 | **No keep-in map on the car**: Nav2 may plan onto the grass | `aav_navigation/maps/empty.yaml` | **eng:** the polygon below |
 | MPPI picks its own speed; `speed.py` serves only the trial trackers | `aav_track/speed.py` | **eng, picked:** a speed cap on Nav2 with a floor, never 0: to Nav2, 0 means no limit. A lock makes the last stop |
-| Weaving up to 1.5 m; a left/right flip at a replan | `docs/path-followers.md`, N7 | **eng, planned:** keep the last plan unless the new one is clearly better |
+| Weaving up to 1.5 m; a left/right flip at a replan | `docs/history/path-followers.md`, N7 | **eng, planned:** keep the last plan unless the new one is clearly better |
 | The turning circle is a guess × 1.25 | `plan_turning_radius` | **eng, planned:** from the measured steering |
 
 **The polygon:** one polygon, two readers: the geofence (exists) and a stock Nav2

@@ -70,7 +70,7 @@ wheels are on CAN now, and two `/vehicle/odom` publishers would stop the output 
 
 The Rust ESP32 firmware's 100 ms command timeout then sits on the UART link, not on CAN:
 see [First flash on the bench](esp32-bench.md). Open questions for the hardware lead:
-[Questions](audit-questions.md#8-the-cars-wiring-for-the-hardware-lead-23-oct).
+[Questions](history/audit-questions.md#8-the-cars-wiring-for-the-hardware-lead-23-oct).
 
 ## The KEFC plan in one picture
 

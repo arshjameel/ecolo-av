@@ -190,7 +190,9 @@ def test_link_frames_health_and_throttle(run):
     assert last.check in run.wrote
     health = [m for _, m in run.got['health']]
     assert 1 <= len(health) <= 3                        # 1 Hz
-    assert health[-1].fresh and health[-1].frames > 50 and health[-1].bad == 0
+    # The frames counted in the health window: over 50 on a quiet machine, but one loaded run
+    # counted exactly 50 (2 Dec); 45 leaves room for that and still fails a dead link.
+    assert health[-1].fresh and health[-1].frames >= 45 and health[-1].bad == 0
     throttle = [m for _, m in run.got['throttle']]
     assert throttle and throttle[-1].command == pytest.approx(0.2)
     assert math.isnan(throttle[-1].measured)

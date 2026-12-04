@@ -3,7 +3,7 @@
 Single code base for the Ecolo autonomous vehicle (SYSC 4907, Carleton University).
 Goal for Gate 4 (26 Feb 2027): drive from GPS point A to B at 1 m/s and stop within 1 m.
 
-**New here? Start with [docs/getting-started.md](docs/getting-started.md).**
+**New here? Start with [docs/first-day.md](docs/first-day.md).**
 **Making a change? Read [CONTRIBUTING.md](CONTRIBUTING.md): fork, branch, pull request, merge queue.**
 
 The ROS 2 workspace and spine firmware for Carleton's autonomous vehicle capstone, built
@@ -16,7 +16,7 @@ Every page is in [`docs/`](docs/). The ones people ask for most:
 
 | Page | What it's for |
 |---|---|
-| [0.4-rc1 on the car](docs/release-0.4-rc1.md) | the release candidate: install it on the car, what to check first, what is untested there ([the release](docs/release-0.4.md)) |
+| [0.4-rc1 on the car](docs/history/release-0.4-rc1.md) | the release candidate: install it on the car, what to check first, what is untested there ([the release](docs/history/release-0.4.md)) |
 | [Status](docs/status.md) | what works, where and when it last ran, and what's next |
 | [The plan](docs/plan.md) | what's left to build, in order, by the gates |
 | [Features](docs/features.md) | what the software does, why, and who built it |
@@ -25,9 +25,9 @@ Every page is in [`docs/`](docs/). The ones people ask for most:
 | [Every test](docs/tests.md) | every test, in order: simulator, bench, stands, lot, the whole drive |
 | [Measure the car](docs/measure-the-car.md) | the sheet for whoever measures the car |
 | [Bottom-up](docs/start-up.md) | each layer from the device up, start-up, and testing each layer |
-| [Sim and the car](docs/sim-and-car.md), [Full simulation](docs/full-simulation.md) | what's simulated, what's real, and what's missing |
+| [Sim and the car](docs/history/sim-and-car.md), [Full simulation](docs/history/full-simulation.md) | what's simulated, what's real, and what's missing |
 | [Maps and position](docs/maps-and-position.md), [A to B](docs/a-to-b.md) | the EKFs and OpenStreetMap; driving from A to B |
-| [Perception options](docs/perception-and-hud-map.md) | which model for which job, the lidar, a map on the HUD |
+| [Perception options](docs/history/perception-and-hud-map.md) | which model for which job, the lidar, a map on the HUD |
 
 ## Read the docs
 
@@ -37,7 +37,7 @@ Read the docs at **<https://aav-2025-2026.github.io/ecolo-av/>**: short pages wi
 | To share | Page | PDF |
 |---|---|---|
 | What we built, on one page | [What we built](docs/what-we-built.md) | [aav-what-we-built.pdf](https://aav-2025-2026.github.io/ecolo-av/html/aav-what-we-built.pdf) |
-| Each area of 0.4 with a picture | [The 0.4 guide](docs/release-0.4-guide.md) | [aav-0.4-guide.pdf](https://aav-2025-2026.github.io/ecolo-av/html/aav-0.4-guide.pdf) |
+| From a laptop to the real car | [Try the car](docs/try-the-car.md) | - |
 | Every page in one | [Start here](docs/index.md) | [aav-docs.pdf](https://aav-2025-2026.github.io/ecolo-av/html/aav-docs.pdf) |
 
 Offline (car day, no network): run `pixi run docs`, then open **`docs/html/index.html`**
@@ -71,7 +71,7 @@ pixi run turtle                               # 6. terminal 1: a turtle that ste
 pixi run keyboard --local                     #    terminal 2: hold i to drive, u or o to turn
 ```
 
-When something fails: [docs/run.md](docs/run.md).
+When something fails: [Your first day](docs/first-day.md#when-something-doesnt-work).
 
 ## Set things up (once)
 
@@ -150,7 +150,7 @@ pixi run virtualcar  ──▶  everything the car provides, no windows (Carleto
 | `ghost` | a pretend person only navigation sees, to test stopping: `ghost ahead 10` |
 | `sim-fault` | make a simulated sensor fail on purpose: `sim-fault gps stop`, then `sim-fault gps ok` |
 | `jacks` | put Ravensim's car on stands or back on the ground, next to `pixi run sim`: `jacks up --sim`, `jacks down --sim` (refused while the wheels spin), `jacks status --sim` ([docs](docs/actuator-tests.md#the-simulated-car-on-stands-pixi-run-jacks)) |
-| `barrier-watch` | watch the barriers in Ravensim (Ben's research, outside the capstone's scope): one drive past a ghost with the follower `plain`, `step` or `barrier`; `--speed 3`, `--offset 0.4`, `--side-by-side`, `--headless` ([Barriers](docs/barriers.md#watch-it-in-ravensim)) |
+| `barrier-watch` | watch the MPC's barriers in Ravensim (off by default): one drive past a ghost with the follower `plain`, `step` or `barrier`; `--speed 3`, `--offset 0.4`, `--side-by-side`, `--headless` ([Barriers](ros/drivers/aav_mpc_lag/README.md#barriers-22-nov-off-by-default)) |
 
 ### Open the screens: one at a time
 

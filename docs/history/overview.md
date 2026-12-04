@@ -3,7 +3,7 @@
 The whole project on one page: what's in the repo, the stock ROS packages and plugins it
 uses, the code it took from the 2025-26 and 2024-25 teams, and what's still missing. Each
 section links to the page with the details. Counts checked on 14 November 2026; every
-package, one per row: [Packages](packages.md). What works: [Status](status.md).
+package, one per row: [Packages](packages.md). What works: [Status](../status.md).
 
 ## In numbers
 
@@ -15,7 +15,7 @@ package, one per row: [Packages](packages.md). What works: [Status](status.md).
 | Launch profiles | 6: `turtle`, `sim`, `car`, `replay`, `bench`, `carla` |
 | Computers in the machine files | 6: `orin`, `motor_pi`, `motor_pi_alone`, `localization`, `laptop`, `all` |
 | Contracts | 3: the topics, the CAN frames, the car's measurements |
-| Tests | `pixi run test`: 1110 on 25 Oct, 1575 on 3 Nov, 0 failures ([Status](status.md)); plus `bench-check` and `sim-check` |
+| Tests | `pixi run test`: 1110 on 25 Oct, 1575 on 3 Nov, 0 failures ([Status](../status.md)); plus `bench-check` and `sim-check` |
 | Tools | about 100 scripts and 45 `pixi run` tasks (89 before 1 Nov) |
 
 ## The folders
@@ -23,13 +23,13 @@ package, one per row: [Packages](packages.md). What works: [Status](status.md).
 | Folder | What's in it | More |
 |---|---|---|
 | `ros/` | the ROS 2 packages, one folder per area | [Packages](packages.md) |
-| `firmware/` | the CAN contract, the Rust crates, the spine's Pico 2 program, and the 2025-26 C++ boards | [Firmware](firmware.md), [Rust firmware](rust-firmware.md) |
-| `tools/` | tests, the graph check, the doctor, recording, maps, the docs, the mailer, the MCP server | [Infrastructure](infrastructure.md) |
+| `firmware/` | the CAN contract, the Rust crates, the spine's Pico 2 program, and the 2025-26 C++ boards | [Firmware](../firmware.md), [Rust firmware](../rust-firmware.md) |
+| `tools/` | tests, the graph check, the doctor, recording, maps, the docs, the mailer, the MCP server | [Infrastructure](../infrastructure.md) |
 | `docs/` | these pages, the topic contract, and the history | |
-| `models/` | the detector models, RF-DETR Nano (the default) and YOLO: `pixi run get models` downloads them (not in git) | [Perception](perception.md) |
-| `archive/` | the older teams' repos, as they were, and the 2025-26 Flutter HUD (archived 25 Oct). Reference only: never built | [Older code](older-code.md) |
+| `models/` | the detector models, RF-DETR Nano (the default) and YOLO: `pixi run get models` downloads them (not in git) | [Perception](../perception.md) |
+| `archive/` | the older teams' repos, as they were, and the 2025-26 Flutter HUD (archived 25 Oct). Reference only: never built | [Older code](../older-code.md) |
 | `vendor/` | other people's source, to look things up: ROS 2 Jazzy and rclrs. Not ours, and not in git: `pixi run get vendor` downloads it | |
-| `pixi.toml`, `pixi.lock` | the whole environment: ROS 2 Jazzy, Rust, compilers | [Infrastructure](infrastructure.md) |
+| `pixi.toml`, `pixi.lock` | the whole environment: ROS 2 Jazzy, Rust, compilers | [Infrastructure](../infrastructure.md) |
 
 ## Our own code
 
@@ -78,7 +78,7 @@ The main ones. Every package: [Packages](packages.md).
 ### Trials: ours, beside the stock default
 
 Off unless a switch turns them on; in the simulator only, except where it says
-([Switches](switches.md), [Trials](trials.md)).
+([Switches](../switches.md), [Trials](../trials.md)).
 
 | Package | Does | Area |
 |---|---|---|
@@ -109,7 +109,7 @@ Off unless a switch turns them on; in the simulator only, except where it says
 | Localization | AMCL, ours in Rust (`aav_amcl_rs`, since 18 Nov; stock `nav2_amcl` removed 20 Nov); KISS-ICP (not ROS, MIT) | trials beside the EKFs, off by default |
 | Drivers | `joy`, `teleop_twist_joy`, `joy_teleop` | the joystick, its deadman, its e-stop button |
 | Drivers | `teleop_twist_keyboard` | driving from a laptop's keyboard |
-| Messages | `nav2_msgs` | Nav2's action and message types: our navigator, planner and follower serve Nav2's names, so goal senders never changed. Nav2's servers went on 17 Nov ([as it was](history/nav2-as-it-was.md)) |
+| Messages | `nav2_msgs` | Nav2's action and message types: our navigator, planner and follower serve Nav2's names, so goal senders never changed. Nav2's servers went on 17 Nov ([as it was](nav2-as-it-was.md)) |
 | The mux | `twist_mux` | picks one command, by priority |
 | Backends | `ros2_socketcan` | the CAN bus (Linux only) |
 | Backends | `turtlesim` | the turtle (the simulated car is ours: Ravensim; Gazebo until 16 Nov) |
@@ -154,19 +154,19 @@ Each copy carries a `PROVENANCE.md`: where it came from, and every change since.
 | CARLA's axis rules | `carla-ros-bridge` (MIT) | `aav_carla` | rewritten, untested |
 
 Replaced by stock packages instead of copied: the 2025-26 path planners, obstacle
-avoidance, odometry and QNX layer. [The older code](older-code.md) has every repo.
+avoidance, odometry and QNX layer. [The older code](../older-code.md) has every repo.
 
 ## What's missing
 
 | Area | Missing | More |
 |---|---|---|
-| The spine | a test on a real Pico 2 and a 3.3 V CAN module; the car's chip (Q10–Q13); the CAN wiring. The drivers, the glue and a Pico 2 program are written | [Rust firmware](rust-firmware.md) |
-| Rust drivers | the W5500 and the display, if the board keeps them | [Rust firmware](rust-firmware.md) |
-| Sensors | the camera models (Q22); the GPS model (Q18); the magnetometer in real units; a first run with the real lidar | [Status](status.md) |
-| Perception | the 2024-25 team's `best.pt`; the Orin's TensorRT engine, built on the Orin after its reflash | [Perception](perception.md) |
-| The car | most measurements in `vehicle.yaml` (Q1: the wheelbase and track are in, 1 Nov); the steering calibration (Q2); our full suite on its computers (13 Nov: only the localization update is installed) | [Car numbers](car_measurements.md) |
-| Navigation | the real test site's map (Q21); N7 (the EKF's GPS heading jumps); the radar's real mount. Reversing on the car: on by default again since 1 Nov, where the lidar sees behind; until the wheels tell direction (H5) the speed's sign is the last command's | [Costmaps](costmaps.md) |
-| Drivers | a first real joystick test; an e-stop message that can't get lost (N2) | [Starting points](team.md) |
-| The HUD | the build for the car's Pi; its tile server and OSRM route data. The map database downloads with `pixi run get places` | [HUD](hud.md) |
-| Simulation | CARLA: adapter ready, never run (needs the NVIDIA computer). Ravensim's cameras need a GPU. Bench mode works: [Bench mode](bench.md) | [CARLA](carla.md) |
+| The spine | a test on a real Pico 2 and a 3.3 V CAN module; the car's chip (Q10–Q13); the CAN wiring. The drivers, the glue and a Pico 2 program are written | [Rust firmware](../rust-firmware.md) |
+| Rust drivers | the W5500 and the display, if the board keeps them | [Rust firmware](../rust-firmware.md) |
+| Sensors | the camera models (Q22); the GPS model (Q18); the magnetometer in real units; a first run with the real lidar | [Status](../status.md) |
+| Perception | the 2024-25 team's `best.pt`; the Orin's TensorRT engine, built on the Orin after its reflash | [Perception](../perception.md) |
+| The car | most measurements in `vehicle.yaml` (Q1: the wheelbase and track are in, 1 Nov); the steering calibration (Q2); our full suite on its computers (13 Nov: only the localization update is installed) | [Car numbers](../car_measurements.md) |
+| Navigation | the real test site's map (Q21); N7 (the EKF's GPS heading jumps); the radar's real mount. Reversing on the car: on by default again since 1 Nov, where the lidar sees behind; until the wheels tell direction (H5) the speed's sign is the last command's | [Costmaps](../costmaps.md) |
+| Drivers | a first real joystick test; an e-stop message that can't get lost (N2) | [Starting points](../team.md) |
+| The HUD | the build for the car's Pi; its tile server and OSRM route data. The map database downloads with `pixi run get places` | [HUD](../hud.md) |
+| Simulation | CARLA: adapter ready, never run (needs the NVIDIA computer). Ravensim's cameras need a GPU. Bench mode works: [Bench mode](../bench.md) | [CARLA](../carla.md) |
 | The team | owners (Q33), the leaked secrets changed (Q34), backups before any reflash | [Work](work.md) |

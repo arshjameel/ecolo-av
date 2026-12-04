@@ -858,7 +858,7 @@ fn run_notice(run: &Run, status: Result<ExitStatus, String>) -> Notice {
         None => rung.clone(),
     };
     let kept = if run.research {
-        "research, outside the capstone's scope: not on the ladder, nothing recorded"
+        "the barrier watch: not on the ladder, nothing recorded"
     } else if run.test.is_some() {
         "a single test: not recorded on the ladder"
     } else {

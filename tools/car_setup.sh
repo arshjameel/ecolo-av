@@ -94,7 +94,7 @@ default_machine() {
 if [[ -z "$machine" ]]; then machine=$(default_machine "$role"); fi
 
 # The hostnames a role may have: the one the 21 Oct audit found, then the planned name
-# (docs/rollout.md, "The names"). Either passes, so a renamed computer needs no --host-ok.
+# (docs/history/rollout.md, "The names"). Either passes, so a renamed computer needs no --host-ok.
 expected_host() {
   case "$1" in
     orin) echo "ubuntu aav-orin" ;;
@@ -330,7 +330,7 @@ do_install() {
       if command -v pixi >/dev/null; then
         act_sh "cd '$HOME/ecolo-av' && pixi run build"
       else
-        note "pixi" "not installed: curl -fsSL https://pixi.sh/install.sh | bash, then a new terminal (docs/getting-started.md)"
+        note "pixi" "not installed: curl -fsSL https://pixi.sh/install.sh | bash, then a new terminal (docs/first-day.md)"
       fi
       return ;;
   esac

@@ -8,13 +8,15 @@ The task numbers (T1.1 ... T9.8) are the proposal's, so the same numbers work in
 tracker. Only the **MPPI track** (M1-M9) is new. The 15 October plan's S and C items are at
 the end, mapped to these numbers.
 
+> **2 December:** the open T-tasks, gates and S items are tracked in [TODO.md](../TODO.md) now, one line each, by their T number. This page stays as the proposal's numbering.
+
 > **Checked 14 November.** The percentages and most "Next" cells below were judged on 22-25 Oct and not judged again. Since then: releases 0.2 (3 Nov) and 0.3 (9 Nov); the car drove on 13 Nov with only the localization update installed, not the full suite. The day-to-day list is `TODO.md`; what works is [Status](status.md). Two designs are proposed, not built: [one shape](designs/2026-11-13_one-shape.md) and [the whole car](designs/2026-11-14_the-whole-car.md).
 
 > **The short version**
 > - **Software, built and tested in simulation: about 43%** of the committed tasks. **Proven on the car: about 5%** (the audits).
 > - **Ahead:** the drivers, ego, the muxes, the simulator, navigation, A to B, the HUD. **Behind:** everything that needs the car or new parts: power, calibration, the closed loop.
 > - **Gate 1, 30 Oct (Know the car): not passed.** The wheelbase and track are measured (1 Nov); the steering limit, the weight and the actuators aren't. Still the most urgent job. **Next gate: 27 Nov (Safe to move).**
-> - **MPPI:** the default since 22 Oct, tuned for the car in Gazebo (Nav2's then; ours, `mppi_lag`, since 14 Nov), and scored by `pixi run measure controllers` ([controllers](path-followers.md)). It steers round an obstacle the sensors see.
+> - **MPPI:** the default since 22 Oct, tuned for the car in Gazebo (Nav2's then; ours, `mppi_lag`, since 14 Nov), and scored by `pixi run measure controllers` ([controllers](history/path-followers.md)). It steers round an obstacle the sensors see.
 > - **Status:** ✅ done · 🧪 done in simulation only · 🔧 started · ⬜ not started · 🎯 stretch.
 
 ## How far along, by sub-project
@@ -39,7 +41,7 @@ work that runs in Gazebo or on the bench; "on the car" counts only what ran on t
 
 | Gate | Date | Passes when | Today |
 |---|---|---|---|
-| 1. Know the car | 30 Oct | audit written up; every dimension measured, with its method | 🔧 audits done 16 and 21 Oct ([car audit](history/audit-2026-10-21-car.md)); the wheelbase, track, and the lidar's and GPS's heights measured (Betsi, 1 Nov); the rest not yet ([the sheet](measure-the-car.md), [Know the car](know-the-car.md)) |
+| 1. Know the car | 30 Oct | audit written up; every dimension measured, with its method | 🔧 audits done 16 and 21 Oct ([car audit](history/audit-2026-10-21-car.md)); the wheelbase, track, and the lidar's and GPS's heights measured (Betsi, 1 Nov); the rest not yet ([the sheet](measure-the-car.md), [Know the car](history/know-the-car.md)) |
 | 2. Safe to move | 27 Nov | the timeout brakes within 100 ms and latches; both e-stops stop the car | 🔧 the Rust spine has the 100 ms timeout (spine-core: 84 tests); in QEMU (24 Oct) it brakes 111-120 ms after the last frame and latches ([emulator](esp32-bench.md#before-the-board-the-emulator)): 100 ms of silence, then the next 10 ms tick. Since 24 Oct the heartbeat comes from the Orin (TODO 50): it brakes 111-120 ms after the Orin's counter stops, though the Motor Pi still sends ([the heartbeat](rust-firmware.md#the-heartbeat-version-2-of-the-serial-frame-24-oct)). QEMU again on 3 Nov: 112-119 ms, 6 of 6. Never flashed; today's ESP32 firmware has no timeout, so a twist_mux lock keeps programs off it (26 Oct) |
 | 3. Closed loop | 18 Dec | steering angle, wheel speed, brake position read back and tracked | ⬜ the sensors aren't fitted; the CAN messages and the logic exist |
 | 4. Drives itself | 26 Feb | GPS A to B, within 1 m, five runs, no takeover | 🧪 in Gazebo (15 Oct): every stop within 0.4 m of B. On the car: it drove on 13 Nov, not yet A to B with our stack |
@@ -208,8 +210,8 @@ too". It shares the car's model with ego, as the proposal says (section 8.3).
 |---|---|---|---|
 | M1 | `controller:=mppi`: one argument switches Nav2's path follower | ✅ 22 Oct | |
 | M2 | Its limits from `vehicle.yaml`: turning radius, outline, top and reverse speed | ✅ | its braking limit from ego (done by hand: `ax_min` = ego's -2.0) |
-| M3 | Tuned for a car, not a robot, in Gazebo | ✅ 22 Oct | moving within 0.5 s at 0.95 m/s; turns to a goal's heading from 2.5 m out ([why](path-followers.md#making-mppi-drive)). Its U-turn in a 14 m lane: forward only it swings wide and fails; allowed to reverse it makes a three-point turn (22 Oct, [controllers](path-followers.md)) |
-| M4 | The comparison: `pixi run measure controllers` | ✅ 22 Oct | six runs overnight; MPPI did at least as well in each. **MPPI is the default** since 22 Oct ([controllers](path-followers.md)) |
+| M3 | Tuned for a car, not a robot, in Gazebo | ✅ 22 Oct | moving within 0.5 s at 0.95 m/s; turns to a goal's heading from 2.5 m out ([why](history/path-followers.md#making-mppi-drive)). Its U-turn in a 14 m lane: forward only it swings wide and fails; allowed to reverse it makes a three-point turn (22 Oct, [controllers](history/path-followers.md)) |
+| M4 | The comparison: `pixi run measure controllers` | ✅ 22 Oct | six runs overnight; MPPI did at least as well in each. **MPPI is the default** since 22 Oct ([controllers](history/path-followers.md)) |
 | M5 | Steering round an obstacle | ✅ 22 Oct, Gazebo | the planner's costmap has the radar and lidar (`plan_around:=true`); both controllers drove round the box 2.6-3.8 m clear. `sim-check --plan-around` |
 | M6 | Its CPU on the Orin | ⬜ | with the load report (T1.7) |
 | M7 | MPPI on the car | ⬜ | after navigation passes on the car (T7.8); MPPI is the default now |

@@ -2,8 +2,8 @@
 //! shared car model (vehicle.yaml's kinematic bicycle, its actuators' lags and the
 //! spine's speed loop) at 100 Hz in between. No ROS.
 //!
-//! Outside the capstone's scope: Ben Woodhead's own research, toward his MASc thesis. Not a
-//! team deliverable, and nothing in the stack turns it on.
+//! Off by default:
+//! nothing in the stack turns it on.
 
 use std::f64::consts::PI;
 use std::time::Instant;

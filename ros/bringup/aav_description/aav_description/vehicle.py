@@ -332,7 +332,7 @@ REPLAN_ONCE_HZ = 1e-4
 # Where the navigator's replan for the same goal starts (replan_from:=, 29 Nov): car, from
 # the car (Nav2's trees, the default); path, from the old path 2 m ahead of the car
 # (REJOIN_AHEAD), while the car is within REJOIN_MAX_GAP of it, so a follower's error is
-# taken out, not kept (docs/league-results-2026-11-29.md, "Straight lines").
+# taken out, not kept (docs/history/league-results-2026-11-29.md, "Straight lines").
 REPLAN_FROM = ('car', 'path')
 DEFAULT_REPLAN_FROM = 'car'
 REJOIN_AHEAD = 2.0
@@ -353,7 +353,7 @@ def check_replan_from(name):
 # The planner's goal snap (goal_snap:=, 29 Nov): off, the asked goal (Nav2's way, the
 # default); line, a challenger: a goal ahead, facing the car's way and less than one cell
 # beside the car's line is planned to the point on that line, so the lattice doesn't
-# swerve near it (aav_planner's snap.rs; docs/league-results-2026-11-29.md, "The goal
+# swerve near it (aav_planner's snap.rs; docs/history/league-results-2026-11-29.md, "The goal
 # snap"). The navigator still judges arrival against the asked goal.
 GOAL_SNAPS = ('off', 'line')
 DEFAULT_GOAL_SNAP = 'off'
@@ -370,7 +370,7 @@ def check_goal_snap(name):
 # The follower's tuning block in nav2.yaml (controller_server's FollowPath): mppi, Nav2's
 # MPPI block, which mppi_lag and the trackers read. Nav2's controller_server, and with it
 # Regulated Pure Pursuit (rpp), went with Nav2 on 17 Nov (TODO 184): its scores are in
-# docs/league-results-2026-11-16.md and docs/history/nav2-as-it-was.md.
+# docs/history/league-results-2026-11-16.md and docs/history/nav2-as-it-was.md.
 CONTROLLERS = ('mppi',)
 DEFAULT_CONTROLLER = 'mppi'
 # nav2_tuned's layouts of FollowPath: mppi, the MPPI block copied there (what the launch
@@ -386,14 +386,14 @@ TUNED_CONTROLLERS = ('rpp', 'mppi')
 # aav_track's (Python). 'none' (Nav2's controller_server) went with Nav2; pure_pursuit,
 # stanley and lqr on 26 Nov (Ben: "aren't used really at all"; git tag
 # save/trackers-stanley-lqr-pp-2026-11-26). mpc_data is aav_mpc_data's node (Rust): a
-# data-driven MPC (DeePC), outside the capstone's scope (Ben's MASc research), never a
+# data-driven MPC (DeePC), not used by the stack, never a
 # default: only tracker:=mpc_data starts it.
 TRACKERS = ('mpc', 'mpc_full', 'mpc_lag', 'mppi_lag', 'mpc_lag_rs', 'mpc_data')
 DEFAULT_TRACKER = 'mppi_lag'
 # The trackers that drive forwards only: refused with reversing:=true. None since 20 Nov:
 # mppi_lag reverses as Nav2's MPPI does (Ben, 14 Nov: "The car can reverse"); aav_track's
 # since 19 Nov (TODO 174: each backwards stretch mirrored, aav_track gears.py); mpc_lag_rs
-# since 20 Nov (TODO 213, the same, in aav_mpc_lag's gears.rs). mpc_data (research) drives
+# since 20 Nov (TODO 213, the same, in aav_mpc_lag's gears.rs). mpc_data (off by default) drives
 # forward only.
 FORWARD_ONLY_TRACKERS = ('mpc_data',)
 
@@ -1334,7 +1334,7 @@ def mpc_data_params(nav2, cfg, ego=None, max_speed=None):
     """
     Return aav_mpc_data's parameters (tracker:=mpc_data): track_params' MPC_DATA_KEYS.
 
-    Outside the capstone's scope (Ben's MASc research; off by default). The same speed,
+    Off by default, not used by the stack. The same speed,
     ramps, checks and steering limits as the other followers get, so they race on the
     same terms; the data-driven MPC's own settings are in its config/mpc_data.yaml.
     """

@@ -58,7 +58,7 @@ From the car anyway: the first plan of a goal (or a waypoint), no car pose, the 
 blocked (IsPathValid), the old path ending or reversing within 2 m, a through-pose the
 start would pass, the planner refusing the start, or a detour (then at once, from the car).
 Launch: `navigation.launch.py`, `sim.launch.py`, `car.launch.py replan_from:=path`. Why
-and the scores: [league results 29 Nov, "Straight lines"](../../../docs/league-results-2026-11-29.md#straight-lines).
+and the scores: [league results 29 Nov, "Straight lines"](../../../docs/history/league-results-2026-11-29.md#straight-lines).
 
 A goal sender needs no switch: it sends to Nav2's name, and our navigator
 answers (`vehicle.navigator_action(name)` gives it).

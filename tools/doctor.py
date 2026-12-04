@@ -19,7 +19,7 @@ ROOT = Path(__file__).resolve().parents[1]
 CAR_NODES = ('/ego', '/twist_mux')   # running on the car whenever it can drive
 CAR_SUBNET = '192.168.1.'           # the 2025-26 car network
 # The 2025-26 software, still on the car (ROS 2 Humble): domain 0, and 10 on the dashboard
-# (docs/audit-friday.md). Its node names don't cross from Humble to Jazzy (they come back
+# (docs/history/audit-friday.md). Its node names don't cross from Humble to Jazzy (they come back
 # _UNKNOWN_), but its topics do.
 OLD_CAR_DOMAINS = (0, 10)
 ROS_OWN = ('/rosout', '/parameter_events')

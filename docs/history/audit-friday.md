@@ -1,11 +1,11 @@
 # The hardware audit, step by step (Friday 16 October)
 
-> **A snapshot from 16 October 2026.** The audits ran on 16 and 21 Oct: [16 Oct](history/audit-2026-10-16-car.md), [21 Oct](history/audit-2026-10-21-car.md). What's true now: [Status](status.md).
+> **A snapshot from 16 October 2026.** The audits ran on 16 and 21 Oct: [16 Oct](audit-2026-10-16-car.md), [21 Oct](audit-2026-10-21-car.md). What's true now: [Status](../status.md).
 
 The first time the 2026-27 team logs in to the car's computers. The goal: **know what is
 there, and save a copy, without changing anything.** This page is steps 2 and 3 of
 [Work](work.md) ("Backups", "Inventory the car"), and it covers the checklist at the end of
-[Car photos](car-photos.md).
+[Car photos](../car-photos.md).
 
 !!! warning "Read-only first"
     Look, copy and photograph. Don't install, upgrade, reflash, restart services, change
@@ -13,11 +13,11 @@ there, and save a copy, without changing anything.** This page is steps 2 and 3 
 
 
 **The plan for the whole day** (audit, network, our stack on the car):
-[Friday 16 Oct](history/friday-2026-10-16.md). **Every question to answer:**
+[Friday 16 Oct](friday-2026-10-16.md). **Every question to answer:**
 [Friday's questions](audit-questions.md).
 
 !!! note "After the backups: our stack, from a USB stick"
-    If the team agrees, once a machine is backed up: [From a USB stick](car-install.md)
+    If the team agrees, once a machine is backed up: [From a USB stick](../car-install.md)
     puts our Jazzy in `~/aav-jazzy` with no internet and no sudo, and leaves Humble alone.
     Its `car_listen.sh` is read-only: it says which devices our drivers could open.
 
@@ -35,7 +35,7 @@ there, and save a copy, without changing anything.** This page is steps 2 and 3 
 | 2 | Find every machine on the network | one laptop | 20 min |
 | 3 | Back up each Linux machine | one laptop, one big drive | 1-3 h, in the background |
 | 4 | The read-only checks, machine by machine | pairs | 2 h |
-| 5 | Measure the car: Q1-Q9, Q18, Q20, Q22 ([Car numbers](car_measurements.md)) | a tape measure | 1 h |
+| 5 | Measure the car: Q1-Q9, Q18, Q20, Q22 ([Car numbers](../car_measurements.md)) | a tape measure | 1 h |
 | 6 | Photograph every label | a phone | while you go |
 | 7 | Write it up as `docs/history/audit-2026-10-16-car.md` | one person | 30 min |
 
@@ -55,7 +55,7 @@ there, and save a copy, without changing anything.** This page is steps 2 and 3 
 | An external drive, 1 TB or more, with an encrypted volume | the backups: they hold passwords and keys |
 | A microSD reader | to image a Pi's card, if the team agrees to power it down |
 | A phone camera | labels, wiring, screens |
-| A tape measure, and the questions Q1-Q9, Q18, Q20, Q22 | [Decisions](decisions.md) |
+| A tape measure, and the questions Q1-Q9, Q18, Q20, Q22 | [Decisions](../decisions.md) |
 | The machine logins | **ask the team.** Never write them in git, in these pages, or in chat |
 
 ## Step 1: safe and powered
@@ -147,7 +147,7 @@ ssh <user>@<ip> 'df -h /; sudo du -sh /home /etc /opt 2>/dev/null'
 | **rsync the home folder** | every machine, Friday | 1-20 GB a Pi; more on the Orin (models, bags) | `rsync -a --exclude .cache <user>@<ip>:/home/<user>/ ~/aav-backup/<machine>/home/` |
 | **tar /etc** | every machine, Friday | under 50 MB | `ssh <user>@<ip> 'sudo tar czf /tmp/etc.tgz /etc'`, then `scp <user>@<ip>:/tmp/etc.tgz ~/aav-backup/<machine>/`, then `ssh <user>@<ip> 'sudo rm /tmp/etc.tgz'` |
 | **SD card image** | a Pi, only if the team agrees to shut it down | the card's size (16-128 GB) before gzip | on a Mac: below the table |
-| **Full Orin image** | not Friday: needs an x86 Ubuntu PC and recovery mode | the whole eMMC or SSD | `l4t_backup_restore.sh` ([Platforms](platforms.md)) |
+| **Full Orin image** | not Friday: needs an x86 Ubuntu PC and recovery mode | the whole eMMC or SSD | `l4t_backup_restore.sh` ([Platforms](../platforms.md)) |
 
 The SD card image, on a Mac (the card in the reader, `N` from `diskutil list`):
 
@@ -164,7 +164,7 @@ sudo dd if=/dev/rdiskN bs=4m | gzip > ~/aav-backup/<machine>.img.gz
 - **The backups hold secrets** (WiFi passwords in `/etc/NetworkManager`, SSH keys, password
   hashes). Keep them on the encrypted drive. Never in git, never in a shared folder.
 - The Orin holds the only copies of the 2025-26 stop-sign detector, `camera_decode` and the
-  OSRM map data ([Older code](older-code.md)). Back it up first.
+  OSRM map data ([Older code](../older-code.md)). Back it up first.
 
 ## Step 4: the read-only checks
 
@@ -178,7 +178,7 @@ sudo dd if=/dev/rdiskN bs=4m | gzip > ~/aav-backup/<machine>.img.gz
     `security add-generic-password -s aav-jetson -a aavjetson -w` (it asks).
 
 !!! note "Now a script: `pixi run bash tools/survey_car.sh`"
-    [Friday 16 Oct: the to-do list](history/friday-todo-2026-10-16.md) part 2: `tools/machine_survey.sh` does all of the block
+    [Friday 16 Oct: the to-do list](friday-todo-2026-10-16.md) part 2: `tools/machine_survey.sh` does all of the block
     below and more (boot scripts, who holds each device, camera and power errors, code and
     weights found only here), on every machine in `~/aav-audit/hosts.txt`. The block below
     stays as the by-hand version.
@@ -230,7 +230,7 @@ timeout 30 ros2 topic list -t --no-daemon --spin-time 5
 
 | | |
 |---|---|
-| **Find it** | switch port JETSON. Home folder `/home/aavjetson` ([Platforms](platforms.md)) |
+| **Find it** | switch port JETSON. Home folder `/home/aavjetson` ([Platforms](../platforms.md)) |
 | **Also run** | `cat /etc/nv_tegra_release`; `cat /proc/device-tree/model`; `timeout 5 tegrastats` (5 seconds, then it stops); `nvpmodel -q` |
 | **Look for** | the JetPack version (6 = Ubuntu 22.04); the ROS workspaces and what starts at boot; the YOLO detector and its model file (`*.pt`, `*.engine`); `camera_decode`; any lidar driver; OSRM data; free disk for the USB kit (13 GB) |
 | **Answers** | car-photos #1, #3 (which computer reads the lidar?) |
@@ -263,7 +263,7 @@ timeout 30 ros2 topic list -t --no-daemon --spin-time 5
 |---|---|
 | **Find it** | switch port DASH-UI. The small touchscreen on the dash (guess) |
 | **Look for** | the 2025-26 Flutter app and its Flask back end; the boot scripts (`flask_bootup.sh`, which sources `/home/aavui`); `ottawa.db`; the OSRM route data and the tile server; which screen it drives (the Innoview or the small one) |
-| **Answers** | which computer runs our HUD later ([HUD](hud.md)) |
+| **Answers** | which computer runs our HUD later ([HUD](../hud.md)) |
 | **Photograph** | both screens, with what they show |
 
 ### ES-PI
@@ -339,7 +339,7 @@ timeout 30 ros2 topic list -t --no-daemon --spin-time 5
 
 ## Step 5: measure, and the power
 
-The tape-measure list is [Car numbers](car_measurements.md) (Q1-Q9, Q18, Q20, Q22). Also, from car-photos #7:
+The tape-measure list is [Car numbers](../car_measurements.md) (Q1-Q9, Q18, Q20, Q22). Also, from car-photos #7:
 read the rating off each 12 V → 5 V converter, and note what each one feeds (the dash one
 showed 3.5 A; a Pi 5 wants 5 A).
 
@@ -375,7 +375,7 @@ day answered.
     Before you commit, search the file:
     `grep -n -i -E "pass|psk|token|secret|key|ntrip" docs/history/audit-2026-10-16-car.md`.
     For each hit, write only where the secret is and what kind it is (as
-    [Older code](older-code.md) does). The raw outputs in `~/aav-audit/` stay off git.
+    [Older code](../older-code.md) does). The raw outputs in `~/aav-audit/` stay off git.
 
 Commit the page on its own branch, then `pixi run docs` if you link it from a page.
 
@@ -384,7 +384,7 @@ Commit the page on its own branch, then `pixi run docs` if you link it from a pa
 | Don't | Why |
 |---|---|
 | `apt upgrade`, `apt install`, `pip install` | it changes what the 2025-26 software runs on |
-| Reflash, or move the Orin to JetPack 7.2 | not before a full image ([Platforms](platforms.md)) |
+| Reflash, or move the Orin to JetPack 7.2 | not before a full image ([Platforms](../platforms.md)) |
 | Change the network: IPs, WiFi, the router, `netplan` | the machines find each other by fixed addresses |
 | Start, stop or restart services, or reboot | something may be driving the car |
 | Drive, or start our stack (`pixi run car`) | Humble and Jazzy don't mix; nothing is tested on the car |

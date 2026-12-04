@@ -1,7 +1,7 @@
 # The car in photos (14 October)
 
 Ben took 32 photos of the car on 14 October. This page lists what they show, and what
-the audits were to check ([step by step](audit-friday.md)). The full set is not in git (62 MB). It is in
+the audits were to check ([step by step](history/audit-friday.md)). The full set is not in git (62 MB). It is in
 `images/` on Ben's Mac.
 
 !!! warning "Read from photos only"
@@ -113,7 +113,7 @@ wants 5 A for full USB power. To check: what does it feed, and what is its ratin
 
 ## What the audits were to check
 
-The list for the 16 Oct audit, machine by machine: [The hardware audit, step by step](audit-friday.md).
+The list for the 16 Oct audit, machine by machine: [The hardware audit, step by step](history/audit-friday.md).
 What they found: [16 Oct](history/audit-2026-10-16-car.md), [21 Oct](history/audit-2026-10-21-car.md).
 
 | # | Check | Why |

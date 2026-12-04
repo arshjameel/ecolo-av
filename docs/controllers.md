@@ -214,7 +214,7 @@ that reaches it.
 
 Numbers ([vehicle-model.md](vehicle-model.md#closing-the-loop-pure-pursuit)): lookahead
 1.5 s × speed, from 1.5 to 4 m. Phase margin at 1 m/s: 52° with no delay, 45° typical
-(84 ms), 31° worst (259 ms). The Gazebo comparison with MPPI: [Path followers](path-followers.md).
+(84 ms), 31° worst (259 ms). The Gazebo comparison with MPPI: [Path followers](history/path-followers.md).
 
 ### Stanley
 
@@ -321,7 +321,7 @@ the path, the costmap and the goal; blend the best.
 | On our car | Orin #1, `aav_mppi_lag` (Rust: Nav2's MPPI ported, with the lags), 20 Hz (`nav2.yaml`: 2000 samples × 56 steps of 0.05 s) |
 | Status | **in use** since 22 Oct (Nav2's until 14 Nov; ours, `mppi_lag`, since). Stays |
 
-Its tuning and the Gazebo runs: [Path followers](path-followers.md). Our Rust port with
+Its tuning and the Gazebo runs: [Path followers](history/path-followers.md). Our Rust port with
 the actuators' lag in its model (`tracker:=mppi_lag`, the default):
 [MPPI that knows the lag](mppi-lag.md).
 

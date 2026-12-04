@@ -3,7 +3,7 @@
 What each part of release 0.2 does, how to run it, and how far to trust it. It carries
 on from [What's new](whats-new.md) (22 October to 1 November), which stays as history.
 
-> **Nav2 and Gazebo, named below, are gone**: Gazebo on 16 Nov, Nav2 on 17 Nov. Today: Ravensim and our stack (`stack:=ours`). What each was: [Nav2, as it was](history/nav2-as-it-was.md), [Gazebo, as it was](history/gazebo-as-it-was.md).
+> **Nav2 and Gazebo, named below, are gone**: Gazebo on 16 Nov, Nav2 on 17 Nov. Today: Ravensim and our stack (`stack:=ours`). What each was: [Nav2, as it was](nav2-as-it-was.md), [Gazebo, as it was](gazebo-as-it-was.md).
 
 > **The short version**
 > - **0.2 = sim-complete, car-ready.** Everything runs in Gazebo and every test passes. **Nothing has moved the real car yet**: that's 0.3.
@@ -13,7 +13,7 @@ on from [What's new](whats-new.md) (22 October to 1 November), which stays as hi
 > - **Commands:** 45, in groups. New here? Start at [Your first hour](#your-first-hour).
 > - **Next:** the 4 Nov meeting, then car day A. [The plan](#the-plan).
 
-![The stack: sensors, localization, perception, navigation, ego, the car](img/whats-new-stack.svg)
+![The stack: sensors, localization, perception, navigation, ego, the car](../img/whats-new-stack.svg)
 
 The whole stack on one page. Blue: built from 22 October on. Grey: there before.
 {: .caption }
@@ -69,7 +69,7 @@ New to the team? Run these in order, on a Mac or on Linux. The setup before step
 
 **Tips**
 
-- Something fails? [Run it](run.md) lists the usual causes.
+- Something fails? [Run it](../run.md) lists the usual causes.
 - Gazebo shows goals accepted but the car never moves: stop everything, then
   `pixi run fastdds shm clean`, then start again.
 - "This computer only" commands (`turtle`, `sim`, `bench`...) never reach a real car on
@@ -92,7 +92,7 @@ New to the team? Run these in order, on a Mac or on Linux. The setup before step
 
 ### When is 0.2 done?
 
-When every box on [the 0.2 checklist](car-day.md#ready-for-car-day-the-02-checklist) is
+When every box on [the 0.2 checklist](../car-day.md#ready-for-car-day-the-02-checklist) is
 ticked. Where it stood on 2 November:
 
 Where it stands on 3 November:
@@ -109,7 +109,7 @@ Where it stands on 3 November:
 
 ## The plan
 
-![The plan: tonight, the meeting, car day A, car day B, 0.3, later](img/whats-new-plan.svg)
+![The plan: tonight, the meeting, car day A, car day B, 0.3, later](../img/whats-new-plan.svg)
 
 From tonight to 0.3 and after. Blue: where we are.
 {: .caption }
@@ -123,11 +123,11 @@ From tonight to 0.3 and after. Blue: where we are.
 | **0.3 = it drove** | one screen per concept: **Drive** and **Hardware** (TODO 90); the hardware panel's pages; brake and throttle setting; diffusion to 90 % and on the Orin; Rust where the Orin's timing says so; the cubes and the post (TODO 93) | the team; the hardware lead for the hardware |
 | **Later** | a model builds our algorithms from the recordings, each one a trial beside the default (TODO 96) | the team, after car day's data |
 
-The car day steps, one by one: [Car day, the order](car-day.md#the-order).
+The car day steps, one by one: [Car day, the order](../car-day.md#the-order).
 
 ## The defaults
 
-What runs when you give no switch. Every switch: [Switches](switches.md).
+What runs when you give no switch. Every switch: [Switches](../switches.md).
 
 | System | In Gazebo (`sim`, `demo`) | On the car (`car`) | Set in | Trials beside it |
 |---|---|---|---|---|
@@ -141,7 +141,7 @@ What runs when you give no switch. Every switch: [Switches](switches.md).
 | CAN bridge | | Rust (`aav_spine_bridge`) | `bridges.py`: `DEFAULT` | `bridge:=python` |
 | Screens' colours | Initial D | Initial D | each screen's yaml: `theme:` | `mocha`, `latte` |
 
-**Why these** (Gazebo's lot tour, reversing on, 3 runs each, 3 Nov; [trials](trials.md)):
+**Why these** (Gazebo's lot tour, reversing on, 3 runs each, 3 Nov; [trials](../trials.md)):
 
 | Candidate | Legs | Tour time | Global EKF off | Default? |
 |---|---|---|---|---|
@@ -154,7 +154,7 @@ The lattice is the quickest round the lot with reversing; Hybrid-A* keeps the U-
 the car may only go forward. MPPI finished the most legs of Nav2's two. Every one of the
 23 switches started and finished a leg (3 Nov).
 
-![The defaults against NDT-EKF and the cubes: tour time and the global EKF's error](img/whats-new-defaults.png)
+![The defaults against NDT-EKF and the cubes: tour time and the global EKF's error](../img/whats-new-defaults.png)
 
 Today's defaults are the quickest; NDT-EKF is 10 times closer to the truth, but needs a map that isn't in git.
 {: .caption }
@@ -171,20 +171,20 @@ Today's defaults are the quickest; NDT-EKF is 10 times closer to the truth, but 
 
 ### The HUD
 
-![The HUD in Initial D](img/hud-initial-d.png)
+![The HUD in Initial D](../img/hud-initial-d.png)
 
 | | |
 |---|---|
 | **What it does** | the in-car screen: speed, mode, gear, the GO / STOP panel (may the car move, and the one main reason), the camera with stop-sign and SIMULATED banners, the GPS, every topic's age, the E-STOP button |
-| **Run it** | `pixi run hud --demo` (pretend data, no ROS); `pixi run hud` beside `sim`; on the car it starts at login ([The two screens](car-screens.md)) |
+| **Run it** | `pixi run hud --demo` (pretend data, no ROS); `pixi run hud` beside `sim`; on the car it starts at login ([The two screens](../car-screens.md)) |
 | **Tips** | grey speed with "OLD" means `/vehicle/status` stopped. The E-STOP button only ever sends true: clear it with `pixi run clear estop`. Full screen: `fullscreen:=true monitor:=HDMI-2` |
 | **How solid** | sim; Rust and raylib. Not on the car yet (its Pi still runs Humble) |
 
-More: [HUD](hud.md).
+More: [HUD](../hud.md).
 
 ### The map window
 
-![The map in Initial D](img/map-initial-d.png)
+![The map in Initial D](../img/map-initial-d.png)
 
 | | |
 |---|---|
@@ -195,9 +195,9 @@ More: [HUD](hud.md).
 
 ### The debug screen
 
-![The debug screen in Initial D](img/debug-hud-initial-d.png)
+![The debug screen in Initial D](../img/debug-hud-initial-d.png)
 
-![The debug screen: cubes, localizers, Nav2's cubes and the health checks](img/debug-hud-health.png)
+![The debug screen: cubes, localizers, Nav2's cubes and the health checks](../img/debug-hud-health.png)
 
 The debug screen, 1 Nov: Nav2's cubes in red (key V), where each localizer puts the car, and the localization health checks.
 {: .caption }
@@ -211,9 +211,9 @@ The debug screen, 1 Nov: Nav2's cubes in red (key V), where each localizer puts 
 
 ### The hardware panel
 
-![The hardware panel in Initial D](img/hw-panel-initial-d.png)
+![The hardware panel in Initial D](../img/hw-panel-initial-d.png)
 
-![The hardware panel in Gazebo](img/hw-panel-gazebo.png)
+![The hardware panel in Gazebo](../img/hw-panel-gazebo.png)
 
 The hardware panel driving Gazebo's car: every sensor's number, and the simple buttons.
 {: .caption }
@@ -248,7 +248,7 @@ probably off. This page finds the steering actuator's two ends and its centre, t
 
 | Passed | Stopped on a stiff spot |
 |---|---|
-| ![The calibration page after a passed check](img/hw-panel-calibration.png) | ![The calibration page stopped on resistance](img/hw-panel-calibration-stopped.png) |
+| ![The calibration page after a passed check](../img/hw-panel-calibration.png) | ![The calibration page stopped on resistance](../img/hw-panel-calibration-stopped.png) |
 
 | | |
 |---|---|
@@ -256,7 +256,7 @@ probably off. This page finds the steering actuator's two ends and its centre, t
 | **Tips** | only while stopped, with the brake on; throttle held at 0. Losing the Orin's heartbeat for 100 ms ends it. It never writes the firmware or `vehicle.yaml` |
 | **How solid** | built. **On car day the first way is Pololu's own program over USB** (Way A): today's C++ firmware can't do this page |
 
-More: [Actuator tests](actuator-tests.md#find-the-steering-actuators-ends-and-centre).
+More: [Actuator tests](../actuator-tests.md#find-the-steering-actuators-ends-and-centre).
 
 ### The cockpit
 
@@ -266,7 +266,7 @@ map, the 3D view with the cubes, the plan and **each localizer**, the speed and 
 plots, and a new **Algorithms** table: which planner, path follower and localizers this
 run uses. Live in Gazebo's test lot, 3 Nov:
 
-![The cockpit in Lichtblick: the Algorithms table, the localizers, the cubes](img/cockpit-drive.jpg)
+![The cockpit in Lichtblick: the Algorithms table, the localizers, the cubes](../img/cockpit-drive.jpg)
 
 | Panel | New on 3 Nov |
 |---|---|
@@ -282,7 +282,7 @@ run uses. Live in Gazebo's test lot, 3 Nov:
 | **Tips** | send a goal with the 3D panel's **Publish** tool, set to **Pose**. Lichtblick keeps its old copy of a layout it already has: import under a new name. On the car it is watch only. The street map needs the internet |
 | **How solid** | sim, seen live 3 Nov. Not showing yet: the EKFs' arrows and NDT's scan (two layout scripts); NDT's map and KISS-ICP's cloud have no topic yet |
 
-More: [Watch from a laptop](history/foxglove-as-it-was.md#cockpit). Where it's going (0.3): one **Drive**
+More: [Watch from a laptop](foxglove-as-it-was.md#cockpit). Where it's going (0.3): one **Drive**
 screen that takes in the debug screen's views, and the **Hardware** panel apart (TODO 90):
 
 | Screen | 0.2 | 0.3 |
@@ -304,7 +304,7 @@ on every screen. Change it with `theme:` in the screen's yaml.
 
 | Initial D | Light (Latte) |
 |---|---|
-| ![The HUD in Initial D](img/hud-initial-d.png) | ![The HUD in Latte](img/hud-latte.png) |
+| ![The HUD in Initial D](../img/hud-initial-d.png) | ![The HUD in Latte](../img/hud-latte.png) |
 
 **The little robot** (a tribute to WALL-E): the car on the map (`car_marker: robot`), and
 eyes that peek after 60 s of quiet on the panel and the debug screen. Never while the car
@@ -312,7 +312,7 @@ moves or anything warns. Off: `easter_egg: false`.
 
 | On the map | Peeking |
 |---|---|
-| ![The robot as the car on the map](img/robot-map.png) | ![The eyes peeking on the hardware panel](img/robot-eyes-panel.png) |
+| ![The robot as the car on the map](../img/robot-map.png) | ![The eyes peeking on the hardware panel](../img/robot-eyes-panel.png) |
 
 ## The joystick and the joystick-alive check
 
@@ -329,7 +329,7 @@ joystick (USB, on the Pi) ─► joy_alive ─► teleop ─► twist_mux ─►
 | **Tips** | watch `ros2 topic echo /drivers/joy/alive`: `WAITING` until the trigger is released once. A stick pinned at its edge trips FROZEN too: release, press again. Button and axis numbers: change `teleop_twist_joy.yaml` and `joy_alive.yaml` together |
 | **How solid** | sim, bench-check 11 of 11. The real pad: car day A9b. **The Rust firmware only**: the C++ has no timeout |
 
-More: [Car day, A9b](car-day.md#a9b-the-joystick-on-stands).
+More: [Car day, A9b](../car-day.md#a9b-the-joystick-on-stands).
 
 ## The Rust ESP32 firmware
 
@@ -371,7 +371,7 @@ lead's OK.
 | 3 | 20 bytes: version 2 plus the steering calibration (limp, jog) | the Rust (reads 2 and 3 alike) | the hardware panel's STEERING CAL |
 
 **Tip:** the C++ can misread a version 2 stream, so `frame_version` changes only with the
-firmware. More: [Rust firmware](rust-firmware.md#the-heartbeat-version-2-of-the-serial-frame-24-oct).
+firmware. More: [Rust firmware](../rust-firmware.md#the-heartbeat-version-2-of-the-serial-frame-24-oct).
 
 ## The state machine
 
@@ -425,7 +425,7 @@ request older than 100 ms. Leaving always latches: the computer must re-arm.
 
 ## Localization: where am I?
 
-![Localization: the two EKFs, NDT and KISS-ICP](img/whats-new-localization.svg)
+![Localization: the two EKFs, NDT and KISS-ICP](../img/whats-new-localization.svg)
 
 The point cloud feeds NDT and KISS-ICP (blue, trials) beside the two EKFs.
 {: .caption }
@@ -457,24 +457,24 @@ The point cloud feeds NDT and KISS-ICP (blue, trials) beside the two EKFs.
 | **Tips** | needs `world:=test_lot` | make the map once: `pixi run ndt-map drive` (about 6 min, not in git) | the winner, but off: the real lot needs its own map first | once: `pixi install --locked -e kiss` |
 | **How solid** | trial, sim | trial, sim | trial, sim | trial, sim |
 
-![NDT keeps the global EKF within 2 cm](img/whats-new-ndt.png)
+![NDT keeps the global EKF within 2 cm](../img/whats-new-ndt.png)
 
 With NDT, the global EKF stays within 2 cm, with or without the GPS.
 {: .caption }
 
-![KISS-ICP drifts 8 times less than the wheels, in Gazebo](img/whats-new-odometry.png)
+![KISS-ICP drifts 8 times less than the wheels, in Gazebo](../img/whats-new-odometry.png)
 
 KISS-ICP drifts 8 times less than the wheels, with no GPS (Gazebo's wheels barely slip).
 {: .caption }
 
 | NDT | ICP (KISS-ICP's idea) |
 |---|---|
-| ![NDT: the map, its blobs, a new scan, and the match](img/learn-ndt.png) | ![ICP: pair the points, then move to close the pairs](img/learn-icp.png) |
+| ![NDT: the map, its blobs, a new scan, and the match](../img/learn-ndt.png) | ![ICP: pair the points, then move to close the pairs](../img/learn-icp.png) |
 
 Left: NDT turns the map into blobs and slides the scan onto them. Right: ICP pairs each point with the nearest, then moves to close the pairs.
 {: .caption }
 
-More: [Trials](trials.md), [Learn: localization](learn-localization.md).
+More: [Trials](../trials.md), [Learn: localization](../learn-localization.md).
 
 ## Why don't the two EKFs talk?
 
@@ -511,9 +511,9 @@ So each fuses the raw sensors itself; that's `robot_localization`'s standard set
 (REP-105). `ekf_global` works out only the **correction** `map → odom`, on top of
 `ekf_local`'s `odom → base_link`. `rqt_graph` shows no line between them; the TF tree
 (`ros2 run rqt_tf_tree rqt_tf_tree`) shows the chain. More:
-[Topic areas](naming.md#why-the-two-ekfs-dont-talk).
+[Topic areas](../naming.md#why-the-two-ekfs-dont-talk).
 
-![The EKFs and the TF chain](img/ekf.svg)
+![The EKFs and the TF chain](../img/ekf.svg)
 
 ## Perception: what's around?
 
@@ -524,22 +524,22 @@ So each fuses the raw sensors itself; that's `robot_localization`'s standard set
 | **Tips** | on the Orin it needs its TensorRT engine, built there: `python3 tools/build_engine.py`. A Mac: 27 ms from picture to detections | stopped 0.44 m before a post (the scan 0.36 m); 6 ms a cloud |
 | **How solid** | sim and bench; the Orin's engine untested | trial, sim |
 
-![RF-DETR finds the stop sign twice as far away](img/whats-new-detector.png)
+![RF-DETR finds the stop sign twice as far away](../img/whats-new-detector.png)
 
 RF-DETR Nano finds a stop sign at 20 m; YOLO11n at 10 m.
 {: .caption }
 
-![The lane finder: the camera, and its bird's-eye view](img/lane-finder.png)
+![The lane finder: the camera, and its bird's-eye view](../img/lane-finder.png)
 
 The lane finder (OpenCV): the camera, and its bird's-eye view.
 {: .caption }
 
-![The roof lidar from above: one sweep](img/sim-lidar.png)
+![The roof lidar from above: one sweep](../img/sim-lidar.png)
 
 The roof lidar from above, one sweep: what the flat scan and the cubes are made from.
 {: .caption }
 
-More: [Perception](perception.md), [Camera pipeline](camera-pipeline.md).
+More: [Perception](../perception.md), [Camera pipeline](../camera-pipeline.md).
 
 ## Planning: drawing the path
 
@@ -559,22 +559,22 @@ A **planner** draws the path; a **path follower** steers along it.
   (52 % from the model there), though 5 s quicker than the lattice's.
 - Model and guard take 119-126 ms (mean) of a 150 ms budget beside Gazebo on a Mac: too close.
 
-![Diffusion against the lattice: tour time per run, and the model's share of plans](img/whats-new-diffusion.png)
+![Diffusion against the lattice: tour time per run, and the model's share of plans](../img/whats-new-diffusion.png)
 
 3 Nov: diffusion beat the lattice in 2 of 3 runs; one slow home leg made its first run 270 s. The model drew 73 % of the plans (2 Nov: 63 %); the goal is 90 %.
 {: .caption }
 
-![The lattice is the fastest round the lot](img/whats-new-planners.png)
+![The lattice is the fastest round the lot](../img/whats-new-planners.png)
 
 30 Oct: the lattice drives the lot tour 29 s quicker than Hybrid-A*.
 {: .caption }
 
-![The lattice's moves for our car](img/lattice-primitives.png)
+![The lattice's moves for our car](../img/lattice-primitives.png)
 
 The lattice's moves: short arcs our car can really drive, forwards and backwards.
 {: .caption }
 
-More: [Switches](switches.md#who-draws-the-route), [Trials](history/trials-log.md#diffusion-2-nov-a-model-draws-the-lattice-guards).
+More: [Switches](../switches.md#who-draws-the-route), [Trials](trials-log.md#diffusion-2-nov-a-model-draws-the-lattice-guards).
 
 ## Following: steering along the path
 
@@ -591,17 +591,17 @@ More: [Switches](switches.md#who-draws-the-route), [Trials](history/trials-log.m
 - Our trackers drive forward only: always with `reversing:=false` (`pick` does it).
 - Compare them on the same routes: `pixi run measure controllers`.
 
-![Legs finished, by path follower](img/whats-new-followers.png)
+![Legs finished, by path follower](../img/whats-new-followers.png)
 
 29 Oct, forward only: MPPI finished the fewest, but stays the default: it reads the costmap.
 {: .caption }
 
-![The lot tour with reversing](img/controllers-lot-reversing.svg)
+![The lot tour with reversing](../img/controllers-lot-reversing.svg)
 
 Reversing allowed: both followers make the U-turn by backing up (a three-point turn); MPPI's turn is the wider.
 {: .caption }
 
-More: [Controllers](controllers.md), [Switches](switches.md#who-steers-along-the-path).
+More: [Controllers](../controllers.md), [Switches](../switches.md#who-steers-along-the-path).
 
 ## Safety: the layers that stop the car
 
@@ -625,7 +625,7 @@ From the person outward. Each works even if the ones after it fail.
 - With `frame_version: 1` (today's C++ ESP32), the bridge locks every program out: only
   people and the actuator tests drive.
 
-More: [How it fits, safety layers](how-it-fits.md#7-safety-layers), [Sources and targets](sources-and-targets.md), [The geofence](geofence.md).
+More: [How it fits, safety layers](../how-it-fits.md#7-safety-layers), [Sources and targets](../sources-and-targets.md), [The geofence](../geofence.md).
 
 ## At the car
 
@@ -638,7 +638,7 @@ More: [How it fits, safety layers](how-it-fits.md#7-safety-layers), [Sources and
 | **Tips** | a STOP line ends the run before anything changes: a pending reboot, the wrong hostname, an upgrade too early. `motor_pi` and `localization` refuse to upgrade on purpose until their way back is proven |
 | **How solid** | dry run passes for all six roles. `--apply` untested on the car |
 
-More: [Car setup](car-setup.md).
+More: [Car setup](../car-setup.md).
 
 ### Car day, in two days
 
@@ -659,14 +659,14 @@ More: [Car setup](car-setup.md).
 |---|---|
 | **Run it** | the night before: `pixi run car-day-check` until it says 0 missing; `pixi run car-day-build` |
 | **Tips** | every step you can't undo has a sign-off line (who, time). Record all day |
-| **How solid** | written. The runbook: [Car day](car-day.md) |
+| **How solid** | written. The runbook: [Car day](../car-day.md) |
 
 ### The measurements
 
 | | |
 |---|---|
 | **What it does** | every car number lives in one file, `ros/bringup/aav_description/config/vehicle.yaml` (many marked GUESS). Each car test fixes one: lock to lock, a fixed-steering circle, 10 m by tape (the wheel size), a speed step, a brake, a coast-down |
-| **Run it** | the sheet: [Measure the car](measure-the-car.md) (`pixi run python3 tools/measure_map.py` for the tape route); the tests: `pixi run actuator-test --list`; the order: [Know the car](know-the-car.md) |
+| **Run it** | the sheet: [Measure the car](../measure-the-car.md) (`pixi run python3 tools/measure_map.py` for the tape route); the tests: `pixi run actuator-test --list`; the order: [Know the car](know-the-car.md) |
 | **Tips** | steering first, then the wheels, then speed and brake. The wheel size is 0.36 m or 0.42 m today: a 17 % speed error until it's taped. See a change's effect: `pixi run python3 tools/vehicle_model.py --set <key>=<value>` |
 | **How solid** | written; the tests run in Gazebo (`actuator-test <test> --sim`) |
 
@@ -690,7 +690,7 @@ More: [Car setup](car-setup.md).
 | **Tips** | Lichtblick is our pick (open source, no account). Its Mac app isn't notarized: right-click → Open the first time. Layouts: driving, sensors health, map, cockpit |
 | **How solid** | sim. On the car: watch only |
 
-More: [Watch from a laptop](history/foxglove-as-it-was.md).
+More: [Watch from a laptop](foxglove-as-it-was.md).
 
 ### The MCP server
 
@@ -701,12 +701,12 @@ More: [Watch from a laptop](history/foxglove-as-it-was.md).
 | **Tips** | it sees the ROS network it was started on: the car's, if your laptop is on it |
 | **How solid** | works; `tools/tests/test_mcp_parts.py` checks it never writes |
 
-![Talking to the car: Qwen on the laptop, Claude through MCP](img/whats-new-language.svg)
+![Talking to the car: Qwen on the laptop, Claude through MCP](../img/whats-new-language.svg)
 
 Two ways to talk to the car: `pixi run talk` (Qwen, on the laptop, asks yes first) and Claude Code through the drive server. Both go through the drive server's hard limits.
 {: .caption }
 
-More: [AI apps (MCP)](mcp.md).
+More: [AI apps (MCP)](../mcp.md).
 
 ### The commands
 
@@ -803,7 +803,7 @@ car day).
 alone, and the Python trials are off on the car. The two to watch are the diffusion
 planner (too close to its 150 ms) and the cubes (if the Orin is slow).
 
-More: [Languages](languages.md).
+More: [Languages](../languages.md).
 
 ## Kept for 0.3 and later
 
@@ -822,7 +822,7 @@ Every idea is kept (Ben, 1 Nov: "I do like the 23 ideas? lets keep them around")
 | Brake and throttle: measure, then set | after the steering |
 | Day B: Ubuntu 24.04 on the Pis, JetPack 7.2 on the Orin | after a restore is proven |
 
-The list: [TODO](../TODO.md), "0.3 and later".
+The list: [TODO](../../TODO.md), "0.3 and later".
 
 ## How solid is 0.2?
 
@@ -843,7 +843,7 @@ Run on Ben's Mac, 3 November:
 | `pixi run test` | ✅ 1575 tests, 0 failures, 4 skipped; lint clean | nothing |
 | GitHub's CI on #21 | ✅ Linux, ARM, the car kit on Ubuntu 24.04 and 22.04 | the Mac and Gazebo jobs run at night |
 | `pixi run sim-check`, `bench-check` | ✅ 9 of 9, 11 of 11 | nothing |
-| Every switch, one leg of the lot tour | ✅ 23 of 23 | ([trials](trials.md)) |
+| Every switch, one leg of the lot tour | ✅ 23 of 23 | ([trials](../trials.md)) |
 | `pixi run measure timing` (Gazebo, 5 min parked, 5 driving, Cyclone) | ✅ 0 messages over 0.5 s late; the watchdog 0 STALE, 0 locks; worst gaps IMU 0.12-0.17 s, GPS 0.39-0.44 s; simulated time 0.97-0.98x. A busy Mac (load 17-18): 23 short stalls (0.1-0.3 s) parked, 3 driving | the real number: the Orin, car day (TODO 76) |
 | `bash tools/car_setup.sh <role>`, all six roles (dry run) | ✅ no STOP except the two planned refusals (`motor_pi` and `localization` won't upgrade yet) | nothing |
 | `pixi run car-day-build` | ✅ the Rust ESP32 (v1, v2, v2 with the uplink), the C++ way back, the QEMU check: PASS | nothing |

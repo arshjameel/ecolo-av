@@ -55,7 +55,7 @@ Ben, 15 October: "We should port all cpp to rust." In the KEFC plan
 ([CAN plan](can-plan.md)), the ESP32 control board already on the car becomes the spine.
 `firmware/spine/boards/esp32-umod` is that board's program in Rust: the replacement for
 the 2025-26 C++ in `firmware/legacy/aav_umod_esp32`. It builds; the repo has **no record of it flashed on
-the car** [[untested]]: a flash was planned for the 9 Nov car day ([rollout](rollout.md)),
+the car** [[untested]]: a flash was planned for the 9 Nov car day ([rollout](history/rollout.md)),
 its result isn't written down, and the last check of the board (6 Nov) found the C++.
 Merged on 15 Oct at Ben's request; flashing waits for his go-ahead.
 Since 24 Oct it boots in Espressif's QEMU, and brakes there when the Motor-Pi's frames stop

@@ -10,7 +10,7 @@
 #   - a person approves each swap, and the car needs its own win, on the Orin;
 #   - nothing is deleted: the loser stays a challenger (Ben, 5 Nov). Nav2 was the one
 #     exception (Ben, 16 Nov: "Now"): its options and the stock stack went on 17 Nov
-#     (TODO 184); their last scores are in docs/league-results-2026-11-16.md and
+#     (TODO 184); their last scores are in docs/history/league-results-2026-11-16.md and
 #     docs/history/nav2-as-it-was.md. Each Nav2 champion handed over to its port.
 #
 # A level's options each set one or more of sim.launch.py's switches, as text.
@@ -104,7 +104,7 @@ levels:
       mppi_lag_calm: {controller: mppi, tracker: mppi_lag, map_correction: slow,
                       mppi_lag_steer_gamma: '0.05'}
       # mppi_lag_calm with 1000 samples a tick, not 2000 (TODO 152): half the work a tick,
-      # for the Orin. Ours' pick since 20 Nov (stage 2, docs/league-results-2026-11-20.md):
+      # for the Orin. Ours' pick since 20 Nov (stage 2, docs/history/league-results-2026-11-20.md):
       # against mppi_lag_calm, 3 runs each on the lot and the box, no column worse (sway
       # 0.025 vs 0.025 and 0.095 vs 0.100 m/s^2; off the path worst 0.64 vs 0.91 and 0.60
       # vs 0.68 m), its tick 1.8 ms against 3.5 on Ben's Mac.

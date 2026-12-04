@@ -63,7 +63,7 @@ shows the big picture. Read that one first if you haven't.
 
 !!! note "Where do our corrections come from?"
     Not known yet. The switch has a port labelled **RTK-PI**, so the 2025-26 car probably
-    had a corrections setup. Still to find out at the car ([Audit questions](audit-questions.md)).
+    had a corrections setup. Still to find out at the car ([Audit questions](history/audit-questions.md)).
 
 ## 3. Our receiver: u-blox ZED-F9R
 

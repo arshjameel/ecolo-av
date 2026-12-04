@@ -37,7 +37,7 @@ boards that move the actuators.
 | Bench mode | the car's own software, with stand-ins for every board |
 | The real car | the 2025-26 team's code, on ROS 2 Humble |
 
-Details: [Status](status.md), and [Sim and the car](sim-and-car.md).
+Details: [Status](status.md), and [Sim and the car](history/sim-and-car.md).
 
 ### Why not run it on the car today?
 

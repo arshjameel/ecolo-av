@@ -12,7 +12,7 @@ sudo**, and **without touching** the 2025-26 Humble software. It all goes in one
 
 This page says **what the kit is, how it installs and how to undo it**. The steps for one
 computer, with services at boot: [Car setup](car-setup.md). The order on the car:
-[Rolling out](rollout.md) (short) and [Car day](car-day.md) (full).
+[Rolling out](history/rollout.md) (short) and [Car day](car-day.md) (full).
 
 ## The plan in one picture
 

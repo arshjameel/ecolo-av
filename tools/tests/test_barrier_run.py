@@ -1,7 +1,7 @@
 """
 The numbers behind barrier-watch (tools/barrier_run.py): the gap, the verdict, the switches.
 
-Outside the capstone's scope (Ben's own research, toward his MASc thesis): docs/barriers.md.
+The MPC's barriers, off by default (aav_mpc_lag's README, Barriers).
 """
 
 import math
