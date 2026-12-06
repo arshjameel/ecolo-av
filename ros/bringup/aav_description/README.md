@@ -40,6 +40,7 @@ Many values are still `TODO measure` (docs/car_measurements.md).
 |---|---|
 | `config_path()` | where the installed `vehicle.yaml` is (ament_index) |
 | `load(path=None)` | the YAML file as a dict |
+| `measurement_tags(path=None)`, `measurement_tag(comment)` | each value's T5.5 tag, from its comments: `measured` (`MEASURED <date>`), `unmeasured`, `old` or None (`LEFT_TAGS`, `MEASURED_TAG`). `test_vehicle.py` warns about the untagged and the left ones until T5.5 v2 is done (`T5_5_V2_DONE`), then fails |
 | `min_turning_radius(v)` | `base_link`'s radius at full lock (m) |
 | `wheel_angles(v, centre)`, `centre_angle(v, inner, outer)` | Ackermann: each front wheel from the bicycle angle, and back |
 | `footprint(v)`, `stop_zone_points(v)`, `rear_stop_zone_points(v)` | the costmaps' footprint and the stop zone's boxes |

@@ -53,6 +53,10 @@ the tie rod. The file keeps the guesses and the old readings in its comments.
 
 Measure the car, replace the number and tag it `MEASURED <date>`.
 
+`test_vehicle.py` reads the tags (`vehicle.measurement_tags`). Until T5.5 v2 is done it
+only warns, listing every value with no tag and every one still `UNMEASURED` or `OLD`;
+set `T5_5_V2_DONE = True` there once v2 is done, and each one fails the test.
+
 ## The frames
 
 REP-103 and REP-105 conventions:

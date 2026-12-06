@@ -29,6 +29,7 @@ The launch files use this so the car's measurements live in one file:
 import copy
 import math
 import os
+import re
 
 from aav_description.car_model import SPEED_LOOP_PROFILES
 import yaml
@@ -42,6 +43,49 @@ def config_path():
 def load(path=None):
     with open(path or config_path()) as f:
         return yaml.safe_load(f)
+
+
+# T5.5's tags (vehicle.yaml's header): every value says how it was measured, and when, or
+# why not yet. MEASURED needs a date; the other two name the version that measures them.
+MEASURED_TAG = re.compile(r'\bMEASURED \d{1,2} [A-Z][a-z]{2} \d{4}\b')
+LEFT_TAGS = {'unmeasured': 'UNMEASURED (T5.5 v2)', 'old': 'OLD (T5.5 v2)'}
+
+
+def measurement_tags(path=None):
+    """
+    Return {dotted key: tag} for every value in vehicle.yaml.
+
+    A value is a key with something after its colon (a number, a list, a word). Its tag
+    is read from the comment on its line and the comment lines under it: 'measured'
+    (MEASURED with a date), 'unmeasured', 'old', or None when it has none (T5.5: no value
+    without a measurement and a date, or a reason why not).
+    """
+    with open(path or config_path(), encoding='utf-8') as f:
+        lines = f.read().splitlines()
+    comments, stack, last = {}, [], None
+    for line in lines:
+        body, _, comment = line.partition('#')
+        if not body.strip():
+            if last and comment and line.startswith(' '):
+                comments[last] += ' ' + comment
+            else:
+                last = None
+            continue
+        indent = len(body) - len(body.lstrip())
+        name, _, value = body.strip().partition(':')
+        stack = [(i, n) for i, n in stack if i < indent] + [(indent, name)]
+        last = '.'.join(n for _, n in stack) if value.strip() else None
+        if last:
+            comments[last] = comment
+    return {key: measurement_tag(text) for key, text in comments.items()}
+
+
+def measurement_tag(comment):
+    """Return the tag a value's comment gives: 'old', 'unmeasured', 'measured' or None."""
+    for tag, mark in LEFT_TAGS.items():
+        if mark in comment:
+            return tag
+    return 'measured' if MEASURED_TAG.search(comment) else None
 
 
 def min_turning_radius(v):
