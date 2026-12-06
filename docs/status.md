@@ -157,7 +157,7 @@ Ravensim on Ben's MacBook unless the row says so; none of it on the car yet.
 
 | The follower corrects its line slowly (29 Nov) | `map_correction:=slow`, the default in the sim and on the car | [[works]] the straight-line wander 0.63 to 0.18 m RMS, every leg on the lot and the box ([league](history/league-results-2026-11-29.md)) |
 | The weak points (30 Nov) | every area scored once ([weak points](history/weak-points-2026-11-30.md)) | five ranked; TODO 316-321 |
-| A held car backs up and looks (30 Nov) | the navigator's 4.86 m back up; the kerb memory's `forget_seen_gone` | [[works]] `sim-check --kerb-only` 2 of 2 (was 0 of 2), `--lidar-obstacle`, `--rear-obstacle` ([kerbs](kerbs.md#a-held-car-backs-up-and-looks-30-nov-todo-319)) |
+| A held car backs up and looks (30 Nov) | the navigator's 4.94 m back up; the kerb memory's `forget_seen_gone` | [[works]] `sim-check --kerb-only` 2 of 2 (was 0 of 2), `--lidar-obstacle`, `--rear-obstacle` ([kerbs](kerbs.md#a-held-car-backs-up-and-looks-30-nov-todo-319)) |
 
 ## Since 16 November
 
