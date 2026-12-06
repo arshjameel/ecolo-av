@@ -14,19 +14,20 @@ The real car. One launch file for every machine; a machine file picks the parts.
                            Rust, our primitives), forward or reversing: the only one on the
                            car since Nav2 went (17 Nov). diffusion (the model draws, the
                            guard checks, ours behind it) only with diffusion_trial)
-      [replan_from:=car]  (path: a challenger, 29 Nov, untested on the car: the navigator's
+      [replan_from:=path] (the default since 3 Dec, untested on the car: the navigator's
                            replan for the same goal starts on the old path 2 m ahead of the
-                           car, so the follower is pulled back to the line; car: from the
-                           car, Nav2's way)
+                           car, so the follower is pulled back to the line; car, the
+                           fallback: from the car, Nav2's way)
       [goal_snap:=off]    (line: a challenger, 29 Nov, untested on the car: the planner plans
                            a goal less than one cell beside the car's line to the line)
       [car_command:=false] (true: a challenger, 1 Dec, untested on the car: navigation's
                            steering angle beside each twist, ego steers by it; the RC's
                            too, rc_driver's car_command, Rust only)
-      [trajectory:=false] (true: a challenger, 1 Dec, untested on the car: with the
-                           behaviour planner, /world/trajectory too)
-      [reference:=path]   (trajectory: a challenger, 1 Dec, untested on the car: the
-                           follower's speed from /world/trajectory; needs trajectory:=true)
+      [trajectory:=true]  (the default since 3 Dec, untested on the car: with the
+                           behaviour planner, /world/trajectory too; false: none)
+      [reference:=trajectory] (the default since 3 Dec, untested on the car: the
+                           follower's speed from /world/trajectory, where the behaviour
+                           planner writes one; else, and with path, the path's)
       [joy_teleop:=stock]  (ackermann: a challenger, 1 Dec, untested on the car: our
                            joystick driver, aav_joy_teleop_rs, the stick the wheels' angle,
                            and its car command; teleop.launch.py)
@@ -80,12 +81,17 @@ The real car. One launch file for every machine; a machine file picks the parts.
                            a session with no HUD screen, said in the test card)
       [bridge:=rust]      (spine_bridge's language, where the machine runs the spine: rust,
                            aav_spine_bridge; or python, aav_spine's)
-      [ndt:=false] [ndt_map:=] [ndt_chunks:=] [pose_source:=gps]
+      [ndt:=false] [ndt_map:=] [ndt_chunks:=] [ndt_ekf:=auto] [pose_source:=gps]
                           (ndt:=true: NDT on the lot's saved lidar map (aav_ndt, Rust), where
                            the machine file has the ndt part (the Orin, beside the lidar), as
                            sim.launch.py runs it: from the start pose, the same parameters,
                            ndt_chunks:= for the map in chunks. Needs ndt_map:= (pixi run
-                           map-drive makes it) and the lidar. Scored only, never TF.
+                           map-drive makes it) and the lidar. Never TF.
+                           ndt_ekf:=auto (the default since 3 Dec): with ndt_map:= given and
+                           there, and the lidar, NDT runs and ekf_global takes its pose beside
+                           the GPS; with no map, the GPS and the EKF alone, as before. No map
+                           is ever required. true: refused without the map; false: NDT
+                           scored only.
                            pose_source:=ndt (TODO 210): NDT leads ekf_global, the GPS checks
                            (aav_pose_check); only with ndt:=true and ndt_map:=. The watchdog
                            then watches gps_check and pose_check in gps's place, and the
@@ -497,7 +503,8 @@ def check_ndt(ndt, ndt_map, pose_source, lidar):
                          "ndt_map:=<the lot's lidar map> (pixi run map-drive). Otherwise "
                          'pose_source:=gps, the default (TODO 210, 261)')
     if ndt and not ndt_map:
-        raise ValueError("ndt:=true: give NDT the lot's lidar map, ndt_map:=<its .pcd> "
+        raise ValueError("ndt:=true (or ndt_ekf:=true): give NDT the lot's lidar map, "
+                         'ndt_map:=<its .pcd> '
                          '(pixi run map-drive makes it)')
     if ndt and not lidar:
         raise ValueError('ndt:=true reads the lidar: lidar:=false leaves it nothing')
@@ -561,8 +568,15 @@ def launch_setup(context):
     # itself) may run on another.
     pose_source = check_pose_source(arg('pose_source'))
     pose_ndt = pose_source == 'ndt'
-    ndt = flag('ndt')
-    check_ndt(ndt, arg('ndt_map').strip(), pose_source, flag('lidar'))
+    # ndt_ekf:=auto (Ben, 3 Dec: "Yes, default with a map"): NDT into ekf_global only
+    # when the launch is given its map and the map is here; never required.
+    ndt_map = arg('ndt_map').strip()
+    ndt_ekf, ndt_line = vehicle.check_ndt_ekf(
+        arg('ndt_ekf'), ndt_map, bool(ndt_map) and os.path.isfile(ndt_map), 'the car',
+        '' if flag('lidar') else 'lidar:=false')
+    get_logger('car.launch.py').info(ndt_line)
+    ndt = flag('ndt') or ndt_ekf
+    check_ndt(ndt, ndt_map, pose_source, flag('lidar'))
 
     def on(name):
         # A launch argument can switch a part off, wherever the machine file has it.
@@ -732,6 +746,7 @@ def launch_setup(context):
         # above); pose_check (aav_pose_check) then feeds ekf_global, as in the sim.
         actions.append(include('aav_localization', 'localization.launch.py',
                                gps=flag('gps'), pose_source=pose_source,
+                               ndt_ekf=str(ndt_ekf).lower(),
                                start_x=arg('start_x'),
                                start_y=arg('start_y'), start_yaw=arg('start_yaw'),
                                localization_health_impl=impls['localization_health_impl']))
@@ -795,11 +810,12 @@ def launch_setup(context):
                                          'tracker': vehicle.DEFAULT_TRACKER,
                                          'lidar': on('lidar'), 'radar': on('radar'),
                                          'voxels': bool(flag('voxels') and on('lidar')),
-                                         'ndt': ndt, 'ndt_ekf': pose_ndt}]))
+                                         'ndt': ndt, 'ndt_ekf': pose_ndt or ndt_ekf}]))
     if on('ndt'):
         # NDT on the lot's lidar map (TODO 261), as sim.launch.py runs it: from the start
         # pose, ndt.yaml's parameters, the whole map or its chunks. On the Orin, where
-        # the lidar's packets go. Scored only unless pose_source:=ndt.
+        # the lidar's packets go. Into ekf_global with ndt_ekf (auto: with its map), or
+        # leading with pose_source:=ndt; scored only with ndt_ekf:=false.
         actions.append(include('aav_ndt', 'ndt.launch.py', use_sim_time='false',
                                ndt_map=arg('ndt_map').strip(),
                                ndt_chunks=arg('ndt_chunks').strip(),
@@ -982,7 +998,7 @@ def generate_launch_description():
                               description='true: the sensor watchdog stops navigation and the AI '
                                           "slot while the HUD's /hud/heartbeat is missing; "
                                           'false: a session with no HUD screen'),
-        # NDT on the car (TODO 261): off unless asked for, and only with the lot's map.
+        # NDT on the car (TODO 261): off unless asked for or given its map (ndt_ekf).
         DeclareLaunchArgument('ndt', default_value='false',
                               description="true: NDT on ndt_map, the lot's lidar map, where "
                                           'the machine file has the ndt part (the Orin)'),
@@ -992,6 +1008,10 @@ def generate_launch_description():
         DeclareLaunchArgument('ndt_chunks', default_value='',
                               description='with ndt:=true: a folder of the map in 64 m '
                                           'chunks (empty: the whole ndt_map)'),
+        DeclareLaunchArgument('ndt_ekf', default_value=vehicle.DEFAULT_NDT_EKF,
+                              description='auto (on with ndt_map:= given and there, and '
+                                          'the lidar: NDT runs and ekf_global takes its '
+                                          'pose), true (refused without the map) or false'),
         DeclareLaunchArgument('pose_source', default_value='gps',
                               description="gps (today's) or ndt: NDT leads ekf_global, the "
                                           'GPS checks it; only with ndt:=true and ndt_map'),
@@ -1010,23 +1030,24 @@ def generate_launch_description():
                                           'only'),
         DeclareLaunchArgument('replan_from', default_value=vehicle.DEFAULT_REPLAN_FROM,
                               description='where the navigator replans the same goal from: '
-                                          'car (the default) or path (keep the line, a '
-                                          'challenger, untested on the car)'),
+                                          'path (keep the line, the default since 3 Dec, '
+                                          'untested on the car) or car (the fallback)'),
         DeclareLaunchArgument('car_command', default_value='false',
                               description='true: navigation sends its steering angle beside '
                                           'each twist, and ego steers by it (no atan, the '
                                           'wheels turn at a standstill); a challenger, 1 Dec, '
                                           'mppi_lag or mpc_lag_rs only, untested on the car'),
-        DeclareLaunchArgument('trajectory', default_value='false',
-                              description='true, with the behaviour planner: '
+        DeclareLaunchArgument('trajectory', default_value=vehicle.DEFAULT_TRAJECTORY,
+                              description='true (the default since 3 Dec, untested on the '
+                                          'car), with the behaviour planner: '
                                           '/world/trajectory too, the road ahead with a '
-                                          'planned speed, acceleration and time (a '
-                                          'challenger, 1 Dec, untested on the car)'),
+                                          'planned speed, acceleration and time; false: none'),
         DeclareLaunchArgument('reference', default_value=vehicle.DEFAULT_REFERENCE,
-                              description="the follower's speed: path (the default) or "
-                                          "trajectory (/world/trajectory's planned speed; "
-                                          'needs trajectory:=true; a challenger, 1 Dec, '
-                                          'untested on the car)'),
+                              description="the follower's speed: trajectory (the default "
+                                          'since 3 Dec, untested on the car: '
+                                          "/world/trajectory's planned speed, where one is "
+                                          "written; else the path's) or path (the "
+                                          'fallback)'),
         DeclareLaunchArgument('joy_teleop', default_value=vehicle.DEFAULT_JOY_TELEOP,
                               description="the joystick's driver: stock (teleop_twist_joy, "
                                           'the default) or ackermann (aav_joy_teleop_rs: the '

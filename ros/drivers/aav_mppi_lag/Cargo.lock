@@ -193,6 +193,14 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f2032f911046de80f0a198e0901378627c33f59ea0ac00e363d481118bd70a53"
 
 [[package]]
+name = "behaviour-core"
+version = "0.1.0"
+dependencies = [
+ "ego-core",
+ "serde_yaml_ng",
+]
+
+[[package]]
 name = "bimap"
 version = "0.6.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -485,6 +493,14 @@ dependencies = [
  "block2",
  "libc",
  "objc2",
+]
+
+[[package]]
+name = "ego-core"
+version = "0.1.0"
+dependencies = [
+ "car-model",
+ "spine-core",
 ]
 
 [[package]]
@@ -913,6 +929,7 @@ checksum = "cf8baf1c55e62ffcace7a9f06f4bd9cd3f0c4beb022d3b367256b91b87513d98"
 name = "mppi-lag"
 version = "0.1.0"
 dependencies = [
+ "behaviour-core",
  "car-model",
  "criterion",
  "mcap",

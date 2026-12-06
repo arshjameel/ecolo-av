@@ -9,8 +9,8 @@ Navigation as one more driver: goals in, /drivers/nav/cmd_vel (TwistStamped) out
       [diffusion_model:=] [diffusion_provider:=CPUExecutionProvider] [diffusion_record:=]
       [diffusion_python:=] [diffusion_smoothing:=gear] [diffusion_impl:=python]
       [plan_around:=true] [behaviour:=false] [behaviour_impl:=rust] [things:=false]
-      [trajectory:=false] [reference:=path]
-      [replan_hz:=1.0] [replan_from:=car] [goal_snap:=off] [tracker:=mppi_lag] [live_swap:=false]
+      [trajectory:=true] [reference:=trajectory]
+      [replan_hz:=1.0] [replan_from:=path] [goal_snap:=off] [tracker:=mppi_lag]
       [map_correction:=slow] [speed_loop:=default]
       [amcl:=false] [amcl_impl:=rust] [amcl_x:=0.0] [amcl_y:=0.0] [amcl_yaw:=0.0]
       [amcl_map:=]
@@ -42,16 +42,17 @@ lifecycle node: each respawns 1 s after it dies, and while one is down the car s
                     (/control/car_cmd_smoothed); the stop zone passes it
                     on as /drivers/nav/car_cmd. ego (car_command:=true) steers by it while
                     twist_mux passes its twin: no atan, the wheels turn at a standstill
-  trajectory:=true  (false; 1 Dec, the trajectories design's step 1, a challenger): with
-                    behaviour:=true, the behaviour planner also publishes /world/trajectory
-                    with each road ahead: its line with a planned speed, acceleration and
-                    time at each point
-  reference:=trajectory  (path; 1 Dec, the trajectories design's step 3, a challenger):
-                    the follower (mppi_lag, mpc_lag_rs) takes its speed from
+  trajectory:=false (true, the default since 3 Dec; the trajectories design's step 1):
+                    with behaviour:=true, the behaviour planner also publishes
+                    /world/trajectory with each road ahead: its line with a planned speed,
+                    acceleration and time at each point. false: the fallback, none
+  reference:=path   (trajectory, the default since 3 Dec; the trajectories design's step
+                    3): the follower (mppi_lag, mpc_lag_rs) takes its speed from
                     /world/trajectory's planned speed along its horizon, in the path's flat
-                    speed's place; the line it follows stays the path's. Needs
-                    trajectory:=true and behaviour:=true. A stale trajectory: the path's
-                    speed until a fresh one comes. With car_command:=true, the car command
+                    speed's place; the line it follows stays the path's. Without
+                    trajectory:=true and behaviour:=true, or with another tracker, it is
+                    the path's flat speed (path, the fallback). A stale trajectory: the
+                    path's speed until a fresh one comes. With car_command:=true, the car command
                     carries the trajectory's acceleration (ego ignores it until step 4)
   stop_hold         with the stop zone (aav_safety_rs): holds its stops until the zone
                     stays clear for 1 s, through twist_mux's stop_zone lock
@@ -72,27 +73,16 @@ Switches:
                           on nav2.yaml's GridBased block (Reeds-Shepp with reversing:=true)
   lattice_headings:=32, lattice_moves:=smooth|smooth_fast, plan_smoothing:=strong
                           the lattice's trial files and its smoother (docs/own-planner.md)
-  tracker:=mpc|mpc_full|mpc_lag|mpc_lag_rs
-                          another follower serves follow_path (aav_track's; mpc_lag_rs:
-                          aav_mpc_lag). Each reverses with reversing:=true (TODO 174,
-                          213)
+  tracker:=mpc_lag_rs     the one MPC (aav_mpc_lag) serves follow_path in mppi_lag's
+                          place; it reverses with reversing:=true (TODO 213)
   tracker:=mpc_data       aav_mpc_data's data-driven MPC (DeePC; off by
                           default, not used by the stack); forward only
   mppi_lag_steer_gamma:=0.05  mppi_lag's steering control cost (TODO 168)
   mppi_lag_batch:=1000        mppi_lag's samples a tick (empty: 2000; TODO 152)
   mppi_lag_sampling:=smooth   mppi_lag samples the steering's change (TODO 212)
-  mpc_lag_tube:=0             mpc_lag_rs's tube off (empty: 0.3 m, tuned 21 Nov)
-  mpc_lag_reference:=smooth   mpc_lag_rs follows the path smoothed over +-2 m (a
-                              challenger, 2 Dec; empty: raw, the path as it comes)
-  mpc_lag_lateral_jerk:=0.03  mpc_lag_rs's cost on the sideways jerk (a challenger, 2 Dec;
-                              empty: 0, off)
   mpc_lag_corridor:=true      mpc_lag_rs keeps between its lane's two lines (a challenger,
                               off by default): the room from the lane map (lane_route:=,
                               else lane_costs:=, else lane_map:=); the tube elsewhere
-  mpc_barriers:=true          mpc_lag_rs keeps off the ghost (off by default)
-  mpc_barrier_gamma:=1        with mpc_barriers: the share of the room a tick may use, above
-                              0 up to 1 (empty: 0.05; 1: a plain distance limit, the "step")
-  live_swap:=true         aav_track's tracker can change while it runs
   map_correction:=slow    the follower's held map -> odom moves toward the newest slowly
                           (TODO 186)
   speed_loop:=firm        the spine's speed loop profile the follower and the behaviour
@@ -117,17 +107,18 @@ Switches:
                           a lanes.yaml for the road ahead's line; map_stops:= a lanes.yaml
                           whose stops (the map's stop lines) it stops at too
   lane_costs:=, lane_source:=, costmap_chunks:=, local_chunks:=true, lane_route:=,
-  lane_pass:=, lane_corners:=, lane_pass_shape:=jerk, lane_join:=smooth,
+  lane_pass:=, lane_corners:=, lane_pass_shape:=jerk,
   lane_graph:=, lanes_from:=  our costmap's lanes and chunks, our planner's lane-centre route
                           (TODO 148, 175; docs/own-costmap.md, docs/own-planner.md)
   things:=true            (with lidar:=true) aav_things_rs: the cubes as tracked things on
                           /world/things; things_background*, things_names: theirs
                           (the Python node went on 20 Nov)
   replan_hz:=0            the navigator plans a to-pose goal once (a test: TODO 149)
-  replan_from:=path       a challenger (29 Nov): a replan for the same goal starts on the
-                          old path 2 m ahead of the car, not at the car, so the follower
-                          is pulled back to the line; from the car when it is over 1.5 m
-                          off, the path is blocked, or the start is refused. car: Nav2's way
+  replan_from:=car        the fallback: a replan for the same goal starts at the car
+                          (Nav2's way). path, the default since 3 Dec (29 Nov): on the old
+                          path 2 m ahead of the car, so the follower is pulled back to the
+                          line; from the car when it is over 1.5 m off, the path is
+                          blocked, or the start is refused
   goal_snap:=line         a challenger (29 Nov): our planner plans a goal less than one
                           cell beside the car's line to the point on that line, so the
                           lattice doesn't swerve near it (aav_planner's snap.rs). The
@@ -161,7 +152,6 @@ Send a goal: click the world view's map (pixi run ravensim; publishes /goal_pose
 
 import atexit
 import json
-import math
 import os
 import tempfile
 
@@ -169,7 +159,6 @@ from aav_description import lane_map, vehicle
 from aav_lidar.scan import body_box
 from launch import LaunchDescription
 from launch.actions import DeclareLaunchArgument, OpaqueFunction
-from launch.conditions import IfCondition
 from launch.substitutions import LaunchConfiguration, PathJoinSubstitution
 from launch_ros.actions import Node
 from launch_ros.descriptions import ParameterFile
@@ -180,6 +169,8 @@ import yaml
 # The local costmap's parameters, as a whole path for vehicle.rewrite: a leaf key such as
 # `enabled` would change every key of that name in nav2.yaml.
 LOCAL = 'local_costmap.local_costmap.ros__parameters.'
+# The ghost's marker (aav_ghost), which mpc_lag_rs's barriers read with ghost:=true.
+GHOST_MARKER = '/safety/ghost/marker'
 
 
 def flag(context, name):
@@ -295,22 +286,6 @@ def diffusion_params(nav2, v, reversing):
             'goal_yaw': float(goal['yaw_goal_tolerance'])}
 
 
-def barrier_gamma(text):
-    """
-    Return mpc_barrier_gamma:= as a number in (0, 1], or raise ValueError.
-
-    The barriers' gamma (aav_mpc_lag's README, Barriers), checked here so a wrong one stops
-    the launch, not the tracker after it started.
-    """
-    try:
-        gamma = float(text)
-    except ValueError:
-        gamma = math.nan
-    if not 0.0 < gamma <= 1.0:
-        raise ValueError(f'mpc_barrier_gamma:={text}: a number above 0, up to 1')
-    return gamma
-
-
 def nodes(context):
     share = FindPackageShare('aav_navigation').perform(context)
     use_sim_time = flag(context, 'use_sim_time')
@@ -403,8 +378,9 @@ def nodes(context):
         LaunchConfiguration('car_command').perform(context), tracker)
     smoothed_car = '/control/car_cmd_smoothed' if stop_zone else '/drivers/nav/car_cmd'
     car_topic = {'car_topic': '/drivers/nav/follower/car_cmd' if car_command else ''}
-    # reference:=trajectory (1 Dec; the trajectories design, step 3): the follower's speed
-    # from /world/trajectory, which only the behaviour planner with trajectory:=true writes.
+    # reference:=trajectory (1 Dec; the trajectories design, step 3; the default since 3
+    # Dec): the follower's speed from /world/trajectory, which only the behaviour planner
+    # with trajectory:=true writes; without it, or another tracker, the path's speed.
     reference = vehicle.check_reference(
         LaunchConfiguration('reference').perform(context), tracker,
         flag(context, 'trajectory') and flag(context, 'behaviour'))
@@ -580,12 +556,9 @@ def nodes(context):
                 context)) == 'jerk':
             settings['lanes']['pass_shape'] = 'jerk'
             settings['lanes']['pass_speed'] = max_speed or 1.0
-        # Ben, 1 Dec: the car eased onto the lane over about 3 s at the top speed (a
-        # challenger); else the lattice's join.
-        settings['lanes']['join'] = vehicle.check_lane_join(
-            LaunchConfiguration('lane_join').perform(context))
-        if settings['lanes']['join'] == 'smooth':
-            settings['lanes']['join_speed'] = max_speed or 1.0
+        # The smooth join (Ben, 1 Dec; the only one since 3 Dec): the car eased onto the
+        # lane over about 3 s at the top speed.
+        settings['lanes']['join_speed'] = max_speed or 1.0
     topic, updates, latched = vehicle.GLOBAL_COSTMAP_TOPICS['own']
     actions.append(Node(
         package='aav_planner', executable='planner', name='planner', output='screen',
@@ -634,8 +607,7 @@ def nodes(context):
     # The follower serves follow_path. Nav2's own numbers (the speed, the checks), so every
     # follower is held to the same.
     # behaviour:=true with a lane map: the road ahead has edges. mppi_lag's LaneCritic
-    # keeps the car between them; aav_track keeps each path's points inside them
-    # (TODO 169). Without one, the path as planned.
+    # keeps the car between them (TODO 169). Without one, the path as planned.
     lane = behaviour and bool(LaunchConfiguration('lane_map').perform(context).strip())
     # TODO 186: slow, the nodes' own rates; newest, the old way (no slew). A switch of
     # its own, not a rate: the node's file would win over a rate set here.
@@ -657,24 +629,15 @@ def nodes(context):
         slew['sampling'] = vehicle.check_mppi_lag_sampling(sampling)
     # The behaviour planner's speed cap is in /world/road_ahead's limits (TODO 233).
     if tracker == 'mpc_lag_rs':
-        # aav_mpc_lag (Rust): aav_track's mpc_lag ported, a challenger beside it.
+        # aav_mpc_lag (Rust): the one MPC, a challenger to mppi_lag. Its calm line, the
+        # sideways jerk's cost and the barriers are always on: config/mpc_lag_rs.yaml.
         own = FindPackageShare('aav_mpc_lag').perform(context) + '/config/mpc_lag_rs.yaml'
-        # The tube (Ben, 21 Nov): no cost for being off the path within this many m.
-        tube = LaunchConfiguration('mpc_lag_tube').perform(context).strip()
-        extra = {'mpc_lag.tube': vehicle.check_mpc_lag_tube(tube) if tube
-                 else vehicle.MPC_LAG_TUBE}
-        # Calm (2 Dec, challengers, off by default): the path smoothed before the MPC
-        # follows it; a cost on the sideways jerk. Not in the node's yaml: it would win.
-        reference = vehicle.check_mpc_lag_reference(
-            LaunchConfiguration('mpc_lag_reference').perform(context))
-        if reference != vehicle.DEFAULT_MPC_LAG_REFERENCE:
-            extra['mpc_lag.reference'] = reference
-        jerk = LaunchConfiguration('mpc_lag_lateral_jerk').perform(context).strip()
-        if jerk:
-            extra['mpc_lag.lateral_jerk'] = vehicle.check_mpc_lag_lateral_jerk(jerk)
-        # Barriers (off by default): the
-        # plan may only creep up to the ghost's keep-out circle, and goes round it where
-        # it can.
+        # The tube (0.3 m) and the barriers' gamma are tuned in that yaml, not here.
+        extra = {}
+        # The ghost's circles: read only when the ghost runs (ghost:=true), so the car
+        # never subscribes a pretend person's topic.
+        if ghost:
+            extra['barriers.topic'] = GHOST_MARKER
         # The corridor (Ben, 26 Nov; a challenger, off by default): the room each side to
         # the lane's two lines, from the lane map the planner or the costmap reads.
         if vehicle.check_mpc_lag_corridor(
@@ -686,11 +649,6 @@ def nodes(context):
             else:
                 print('[navigation.launch.py] mpc_lag_corridor:=true, but no lane map '
                       '(lane_route:=, lane_costs:= or lane_map:=): the tube only', flush=True)
-        if LaunchConfiguration('mpc_barriers').perform(context).strip().lower() == 'true':
-            extra['barriers.topic'] = '/safety/ghost/marker'
-            gamma = LaunchConfiguration('mpc_barrier_gamma').perform(context).strip()
-            if gamma:
-                extra['barriers.gamma'] = barrier_gamma(gamma)
         actions.append(Node(
             package='aav_mpc_lag', executable='mpc_lag_rs', name='mpc_lag_rs', namespace='/',
             output='screen', respawn=True, respawn_delay=RESPAWN_DELAY,
@@ -722,18 +680,6 @@ def nodes(context):
                         {'use_sim_time': use_sim_time,
                          'costmap_topic': vehicle.COSTMAP_RAW_TOPICS['own'], **slew,
                          **car_topic, **trajectory_topic}]))
-    else:
-        own = FindPackageShare('aav_track').perform(context) + '/config/track.yaml'
-        actions.append(Node(
-            package='aav_track', executable='track', name='track', output='screen',
-            respawn=True, respawn_delay=RESPAWN_DELAY,
-            parameters=[own, vehicle.track_params(nav2, cfg, ego, max_speed, speed_loop,
-                                                  reversing=reversing),
-                        {'tracker': tracker, 'use_sim_time': use_sim_time,
-                         'road_ahead_topic': '/world/road_ahead' if lane else '',
-                         'live_swap': IfCondition(
-                             LaunchConfiguration('live_swap')).evaluate(context),
-                         **slew}]))
     if diffusion:
         # Not a lifecycle node: it serves from the start, and falls back to our planner
         # until the model answers. The guard's numbers from the car and the tuned file.
@@ -924,31 +870,10 @@ def generate_launch_description():
                               description='with tracker:=mppi_lag: its samples a tick '
                                           "(batch_size); empty: nav2.yaml's 2000. 1000, a "
                                           'challenger: half the work a tick (TODO 152)'),
-        DeclareLaunchArgument('mpc_barriers', default_value='false',
-                              description='with tracker:=mpc_lag_rs and ghost:=true: true, '
-                                          'the MPC keeps off the ghost by a control '
-                                          'barrier function (off by default)'),
-        DeclareLaunchArgument('mpc_barrier_gamma', default_value='',
-                              description='with mpc_barriers:=true: the share of the room '
-                                          'to the ghost a tick may use, above 0 up to 1; '
-                                          "empty: the tracker's 0.05. 1: only a distance "
-                                          'limit (off by default, as mpc_barriers)'),
         DeclareLaunchArgument('mpc_lag_corridor', default_value='false',
                               description='with tracker:=mpc_lag_rs: true, it keeps between '
                                           "its lane's two lines (the lane map's; a "
                                           'challenger, Ben 26 Nov); false: the tube only'),
-        DeclareLaunchArgument('mpc_lag_reference', default_value='',
-                              description='with tracker:=mpc_lag_rs: raw (empty too: the '
-                                          'path as it comes) or smooth (averaged over +-2 m '
-                                          'first; a challenger, 2 Dec)'),
-        DeclareLaunchArgument('mpc_lag_lateral_jerk', default_value='',
-                              description='with tracker:=mpc_lag_rs: the weight of its cost '
-                                          'on the sideways jerk, 0 to 1; empty: 0, off (a '
-                                          'challenger, 2 Dec)'),
-        DeclareLaunchArgument('mpc_lag_tube', default_value='',
-                              description='with tracker:=mpc_lag_rs: m each side of the '
-                                          'path where being off it costs nothing; empty: '
-                                          '0.3 (tuned 21 Nov); 0: off'),
         DeclareLaunchArgument('mppi_lag_sampling', default_value='',
                               description='with tracker:=mppi_lag: correlated (empty too: '
                                           "the steering's noise AR(1)) or smooth (TODO 212, "
@@ -977,10 +902,10 @@ def generate_launch_description():
                                            "again (Hz; Nav2's trees' 1.0); 0: once a goal, a "
                                            'test (the wiggle, TODO 149)')),
         DeclareLaunchArgument('replan_from', default_value=vehicle.DEFAULT_REPLAN_FROM,
-                              description=('where a replan for the same goal starts: car '
-                                           "(Nav2's trees); path, a challenger: on the old "
-                                           'path 2 m ahead, so the follower is pulled back '
-                                           'to the line (29 Nov)')),
+                              description=('where a replan for the same goal starts: path '
+                                           '(the default since 3 Dec): on the old path 2 m '
+                                           'ahead, so the follower is pulled back to the '
+                                           "line; car (Nav2's trees), the fallback")),
         DeclareLaunchArgument('goal_snap', default_value=vehicle.DEFAULT_GOAL_SNAP,
                               description=('our planner: off, the asked goal (the default); '
                                            'line, a challenger: a goal less than one cell '
@@ -1027,11 +952,6 @@ def generate_launch_description():
                               description="with lane_route: the lane line's corners, "
                                           'arc (circle arcs, the default) or clothoid '
                                           '(continuous curvature, TODO 211, a challenger)'),
-        DeclareLaunchArgument('lane_join', default_value=vehicle.DEFAULT_LANE_JOIN,
-                              description='with lane_route: how the car and the goal join '
-                                          'the lane line: lattice (the default) or smooth, a '
-                                          'quintic ease over about 3 s at max_speed, at '
-                                          'least 6 m (a challenger, 1 Dec)'),
         DeclareLaunchArgument('lane_graph', default_value=lane_map.DEFAULT_LANE_GRAPH,
                               description='with lane_route: lanes_yaml (its roads) or '
                                           'lanelet2 (the Lanelet2 map beside it; TODO 175)'),
@@ -1071,18 +991,18 @@ def generate_launch_description():
                                           '(default, smooth, lqi, firm): the follower and '
                                           "the behaviour planner's models assume it "
                                           '(mpc_lag, mpc_lag_rs: not lqi)'),
-        DeclareLaunchArgument('trajectory', default_value='false',
-                              description='true, with behaviour: the behaviour planner '
-                                          'also publishes /world/trajectory (the road '
-                                          'ahead with a planned speed, acceleration and '
-                                          'time). A challenger, 1 Dec'),
+        DeclareLaunchArgument('trajectory', default_value=vehicle.DEFAULT_TRAJECTORY,
+                              description='true (the default since 3 Dec), with behaviour: '
+                                          'the behaviour planner also publishes '
+                                          '/world/trajectory (the road ahead with a planned '
+                                          'speed, acceleration and time); false: none'),
         DeclareLaunchArgument('reference', default_value=vehicle.DEFAULT_REFERENCE,
-                              description='where the follower takes its speed from: path '
-                                          "(the default, the path's flat speed) or "
-                                          "trajectory (/world/trajectory's planned speed; "
-                                          'needs trajectory:=true, behaviour:=true and '
-                                          'tracker:= mppi_lag or mpc_lag_rs). A challenger, '
-                                          '1 Dec'),
+                              description='where the follower takes its speed from: '
+                                          'trajectory (the default since 3 Dec: '
+                                          "/world/trajectory's planned speed, with "
+                                          'trajectory:=true, behaviour:=true and tracker:= '
+                                          "mppi_lag or mpc_lag_rs; else the path's) or path "
+                                          "(the path's flat speed, the fallback)"),
         DeclareLaunchArgument('car_command', default_value='false',
                               description='true: the follower (mppi_lag or mpc_lag_rs) '
                                           'sends its steering angle beside each twist, '
@@ -1091,9 +1011,8 @@ def generate_launch_description():
                                           'car_command:=true reads it. A challenger, 1 Dec'),
         DeclareLaunchArgument('tracker', default_value=vehicle.DEFAULT_TRACKER,
                               description='the path follower (mppi_lag: aav_mppi_lag, the '
-                                          'default; mpc_lag_rs: aav_mpc_lag; mpc_data: '
-                                          'aav_mpc_data, off by default; the rest '
-                                          "aav_track's): " +
+                                          'default; mpc_lag_rs: aav_mpc_lag, the one MPC; '
+                                          'mpc_data: aav_mpc_data, off by default): ' +
                                           ', '.join(vehicle.TRACKERS) +
                                           '. docs/trials.md'),
         DeclareLaunchArgument('map_correction', default_value='slow',
@@ -1101,10 +1020,6 @@ def generate_launch_description():
                                           'Ben: it cut the straight-line wander 3 to 4 '
                                           'times), the held map -> odom slewed toward the '
                                           'newest; newest, each new path by the newest'),
-        DeclareLaunchArgument('live_swap', default_value='false',
-                              description='true (sim.launch.py sets it): the tracker can be '
-                                          'changed while it runs, `ros2 param set /track '
-                                          'tracker mpc_full`. Never on the car'),
         DeclareLaunchArgument('amcl', default_value='false',
                               description='true (with lidar:=true): AMCL as a trial, '
                                           'scored only: /localization/amcl/pose'),

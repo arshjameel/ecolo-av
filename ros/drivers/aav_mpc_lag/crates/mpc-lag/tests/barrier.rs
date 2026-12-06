@@ -7,7 +7,7 @@
 use car_model::{ActuatorConfig, CarState, Command as CarCommand, SpeedLoop, SpeedLoopProfile};
 use ego_core::stop_law::StopCurve;
 use mpc_lag::barrier::decays_no_faster;
-use mpc_lag::{Circle, Limits, MpcLag, Observed, Path, Rules, Settings};
+use mpc_lag::{Circle, Limits, MpcLag, Observed, Path, Reference, Rules, Settings};
 
 const LIMITS: Limits = Limits {
     wheelbase: 1.57,
@@ -457,6 +457,123 @@ fn bad_rules_and_circles_are_refused() {
     assert!(mpc.set_barriers(rules(), &[flat]).is_err());
     assert!(mpc.set_barriers(rules(), &[circle]).is_ok());
     assert_eq!(mpc.barriers().len(), 1);
+}
+
+/// What a stop beside a thing asked of the plan: QPs that ran out of iterations, and the
+/// most steering sent while the car crept under 0.3 m/s.
+struct AtTheStop {
+    unsolved: usize,
+    steer_creeping: f64,
+    reached: bool,
+}
+
+/// The University bend (TODO 3.4a, 3 Dec): a stop line at 17 m, a post 2.2 m right of the
+/// path at 18.5 m. The car comes at 2.5 m/s as the node runs it (the tube, the smoothed
+/// line, the trajectory's speed: down to the line, 3 s standing, then on), its steering
+/// and pedals 0.1 s late.
+fn stop_beside_a_post() -> AtTheStop {
+    const STOP_LINE: f64 = 17.0;
+    let path = Path::new(&straight(40.0)).expect("a path");
+    let car = ActuatorConfig {
+        wheelbase: LIMITS.wheelbase,
+        steer_dead_time: 0.1,
+        throttle_dead_time: 0.1,
+        brake_dead_time: 0.1,
+        ..ActuatorConfig::default()
+    };
+    let settings = Settings {
+        cruise: 2.5,
+        tube: 0.3,
+        reference: Reference::Smooth { window: 2.0 },
+        ..Settings::default()
+    };
+    let mut mpc = MpcLag::new(LIMITS, car, settings).expect("a tracker");
+    mpc.reset(path.clone());
+    let post = Object {
+        x: 18.5,
+        y: -2.2,
+        radius: 0.5,
+    };
+    mpc.set_barriers(rules(), &[post.circle(&path, 0.2)])
+        .expect("barriers");
+    let mut lp = SpeedLoop::new(SpeedLoopProfile::Default.config());
+    let (mut ego_v, mut ego_steer, mut steer) = (0.0_f64, 0.0_f64, 0.0_f64);
+    let (mut state, mut t, mut stood) = (CarState::default(), 0.0, 0.0);
+    let mut out = AtTheStop {
+        unsolved: 0,
+        steer_creeping: 0.0,
+        reached: false,
+    };
+    while t < 30.0 {
+        if state.x >= 39.0 {
+            out.reached = true;
+            break;
+        }
+        let go = stood > 3.0;
+        if !go && state.v < 0.2 && state.x > STOP_LINE - 1.5 {
+            stood += PERIOD;
+        }
+        // The trajectory's speed at the end of each tick: braking at 1 m/s² to the line.
+        let reference = (1..=settings.horizon)
+            .map(|k| {
+                let x = state.x + state.v * PERIOD * k as f64;
+                if go {
+                    settings.cruise
+                } else {
+                    (2.0 * (STOP_LINE - x).max(0.0)).sqrt().min(settings.cruise)
+                }
+            })
+            .collect();
+        mpc.set_speed_reference(Some(reference));
+        let seen = Observed {
+            x: state.x,
+            y: state.y,
+            yaw: state.yaw,
+            v: state.v,
+            steer,
+        };
+        let cmd = mpc.step(&seen, PERIOD).expect("a command");
+        steer = cmd.steer;
+        out.unsolved += usize::from(!cmd.report.solved);
+        if state.v < 0.3 && state.x > 5.0 {
+            out.steer_creeping = out.steer_creeping.max(steer.abs());
+        }
+        for _ in 0..(PERIOD / PHYSICS).round() as usize {
+            ego_v += (cmd.speed.clamp(0.0, 5.0) - ego_v).clamp(-2.0 * PHYSICS, PHYSICS);
+            let target = if cmd.speed.abs() > 0.05 {
+                steer
+            } else {
+                ego_steer
+            };
+            ego_steer += (target.clamp(-LIMITS.max_steer, LIMITS.max_steer) - ego_steer)
+                .clamp(-0.6 * PHYSICS, 0.6 * PHYSICS);
+            state = car
+                .step(
+                    &state,
+                    CarCommand::speed(ego_v, ego_steer),
+                    PHYSICS,
+                    Some(&mut lp),
+                )
+                .expect("a step");
+            t += PHYSICS;
+        }
+    }
+    out
+}
+
+#[test]
+fn at_a_stop_beside_a_thing_the_plan_settles_and_steers_straight() {
+    // Before (3 Dec): 248 of the run's QPs ran out of iterations, and their half-way
+    // plans steered 0.33 rad while the car stood at the line (0.45 rad in Ravensim: it
+    // crept round into the post, and the stop zone held it there for good).
+    let run = stop_beside_a_post();
+    assert!(run.reached, "it goes on after the stop");
+    assert!(run.unsolved < 60, "{} QPs unsolved", run.unsolved);
+    assert!(
+        run.steer_creeping < 0.1,
+        "{} rad steered at a standstill on a straight path",
+        run.steer_creeping
+    );
 }
 
 /// A timing check, so on a quiet machine only: a busy one (a build beside it, a shared CI

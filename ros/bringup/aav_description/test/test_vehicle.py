@@ -495,16 +495,18 @@ def test_trackers_sit_beside_the_controllers_and_mppi_lag_is_the_default():
     assert vehicle.DEFAULT_TRACKER == 'mppi_lag' and 'none' not in vehicle.TRACKERS
     # Not in CONTROLLERS: nav2_tuned would take a tracker's name for a block layout.
     assert not set(vehicle.TRACKERS) & set(vehicle.TUNED_CONTROLLERS)
-    assert vehicle.check_tracker(' MPC ') == 'mpc'
+    assert vehicle.check_tracker(' MPC_LAG_RS ') == 'mpc_lag_rs'
+    # The Python MPCs went on 3 Dec (the one MPC).
+    for gone in ('mpc', 'mpc_full', 'mpc_lag'):
+        with pytest.raises(ValueError, match='pick one of'):
+            vehicle.check_tracker(gone)
     assert vehicle.check_tracker('mppi_lag', reversing=True) == 'mppi_lag'
     with pytest.raises(ValueError, match='pick one of'):
         vehicle.check_tracker('none')
     with pytest.raises(ValueError, match='pick one of'):
         vehicle.check_tracker('mppi')
-    # mppi_lag reverses (Ben, 14 Nov); aav_track's trackers too (TODO 174); mpc_lag_rs
-    # since 20 Nov (TODO 213).
+    # mppi_lag reverses (Ben, 14 Nov); mpc_lag_rs since 20 Nov (TODO 213).
     assert vehicle.check_tracker('mppi_lag', reversing=True) == 'mppi_lag'
-    assert vehicle.check_tracker('mpc_full', reversing=True) == 'mpc_full'
     assert vehicle.check_tracker('mpc_lag_rs', reversing=True) == 'mpc_lag_rs'
     # mpc_data (off by default) drives forward only.
     assert set(vehicle.FORWARD_ONLY_TRACKERS) == {'mpc_data'}
@@ -544,7 +546,7 @@ def test_track_params_are_nav2s_own_checks_and_speeds():
     assert p['max_steering_rate'] == min(cfg['actuators']['steer_rate'],
                                          ego['max_steering_rate'])
     assert vehicle.track_params(nav2, cfg, ego, max_speed=3.0)['cruise_speed'] == 3.0
-    # TODO 174: aav_track backs up at max_reverse_speed with reversing, never without.
+    # TODO 174: a follower backs up at max_reverse_speed with reversing, never without.
     assert p['max_reverse_speed'] == 0.0
     back = vehicle.track_params(nav2, cfg, ego, reversing=True)['max_reverse_speed']
     assert back == cfg['vehicle']['max_reverse_speed'] > 0
@@ -581,8 +583,8 @@ def test_the_models_loop_is_the_cars_unless_given():
         vehicle.check_speed_loop_model('', 'fast')
     # The MPCs refuse the LQI as a model, even when the car runs it.
     with pytest.raises(ValueError, match='PI'):
-        vehicle.check_speed_loop_model('lqi', 'firm', 'mpc_lag')
-    assert vehicle.check_speed_loop_model('smooth', 'lqi', 'mpc_lag') == 'smooth'
+        vehicle.check_speed_loop_model('lqi', 'firm', 'mpc_lag_rs')
+    assert vehicle.check_speed_loop_model('smooth', 'lqi', 'mpc_lag_rs') == 'smooth'
 
 
 def test_every_model_of_the_car_gets_the_speed_loop_asked_for():
@@ -847,12 +849,11 @@ def test_our_hybrid_a_star_reads_nav2s_hybrid_block_the_radius_and_the_cells():
         vehicle.check_planner_search('rrt')
 
 
-def test_the_lane_join_is_the_lattices_unless_smooth_is_asked_for():
-    # Ben, 1 Dec: the smooth join is a challenger, off by default.
-    assert vehicle.DEFAULT_LANE_JOIN == 'lattice' == vehicle.check_lane_join('')
-    assert vehicle.check_lane_join(' Smooth ') == 'smooth'
-    with pytest.raises(ValueError, match='lane_join:=sharp: one of lattice, smooth'):
-        vehicle.check_lane_join('sharp')
+def test_the_lane_join_has_no_switch():
+    # Ben, 2 Dec: "Smooth seems like the best choice. Lets remove the others": the smooth
+    # join is the only one (3 Dec), so there is nothing to pick.
+    assert not hasattr(vehicle, 'check_lane_join')
+    assert not hasattr(vehicle, 'LANE_JOINS')
 
 
 def test_the_lanes_come_from_the_osm_unless_tiles_are_asked_for():
@@ -1160,14 +1161,15 @@ def test_the_navigator_replans_at_replan_hz_and_once_at_zero():
         vehicle.navigator_params(v, False, replan_hz=-1)
 
 
-def test_the_navigator_replans_from_the_car_unless_asked_to_keep_the_line():
+def test_the_navigator_keeps_the_line_unless_asked_to_replan_from_the_car():
+    # The default since 3 Dec (Ben, 2 Dec: "replan_from:=path should be the default").
     v = vehicle.load(CONFIG)['vehicle']
     p = vehicle.navigator_params(v, False)
-    assert p['replan_from'] == 'car' == vehicle.DEFAULT_REPLAN_FROM
-    p = vehicle.navigator_params(v, False, replan_from='path')
     assert (p['replan_from'], p['rejoin_ahead'], p['rejoin_max_gap'],
             p['rejoin_max_detour']) == ('path', 2.0, 1.5, 2.0)
-    assert vehicle.check_replan_from('') == 'car'
+    assert vehicle.DEFAULT_REPLAN_FROM == 'path' == vehicle.check_replan_from('')
+    assert vehicle.navigator_params(v, False, replan_from='car')['replan_from'] == 'car'
+    assert vehicle.check_replan_from(' Car ') == 'car'
     with pytest.raises(ValueError, match='car, path'):
         vehicle.check_replan_from('goal')
 
@@ -1326,18 +1328,38 @@ def test_the_joystick_drivers_parameters_are_the_yamls_and_the_cars():
         vehicle.joy_teleop_params({'/**/joy_node': {'ros__parameters': {}}}, cfg)
 
 
-def test_the_reference_is_the_path_by_default_and_the_trajectory_needs_its_writer():
-    # 1 Dec (docs/designs/2026-11-30_trajectories.md, step 3): a challenger, off.
-    assert vehicle.check_reference('') == 'path'
+def test_the_trajectory_and_its_speed_are_the_defaults():
+    # 3 Dec (Ben, 2 Dec: "lets get that working"): the trajectory on, and the followers
+    # take their speed from it; trajectory:=false and reference:=path are the fallback.
+    assert vehicle.DEFAULT_TRAJECTORY == 'true'
+    assert vehicle.DEFAULT_REFERENCE == 'trajectory' == vehicle.check_reference('')
     assert vehicle.check_reference(' Path ') == 'path'
-    assert vehicle.check_reference('trajectory') == 'trajectory'
     for tracker in vehicle.REFERENCE_TRACKERS:
-        assert vehicle.check_reference('trajectory', tracker, True) == 'trajectory'
+        assert vehicle.check_reference('', tracker, True) == 'trajectory'
     # The path needs nothing: any tracker, with or without a trajectory.
-    assert vehicle.check_reference('path', 'mpc_lag', False) == 'path'
-    with pytest.raises(ValueError, match='needs tracker'):
-        vehicle.check_reference('trajectory', 'mpc_lag', True)
-    with pytest.raises(ValueError, match='needs trajectory:=true and behaviour:=true'):
-        vehicle.check_reference('trajectory', 'mppi_lag', False)
+    assert vehicle.check_reference('path', 'mpc_data', False) == 'path'
+    # Nothing to read a trajectory, or nothing to write one: the path's speed.
+    assert vehicle.check_reference('trajectory', 'mpc_data', True) == 'path'
+    assert vehicle.check_reference('trajectory', 'mppi_lag', False) == 'path'
     with pytest.raises(ValueError, match='path or trajectory'):
         vehicle.check_reference('speed')
+
+
+def test_ndt_ekf_auto_is_on_only_with_the_map():
+    # auto (the default since 3 Dec): on where the world has its NDT map, else off.
+    on, line = vehicle.check_ndt_ekf('', 'maps/ndt/test_lot.pcd', True, 'world:=test_lot')
+    assert on and line == 'NDT on: maps/ndt/test_lot.pcd'
+    on, line = vehicle.check_ndt_ekf('auto', 'maps/ndt/test_lot.pcd', False, 'world:=test_lot')
+    assert not on and line == 'NDT off: no NDT map for world:=test_lot'
+    on, line = vehicle.check_ndt_ekf('auto', '', False, 'world:=road')
+    assert not on and line == 'NDT off: no NDT map for world:=road'
+    # A map, but NDT can't run here.
+    on, line = vehicle.check_ndt_ekf('auto', 'm.pcd', True, 'world:=test_lot', 'no lidar')
+    assert not on and line.startswith('NDT off: no lidar')
+
+
+def test_ndt_ekf_given_by_hand_wins():
+    assert vehicle.check_ndt_ekf('true', '', False, 'world:=road')[0]
+    assert not vehicle.check_ndt_ekf('False', 'm.pcd', True, 'world:=test_lot')[0]
+    with pytest.raises(ValueError, match='ndt_ekf:=maybe'):
+        vehicle.check_ndt_ekf('maybe', 'm.pcd', True, 'world:=test_lot')

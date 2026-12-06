@@ -164,8 +164,9 @@ def test_stack_best_is_every_levels_champion():
 
 
 def test_a_switch_given_by_hand_wins_over_the_stack():
-    # One piece a challenger, the rest ours: tracker:=mpc is told apart from "not given".
-    assert stack_of(tracker='mpc', reversing='false') == dict(OURS, tracker='mpc')
+    # One piece a challenger, the rest ours: tracker:=mpc_lag_rs is told apart from "not
+    # given".
+    assert stack_of(tracker='mpc_lag_rs') == dict(OURS, tracker='mpc_lag_rs')
     assert stack_of(behaviour='false') == dict(OURS, behaviour='false', road_ahead='false')
     # And one piece ours' on the champions' stack.
     assert stack_of(stack='best', behaviour='true') == dict(BEST, behaviour='true',
@@ -188,11 +189,8 @@ def test_ours_plans_the_lanes_centre_where_the_world_has_a_lane_map():
     assert pass_shape(world='road', path='lane_jerk') == 'jerk'
     assert pass_shape(world='road') == ''
 
-    # Ben, 1 Dec: lane_join:=smooth, a challenger; the lattice's join by default.
-    def lane_join(**args):
-        return included(started(SIM, **args))['navigation.launch.py']['lane_join']
-    assert lane_join(world='road') == 'lattice'
-    assert lane_join(world='road', lane_join='smooth') == 'smooth'
+    # 3 Dec: the smooth join is the only one; no lane_join:= (Ben, 2 Dec).
+    assert 'lane_join' not in included(started(SIM, world='road'))['navigation.launch.py']
 
     # 2 Dec: lanes_from:=tiles, a challenger, with lane_graph:=lanelet2; the .osm by default.
     def lanes_from(**args):
@@ -202,15 +200,10 @@ def test_ours_plans_the_lanes_centre_where_the_world_has_a_lane_map():
     with pytest.raises(ValueError, match='needs lane_graph:=lanelet2'):
         lanes_from(world='road', lane_graph='lanes_yaml', lanes_from='tiles')
 
-    # 2 Dec, challengers: mpc_lag_rs's calm switches reach navigation; empty unless asked.
-    def nav(**args):
-        return included(started(SIM, **args))['navigation.launch.py']
-    plain = nav(world='road', tracker='mpc_lag_rs')
-    assert plain['mpc_lag_reference'] == plain['mpc_lag_lateral_jerk'] == ''
-    calm = nav(world='road', tracker='mpc_lag_rs', mpc_lag_reference='smooth',
-               mpc_lag_lateral_jerk='0.03')
-    assert calm['mpc_lag_reference'] == 'smooth'
-    assert calm['mpc_lag_lateral_jerk'] == '0.03'
+    # 3 Dec: the one MPC is calm and fenced from its own yaml; no switch passes on.
+    plain = included(started(SIM, world='road', tracker='mpc_lag_rs'))['navigation.launch.py']
+    for gone in ('mpc_lag_reference', 'mpc_lag_lateral_jerk', 'mpc_barriers', 'live_swap'):
+        assert gone not in plain, gone
 
 
 def test_the_global_costmap_is_made_of_chunks_only_where_there_are_chunks(tmp_path):
@@ -245,7 +238,7 @@ def test_the_simulated_cars_speed_loop_reaches_ego_and_the_car():
     with pytest.raises(ValueError, match='speed_loop:=fast'):
         started(SIM, speed_loop='fast')
     with pytest.raises(ValueError, match='PI'):
-        started(SIM, speed_loop='lqi', tracker='mpc_lag', reversing='false')
+        started(SIM, speed_loop='lqi', tracker='mpc_lag_rs')
     # speed_loop_model:= (TODO 163): the car runs one loop, every model plans with another.
     split = included(started(SIM, speed_loop='firm', speed_loop_model='smooth'))
     assert split['ravensim.launch.py']['speed_loop'] == 'firm'
@@ -255,9 +248,9 @@ def test_the_simulated_cars_speed_loop_reaches_ego_and_the_car():
         started(SIM, speed_loop_model='fast')
     # The MPCs refuse the LQI as their model, not as the car's loop.
     with pytest.raises(ValueError, match='PI'):
-        started(SIM, speed_loop_model='lqi', tracker='mpc_lag', reversing='false')
+        started(SIM, speed_loop_model='lqi', tracker='mpc_lag_rs')
     sent = included(started(SIM, speed_loop='lqi', speed_loop_model='smooth',
-                            tracker='mpc_lag', reversing='false'))
+                            tracker='mpc_lag_rs'))
     assert sent['ravensim.launch.py']['speed_loop'] == 'lqi'
 
 
@@ -362,10 +355,10 @@ def test_run_info_says_which_algorithms_the_run_uses():
     info = parameters(node(started(SIM, stack='best'), 'run_info'))
     assert (info['planner'], info['controller'], info['tracker']) == ('own', 'mppi', 'mppi_lag')
     assert not any(info[k] for k in ('voxels', 'ndt', 'kiss_icp', 'amcl', 'lidar'))
-    info = parameters(node(started(SIM, world='road', voxels='true', tracker='mpc',
-                                   reversing='false', kiss_ekf='true'), 'run_info'))
+    info = parameters(node(started(SIM, world='road', voxels='true', tracker='mpc_lag_rs',
+                                   kiss_ekf='true'), 'run_info'))
     assert (info['profile'], info['tracker'], info['voxels'], info['lidar']) == (
-        'sim world:=road', 'mpc', True, True)
+        'sim world:=road', 'mpc_lag_rs', True, True)
     # kiss_ekf:=true runs KISS-ICP too, and says so.
     assert info['kiss_icp'] and info['kiss_ekf']
 
@@ -736,8 +729,9 @@ def test_the_spine_in_the_loop_runs_the_rust_bridge_unless_asked():
         bridge(bridge='cpp')
 
 
-def test_ndt_needs_the_test_lot_the_lidar_and_its_map(tmp_path):
-    # A trial, scored only (docs/designs/2026-10-29_ndt.md): off by default.
+def test_ndt_needs_the_test_lot_the_lidar_and_its_map(tmp_path, monkeypatch):
+    # docs/designs/2026-10-29_ndt.md: off without its map (ndt_ekf:=auto, 3 Dec).
+    monkeypatch.chdir(tmp_path)
     assert 'ndt.launch.py' not in included(started(SIM, world='test_lot'))
     map_file = tmp_path / 'test_lot.pcd'
     with pytest.raises(ValueError, match='world:=test_lot'):
@@ -804,10 +798,28 @@ def test_the_campus_start_can_be_moved(tmp_path, monkeypatch):
     assert (ravensim['start_x'], ravensim['start_y']) == ('124', '-98')
 
 
+def test_ndt_ekf_is_on_by_default_where_the_world_has_its_map(tmp_path, monkeypatch):
+    # auto, the default since 3 Dec: off with no NDT map (the global EKF on GPS alone)...
+    monkeypatch.chdir(tmp_path)
+
+    def localization(**args):
+        sent = included(started(SIM, **args))
+        return sent['localization.launch.py']['ndt_ekf'], 'ndt.launch.py' in sent
+
+    assert localization(world='test_lot') == ('false', False)
+    # ... on once the lot's map is there, NDT with it.
+    (tmp_path / 'maps' / 'ndt').mkdir(parents=True)
+    (tmp_path / SIM.DEFAULT_NDT_MAP).write_bytes(b'')
+    assert localization(world='test_lot') == ('true', True)
+    # Not where NDT can't run: no lidar, or a world without its own NDT map.
+    assert localization(world='test_lot', lidar='false') == ('false', False)
+    assert localization(world='road') == ('false', False)
+    # Given by hand, false wins; so does the stack's GPS-only pose.
+    assert localization(world='test_lot', ndt_ekf='false') == ('false', False)
+    assert localization(world='test_lot', pose='gps_ekf') == ('false', False)
+
+
 def test_ndt_ekf_starts_ndt_and_feeds_its_pose_to_the_global_ekf(tmp_path):
-    # Off by default: the global EKF on GPS alone.
-    assert included(started(SIM, world='test_lot'))['localization.launch.py'][
-        'ndt_ekf'] == 'false'
     map_file = tmp_path / 'test_lot.pcd'
     map_file.write_bytes(b'')
     sent = included(started(SIM, world='test_lot', ndt_ekf='true', ndt_map=str(map_file)))
@@ -962,7 +974,7 @@ def test_the_watchdog_watches_only_our_nodes_that_run():
                          things=False)
     assert 'node_planner' in ours and 'node_mppi_lag' in ours
     assert 'node_things' not in ours
-    trial = SIM.our_nodes(nav=True, costmap='own', planner='diffusion', tracker='mpc',
+    trial = SIM.our_nodes(nav=True, costmap='own', planner='diffusion', tracker='mpc_lag_rs',
                           navigator='own', smoother='own', behaviour=False, cubes=False,
                           things=False)
     assert 'node_planner' not in trial and 'node_mppi_lag' not in trial
@@ -1095,18 +1107,25 @@ def test_goal_snap_reaches_navigation_off_by_default():
     assert included(started(SIM, goal_snap='line'))['navigation.launch.py']['goal_snap'] == 'line'
 
 
-def test_the_trajectory_reaches_navigation_off_by_default():
-    # 1 Dec: the trajectories design's step 1, a challenger.
-    assert included(started(SIM))['navigation.launch.py']['trajectory'] == 'false'
-    sent = included(started(SIM, trajectory='true'))
-    assert sent['navigation.launch.py']['trajectory'] == 'true'
+def test_the_trajectory_reaches_navigation_on_by_default():
+    # 3 Dec (Ben, 2 Dec: "lets get that working"); trajectory:=false, the fallback.
+    assert included(started(SIM))['navigation.launch.py']['trajectory'] == 'true'
+    sent = included(started(SIM, trajectory='false'))
+    assert sent['navigation.launch.py']['trajectory'] == 'false'
 
 
-def test_the_reference_reaches_navigation_the_path_by_default():
-    # 1 Dec: the trajectories design's step 3, a challenger.
-    assert included(started(SIM))['navigation.launch.py']['reference'] == 'path'
-    sent = included(started(SIM, trajectory='true', reference='trajectory'))
-    assert sent['navigation.launch.py']['reference'] == 'trajectory'
+def test_the_reference_reaches_navigation_the_trajectory_by_default():
+    # 3 Dec: the followers take the trajectory's speed; reference:=path, the fallback.
+    assert included(started(SIM))['navigation.launch.py']['reference'] == 'trajectory'
+    sent = included(started(SIM, reference='path'))
+    assert sent['navigation.launch.py']['reference'] == 'path'
+
+
+def test_the_navigator_keeps_the_line_by_default():
+    # 3 Dec (Ben, 2 Dec: "replan_from:=path should be the default then").
+    assert included(started(SIM))['navigation.launch.py']['replan_from'] == 'path'
+    sent = included(started(SIM, replan_from='car'))
+    assert sent['navigation.launch.py']['replan_from'] == 'car'
 
 
 def test_the_joysticks_driver_is_stock_unless_asked():

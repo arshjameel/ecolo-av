@@ -50,7 +50,7 @@ Results: succeeded; aborted with `FAILED_TO_MAKE_PROGRESS`, `NO_VALID_CONTROL`,
 
 ### The trajectory's speed (`reference:=trajectory`)
 
-The trajectories design's step 3 (1 Dec, a challenger, off by default;
+The trajectories design's step 3 (1 Dec; the default since 3 Dec, `reference:=path` the fallback;
 `docs/designs/2026-11-30_trajectories.md`). The line followed stays the path's; only the
 speed reference changes, from the flat `vx_max` to the trajectory's planned speed.
 
@@ -62,12 +62,14 @@ speed reference changes, from the flat `vx_max` to the trajectory's planned spee
 
 | Case | Speed reference |
 |---|---|
-| a fresh trajectory (under `road_ahead_timeout`, 0.5 s) | its planned speed, step by step (never above `vx_max`); a step whose planned speed is above 0 is never backwards either (2 Dec: with reversing on, the samples cut at a low cap averaged backwards, and the car crept back from a stop line); 0 still allows `vx_min` (a cusp) |
+| a fresh trajectory (under `road_ahead_timeout`, 0.5 s) | its planned speed, step by step (never above `vx_max`), and never backwards, standing included: with reversing on, the samples cut at a low cap averaged backwards, and the car crept back from a stop line (2 Dec) or backed off one it stood at, never standing its 2 s there (3 Dec, the campus's long legs, TODO 3.1a) |
+| slowing under it | `ConstraintCritic` also costs the time a sample would be over its command by 0.2 m/s while slowing under 0.3 m/s² (the sensor watchdog's OVERSPEED after 2 s): it slows firmly or coasts, not in between (3 Dec) |
+| on a reversing stretch (past a cusp) | `vx_max`: the trajectory is forward only, so the follower drives by its own speeds there |
 | none, stale, empty, or no map -> odom | `vx_max`, as before; logged once on each change |
 | the car command | `acceleration`: the trajectory's at the foot (ego ignores it until step 4) |
 
-The status gains `trajectory` (true while tracking). `navigation.launch.py` refuses
-`reference:=trajectory` without `trajectory:=true` and `behaviour:=true`.
+The status gains `trajectory` (true while tracking). Without `trajectory:=true` and
+`behaviour:=true`, `navigation.launch.py` gives the path's speed (no `trajectory_topic`).
 
 ### `lag_aware`
 
@@ -92,7 +94,7 @@ From `navigation.launch.py` (`vehicle.mppi_lag_params`; nothing copied):
 |---|---|
 | `time_steps`, `model_dt`, `batch_size`, `iteration_count`, `temperature`, `gamma`, `vx_std`, `vx_max`, `critics`, `<Critic>.*`, `inversion_xy_tolerance`, `inversion_yaw_tolerance` | nav2.yaml's `MPPI` block (`vx_max`: `max_speed:=` if given) |
 | `road_ahead_topic`, `LaneCritic` in `critics`, `LaneCritic.*` | the launch's `behaviour:=true` with `lane_map:=`: `/world/road_ahead` and our critic; else empty and Nav2's critics only |
-| `trajectory_topic` | the launch's `reference:=trajectory`: `/world/trajectory`; else empty (off) |
+| `trajectory_topic` | the launch's `reference:=trajectory` (the default since 3 Dec): `/world/trajectory`; else empty (off) |
 | `vx_min`, `enforce_path_inversion`, `PathAngleCritic.mode`, no `PreferForwardCritic` | the launch's `reversing`, as `nav2_tuned` sets Nav2's MPPI: 0, false, 0 and kept forward only; -`max_reverse_speed`, true, 2 and dropped with `reversing:=true` |
 | `prune_distance` | MPPI's, stretched to fit 2.8 s at `vx_max` (as `nav2_tuned`) |
 | `rate_hz`, `odom_topic`, goal and progress checks | `nav2.yaml`'s `controller_server` block |
@@ -184,7 +186,7 @@ pixi run build --packages-select aav_mppi_lag --cmake-args -DMPPI_LAG_FEATURES= 
 | `critics.rs`, `path.rs` | each critic on hand-made samples, PathAngle's modes on a reversing path, `LaneCritic` inside, over a line, over a kerb, without a lane; the cusps; `lane.rs`: the side, the search, NaN edges |
 | `trajectory.rs` | a trajectory refused (empty, NaN, a falling time); the foot; the speed linear in time; a car at rest starts; a stop brings the reference to 0; moved keeps the plan |
 | `optimizer.rs`, `smoothing.rs` | the limits, each step under its cap, a command under a trajectory's speed, the filter, a straight path, a turn, the same seed the same plan; the control cost against a brute-force covariance inverse, the steering's own weight (`steer_gamma`) and its ease by speed; the steering noise's spread by speed; smooth sampling (TODO 212): each step's change as drawn, the spread a random walk's, its control cost against a brute-force inverse, still turning to a path |
-| `tests/closed_loop.rs` | a pretend car (ego + the lag model at 100 Hz): the model predicts it; circle and S-curve at vehicle.yaml's lags; a corner and an S on very slow actuators: the lag-aware one closer on the corner, the only one to keep the S; 8 m straight back; 6 m ahead, a stop at the cusp, a quarter circle (r 5 m and the planner's 3.6 m) back; the test lot's turn back (back, cusp, forward), from a stop and arriving rolling 0.5 m off; the campus's "round the bend" junction, on the planner's own path from the sim (`campus_junction_round_the_bend`); a path drawn 1 m off a lane's centre, kept within 0.1 m of the line by `LaneCritic` (0.41 m over without); the wiggle (TODO 168), set up as the launch file sets it (2000 samples, 8.4 m of path): no side to side on a straight and a bend at 2.5 m/s, less with a sim-like pose, none backing up; the calm steering (`steer_gamma` 0.05): less sway at 1 and 2.5 m/s with a sim-like pose, and the turn back and cusp still pass; a trajectory's speed (step 3): 1 m/s held and stood near its stop at 12 m on a 2 m/s path, where the flat speed went on past |
+| `tests/closed_loop.rs` | a pretend car (ego + the lag model at 100 Hz): the model predicts it; circle and S-curve at vehicle.yaml's lags; a corner and an S on very slow actuators: the lag-aware one closer on the corner, the only one to keep the S; 8 m straight back; 6 m ahead, a stop at the cusp, a quarter circle (r 5 m and the planner's 3.6 m) back; the test lot's turn back (back, cusp, forward), from a stop and arriving rolling 0.5 m off; the campus's "round the bend" junction, on the planner's own path from the sim (`campus_junction_round_the_bend`); a path drawn 1 m off a lane's centre, kept within 0.1 m of the line by `LaneCritic` (0.41 m over without); the wiggle (TODO 168), set up as the launch file sets it (2000 samples, 8.4 m of path): no side to side on a straight and a bend at 2.5 m/s, less with a sim-like pose, none backing up; the calm steering (`steer_gamma` 0.05): less sway at 1 and 2.5 m/s with a sim-like pose, and the turn back and cusp still pass; a trajectory's speed (step 3): 1 m/s held and stood near its stop at 12 m on a 2 m/s path, where the flat speed went on past; behaviour's own trajectory (`behaviour-core`) along 160 m with two stop lines at 2.5 m/s (TODO 3.1a): both served, no backing up, under 1 s over ego's command (the watchdog latches at 2), the end reached (before: it crept past the first line, backed 4.6 m and gave up); a trajectory standing at a cusp still lets the car back on |
 | `tests/bag.rs` | `follow_plan`'s recording reader: a path through CDR and back; a cut message is an error; plans written into an MCAP come back in order, other topics left out |
 | `tests/map_correction.rs` | the node's frames rebuilt (odometry in odom, the path in map again every 1 or 10 s, a global EKF jumping 5 times a second): the held map -> odom sways the car less than the newest, on a straight and a bend; a real 0.5 m offset is still taken out within 8 s; a plan held (never replanned) with odometry drifting 1 cm/s: 0.6 m off with `newest`, 0.01 m with the held one (29 Nov); a 3 m relocalisation snaps. `explore` (ignored) prints every case |
 

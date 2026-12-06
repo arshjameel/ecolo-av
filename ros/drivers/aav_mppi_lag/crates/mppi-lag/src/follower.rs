@@ -422,6 +422,8 @@ impl<M: CarModel + Clone> Follower<M> {
             return Some(Tick::Done(Outcome::PathOutsideCostmap));
         }
         let foot = path.foot(&pose);
+        // The trajectory plans forward only: on a reversing stretch, MPPI's own speeds.
+        let speed = self.speed.as_ref().filter(|_| !path.backward());
         let scene = Scene {
             path: &window,
             goal,
@@ -429,7 +431,7 @@ impl<M: CarModel + Clone> Follower<M> {
             footprint: &self.footprint,
             tracking_unknown: s.tracking_unknown,
             lane: self.lane.as_ref(),
-            speed: self.speed.as_ref(),
+            speed,
         };
         let plan = match self.optimizer.evaluate(&state, &scene) {
             Ok(plan) => plan,

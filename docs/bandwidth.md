@@ -15,13 +15,13 @@ crosses, and whether that wire has room.
     Orin decodes it and runs the detector in one process, so raw pictures never cross
     the network: [Camera pipeline](camera-pipeline.md). The raw and JPEG camera rows
     below are what that avoids, and still hold for a USB camera (`usb_cam`).
-    [[untested]] on the car. The measurements below are Gazebo's, 23-24 Oct (our simulator then; Ravensim publishes the same topics at the same rates).
+    [[untested]] on the car. The measured rows are Gazebo's, 23-24 Oct (our simulator then; Ravensim publishes the same topics at the same rates).
 
 How sure each number is:
 
 | Mark | Means |
 |---|---|
-| **measured** | `pixi run measure bandwidth` in Gazebo on Ben's Mac, 23 Oct |
+| **measured** | `pixi run measure bandwidth` in the simulator (Gazebo then) on Ben's Mac, 23 Oct |
 | **config** | from our launch files or `firmware/can/aav.dbc` |
 | **audit** | seen on the car, at the 16 Oct and [21 Oct](history/audit-2026-10-21-car.md) audits |
 | **guess** | worked out, not seen. Measure it on the car |
@@ -72,7 +72,7 @@ On the car, as planned (Q22 picks the cameras; the rates are ours or the 21 Oct 
 | Odometry, both EKFs | `/vehicle/odom`, `/localization/odom/*` | 50, 30, 30 | 724 B | 0.08 | 0.6 | Orin | stays | navigation, the HUD's map | measured |
 | TF | `/tf` | 75 | 243 B | 0.02 | 0.15 | Orin | to every viewer | everyone | measured |
 | Local costmap | `/local_costmap/costmap` | 2 | 40 kB | 0.08 | 0.6 | Orin | only to a viewer | the screens | measured (200 x 200 cells) |
-| Global costmap | `/drivers/nav/costmap/global` (Nav2's `/global_costmap/costmap` then) | 1 | 640 kB | 0.64 | 5.1 | Orin | only to a viewer | the screens | measured (Gazebo's road map; grows with the map) |
+| Global costmap | `/drivers/nav/costmap/global` | 1 | 640 kB | 0.64 | 5.1 | Orin | only to a viewer | the screens | measured (Gazebo's road map; grows with the map) |
 | The plan | `/plan` | 1 | 4-7 kB | 0.007 | 0.06 | Orin | to the map screen | map window | measured |
 | Foxglove to a laptop (until 28 Nov) | WebSocket, port 8765 (8766 while the 2025-26 bridge holds 8765) | | | **what you open** | | Orin | **WiFi** | Lichtblick, Foxglove | measured (Gazebo, 24 Oct): our three layouts at once, 0.17 MB/s ([Watch from a laptop](history/foxglove-as-it-was.md)) |
 
@@ -154,46 +154,12 @@ car). Watching over Foxglove or Lichtblick (port 8765, until 28 Nov) cost only w
 | No shared memory unless set up | Cyclone sends to the same computer over loopback UDP (its shared memory needs Iceoryx). A raw camera into a detector on the same Orin is then a copy through the kernel: fine for bandwidth, costs CPU. Point 6 above avoids it |
 | Sensors at high rates **best effort** | the IMU at 200 Hz needs no resends: a late reading is worthless. Pictures stay reliable (our rule: best effort loses big messages) |
 
-## Measured in Gazebo (23 Oct)
+## Measured
 
-`pixi run measure bandwidth --local --seconds 30` beside `pixi run sim world:=road
-rviz:=false` (Cyclone, its own ROS domain and Gazebo partition), parked; then again while
-Nav2 drove 40 m. Gazebo ran at 0.92-0.98 x real time, so its 10 Hz sensors read 9.2-9.8 Hz.
-
-**These are Gazebo's numbers, not the car's.** Gazebo's cameras are 640x360 (a third of
-the car's), and its lidar is a 16-beam stand-in.
-
-| Topic | Hz | Size | MB/s | Mbit/s |
-|---|---:|---:|---:|---:|
-| `/sensors/lidar/points` | 9.2 | 922 kB | 8.5 | 68 |
-| `/sensors/camera/front_left/image_raw` | 9.2 | 691 kB | 6.4 | 51 |
-| `/sensors/camera/front_right/image_raw` | 9.2 | 691 kB | 6.4 | 51 |
-| `/sensors/camera/rear/image_raw` | 9.2 | 691 kB | 6.4 | 51 |
-| `/local_costmap/static_layer` (and `_raw`) | 1.5 | 640 kB | 1.0 each | 7.9 each |
-| `/global_costmap/costmap` (and 7 more layers) | 0.5 | 640 kB | 0.32 each | 2.6 each |
-| `/joint_states` | 877 | 364 B | 0.32 | 2.6 |
-| `/local_costmap/costmap` (and 5 more layers) | 1.5 | 40 kB | 0.06 each | 0.5 each |
-| `/vehicle/sim/radar/points` (Gazebo's own) | 9.2 | 6.0 kB | 0.06 | 0.5 |
-| `/vehicle/wheels` | 869 | 48 B | 0.04 | 0.3 |
-| `/vehicle/odom` | 46 | 724 B | 0.03 | 0.3 |
-| `/sensors/lidar/scan` | 9.2 | 2.9 kB | 0.03 | 0.2 |
-| `/tf` | 74 | 243 B | 0.02 | 0.1 |
-| `/sensors/imu/data_raw` | 46 | 324 B | 0.01 | 0.1 |
-| `/ego/actuator_cmd` | 46 | 48 B | 0.002 | 0.02 |
-| `/sensors/gps/fix` | 4.6 | 128 B | <0.001 | 0.005 |
-| **All 56 topics that sent** | **3,660** | | **33** | **266** |
-
-While driving: the same, plus `/control/cmd_vel` and Nav2's three command topics at 20 Hz
-(76 B), and `/plan` at 1 Hz (4-5 kB): **35 MB/s** in all.
-
-What Gazebo taught us:
-
-| Seen | Means |
-|---|---|
-| 3 cameras and a lidar are 93% of the bytes | the same shape as the car, at a smaller size |
-| `/joint_states` and `/vehicle/wheels` at ~880 Hz | Gazebo publishes the wheels every physics step. Gazebo only: the car's wheels are 100 Hz |
-| Nav2's costmap layers add up to 5 MB/s | only because the meter subscribed to all 14. Nothing is sent to nobody |
-| Nothing late: worst gaps 0.1-0.25 s at 10 Hz | with Cyclone, on a Mac also running other simulators |
+Last measured in Gazebo, 23 Oct, beside the simulated car (parked, then driving 40 m):
+**33-35 MB/s** in all, and **3 cameras and a lidar were 93 % of the bytes**, the same shape
+as the car at a smaller size. The table: [the log](history/bandwidth-log.md). Not yet run
+again in Ravensim; it publishes the same topics at the same rates.
 
 ## Measure it yourself
 

@@ -182,6 +182,10 @@ Change one only with the team.
 - The RC never drives until a second after the latest stop, power-up or mode switch
   change, and until its left stick has left the zone it was in then (`RcHold`).
 - Throttle and brake are never both above zero.
+- A set speed under `stopped_speed` (0.05 m/s), a creep, is a stop: the speed loop
+  brakes until the car stands, then holds it (3 Dec: asked 0.01 m/s, the car coasted on
+  at 0.2-0.5 m/s). Only a creep asked of a car already held still by a 0 lets the brake
+  go, with no throttle (the hallway tests' "let go"). The open loop stops under it too.
 - Reverse never faster than `MAX_REVERSE_SPEED` (0.5 m/s), whoever drives.
   Open-loop UART commands too: with no wheel speed their reverse throttle is capped at
   the open loop's effort at `max_reverse_speed` (622 on the ESP32 since 2 Dec, from its own start, 525); with one, cut while at or over the limit.

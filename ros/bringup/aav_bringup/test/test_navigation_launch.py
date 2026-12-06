@@ -255,12 +255,9 @@ def test_mppi_lag_follows_unless_another_tracker_is_asked_for():
 
 
 def test_a_tracker_takes_follow_path_with_nav2s_own_checks():
-    nodes = nav_nodes(tracker='mpc', max_speed='3')
-    assert 'mppi_lag' not in nodes
-    p = given(nodes['track'])
-    assert p['tracker'] == 'mpc'
-    assert p['live_swap'] is False          # only the sim swaps trackers live
-    assert given(nav_nodes(tracker='mpc', live_swap='true')['track'])['live_swap'] is True
+    nodes = nav_nodes(tracker='mpc_lag_rs', max_speed='3')
+    assert 'mppi_lag' not in nodes and 'track' not in nodes
+    p = given(nodes['mpc_lag_rs'])
     assert p['cruise_speed'] == 3.0
     assert p['xy_goal_tolerance'] == 1.0 and p['yaw_goal_tolerance'] == 0.75
     assert p['odom_topic'] == '/localization/odom/local'
@@ -297,22 +294,23 @@ def test_bad_trackers_and_reversing_trackers_are_refused():
     # Every tracker reverses now: mpc_lag_rs too since 20 Nov (TODO 213).
     rs = given(nav_nodes(tracker='mpc_lag_rs', reversing='true')['mpc_lag_rs'])
     assert rs['max_reverse_speed'] > 0
-    # aav_track's reverse since 19 Nov (TODO 174), at vehicle.yaml's reverse speed.
-    track = given(nav_nodes(tracker='mpc_full', reversing='true')['track'])
-    assert track['max_reverse_speed'] > 0
-    assert given(nav_nodes(tracker='mpc_full')['track'])['max_reverse_speed'] == 0.0
+    assert given(nav_nodes(tracker='mpc_lag_rs')['mpc_lag_rs'])['max_reverse_speed'] == 0.0
+    # The Python MPCs went on 3 Dec (the one MPC).
+    for gone in ('mpc', 'mpc_full', 'mpc_lag'):
+        with pytest.raises(ValueError, match='pick one of'):
+            nav_nodes(tracker=gone)
 
 
 def test_map_correction_newest_turns_the_followers_slew_off():
     # TODO 186: a switch of its own (a rate set here would lose to the node's own file).
     # slow is the default since 29 Nov (Ben: the straight-line wander cut 3 to 4 times).
-    for tracker, name in (('mppi_lag', 'mppi_lag'), ('mpc', 'track')):
+    for tracker, name in (('mppi_lag', 'mppi_lag'), ('mpc_lag_rs', 'mpc_lag_rs')):
         p = given(nav_nodes(tracker=tracker)[name])
         assert p['map_correction'] is True
         p = given(nav_nodes(tracker=tracker, map_correction='newest')[name])
         assert p['map_correction'] is False and 'map_correction_speed' not in p
     with pytest.raises(ValueError, match='slow or newest'):
-        nav_nodes(tracker='mpc', map_correction='fast')
+        nav_nodes(tracker='mpc_lag_rs', map_correction='fast')
     # The sim's stack picks it (15 Nov, TODO 168): slow for both since 29 Nov; by hand wins.
     assert sent_to_navigation(SIM)['map_correction'] == 'slow'
     assert sent_to_navigation(SIM, stack='best')['map_correction'] == 'slow'
@@ -324,18 +322,16 @@ def test_map_correction_newest_turns_the_followers_slew_off():
 def test_every_model_of_the_car_gets_the_speed_loop_asked_for():
     # TODO 163: the follower and the behaviour planner predict the loop the car runs.
     for tracker, name, key in (('mppi_lag', 'mppi_lag', 'speed_loop'),
-                               ('mpc_lag', 'track', 'mpc_lag.speed_loop'),
                                ('mpc_lag_rs', 'mpc_lag_rs', 'mpc_lag.speed_loop')):
         assert given(nav_nodes(tracker=tracker)[name])[key] == 'default', tracker
         firm = nav_nodes(tracker=tracker, speed_loop='firm', behaviour='true')
         assert given(firm[name])[key] == 'firm', tracker
         assert given(firm['behaviour'])['speed_loop'] == 'firm'
-    # mppi_lag runs the LQI on the shared model; the two MPCs can't, so the launch says so.
+    # mppi_lag runs the LQI on the shared model; the MPC can't, so the launch says so.
     assert given(nav_nodes(tracker='mppi_lag', speed_loop='lqi')['mppi_lag'])[
         'speed_loop'] == 'lqi'
-    for tracker in ('mpc_lag', 'mpc_lag_rs'):
-        with pytest.raises(ValueError, match='PI'):
-            nav_nodes(tracker=tracker, speed_loop='lqi')
+    with pytest.raises(ValueError, match='PI'):
+        nav_nodes(tracker='mpc_lag_rs', speed_loop='lqi')
     with pytest.raises(ValueError, match='speed_loop:=fast'):
         nav_nodes(tracker='mppi_lag', speed_loop='fast')
 
@@ -375,24 +371,14 @@ def test_the_per_kind_tracker_reaches_the_things_node():
 def test_smooth_sampling_reaches_mppi_lag():
     # TODO 212: mppi_lag_sampling:=smooth, a challenger; none: the node's own (correlated).
     assert 'sampling' not in given(nav_nodes(tracker='mppi_lag')['mppi_lag'])
-    # The tube (Ben, 21 Nov): mpc_lag_rs leaves the car alone near the path.
-    # Tuned 21 Nov: 0.3 m unless asked; 0 turns it off.
-    assert given(nav_nodes(tracker='mpc_lag_rs')['mpc_lag_rs'])['mpc_lag.tube'] == 0.3
-    tube = given(nav_nodes(tracker='mpc_lag_rs', mpc_lag_tube='0')['mpc_lag_rs'])
-    assert tube['mpc_lag.tube'] == 0.0
-    with pytest.raises(ValueError, match='mpc_lag_tube'):
-        nav_nodes(tracker='mpc_lag_rs', mpc_lag_tube='wide')
-    # The barriers: off unless asked; then the ghost's marker is their topic.
-    assert 'barriers.topic' not in given(nav_nodes(tracker='mpc_lag_rs')['mpc_lag_rs'])
-    fenced = given(nav_nodes(tracker='mpc_lag_rs', mpc_barriers='true')['mpc_lag_rs'])
-    assert fenced['barriers.topic'] == '/safety/ghost/marker'
-    # Their gamma: the tracker's own (0.05) unless asked; 1 is the plain distance limit.
-    assert 'barriers.gamma' not in fenced
-    step = given(nav_nodes(tracker='mpc_lag_rs', mpc_barriers='true',
-                           mpc_barrier_gamma='1')['mpc_lag_rs'])
-    assert step['barriers.gamma'] == 1.0
-    with pytest.raises(ValueError, match='mpc_barrier_gamma'):
-        nav_nodes(tracker='mpc_lag_rs', mpc_barriers='true', mpc_barrier_gamma='0')
+    # The tube (Ben, 21 Nov) and the barriers' gamma: the node's own yaml, no launch switch
+    # (3 Dec, design F1).
+    fenced = given(nav_nodes(tracker='mpc_lag_rs')['mpc_lag_rs'])
+    for key in ('mpc_lag.tube', 'barriers.gamma', 'barriers.topic'):
+        assert key not in fenced, key
+    # The ghost's circles only with the ghost (design F5): never subscribed on the car.
+    ghosted = given(nav_nodes(tracker='mpc_lag_rs', ghost='true')['mpc_lag_rs'])
+    assert ghosted['barriers.topic'] == '/safety/ghost/marker'
     # The corridor (Ben, 26 Nov; a challenger): off unless asked; then the lane map the
     # planner reads, and half the car's width from vehicle.yaml.
     assert 'corridor.lane_map' not in given(nav_nodes(tracker='mpc_lag_rs')['mpc_lag_rs'])
@@ -407,26 +393,30 @@ def test_smooth_sampling_reaches_mppi_lag():
     assert other['corridor.lane_map'] == '/x/lanes.yaml'
     width = vehicle.load()['vehicle']['body']['width']
     assert walls['corridor.half_width'] == width / 2.0
-    assert walls['mpc_lag.tube'] == 0.3
 
 
-def test_calm_switches_reach_mpc_lag_rs():
-    # 2 Dec, challengers: off unless asked (the node's own: raw, no jerk cost).
+def test_the_one_mpc_is_calm_and_fenced_from_its_own_yaml():
+    # 3 Dec: no launch switch picks a variant; the node's yaml holds every part, on.
     plain = given(nav_nodes(tracker='mpc_lag_rs')['mpc_lag_rs'])
-    assert 'mpc_lag.reference' not in plain
-    assert 'mpc_lag.lateral_jerk' not in plain
-    assert 'mpc_lag.reference' not in given(
-        nav_nodes(tracker='mpc_lag_rs', mpc_lag_reference='raw')['mpc_lag_rs'])
-    calm = given(nav_nodes(tracker='mpc_lag_rs', mpc_lag_reference='smooth',
-                           mpc_lag_lateral_jerk='0.03')['mpc_lag_rs'])
-    assert calm['mpc_lag.reference'] == 'smooth'
-    assert calm['mpc_lag.lateral_jerk'] == 0.03
-    with pytest.raises(ValueError, match='mpc_lag_reference'):
-        nav_nodes(tracker='mpc_lag_rs', mpc_lag_reference='spline')
-    with pytest.raises(ValueError, match='mpc_lag_lateral_jerk'):
-        nav_nodes(tracker='mpc_lag_rs', mpc_lag_lateral_jerk='-1')
-    with pytest.raises(ValueError, match='mpc_lag_lateral_jerk'):
-        nav_nodes(tracker='mpc_lag_rs', mpc_lag_lateral_jerk='lots')
+    for key in ('mpc_lag.reference', 'mpc_lag.lateral_jerk', 'barriers.topic',
+                'barriers.things_topic'):
+        assert key not in plain, key
+    path = os.path.join(get_package_share_directory('aav_mpc_lag'), 'config',
+                        'mpc_lag_rs.yaml')
+    with open(path) as f:
+        own = yaml.safe_load(f)['mpc_lag_rs']['ros__parameters']
+    assert own['mpc_lag']['reference'] == 'smooth'
+    assert own['mpc_lag']['lateral_jerk'] == 0.03
+    assert 'topic' not in own['barriers']      # the launch's, with ghost:=true only
+    assert own['barriers']['things_topic'] == '/world/things'
+    # The tube, tuned 21 Nov (University Drive's sway 0.251 to 0.160), and the barriers'
+    # share of the room a tick: tuned here now, the launch switches gone (design F1).
+    assert own['mpc_lag']['tube'] == 0.3
+    assert 0.0 < own['barriers']['gamma'] <= 1.0
+    declared = [a.name for a in NAV.generate_launch_description().get_launch_arguments()]
+    for gone in ('mpc_lag_reference', 'mpc_lag_lateral_jerk', 'mpc_barriers', 'live_swap',
+                 'mpc_lag_tube', 'mpc_barrier_gamma'):
+        assert gone not in declared, gone
     # No lane map: the tube only.
     alone = given(nav_nodes(tracker='mpc_lag_rs', mpc_lag_corridor='true')['mpc_lag_rs'])
     assert 'corridor.lane_map' not in alone
@@ -529,10 +519,7 @@ def test_the_sim_passes_the_trials_on_and_checks_them():
     # Ours by default (stack:=ours): mppi_lag, the champion too (stack:=best).
     assert sent_to_navigation(SIM)['tracker'] == 'mppi_lag'
     assert sent_to_navigation(SIM, stack='best')['tracker'] == 'mppi_lag'
-    assert sent_to_navigation(SIM)['live_swap'] == 'true'
-    assert sent_to_navigation(SIM, tracker='mpc', reversing='false')['tracker'] == 'mpc'
-    # The sim reverses by default; aav_track's trackers do too since 19 Nov (TODO 174).
-    assert sent_to_navigation(SIM, tracker='mpc')['tracker'] == 'mpc'
+    assert 'live_swap' not in sent_to_navigation(SIM)     # went with aav_track, 3 Dec
     # mpc_lag_rs reverses too since 20 Nov (TODO 213).
     assert sent_to_navigation(SIM, tracker='mpc_lag_rs')['tracker'] == 'mpc_lag_rs'
     with pytest.raises(ValueError, match='world:=test_lot'):
@@ -576,21 +563,19 @@ def test_smooth_moves_reach_our_planner_with_its_smoother_off():
         nav_nodes(planner='own', lattice_moves='smooth', lattice_headings='32')
 
 
-def test_lane_join_reaches_our_planner_lattice_by_default(tmp_path):
-    # Ben, 1 Dec ("can we smooth it out"): lane_join:=smooth, a challenger, eases the car
-    # onto the lane over about 3 s at max_speed; the lattice's join stays the default.
+def test_our_planner_always_joins_the_lane_smoothly(tmp_path):
+    # Ben, 2 Dec: "Smooth seems like the best choice. Lets remove the others": the smooth
+    # join, over about 3 s at max_speed, is the only one since 3 Dec; no lane_join:=.
     lanes = tmp_path / 'lanes.yaml'
     lanes.write_text('roads:\n- name: road\n  width: 4.5\n  points: [[0, 0], [50, 0]]\n')
 
     def block(**args):
         return json.loads(given(nav_nodes(planner='own', lane_route=str(lanes), **args)[
             'planner'])['settings'])['lanes']
-    assert block()['join'] == 'lattice' and 'join_speed' not in block()
-    smooth = block(lane_join='smooth', max_speed='2.5')
-    assert smooth['join'] == 'smooth' and smooth['join_speed'] == 2.5
-    assert block(lane_join='smooth')['join_speed'] == 1.0
-    with pytest.raises(ValueError, match='lane_join:='):
-        block(lane_join='sharp')
+    assert 'join' not in block() and block()['join_speed'] == 1.0
+    assert block(max_speed='2.5')['join_speed'] == 2.5
+    assert 'lane_join' not in [
+        a.name for a in NAV.generate_launch_description().get_launch_arguments()]
 
 
 def test_lanes_from_tiles_gives_our_planner_the_tiles_beside_the_lanelet2_map(tmp_path):
@@ -652,9 +637,9 @@ def test_our_navigator_serves_nav2s_action_names():
     assert s['replan_period'] == pytest.approx(1.0)
     once = json.loads(given(nav_nodes(replan_hz='0')['navigator'])['settings'])
     assert once['replan_period'] == pytest.approx(1.0 / vehicle.REPLAN_ONCE_HZ)
-    assert s['replan_from'] == 'car'
-    kept = json.loads(given(nav_nodes(replan_from='path')['navigator'])['settings'])
-    assert kept['replan_from'] == 'path'
+    assert s['replan_from'] == 'path'   # the default since 3 Dec (Ben, 2 Dec)
+    car = json.loads(given(nav_nodes(replan_from='car')['navigator'])['settings'])
+    assert car['replan_from'] == 'car'
     with pytest.raises(ValueError, match='replan_from:='):
         nav_nodes(replan_from='goal')
     with pytest.raises(ValueError, match='navigator:='):
@@ -933,28 +918,27 @@ def test_the_car_command_travels_beside_the_twist_only_when_asked():
     assert given(rs['mpc_lag_rs'])['car_topic'] == '/drivers/nav/follower/car_cmd'
     assert ('car_cmd_smoothed', '/drivers/nav/car_cmd') in remaps(rs['velocity_smoother'])
     with pytest.raises(ValueError, match='car_command:=true needs tracker'):
-        nav_nodes(tracker='mpc_lag', car_command='true')
+        nav_nodes(tracker='mpc_data', car_command='true')
     with pytest.raises(ValueError, match='car_command:='):
         nav_nodes(car_command='yes')
 
 
-def test_the_follower_tracks_the_trajectory_s_speed_only_when_asked():
-    # 1 Dec (the trajectories design, step 3): the path's speed by default.
-    off = nav_nodes(tracker='mppi_lag', behaviour='true', trajectory='true')
+def test_the_follower_tracks_the_trajectory_s_speed_by_default():
+    # 3 Dec (Ben, 2 Dec: "lets get that working"): the trajectory on, and both followers
+    # that read it take their speed from it, with the behaviour planner.
+    for tracker in vehicle.REFERENCE_TRACKERS:
+        on = nav_nodes(tracker=tracker, behaviour='true')
+        assert given(on[tracker])['trajectory_topic'] == '/world/trajectory'
+        assert given(on['behaviour'])['trajectory'] is True
+    # reference:=path and trajectory:=false, the fallback: the path's speed.
+    off = nav_nodes(tracker='mppi_lag', behaviour='true', reference='path')
     assert given(off['mppi_lag'])['trajectory_topic'] == ''
-    on = nav_nodes(tracker='mppi_lag', behaviour='true', trajectory='true',
-                   reference='trajectory')
-    assert given(on['mppi_lag'])['trajectory_topic'] == '/world/trajectory'
-    rs = nav_nodes(tracker='mpc_lag_rs', behaviour='true', trajectory='true',
-                   reference='trajectory')
-    assert given(rs['mpc_lag_rs'])['trajectory_topic'] == '/world/trajectory'
-    # Nothing would write it, or the follower can't read it: refused.
-    with pytest.raises(ValueError, match='needs trajectory:=true and behaviour:=true'):
-        nav_nodes(tracker='mppi_lag', behaviour='true', reference='trajectory')
-    with pytest.raises(ValueError, match='needs trajectory:=true and behaviour:=true'):
-        nav_nodes(tracker='mppi_lag', trajectory='true', reference='trajectory')
-    with pytest.raises(ValueError, match='reference:=trajectory needs tracker'):
-        nav_nodes(tracker='mpc_lag', behaviour='true', trajectory='true',
-                  reference='trajectory')
+    off = nav_nodes(tracker='mppi_lag', behaviour='true', trajectory='false')
+    assert given(off['mppi_lag'])['trajectory_topic'] == ''
+    assert given(off['behaviour'])['trajectory'] is False
+    # Nothing writes one (no behaviour planner), or the follower can't read it: the
+    # path's speed, not a refusal.
+    assert given(nav_nodes(tracker='mppi_lag')['mppi_lag'])['trajectory_topic'] == ''
+    # (A follower that can't read one: vehicle.check_reference, test_vehicle.py.)
     with pytest.raises(ValueError, match='path or trajectory'):
         nav_nodes(reference='speed')

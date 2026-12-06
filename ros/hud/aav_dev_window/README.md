@@ -5,8 +5,8 @@
 The developer window, in Bevy and egui: one screen for laptops, and the **world view** of
 the four screens (wrap-up step 4, [the plan](../../../docs/wrap-up.md#4-the-screens-eight-become-four)):
 since 25 Nov it also has the debug screen's pages. Pretend data and live ROS
-are drop-ins for each other, behind one `Feed`. SWAP (15 Nov) swaps `aav_track`'s follower live in the
-simulator; the other choices are made at launch. The plan:
+are drop-ins for each other, behind one `Feed`. Every algorithm is chosen at launch (SWAP,
+which swapped `aav_track`'s follower live, went with it on 3 Dec). The plan:
 [our own simulator](../../../docs/designs/2026-11-05_own-simulator.md).
 
 ```text
@@ -136,7 +136,7 @@ pretend car gets one only from a click. `pixi run dev-window --page where` start
 | localization health: OK, or WARN and each check | **added**: WHERE AM I |
 | the sensor panel (key L): IMU, GPS, wheels, wheel odom, vehicle, each estimate, map > odom, tracker | **added**: SENSORS, WHERE AM I, PLAN |
 | a pose in the wrong frame | **added**: a WHERE AM I "frames" row |
-| keys 1-4: swap the sim's tracker | already: ALGORITHMS, SWAP (the same rule: SIM only) |
+| key 1: swap the sim's tracker | gone (3 Dec): nothing swaps live, `aav_track` went; ALGORITHMS lists the launch's choices |
 | the camera: chase, follow, free; drag, wheel | already: C, R, drag, wheel |
 | the key legend (H) | already: the KEYS tab |
 | the lidar's own cubes, kept and fading (K) | **not ported**: the window draws the cubes the car makes, never the raw cloud (Ben, 5 Nov; about 9 MB/s over WiFi). The lidar row says OFF and why |
@@ -312,8 +312,7 @@ from behind the car. The live window [before](../../../docs/img/dev-window-rings
 - Opens a window. `--live` publishes `/goal_pose` and `/safety/estop` (only ever true), after
   every gate: developer mode, ROS kept on this computer, every sensor SIM. Behind the same
   gates it calls `/navigate_to_pose/_action/cancel_goal` (CANCEL THE GOAL: every goal, the navigator's or
-  our navigator's) and `/track/set_parameters` (SWAP: `tracker`, which the track node takes only
-  with `live_swap:=true`); the answers go to the console. `--watch` and pretend data have no
+  our navigator's); the answer goes to the console. `--watch` and pretend data have no
   publishers and call nothing.
 
 ## Verification

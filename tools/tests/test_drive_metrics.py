@@ -142,7 +142,7 @@ def test_the_table_has_a_column_each_and_leaves_out_numbers_nobody_has():
     assert lines[:4] == ['|  | rpp | mppi |', '|---|---:|---:|',
                          '| Reached the goal | **no** | yes |', '| Time (s) | 10 | 10 |']
     assert 'Closest to the box' not in text and 'Off the path' not in text
-    assert '| follower CPU (%): mppi_lag, or aav_track | - | 12 |' in lines
+    assert '| follower CPU (%): mppi_lag or mpc_lag_rs | - | 12 |' in lines
 
 
 def test_the_picture_puts_north_up():
@@ -723,3 +723,20 @@ def test_the_ride_scores_speed_changes_jerk_and_the_push_in_a_turn():
     sudden = [(t, 0.0 if t < 2 else (t - 2.0), 0.0, 0.0) for t in [i * 0.02 for i in range(300)]]
     assert m.ride(sudden)['jerk_rms_mps3'] > r['jerk_rms_mps3']
     assert all(math.isnan(x) for x in m.ride([]).values())
+
+
+def test_a_short_last_step_is_no_lurch():
+    # TODO 3.4b: a leg ending as the car slows at 1 m/s^2, its last sample 0.04 s after the
+    # one before. thin() kept it, and that one step read as a jerk of 30 m/s^3 (RMS 2 to 9
+    # over the leg); the steady braking has none.
+    truth, t, x, v = [], 0.0, 0.0, 2.0
+    while t < 10.0:
+        truth.append((t, x, 0.0, 0.0))
+        x += v * 0.02
+        v = max(0.5, v - 1.0 * 0.02) if t > 8.5 else v
+        t += 0.02
+    truth = [s for s in truth if s[0] <= 9.6] + [s for s in truth if 9.63 < s[0] < 9.65]
+    assert truth[-1][0] - truth[-2][0] < 0.05
+    assert m.ride(truth)['jerk_rms_mps3'] < 0.7   # 1.05 with the short step
+    assert abs(m.ride(truth)['accel_peak_mps2'] - 1.0) < 0.15
+    assert [s[0] for s in m.evenly([(0.0,), (1.0,), (2.0,), (2.5,)], 1.0)] == [0.0, 1.0, 2.0]

@@ -251,9 +251,9 @@ fn start(node: &Node) -> Result<Vec<Box<dyn Any>>> {
     let release_hold = d.number("release_hold", 1.0)?;
     let max_deceleration = d.number("max_deceleration", 2.0)?;
     let max_jerk = d.number("max_jerk", 2.0)?;
-    // The trajectory (1 Dec, a challenger, off): ego's other limits and the body's numbers
+    // The trajectory (1 Dec; on by default since 3 Dec): ego's other limits and the body's numbers
     // for the sideways one (vehicle.behaviour_params passes ego.yaml's and vehicle.yaml's).
-    let trajectory_on = d.flag("trajectory", false)?;
+    let trajectory_on = d.flag("trajectory", true)?;
     let max_acceleration = d.number("max_acceleration", 1.0)?;
     let max_reverse_speed = d.number("max_reverse_speed", 0.5)?;
     let b = Body::default();

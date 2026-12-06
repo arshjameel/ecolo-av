@@ -131,7 +131,7 @@ is not. So we call ours "cubes" or a "voxel grid", not an occupancy network.
 ## 5. From cubes to the flat map
 
 The planner plans on a **2D costmap**: a grid seen from above, 10 cm cells, each free or
-blocked ([Learn: navigation](learn-nav2.md)). To get there, look **down each column** of cubes.
+blocked ([Learn: navigation](learn-navigation.md)). To get there, look **down each column** of cubes.
 
 ```text
   roof + margin  2.0 m ┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄  above: a branch, a bridge. Ignore

@@ -56,11 +56,9 @@ pixi run sim world:=road         # the bench's road, for the car's camera and ra
 tools/software_gl.sh pixi run sim world:=road   # no GPU: the cameras in software, in lockstep
 ```
 
-**[Ravensim](own-simulator.md) is Ravensim** (`simulator:=ravensim`, the default
-since 8 Nov and the only one since 16 Nov). Gazebo played the car until then:
-[Gazebo, as it was](history/gazebo-as-it-was.md). Ravensim passed every `sim-check` leg
-Gazebo passed. Its maps cut into chunks are **RavenTiles** ([Campus](campus.md)).
-`simulator:=own`, its old name, went on 20 Nov (TODO 241).
+**[Ravensim](own-simulator.md)** is our simulator (`simulator:=ravensim`, the only one).
+Its maps cut into chunks are **RavenTiles** ([Campus](campus.md)). (Gazebo's, until
+16 Nov: [Gazebo, as it was](history/gazebo-as-it-was.md).)
 
 | Name | What |
 |---|---|
@@ -87,48 +85,37 @@ copies its steering, sensors and clock. `vendor/README.md` says which library do
 
 ### What Ravensim simulates
 
-Rates measured on Ben's Mac, 15 Oct, on simulated time (`ros2 topic hz -s`), with the
-real-time factor at 0.98-0.99. "road" in the last column was written on 15 Oct: the
-cameras, radar and truth are now in every world that renders sensors (road, test_lot,
-campus). The middle column is Gazebo's own name, kept for the record; Ravensim publishes
-the ROS topics itself.
+Rates on simulated time (`ros2 topic hz -s`). "road" in the last column means every world
+that renders sensors (road, test_lot, campus). Gazebo's old topic names are in
+[Gazebo, as it was](history/gazebo-as-it-was.md).
 
-| Sensor | Gazebo's topic (until 16 Nov) | ROS topic | Rate | Noise | Worlds |
-|---|---|---|---|---|---|
-| IMU | `/aav/imu` | `/sensors/imu/data_raw` (then the filter: `/sensors/imu/data`) | 50 Hz | gyro 0.02 rad/s, accel 0.2 m/s² | all |
-| GPS | `/aav/navsat` | `/sensors/gps/fix` | 5 Hz | 0.5 m across, 1 m up | all |
-| Wheel speed | `/model/aav/odometry` | `/vehicle/odom` (speed only, like the spine's) | 50 Hz | none | all |
-| Car status | (`sim_adapter`) | `/vehicle/status` (computer mode, armed) | 50 Hz | none | all |
-| Front camera | `/aav/camera/image` | `/sensors/camera/front_left/image_raw`, `.../camera_info` | 10 Hz | none | road |
-| Front right camera | `/aav/camera_right/image` | `/sensors/camera/front_right/image_raw`, `.../camera_info` | 10 Hz | none | road |
-| Rear camera, looking back | `/aav/camera_rear/image` | `/sensors/camera/rear/image_raw`, `.../camera_info` | 10 Hz | none | road |
-| Radar | `/aav/radar/points` (a lidar shaped like the radar) | `/sensors/radar/points` | 10 Hz | 5 cm | road |
-| Lidar (roof) | `/aav/lidar/points` | `/sensors/lidar/points` | 10 Hz | 3 cm | road and test_lot; on by default, `lidar:=false` drops it |
-| Chase camera (the sim's view, not a sensor) | `/aav/chase_camera/image` | `/vehicle/sim/chase_camera/image_raw`, and its JPEG `.../compressed`, for the developer window's scene | 10 Hz | none | road and test_lot; on by default, `chase_camera:=false` drops it |
-| Where the car really is | `/model/aav/truth` | `/vehicle/sim/truth`, for checks only | 50 Hz | none | road |
-| Steering, throttle, brake | (the actuator model) | `/vehicle/steering`, `/vehicle/throttle`, `/vehicle/brake`: command and measured | 50 Hz | none | all |
-| Each wheel's speed | `/world/aav/model/aav/joint_state` | `/vehicle/wheels` (m/s, all four) | 50 Hz | none | all |
-| "This is a simulation" | (`sim_adapter`) | `/system/source`, latched: every sensor above is SIM | once | - | all |
+| Sensor | ROS topic | Rate | Noise | Worlds |
+|---|---|---|---|---|
+| IMU | `/sensors/imu/data_raw` (then the filter: `/sensors/imu/data`) | 50 Hz | gyro 0.02 rad/s, accel 0.2 m/s² | all |
+| GPS | `/sensors/gps/fix` | 5 Hz | 0.5 m across, 1 m up | all |
+| Wheel speed | `/vehicle/odom` (speed only, like the spine's) | 50 Hz | none | all |
+| Car status | `/vehicle/status` (computer mode, armed) | 50 Hz | none | all |
+| Front camera | `/sensors/camera/front_left/image_raw`, `.../camera_info` | 10 Hz | none | road |
+| Front right camera | `/sensors/camera/front_right/image_raw`, `.../camera_info` | 10 Hz | none | road |
+| Rear camera, looking back | `/sensors/camera/rear/image_raw`, `.../camera_info` | 10 Hz | none | road |
+| Radar | `/sensors/radar/points` | 10 Hz | 5 cm | road |
+| Lidar (roof) | `/sensors/lidar/points` | 10 Hz | 3 cm | road and test_lot; on by default, `lidar:=false` drops it |
+| Chase camera (the sim's view, not a sensor) | `/vehicle/sim/chase_camera/image_raw`, and its JPEG `.../compressed`, for the developer window's scene | 10 Hz | none | road and test_lot; on by default, `chase_camera:=false` drops it |
+| Where the car really is | `/vehicle/sim/truth`, for checks only | 50 Hz | none | road |
+| Steering, throttle, brake | `/vehicle/steering`, `/vehicle/throttle`, `/vehicle/brake`: command and measured | 50 Hz | none | all |
+| Each wheel's speed | `/vehicle/wheels` (m/s, all four) | 50 Hz | none | all |
+| "This is a simulation" | `/system/source`, latched: every sensor above is SIM | once | - | all |
 
-**Steering, checked 22 Oct** (PLAN T2.3): driven at 1 m/s on a fixed steer, the Gazebo car's
-circle against the bicycle model's (wheelbase ÷ tan(steer)):
-
-| Steer | Model | Gazebo | Off |
-|---|---:|---:|---:|
-| 10° left | 8.90 m | 9.05 m | +1.7% |
-| 10° right | 8.90 m | 9.14 m | +2.7% |
-| 20° left | 4.31 m | 4.43 m | +2.7% |
-| full lock, 28.6° | 2.87 m | 2.93 m | +2.1% |
-
-All within the 5% asked. It turns 2-3% wide: tyre slip in Gazebo, or the measured point not quite on the rear axle.
+**Steering:** the car's circles match the bicycle model's within 3 % (checked in Gazebo,
+22 Oct: [the log](history/simulation-log.md#the-steering-checked-in-gazebo-22-oct)).
 
 Each one carries the same name, type and frame as the real device's, so the software above
 can't tell. `/vehicle/sim/odom`, `imu`, `navsat`, `cmd_vel` and `radar/points` are
-Ravensim's own side of `sim_adapter` and the sensor nodes (`/gazebo/*` until 16 Nov).
+Ravensim's own side of `sim_adapter` and the sensor nodes.
 
 ![What the three simulated cameras see, at the start of the road world](img/sim-cameras.png)
 
-Where each sensor sits (15 Oct, until the car is measured): the two front cameras on top at the roof's front edge, the rear one on the tailgate looking back, the radar on the grill, the lidar on its roof tripod. All from `vehicle.yaml`. A camera can't go inside the car: Gazebo's car is a solid box, and the camera then sees its walls.
+Where each sensor sits (15 Oct, until the car is measured): the two front cameras on top at the roof's front edge, the rear one on the tailgate looking back, the radar on the grill, the lidar on its roof tripod. All from `vehicle.yaml`.
 
 ### What isn't simulated
 
@@ -354,14 +341,11 @@ its place. **It's on by default (15 Oct)** in the road and test_lot worlds:
 | Where | `lidar_link`, in `vehicle.yaml`: on the roof tripod, 0.9 m ahead of the rear axle, 1.8 m up (Ben's placement, 15 Oct, until it's measured) |
 | Why a mast | at 0.1 m above the roof, the beam 11 degrees down hit the car's own roof: 904 points a sweep at 0.5 m. At 0.4 m nothing hits the car |
 | Size | 1800 x 16 points, 0.9 MB a cloud, so it's bridged **reliably**: best effort loses big messages (see [Mac](mac.md)) |
-| Who reads it | navigation, since 15 Oct (below): `lidar_scan` flattens it into a 2D scan for the local costmap and the stop zone |
+| Who reads it | navigation (below): `lidar_scan` flattens it into a 2D scan for the local costmap and the stop zone |
 | Turn it off | `lidar:=false`: the simulated sensor leaves the URDF (the frame stays), and its bridge doesn't start |
-| On the Mac, alone (Gazebo, 15 Oct) | stable: 10.0 Hz, real-time factor 0.99, Gazebo at about 80% of one core with the camera and radar too. `sim-check` passes with it |
-| On the Mac, with YOLO too, the morning of 15 Oct | **flaky**: `sim-check --perception` failed 3 runs out of 3 with the lidar on (a stuck global EKF twice, a 2.5 s stall once). Without it, it passed (see [sim-check](#sim-check)) |
-| Why it was off | anything that shows the lidar (a screen, a check) pulls 9 MB/s of reliable clouds. Fast DDS's shared memory fails on the Mac (`open_and_lock_file failed`), so they go over loopback UDP, and with YOLO running, other processes start missing messages (one lost `/clock` for 2 minutes) |
-| Now | on by default again: with the Mac quiet, everything together passed twice (below). If a run stalls, check for leftover simulators first (`ps aux \| grep simulator`), then try `lidar:=false` |
+| Load | anything that shows the lidar (a screen, a check) pulls 9 MB/s of reliable clouds; on a busy Mac other processes can miss messages. If a run stalls, check for leftover simulators first (`ps aux \| grep simulator`), then try `lidar:=false` (the 15 Oct runs: [the log](history/simulation-log.md#the-lidar-on-a-mac-15-oct-gazebo)) |
 
-#### The lidar in navigation (15 Oct)
+#### The lidar in navigation
 
 ```text
  /sensors/lidar/points ─► lidar_scan ─► /sensors/lidar/scan ─┬─► local costmap: lidar_layer
@@ -382,9 +366,7 @@ its place. **It's on by default (15 Oct)** in the road and test_lot worlds:
 
 ![One sweep of the simulated lidar, from above: the ground's rings and the stop sign](img/sim-lidar.png)
 
-The rings are where each beam meets the flat ground. The far rings come out slightly
-polygonal: Gazebo's `gpu_lidar` (which drew this picture, 15 Oct) rendered depth in a few
-camera views, and at grazing angles small depth errors become large range errors.
+The rings are where each beam meets the flat ground (a picture from Gazebo, 15 Oct).
 
 ### The parts: the bench's argument names
 
@@ -419,16 +401,11 @@ pixi run sim world:=road lane:=true nav:=false start_y:=0.3  # lane keeping alon
 
 ### On a Mac
 
-Ben's Mac (Apple silicon, macOS), 15 Oct, in Gazebo (Ravensim's numbers match: [Our own simulator](own-simulator.md)):
-
-| Question | Answer |
-|---|---|
-| Did the camera and lidars crash Gazebo? | no. The camera, the radar stand-in and the roof lidar all render headless, with ogre2 on Metal, with no window and no `--headless-rendering` |
-| Rates (simulated time) | camera 10.0 Hz, radar 10.0 Hz, lidar 10.0 Hz, IMU 50.0 Hz, GPS 5.0 Hz, wheel speed 50.0 Hz |
-| Real-time factor | 0.98-0.99 |
-| `ros2 topic hz` on the camera | shows **nothing**: Jazzy's `hz` always subscribes best effort, and a 690 kB image is lost over UDP. Count it reliably instead: `ros2 topic echo --qos-reliability reliable --field header.stamp /sensors/camera/front_left/image_raw` (90 frames in 10 s) |
-| `pixi run check sim`, `pixi run check road` | 0 failed |
-| Gazebo's window too (`gui:=true`) | the 11 Oct runs used it; not run again on 15 Oct |
+Ravensim runs on a Mac with its cameras on the GPU (Metal); [Our own simulator](own-simulator.md)
+has its numbers and [Mac](mac.md) the set-up. `ros2 topic hz` shows **nothing** on a camera:
+Jazzy's `hz` subscribes best effort and a big image is lost over UDP. Count it reliably:
+`ros2 topic echo --qos-reliability reliable --field header.stamp /sensors/camera/front_left/image_raw`.
+(Gazebo on a Mac, 15 Oct: [the log](history/simulation-log.md#on-a-mac-15-oct-gazebo).)
 
 ### sim-check
 
@@ -447,28 +424,8 @@ pixi run sim-check --spine                        # and the spine in the loop: i
 It starts the road world without a window, on a private ROS domain,
 on this computer only. The launch log goes to `/tmp/aav-sim-check.log`.
 
-Ran on Ben's Mac, 15 Oct (in Gazebo), after the topic renaming:
-
-| Run | Result |
-|---|---|
-| `pixi run sim-check` | all pass: start-up, the contract (0 failures), sensors, a scripted drive of 6.3-6.5 m (plan 6.5 m), the global EKF within 0.1-0.3 m of the truth |
-| `pixi run sim-check --obstacle` (the lidar on) | all pass: the lidar at 10.0 Hz with 12654 hits; the car stood still 0.79 m before the box; with the box gone, Nav2 reached its goal 29.6 m on |
-| `pixi run -e ml sim-check --perception` | all pass: YOLO saw the sign from 11.2 m, the lock went on at 18.2 m, the car stood with its bumper 4.8 m before the sign, then reached its goal at 39.9 m |
-| The same, with the lidar on | failed 3 times out of 3 that morning (why: [the lidar](#the-lidar-the-sim-only)), so the lidar went off by default |
-| The same, afternoon, a quiet Mac (an orphaned Gazebo and five leftover ROS daemons stopped) | **passed 2 out of 2** with the lidar, three cameras, the radar and YOLO: the sign seen from 9.6 m, the car stood 3.6 m before it, then reached its goal. So the lidar is on by default again |
-| The test_lot world with its new sensors | front cameras 6.9 and 9.7 Hz, rear 7.7 Hz, lidar 9.7 Hz with 2891 hits a sweep on the walls, building and cars |
-| `pixi run sim-check --lane` (gone with the lane follower, 19 Nov) | ✅ 15 Oct, after the cameras moved: back to the lane's centre within 5 cm in 5 s |
-| `pixi run sim-check --obstacle --lidar-obstacle` (15 Oct, the lidar into Nav2; twice) | all pass: the box 0.32-0.46 m ahead with radar and lidar; with the radar off, the lidar alone stopped the car 0.16-0.55 m before a person-sized post, the costmap 100 of 100 there; both goals reached once they were gone |
-| `AAV_RMW=cyclone pixi run sim-check --obstacle --lidar-obstacle --plan-around`, `--ghost` (22 Oct, MPPI, the planner seeing the sensors) | all pass: with `plan_around:=false` the box 0.37 m ahead, the post 0.26 m; with the planner seeing them, round the box 3.9 m clear, never stopped; the ghost 0.13 m |
-| `pixi run sim-check --faults` (15 Oct) | all 10 faults pass: the car stood still 1.7-4.1 s after each, and the watchdog (or `collision_monitor`, for the radar) said why; then let go |
-| `AAV_RMW=cyclone pixi run sim-check --faults` (23 Oct, two runs, three other Gazebos on the Mac) | the new `hud stop` passes both times: stood still 2.5 s after the heartbeat stopped, "STOP: hud STALE", then drove again. 12 of the other 13 pass; `odom freeze` failed both times ([still to do](#still-to-do)) |
-| `pixi run sim-check --faults` (24 Oct, three runs, after [frozen wheels and MPPI](#frozen-wheels-and-mppi)) | **all 25 pass, three times out of three**. `odom freeze`: still 7.8-10.4 s after it, "the wheels and the GPS disagree"; normal driving's worst GPS gap 0.04-0.08 m/s (the limit 0.15) |
-| `pixi run sim-check --faults --no-watchdog` (15 Oct) | the before column [below](#what-the-car-does-before-and-after): only the radar stopped the car |
-| `pixi run sim-check --spine` (15 Oct) | all 21 pass: the spine profile's graph, drive, EKF and a Nav2 goal; the command stream lost: full brake 209 ms, still 0.66 s, latched; both e-stops: brake within 12 ms, latched; disarmed: no motion ([the spine in the loop](#the-spine-in-the-loop-spinetrue)) |
-
-Ten runs in all, on a Mac shared with other work (load 5-17 on 16 cores). One more
-`--perception` run without the lidar failed too: the car never moved, and the log doesn't
-say why. So the full graph with YOLO is still a little flaky on a busy Mac.
+Its runs in Gazebo, 15-24 Oct (every check passing by 24 Oct, three times out of three):
+[the log](history/simulation-log.md#sim-checks-runs-15-24-oct-gazebo).
 
 ## Sensor failures on purpose
 

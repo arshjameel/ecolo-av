@@ -1,8 +1,8 @@
-# mpc_lag_rs's own settings (docs/trials.md, the lag-aware MPC). navigation.launch.py adds
-# the rest (vehicle.mpc_lag_rs_params): the speed, the goal and progress checks from
-# nav2.yaml; the wheelbase, full lock, steering rate and actuators from vehicle.yaml.
-# The numbers are aav_track's track.yaml's for the Python mpc_lag, so the two race on the
-# same terms (aav_navigation test_launch_params.py checks they match).
+# mpc_lag_rs's own settings: the one MPC (docs/designs/2026-12-03_one-mpc.md). Every part
+# is on here; no launch switch picks between variants. navigation.launch.py adds the rest
+# (vehicle.mpc_lag_rs_params): the speed, the goal and progress checks from nav2.yaml; the
+# wheelbase, full lock, steering rate and actuators (the steering's deadband too) from
+# vehicle.yaml; the trajectory's topic (empty with reference:=path: the cruise).
 mpc_lag_rs:
   ros__parameters:
     lateral_accel: 1.0        # m/s^2 sideways: slow for a bend
@@ -15,14 +15,31 @@ mpc_lag_rs:
     mpc_lag:                  # steering and set speed through the car's lags
       horizon: 30             # ticks: 1.5 s at 20 Hz
       q: [1.0, 2.0, 0.05]     # on e_y (m), e_theta (rad), wheels - r (rad)
+      tube: 0.3               # m each side of the path where being off it costs nothing
+                              # (Ben, 21 Nov; tuned: University Drive's sway 0.251 to
+                              # 0.160); 0: off
       r: 0.2                  # on the command's distance from the bend's own steering
       r_rate: 1.0             # on each tick's change of steering command
       q_speed: 0.5            # on (v - the speed limit there)^2
       r_speed: 0.5            # on each tick's change of set speed
       latency: 0.1            # s the ROS chain adds before the actuators: whole ticks,
                               # added to the dead times
+      # Calm (the league's mpc_calm, 2 Dec: University's sway 0.123 to 0.050).
+      reference: smooth       # the path smoothed before it is followed (raw: as it comes)
+      smooth_window: 2.0      # m either side
+      lateral_jerk: 0.03      # on the sideways jerk along the plan (0: off)
       # speed_loop: the spine's profile it predicts comes from the launch (sim.launch.py
       # speed_loop:=, vehicle.mpc_lag_rs_params), never from here: this file would win.
+    # The barriers: keep-out circles the plan may only creep up to, and a stop asked while
+    # there is room. An empty topic reads nothing; both empty: no barriers. The ghost's
+    # topic (barriers.topic, /safety/ghost/marker) comes from the launch, only with
+    # ghost:=true, never from here: this file would win.
+    barriers:
+      things_topic: /world/things   # what the lidar sees (things:=true)
+      things_max: 8           # the nearest things held at once
+      gamma: 0.05             # the share of the room a tick may use, above 0 up to 1
+                              # (1: a plain distance limit); the node refuses others
+      margin: 0.2             # m kept beyond the car's own radius
     # The corridor (Ben, 26 Nov; a challenger): off unless the launch's
     # mpc_lag_corridor:=true gives corridor.lane_map and corridor.half_width (vehicle.yaml).
     corridor:

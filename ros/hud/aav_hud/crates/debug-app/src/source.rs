@@ -3,7 +3,7 @@
 
 use std::time::Instant;
 
-use debug_core::{cubes::CubeScan, ndt::MapCells, state::Update, swap::Tracker};
+use debug_core::{cubes::CubeScan, ndt::MapCells, state::Update};
 
 /// A source of [`Update`]s and scans.
 pub trait DataSource {
@@ -20,10 +20,6 @@ pub trait DataSource {
     fn take_nav2_cubes(&mut self) -> Option<CubeScan> {
         None
     }
-
-    /// Asks the trial tracker to swap to `tracker` (key 1; the caller has checked
-    /// it's the simulator). The answer comes back later as an `Update::SwapReply`.
-    fn swap_tracker(&mut self, tracker: Tracker) -> anyhow::Result<()>;
 
     /// A map of its own for key M (the demo's lot), instead of the `ndt_map` file.
     fn built_in_map(&self) -> Option<MapCells> {

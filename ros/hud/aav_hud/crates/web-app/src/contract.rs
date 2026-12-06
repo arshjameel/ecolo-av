@@ -56,6 +56,8 @@ pub struct Rule {
     pub not_virtual: bool,
     /// `drop_in: {min_hz}`, if any.
     pub min_hz: Option<f64>,
+    /// The nodes that publish it (`pub:`): one, or drop-ins for each other.
+    pub publishers: Vec<String>,
 }
 
 impl Rule {
@@ -90,16 +92,20 @@ impl Contract {
                 .and_then(Value::as_str)
                 .with_context(|| format!("{name}: no type"))?
                 .to_owned();
-            let live = entry
-                .get("live")
-                .and_then(Value::as_sequence)
-                .map(|s| {
-                    s.iter()
-                        .filter_map(Value::as_str)
-                        .map(str::to_owned)
-                        .collect()
-                })
-                .unwrap_or_default();
+            let names = |key: &str| -> Vec<String> {
+                entry
+                    .get(key)
+                    .and_then(Value::as_sequence)
+                    .map(|s| {
+                        s.iter()
+                            .filter_map(Value::as_str)
+                            .map(str::to_owned)
+                            .collect()
+                    })
+                    .unwrap_or_default()
+            };
+            let live = names("live");
+            let publishers = names("pub");
             let not_virtual = entry
                 .get("not_virtual")
                 .is_some_and(|v| !v.is_null() && v.as_bool() != Some(false));
@@ -115,6 +121,7 @@ impl Contract {
                     live,
                     not_virtual,
                     min_hz,
+                    publishers,
                 },
             );
         }
@@ -128,12 +135,34 @@ impl Contract {
         self.rules.len()
     }
 
-    /// The topics that must be live in `profile`, by name.
-    pub fn must_be_live<'a>(&'a self, profile: &'a str) -> impl Iterator<Item = &'a str> + 'a {
+    /// The topics that must be live in `profile`, as the contract has them.
+    pub fn needed<'a>(&'a self, profile: &'a str) -> impl Iterator<Item = &'a Rule> + 'a {
+        self.rules.values().filter(move |r| r.must_be_live(profile))
+    }
+
+    /// One topic of the contract.
+    #[must_use]
+    pub fn rule(&self, name: &str) -> Option<&Rule> {
+        self.rules.get(name)
+    }
+
+    /// Whether the contract names `node` as a publisher of any topic (the rule table's test).
+    #[cfg(test)]
+    #[must_use]
+    pub fn publishes(&self, node: &str) -> bool {
         self.rules
             .values()
-            .filter(move |r| r.must_be_live(profile))
-            .map(|r| r.name.as_str())
+            .any(|r| r.publishers.iter().any(|p| p == node))
+    }
+
+    /// Every topic of the contract.
+    pub fn rules(&self) -> impl Iterator<Item = &Rule> {
+        self.rules.values()
+    }
+
+    /// The topics that must be live in `profile`, by name.
+    pub fn must_be_live<'a>(&'a self, profile: &'a str) -> impl Iterator<Item = &'a str> + 'a {
+        self.needed(profile).map(|r| r.name.as_str())
     }
 
     /// Every topic of the contract and of the graph, judged; the problems first.
@@ -201,6 +230,8 @@ pub struct Seen {
     pub types: Vec<String>,
     /// How many publishers.
     pub publishers: usize,
+    /// The nodes that publish it.
+    pub publisher_nodes: Vec<String>,
 }
 
 /// What the ROS tab says of a topic.
@@ -283,6 +314,7 @@ services: {}
             name: name.into(),
             types: vec![kind.into()],
             publishers,
+            publisher_nodes: Vec::new(),
         }
     }
 

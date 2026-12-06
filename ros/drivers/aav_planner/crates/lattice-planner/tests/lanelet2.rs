@@ -57,7 +57,7 @@ fn along_the_lanelets_and_the_stop_line_found() {
     let router = LaneRouter::from_lanelets(road(), LaneSettings::default());
     assert_eq!(
         router.describe(),
-        "2 lanelets (Lanelet2), joined by the lattice"
+        "2 lanelets (Lanelet2), joined smoothly at 1.0 m/s"
     );
     let grid = Grid::new((-20.0, -20.0), scenes::RESOLUTION, 560, 160, 0);
     let planner = scenes::planner(false);

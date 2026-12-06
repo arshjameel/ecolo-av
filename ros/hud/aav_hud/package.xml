@@ -22,7 +22,7 @@
   <depend>diagnostic_msgs</depend>
   <!-- debug_hud: AMCL's particles (nav2_msgs/ParticleCloud). -->
   <depend>nav2_msgs</depend>
-  <!-- debug_hud: keys 1-4 call aav_track's parameter service (sim only). -->
+  <!-- rclrs: every node's own parameter services. -->
   <depend>rcl_interfaces</depend>
   <!-- hw_panel (the graphs page) and map (the debug page): ego's command. -->
   <depend>ackermann_msgs</depend>

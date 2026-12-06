@@ -3,15 +3,20 @@
 //!
 //! Times are seconds before now (0 = now, -60 = a minute ago), so the page needs no clock.
 
-use std::time::Instant;
+use std::{collections::HashMap, time::Instant};
 
+use hud_core::{gps::FixKind, health::Health};
 use panel_core::{
+    config::{PanelConfig, Topic},
     graphs::{Channel, Esp32Line, Hop, Line, Point},
     state::{Esp32Link, PanelState, Row as PanelRow},
 };
 use serde::Serialize;
 
-use crate::contract;
+use crate::{
+    contract,
+    nodes::{self, FixFacts, Heard, LinkFacts, TopicFacts},
+};
 
 /// Points in a line, at most: the page draws 60 s, so one point per 0.1 s is plenty.
 const MAX_POINTS: usize = 600;
@@ -37,6 +42,8 @@ pub struct Snapshot {
     pub esp32: String,
     /// The ROS tab.
     pub ros: Ros,
+    /// The NODES view.
+    pub nodes: nodes::Nodes,
 }
 
 /// The snapshot and the Drive tab, as the page reads them.
@@ -201,9 +208,85 @@ const CAR_ROWS: [PanelRow; 12] = [
     PanelRow::Mux,
 ];
 
+/// The panel's rows and the topic each listens to: the streams. Not the mux's command,
+/// which is quiet while nobody drives (never heard is no trouble there).
+const ROW_TOPICS: [(PanelRow, Topic); 11] = [
+    (PanelRow::Imu, Topic::Imu),
+    (PanelRow::Wheels, Topic::Wheels),
+    (PanelRow::Gps, Topic::Gps),
+    (PanelRow::Lidar, Topic::Lidar),
+    (PanelRow::Radar, Topic::Radar),
+    (PanelRow::Camera, Topic::Camera),
+    (PanelRow::Battery, Topic::Battery),
+    (PanelRow::Vehicle, Topic::VehicleStatus),
+    (PanelRow::Steering, Topic::Steering),
+    (PanelRow::Throttle, Topic::Throttle),
+    (PanelRow::Brake, Topic::Brake),
+];
+
+/// What the page heard, by topic, for the NODES view's "why": the panel's rows (with the
+/// GPS fix and the ESP32 uplink's counts) and the watched topics' arrivals
+/// (`watched`: each name, and whether latched).
+#[must_use]
+pub fn facts(
+    state: &PanelState,
+    config: &PanelConfig,
+    watched: &[(String, bool)],
+    arrivals: &HashMap<String, Vec<Instant>>,
+    now: Instant,
+) -> nodes::Facts {
+    let mut out: nodes::Facts = ROW_TOPICS
+        .iter()
+        .map(|&(row, topic)| {
+            let heard = match state.health(row, now) {
+                Health::Ok(_) => Heard::Ok,
+                Health::Stale(_) => Heard::Stale,
+                Health::Never => Heard::Never,
+            };
+            let fix = (row == PanelRow::Gps)
+                .then_some(state.gps.as_ref())
+                .flatten()
+                .map(|f| FixFacts {
+                    has_fix: f.kind != FixKind::NoFix,
+                    sigma_m: f.horizontal_sigma,
+                });
+            let facts = TopicFacts {
+                heard: Some(heard),
+                rate_hz: state.rate(row, now),
+                fix,
+                link: None,
+            };
+            (config.topic(topic).to_owned(), facts)
+        })
+        .collect();
+    let uplink = state.graphs.counts(now).uplink;
+    out.insert(
+        config.topic(Topic::UplinkHealth).to_owned(),
+        TopicFacts {
+            heard: Some(if uplink.is_some() {
+                Heard::Ok
+            } else {
+                Heard::Never
+            }),
+            link: uplink.map(|u| LinkFacts {
+                fresh: u.fresh,
+                frames: u.frames,
+                lost: u.lost,
+                bad: u.bad,
+            }),
+            ..TopicFacts::default()
+        },
+    );
+    for (topic, latched) in watched {
+        let times = arrivals.get(topic).map_or(&[][..], Vec::as_slice);
+        out.insert(topic.clone(), nodes::timed(times, *latched, now));
+    }
+    out
+}
+
 /// The snapshot at `now`.
 #[must_use]
-pub fn build(state: &PanelState, ros: Ros, now: Instant) -> Snapshot {
+pub fn build(state: &PanelState, ros: Ros, nodes: nodes::Nodes, now: Instant) -> Snapshot {
     let rows = CAR_ROWS
         .iter()
         .map(|&row| {
@@ -291,6 +374,7 @@ pub fn build(state: &PanelState, ros: Ros, now: Instant) -> Snapshot {
         delays,
         esp32,
         ros,
+        nodes,
     }
 }
 
@@ -325,7 +409,7 @@ mod tests {
     fn a_quiet_car_says_never_and_no_data() {
         let now = Instant::now();
         let state = PanelState::new(Duration::from_secs(1));
-        let s = build(&state, Ros::default(), now);
+        let s = build(&state, Ros::default(), nodes::Nodes::default(), now);
         assert_eq!(s.source, "UNKNOWN");
         assert_eq!(s.rows.len(), CAR_ROWS.len());
         assert!(s.rows.iter().all(|r| r.health == "NEVER"));
@@ -339,6 +423,23 @@ mod tests {
         let json = serde_json::to_string(&s).expect("serialises");
         assert!(json.contains("\"graphs\""));
         assert!(json.contains("\"delays\":{\"ego_to_mux\":null,\"pi_to_esp32\":null}"));
+    }
+
+    #[test]
+    fn the_facts_name_the_configs_topics() {
+        let now = Instant::now();
+        let state = PanelState::new(Duration::from_secs(1));
+        let config = PanelConfig::default();
+        let watched = vec![("/localization/odom/local".to_owned(), false)];
+        let f = facts(&state, &config, &watched, &HashMap::new(), now);
+        let gps = f.get(config.topic(Topic::Gps)).expect("the GPS");
+        assert_eq!((gps.heard, gps.fix), (Some(Heard::Never), None));
+        assert_eq!(
+            f.get("/localization/odom/local").and_then(|t| t.heard),
+            Some(Heard::Never)
+        );
+        assert!(f.contains_key(config.topic(Topic::UplinkHealth)));
+        assert_eq!(f.len(), ROW_TOPICS.len() + 2);
     }
 
     #[test]
@@ -356,7 +457,7 @@ mod tests {
                 .record_ego(t + Duration::from_millis(50 * u64::from(i)), d);
         }
         let now = t + Duration::from_millis(950);
-        let s = build(&state, Ros::default(), now);
+        let s = build(&state, Ros::default(), nodes::Nodes::default(), now);
         let throttle = s
             .graphs
             .iter()

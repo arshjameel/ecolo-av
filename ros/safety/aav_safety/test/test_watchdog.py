@@ -625,6 +625,31 @@ def test_the_car_models_healthy_drives_never_warn():
                     assert state(dog, 'speed', t) == OK, (profile, top, step_stop, t)
 
 
+def test_a_slow_down_that_ends_at_almost_zero_never_latches():
+    """
+    2 Dec league: ego slowed to 0.01 m/s, not 0, and the car rolled on (OVERSPEED).
+
+    The speed loop takes a set speed under its stopped speed as a stop, so it brakes.
+    """
+    car_model = pytest.importorskip('aav_description.car_model')
+    for profile in car_model.SPEED_LOOP_PROFILES:
+        for end in (0.0, 0.01, 0.03):
+            dog = Watchdog([SPEED])
+            car = car_model.Actuators(loop=car_model.speed_loop_profile(profile))
+            command, dt = 0.0, 0.02
+            for i in range(int(30 / dt)):
+                t = i * dt
+                target = 0.75 if t < 15.0 else end
+                if target > command:
+                    command = min(target, command + 0.5 * dt)
+                else:
+                    command = max(target, command - 0.3 * dt)
+                s = car.step(command, 0.0, dt)
+                dog.watches['speed'].arrived(t, (command, s.speed))
+                assert state(dog, 'speed', t) != watchdog.OVERSPEED, (profile, end, t)
+            assert s.speed < 0.05, (profile, end, s.speed)
+
+
 def test_only_a_speed_input_has_an_overspeed_check():
     with pytest.raises(ValueError, match='speed input'):
         Rule('odom', '/vehicle/odom', 'odom', max_age=0.5, over_margin=0.2)

@@ -711,10 +711,6 @@ impl Feed for PretendFeed {
         self.plan = None;
         Ok(())
     }
-
-    fn swap_tracker(&mut self, name: &'static str) -> Result<(), String> {
-        Err(format!("pretend data: no track node to swap to {name}"))
-    }
 }
 
 #[cfg(test)]

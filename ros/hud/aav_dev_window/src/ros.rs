@@ -22,8 +22,7 @@
 //! `/tf_static` (TFMessage, latched).
 //! Publishes, only with `--developer`: `/goal_pose`, `/safety/estop` (only ever true).
 //! Calls, only with `--developer` and every sensor SIM: `/navigate_to_pose/_action/cancel_goal`
-//! (action_msgs/CancelGoal, every goal: CANCEL THE GOAL) and `/track/set_parameters`
-//! (rcl_interfaces/SetParameters, `tracker`: SWAP, TODO 114). Serves nothing.
+//! (action_msgs/CancelGoal, every goal: CANCEL THE GOAL). Serves nothing.
 
 use std::{
     sync::atomic::{AtomicU64, Ordering},
@@ -80,8 +79,7 @@ use ros_env::geometry_msgs::msg::{
 use ros_env::nav2_msgs::msg::CollisionMonitorState;
 use ros_env::nav2_msgs::msg::ParticleCloud;
 use ros_env::nav_msgs::msg::{OccupancyGrid, Odometry, Path};
-use ros_env::rcl_interfaces::msg::{Log, Parameter, ParameterType, ParameterValue};
-use ros_env::rcl_interfaces::srv::{SetParameters, SetParameters_Request, SetParameters_Response};
+use ros_env::rcl_interfaces::msg::Log;
 use ros_env::sensor_msgs::msg::{Image, PointCloud2};
 use ros_env::sensor_msgs::msg::{Imu, NavSatFix};
 use ros_env::std_msgs::msg::{Bool, String as StringMsg, UInt64};
@@ -133,7 +131,6 @@ struct Topics {
     goal: String,
     estop: String,
     cancel_goal: String,
-    track_parameters: String,
     screen_alive: String,
     trace: String,
     plan_ahead: String,
@@ -285,7 +282,6 @@ struct Commands {
     goal: Publisher<PoseStamped>,
     estop: Publisher<Bool>,
     cancel: Client<CancelGoal>,
-    track: Client<SetParameters>,
     /// Where the services' answers go: the console.
     tx: SyncSender<Update>,
 }
@@ -434,52 +430,6 @@ impl Feed for RosFeed {
         // The promise needn't be kept (rclrs): the callback runs when the answer comes.
         drop(promise);
         Ok(())
-    }
-
-    fn swap_tracker(&mut self, name: &'static str) -> Result<(), String> {
-        self.may_command()?;
-        let commands = self.commands.as_ref().ok_or("no client in this run")?;
-        if !commands
-            .track
-            .service_is_ready()
-            .map_err(|e| e.to_string())?
-        {
-            return Err("no track node (start the sim with tracker:=mpc)".to_owned());
-        }
-        let tx = commands.tx.clone();
-        let promise = commands
-            .track
-            .call_then(&tracker_request(name), move |r: SetParameters_Response| {
-                send(&tx, swap_reply(name, &r));
-            })
-            .map_err(|e| e.to_string())?;
-        drop(promise);
-        Ok(())
-    }
-}
-
-/// `tracker := name`, as `ros2 param set /track tracker <name>` sends it.
-fn tracker_request(name: &str) -> SetParameters_Request {
-    SetParameters_Request {
-        parameters: vec![Parameter {
-            name: "tracker".into(),
-            value: ParameterValue {
-                type_: ParameterType::PARAMETER_STRING,
-                string_value: name.into(),
-                ..Default::default()
-            },
-        }],
-    }
-}
-
-/// The track node's answer, for the console.
-fn swap_reply(asked: &str, response: &SetParameters_Response) -> Update {
-    match response.results.first() {
-        Some(r) if r.successful => {
-            Update::Log(Level::Info, format!("swapped: {asked} follows now"))
-        }
-        Some(r) => Update::Log(Level::Warn, format!("not swapped to {asked}: {}", r.reason)),
-        None => Update::Log(Level::Warn, format!("not swapped to {asked}: no answer")),
     }
 }
 
@@ -1157,7 +1107,6 @@ fn spin(
             goal: node.create_publisher(topics.goal.as_str())?,
             estop: node.create_publisher(topics.estop.as_str().qos(estop_qos))?,
             cancel: node.create_client::<CancelGoal>(topics.cancel_goal.as_str())?,
-            track: node.create_client::<SetParameters>(topics.track_parameters.as_str())?,
             tx: tx.clone(),
         })
     } else {

@@ -142,6 +142,19 @@ impl GlobalPath {
             && wrap(cusp.yaw - pose.yaw).abs() <= tolerance.yaw
     }
 
+    /// True if the stretch being followed runs backwards: the planner's poses face the
+    /// car's way, so on a reversing stretch they point back along the path.
+    #[must_use]
+    pub fn backward(&self) -> bool {
+        self.poses[self.start..self.end]
+            .windows(2)
+            .find_map(|w| {
+                let (dx, dy) = (w[1].x - w[0].x, w[1].y - w[0].y);
+                (dx.hypot(dy) > 1e-6).then(|| dx * w[0].yaw.cos() + dy * w[0].yaw.sin() < 0.0)
+            })
+            .unwrap_or(false)
+    }
+
     /// Start the stretch after the next cusp (nothing if no cusp lies ahead).
     pub fn next_stretch(&mut self) {
         if self.cusp_ahead() {
@@ -314,6 +327,24 @@ mod tests {
         // Without inversion, the whole path is one stretch (as before).
         let plain = GlobalPath::new(three_point()).expect("a path");
         assert!(!plain.cusp_ahead());
+    }
+
+    #[test]
+    fn a_stretch_runs_backward_when_its_poses_face_against_it() {
+        let ahead = GlobalPath::new(line(20, 0.1)).expect("a path");
+        assert!(!ahead.backward());
+        // 2 m west, the car facing east all the way (the planner's reversing poses).
+        let back: Vec<Pose> = (0..20)
+            .map(|i| Pose::new(-f64::from(i) * 0.1, 0.0, 0.0))
+            .collect();
+        assert!(GlobalPath::new(back).expect("a path").backward());
+        // Forward, a cusp, then back: forward until the cusp, then backward.
+        let mut path = GlobalPath::new(three_point())
+            .expect("a path")
+            .with_inversion(Inversion::default());
+        assert!(!path.backward());
+        path.next_stretch();
+        assert!(path.backward());
     }
 
     #[test]

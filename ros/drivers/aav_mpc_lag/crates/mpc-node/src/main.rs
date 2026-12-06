@@ -1,6 +1,7 @@
-//! mpc_lag_rs: the lag-aware MPC in Rust, in controller_server's FollowPath place. A
-//! challenger beside aav_track's Python mpc_lag (TODO 132, 199): the same maths, the same
-//! numbers, the same checks.
+//! mpc_lag_rs: the one MPC (docs/designs/2026-12-03_one-mpc.md), in controller_server's
+//! FollowPath place: the lag-aware MPC with the smoothed line, the sideways jerk's cost,
+//! the trajectory's speed, the barriers and the steering's deadband always on. A
+//! challenger to mppi_lag (tracker:=mpc_lag_rs).
 //!
 //! Action      follow_path                 nav2_msgs/action/FollowPath: the navigator's, a new
 //!                                         goal each time the planner replans (the newest
@@ -16,7 +17,7 @@
 //!                                         launch's map_correction:=newest) or rates 0: the
 //!                                         newest, once a path
 //!             /world/trajectory           aav_interfaces/Trajectory (trajectory_topic; empty:
-//!                                         off; navigation.launch.py reference:=trajectory),
+//!                                         off; the launch's reference:=path empties it),
 //!                                         map: while fresh (road_ahead_timeout), its planned
 //!                                         speed from the car's foot on it is the speed the
 //!                                         MPC plans for along the horizon, in the cruise's
@@ -24,6 +25,12 @@
 //!                                         the path's), and its accel at the foot goes in the
 //!                                         car command. Stale or empty: the cruise, as before
 //!                                         (logged once on each change)
+//!             /safety/ghost/marker        visualization_msgs/Marker (barriers.topic, empty:
+//!                                         not subscribed; the launch's ghost:=true sets
+//!                                         it): the ghost, a keep-out circle
+//!             /world/things               aav_interfaces/Things (barriers.things_topic): what
+//!                                         the lidar sees (things:=true); the nearest
+//!                                         barriers.things_max, each a keep-out circle
 //! Publishes   cmd_vel_nav                 geometry_msgs/TwistStamped, at rate_hz while a path
 //!                                         runs: (its set speed, v tan(steer) / wheelbase), to
 //!                                         Nav2's velocity smoother, collision_monitor, then
@@ -35,7 +42,7 @@
 //!                                         it tracks a trajectory, its acceleration at the foot
 //!                                         (else 0; ego ignores it until step 4)
 //!             drivers/nav/track/status    diagnostic_msgs/DiagnosticStatus, every tick: the
-//!                                         same keys as aav_track's mpc_lag
+//!                                         same keys as the Python mpc_lag had
 //!             drivers/nav/lag_aware       std_msgs/Bool, reliable, transient local, depth 1:
 //!                                         true while a path runs (it models the lags itself,
 //!                                         so ego's lead stays off), false when it ends, at
@@ -59,11 +66,15 @@
 //!             corridor.margin; e_y is costed only outside it. No lane there, or
 //!             backwards: the ±tube. The status gains corridor_left_m, corridor_right_m.
 //!
-//! Calm       (2 Dec; challengers, off by default) mpc_lag.reference smooth (the launch's
-//!             mpc_lag_reference:=smooth): the path smoothed over +-mpc_lag.smooth_window m
-//!             (2.0) before the MPC follows it, so a lattice's small steps don't steer.
-//!             mpc_lag.lateral_jerk (mpc_lag_lateral_jerk:=, 0 = off): a cost on the
-//!             sideways jerk along the plan.
+//! Calm       always on (config/mpc_lag_rs.yaml): mpc_lag.reference smooth, the path
+//!             smoothed over +-mpc_lag.smooth_window m (2.0) before the MPC follows it, so
+//!             a lattice's small steps don't steer; mpc_lag.lateral_jerk (0.03), a cost on
+//!             the sideways jerk along the plan.
+//!
+//! Barriers   always on: each thing heard is a keep-out circle (its width, the car's
+//!             barriers.body_radius and barriers.margin) the plan may only creep up to,
+//!             and a stop asked while there is still room. Forward stretches only. The
+//!             status gains barrier_m, barrier_slack_m2, barrier_stop.
 //!
 //! navigation.launch.py tracker:=mpc_lag_rs starts it in mppi_lag's place. Everything
 //! after cmd_vel_nav is unchanged. The maths is the `mpc-lag` crate (`Geared`); the map
@@ -88,7 +99,7 @@ use mppi_lag::follower::{GoalCheck, ProgressCheck};
 use mppi_lag::map_correction::{into_map, into_odom, Correction};
 use mppi_lag::{MapCorrection, Pose, SlewLimits, Trajectory, TrajectoryPoint};
 use rclrs::*;
-use ros_env::aav_interfaces::msg::Trajectory as TrajectoryMsg;
+use ros_env::aav_interfaces::msg::{Things as ThingsMsg, Trajectory as TrajectoryMsg};
 use ros_env::ackermann_msgs::msg::{AckermannDrive, AckermannDriveStamped};
 use ros_env::builtin_interfaces::msg::Time;
 use ros_env::diagnostic_msgs::msg::{DiagnosticStatus, KeyValue};
@@ -113,14 +124,17 @@ fn main() -> Result<()> {
         .map_err(|e| anyhow::anyhow!("mpc_lag: {e}"))?;
     let mut mpc = Geared::new(mpc, config.max_reverse_speed, CuspRules::default());
     let calm = &config.settings;
-    if calm.reference != Reference::Raw || calm.lateral_jerk > 0.0 {
-        log_info!(
-            node.logger(),
-            "calm: the line {:?}; the sideways jerk's weight {}",
-            calm.reference,
-            calm.lateral_jerk
-        );
-    }
+    log_info!(
+        node.logger(),
+        "the line {:?}; the sideways jerk's weight {}; the steering's deadband {} rad; \
+         barriers from {}",
+        calm.reference,
+        calm.lateral_jerk,
+        config.car.steer_deadband,
+        config.barriers.as_ref().map_or("nothing".to_string(), |b| {
+            format!("'{}' and '{}'", b.topic, b.things_topic)
+        })
+    );
     // The corridor (corridor.lane_map set): the lane map's lines, read once.
     if let Some((file, keep)) = config.corridor.as_ref() {
         let lanes = Lanes::load(file, *keep)
@@ -191,6 +205,7 @@ fn main() -> Result<()> {
         correction: MapCorrection::new(config.map_correction),
         corrected: None,
         things: Vec::new(),
+        seen: Vec::new(),
         trajectory: None,
         tracking: false,
         accel: 0.0,
@@ -208,12 +223,23 @@ fn main() -> Result<()> {
             s.on_odom(&msg)
         })?;
     let _tf = worker.create_subscription("/tf", |s: &mut Core, msg: TFMessage| s.on_tf(&msg))?;
-    // The round things to keep off (barriers.topic; empty: none, the tracker as it was).
-    let _things = match config.barriers.as_ref() {
+    // The round things to keep off: the ghost's markers (barriers.topic) and what the
+    // lidar sees (barriers.things_topic); an empty name reads nothing.
+    let barriers = config.barriers.as_ref();
+    let _markers = match barriers.filter(|b| !b.topic.is_empty()) {
         Some(b) => Some(
             worker.create_subscription(b.topic.as_str(), |s: &mut Core, msg: Marker| {
                 s.on_marker(&msg)
             })?,
+        ),
+        None => None,
+    };
+    let _seen = match barriers.filter(|b| !b.things_topic.is_empty()) {
+        Some(b) => Some(
+            worker
+                .create_subscription(b.things_topic.as_str(), |s: &mut Core, msg: ThingsMsg| {
+                    s.on_things(&msg)
+                })?,
         ),
         None => None,
     };
@@ -330,6 +356,9 @@ struct Core {
     corrected: Option<f64>,
     /// The round things heard on barriers.topic: (namespace, id), the frame, x, y, m across.
     things: Vec<Thing>,
+    /// The things the lidar sees now (barriers.things_topic), each as a round thing: the
+    /// latest list replaces the last.
+    seen: Vec<Thing>,
     /// The trajectory in its own frame (map), its frame, and when it arrived.
     trajectory: Option<(Trajectory, String, f64)>,
     /// The last tick tracked a fresh trajectory's speed (the status's `trajectory`).
@@ -417,7 +446,42 @@ impl Core {
         });
     }
 
+    /// The things the lidar sees (aav_interfaces/Things): each a round thing, as wide as
+    /// its box is long or wide. A list in another frame than map or odom is not kept.
+    fn on_things(&mut self, msg: &ThingsMsg) {
+        let frame = msg.header.frame_id.trim_start_matches('/');
+        let in_map = frame == self.config.map_frame;
+        if !(in_map || frame == self.config.odom_frame) {
+            log_warn!(
+                self.logger.throttle(Duration::from_secs(5)),
+                "things in frame '{frame}': not kept (only {} or {})",
+                self.config.map_frame,
+                self.config.odom_frame
+            );
+            self.seen.clear();
+            return;
+        }
+        self.seen = msg
+            .things
+            .iter()
+            .filter_map(|t| {
+                let (x, y) = (f64::from(t.x), f64::from(t.y));
+                let width = f64::from(t.length.max(t.width));
+                (x.is_finite() && y.is_finite() && width.is_finite() && width > 0.0).then(|| {
+                    Thing {
+                        key: ("things".to_string(), i32::try_from(t.id).unwrap_or(-1)),
+                        in_map,
+                        x,
+                        y,
+                        width,
+                    }
+                })
+            })
+            .collect();
+    }
+
     /// The things in odom now, each with the car's own radius and the margin: for the MPC.
+    /// The ghost's, and the nearest `barriers.things_max` of what the lidar sees.
     fn fence(&mut self) {
         let Some(b) = self.config.barriers.as_ref() else {
             return;
@@ -426,9 +490,19 @@ impl Core {
             .correction
             .held()
             .or(self.map_to_odom.map(|(pose, _)| pose));
+        let car = self.odom.map(|(pose, _, _)| pose);
+        let mut near: Vec<&Thing> = self.seen.iter().collect();
+        if let Some(car) = car {
+            near.sort_by(|a, b| {
+                let gap = |t: &Thing| (t.x - car.x).hypot(t.y - car.y) - t.width / 2.0;
+                gap(a).total_cmp(&gap(b))
+            });
+        }
+        near.truncate(b.things_max);
         let things: Vec<(f64, f64, f64)> = self
             .things
             .iter()
+            .chain(near)
             .filter_map(|t| {
                 let radius = t.width / 2.0 + b.body_radius + b.margin;
                 if !t.in_map {
@@ -941,8 +1015,13 @@ struct Config {
 /// The barriers' settings (`mpc-lag`'s `barrier`).
 #[derive(Debug, Clone)]
 struct Barriers {
-    /// Markers of the round things to keep off (the ghost's: /safety/ghost/marker).
+    /// Markers of the round things to keep off (the ghost's: /safety/ghost/marker); empty:
+    /// none.
     topic: String,
+    /// What the lidar sees (aav_interfaces/Things: /world/things); empty: none.
+    things_topic: String,
+    /// The most of those held at once, the nearest (each is rows of the QP).
+    things_max: usize,
     rules: Rules,
     /// m from the body's point to its farthest corner.
     body_radius: f64,
@@ -1058,8 +1137,7 @@ impl Config {
         if rate_hz <= 0.0 {
             bail!("rate_hz:={rate_hz}: must be above 0");
         }
-        // The plan's own gains: config/mpc_lag_rs.yaml, the same as aav_track's track.yaml
-        // mpc_lag: block (aav_navigation test_launch_params.py checks).
+        // The plan's own gains: config/mpc_lag_rs.yaml (first the Python mpc_lag's).
         let s = Settings::default();
         let q = d.numbers("mpc_lag.q", &s.q)?;
         let q: [f64; 3] = q.as_slice().try_into().with_context(|| {
@@ -1069,10 +1147,9 @@ impl Config {
         let speed_loop: SpeedLoopProfile = loop_name
             .parse()
             .map_err(|e| anyhow::anyhow!("mpc_lag.speed_loop:={loop_name}: {e}"))?;
-        // The line it follows (a challenger, 2 Dec): the launch's mpc_lag_reference:=,
-        // never in the yaml; smooth over +-smooth_window m.
+        // The line it follows: smooth over +-smooth_window m (the one MPC's default), or raw.
         let reference_name = d.text("mpc_lag.reference", s.reference.name())?;
-        let window = d.number("mpc_lag.smooth_window", 2.0)?;
+        let window = d.number("mpc_lag.smooth_window", mpc_lag::smooth::WINDOW)?;
         let reference = Reference::from_name(&reference_name, window)
             .with_context(|| format!("mpc_lag.reference:={reference_name}: raw or smooth"))?;
         let settings = Settings {
@@ -1114,15 +1191,17 @@ impl Config {
             snap_distance: d.number("map_correction_snap_distance", m.snap_distance)?,
             snap_angle: d.number("map_correction_snap_angle", m.snap_angle)?,
         };
-        // The barriers: off unless barriers.topic is set (navigation.launch.py's
-        // mpc_barriers:=true sets the ghost's marker).
+        // The barriers: on; off only with both topics empty. The ghost's marker (empty unless
+        // the launch's ghost:=true names it) and what the lidar sees (only with things:=true).
         let topic = d.text("barriers.topic", "")?;
+        let things_topic = d.text("barriers.things_topic", "/world/things")?;
+        let things_max = d.count("barriers.things_max", 8)?;
         let gamma = d.number("barriers.gamma", 0.05)?;
         let ahead = d.number("barriers.ahead", 0.8)?;
         let body_radius = d.number("barriers.body_radius", 1.12)?;
         let margin = d.number("barriers.margin", 0.2)?;
         let jerk = d.number("barriers.stop_jerk", 2.0)?;
-        let barriers = if topic.is_empty() {
+        let barriers = if topic.is_empty() && things_topic.is_empty() {
             None
         } else {
             // The one stopping law, as ego builds it: this car's brake and speed loop.
@@ -1144,6 +1223,8 @@ impl Config {
             }
             Some(Barriers {
                 topic,
+                things_topic,
+                things_max,
                 rules,
                 body_radius,
                 margin,
@@ -1173,7 +1254,7 @@ impl Config {
             transform_tolerance: d.number("transform_tolerance", 0.5)?,
             cmd_topic: d.text("cmd_topic", "cmd_vel_nav")?,
             car_topic: d.text("car_topic", "")?,
-            trajectory_topic: d.text("trajectory_topic", "")?,
+            trajectory_topic: d.text("trajectory_topic", "/world/trajectory")?,
             road_ahead_timeout: d.number("road_ahead_timeout", 0.5)?,
             status_topic: d.text("status_topic", "/drivers/nav/track/status")?,
             lag_aware_topic: d.text("lag_aware_topic", "/drivers/nav/lag_aware")?,

@@ -1,9 +1,9 @@
-//! The smooth lane join (`lane_join:=smooth`, a challenger; Ben, 1 Dec: "can we smooth it
-//! out"). The lane planner's default joins the car to the lane line with the lattice, or,
-//! a car within 0.6 m of it, with a straight line 2 m long: on the proving ground that
-//! moved the car 1 m sideways in 2 m (29 Nov). This join is a quintic in the lane's own
-//! frame instead: the sideways offset eases from the car's to 0 over a length that grows
-//! with the speed.
+//! The smooth lane join (Ben, 1 Dec: "can we smooth it out"; the only join since 3 Dec,
+//! Ben, 2 Dec: "Smooth seems like the best choice. Lets remove the others"). The lane
+//! planner's old join (the lattice, or, a car within 0.6 m of the lane line, a straight
+//! line 2 m long; `save/lattice-join` in git) moved the car 1 m sideways in 2 m on the
+//! proving ground (29 Nov). This join is a quintic in the lane's own frame instead: the
+//! sideways offset eases from the car's to 0 over a length that grows with the speed.
 //!
 //! ```text
 //!   offset d
@@ -20,7 +20,7 @@
 //! | how long | `L` = the longest of: [`SmoothJoin::min_length`]; [`SmoothJoin::time`] seconds at [`SmoothJoin::speed`]; the shortest whose sideways push `v² d''` stays under [`SmoothJoin::lateral_accel`]; the shortest whose bend `d''` stays under 1 / the turning radius ([`SmoothJoin::length`]) |
 //! | the curve | the quintic with `d, d'` the car's and `d'' = 0` at one end, `d = d' = d'' = 0` at the line: the least-jerk sideways move (Werling et al., 2010), its heading and its curvature continuous ([`Quintic`]) |
 //! | on the lane | a car within [`ON_LANE`] m and [`ON_LANE_YAW`] rad of the line gets no join: the path is the car, then the line |
-//! | can't | a car more than [`SmoothJoin::max_offset`] m off, or facing more than [`SmoothJoin::max_heading`] away from the line, or a line too short: `None`, and the caller joins with the lattice as before |
+//! | can't | a car more than [`SmoothJoin::max_offset`] m off, or facing more than [`SmoothJoin::max_heading`] away from the line, or a line too short: `None`, and the caller joins with the lattice |
 //!
 //! Why not the jerk pass's QP ([`crate::jerk_pass`])? It solves for a path round obstacle
 //! stretches, with bounds; a join has one shift and no bounds, and this quintic is that

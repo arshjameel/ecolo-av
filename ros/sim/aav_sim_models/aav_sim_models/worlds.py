@@ -42,7 +42,9 @@ CAMPUS_LANES = os.path.join('maps', 'campus', 'lanes.yaml')
 # NDT's poor-fit floor on the campus. ndt.yaml's 2.3 is the test lot's: walls close by. Here
 # (5 Nov, 60 s drive at P11's road) fits scored 1.73-1.94 on the guess and 2.00-2.31 on a
 # recorded map, and stayed within 0.12 m of the truth. Whether a WRONG pose can score this
-# high isn't measured, so don't feed it to the EKF here (ndt_ekf) until it is.
+# high isn't measured. Fed to the EKF here anyway since 3 Dec (ndt_ekf:=auto, the default
+# with a map; Ben, 3 Dec): on University Drive it steadied both followers
+# (docs/league-results-2026-12-03.md); its poor-fit floor guards the EKF meanwhile.
 CAMPUS_NDT_MIN_SCORE = 1.5
 # NDT's median score per point at which it wins a disagreement with the GPS there
 # (pose_source:=ndt, aav_pose_check's trust_score): NDT's own floor, as in the lot (where a

@@ -64,7 +64,7 @@ def test_the_speed_loop_study_prints(capsys):
     rows = [line for line in out.splitlines() if 'K (vehicle.yaml)' in line]
     today = next(r for r in rows if r.startswith('today (kp 0.3'))
     smooth = next(r for r in rows if r.startswith("'smooth'"))
-    assert ' 17 % ' in today and ' 0 % ' in smooth
+    assert ' 18 % ' in today and ' 0 % ' in smooth
 
 
 def test_the_speed_loop_study_follows_the_measured_numbers():

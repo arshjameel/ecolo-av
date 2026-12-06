@@ -5,7 +5,7 @@ measured it**. TODO 159, from [the whole car](designs/2026-11-14_the-whole-car.m
 ("What is missing", row 8) and [weak links](designs/2026-11-04_weak-links.md) 4.7.
 
 !!! warning "Nothing here has been measured on the car"
-    Every number below comes from our simulator, Gazebo, bench mode, QEMU or unit tests.
+    Every number below comes from Ravensim (Gazebo before 16 Nov), bench mode, QEMU or unit tests.
     The car drove on 13 Nov "and stopped well" (Ben), with only the localization update
     installed: no recording, no numbers ([status](status.md#on-the-car)).
 
@@ -15,7 +15,7 @@ measured it**. TODO 159, from [the whole car](designs/2026-11-14_the-whole-car.m
 |---|---|
 | **car** | measured on the real car, with a date |
 | **bench** | [bench mode](bench.md): our software with stand-in hardware |
-| **sim** | our simulator or Gazebo |
+| **sim** | Ravensim, our simulator; **sim (Gazebo)**: a run before 16 Nov, when Gazebo was the simulator ([as it was](history/gazebo-as-it-was.md)). Not yet run again in Ravensim |
 | **QEMU** | the real ESP32 firmware in an emulator |
 | **tests** | unit tests only: the logic is right, nothing was timed |
 | **not measured** | no number anywhere in the repo |
@@ -62,7 +62,7 @@ The locks are in `ros/command_mux/aav_command_mux/config/twist_mux.yaml`.
 
 | Layer | What | Where |
 |---|---|---|
-| Stop zone | `aav_stop_zone` zeroes `/drivers/nav/cmd_vel` when the radar or lidar sees 3 points in front of the bumper, or a sensor goes silent. Nav2's `collision_monitor` until 17 Nov; ours took the lock after its shadow run ([the swap](#the-stop-zones-swap-17-nov)) | `aav_stop_zone` |
+| Stop zone | `aav_stop_zone` zeroes `/drivers/nav/cmd_vel` when the radar or lidar sees 3 points in front of the bumper, or a sensor goes silent. A port of Nav2's `collision_monitor`, checked against it in a shadow run ([the swap](#the-stop-zones-swap-17-nov)) | `aav_stop_zone` |
 | Stop hold | holds the stop until the zone stays clear 1 s, so it can't flicker (twist_mux 21) | `aav_safety` `stop_hold.py` |
 | Costmap | the follower's own collision check can stop first | `aav_costmap`, `aav_mppi_lag` |
 | Behaviour planner | slows before the stop zone (a trial, off) | `aav_behaviour_rs` |
@@ -313,7 +313,7 @@ Ben, 15 Nov: "we don't want to hit a curb" (TODO 119; [kerbs](kerbs.md)).
 | The map | every road edge on the campus is a lethal kerb line | `campus.pgm` and its chunks |
 | Step finder | a point 0.10-0.5 m above another within 0.3 m, kept 10 s in odom (the lidar loses a kerb 3-4 m before the bumper) | `aav_voxels_rs`, `kerbs:=true` |
 | Costmap | the local costmap's `kerb_layer` marks it, and nothing clears it | `aav_costmap` |
-| Stop zone | the stop zone's `steps` source (Nav2's `collision_monitor`'s until 17 Nov) | `aav_stop_zone` |
+| Stop zone | the stop zone's `steps` source | `aav_stop_zone` |
 
 | Number | Where, when | Who |
 |---|---|---|

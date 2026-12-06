@@ -20,7 +20,7 @@
 //! ```text
 //! cost   sum q.(e_y - tube(e_y), e_theta, wheels - r)^2 + q_speed (v - v_lim)^2
 //!          + r (u - r)^2 + r_rate (du)^2 + r_speed (dc)^2 + w_slack slack^2
-//!          + lateral_jerk (v^2 / L . d wheels / dt)^2      (a trial; 0 = off)
+//!          + lateral_jerk (v^2 / L . d wheels / dt)^2      (calm; 0 = off)
 //! within |u| <= full lock, |du| <= rate dt
 //!        0 <= c <= cruise, -decel dt <= dc <= accel dt
 //!        v - slack <= v_lim, slack >= 0      (v_lim: cruise, the bends, the stop)
@@ -28,8 +28,9 @@
 //!
 //! 4. It sends `u[0]` and `c[0]`, within the limits exactly.
 //!
-//! The deadbands are left out of the plan (they'd flatten its gradients) but kept in the
-//! estimate. The dead times are whole ticks; `latency` adds the ROS chain's own delay.
+//! The steering's deadband is in the plan's prediction (a change smaller than it leaves
+//! the motor's target put; not near a barrier), but not in its slopes (it would flatten
+//! them). The throttle's deadband is in the estimate only. The dead times are whole ticks; `latency` adds the ROS chain's own delay.
 //!
 //! [`model`]: crate::model
 //! [`qp`]: crate::qp
@@ -62,6 +63,9 @@ const SEARCH: f64 = 10.0;
 /// m/s³: the stopping law's jerk until `set_barriers` gives the car's own (ego's default).
 const STOP_JERK: f64 = 2.0;
 const NO_REACH: f64 = 1.0e-3;
+/// The sideways jerk's weight by default (2 Dec, the league's `mpc_calm`: 0.001 to 0.1
+/// tried on the pretend car).
+pub const LATERAL_JERK: f64 = 0.03;
 /// Times the QP's iterations with barriers on.
 const FENCED_ITER: usize = 4;
 
@@ -108,7 +112,7 @@ pub struct Settings {
     /// On each tick's change of set speed.
     pub r_speed: f64,
     /// On the sideways jerk along the plan: (v² / L · the wheels' change a tick / dt)²
-    /// ((m/s³)²; a comfort term, a trial). 0 = off.
+    /// ((m/s³)²; a comfort term; [`LATERAL_JERK`] by default). 0 = off.
     pub lateral_jerk: f64,
     /// The line it follows: the path as it comes, or smoothed ([`Reference`]).
     pub reference: Reference,
@@ -146,8 +150,8 @@ impl Default for Settings {
             r_rate: 1.0,
             q_speed: 0.5,
             r_speed: 0.5,
-            lateral_jerk: 0.0,
-            reference: Reference::Raw,
+            lateral_jerk: LATERAL_JERK,
+            reference: Reference::default(),
             w_slack: 50.0,
             terminal: 5.0,
             latency: 0.1,
@@ -689,6 +693,14 @@ impl MpcLag {
         [steer, speed]
     }
 
+    /// A barrier is closer to the car than the plan can travel at cruise.
+    fn barrier_near(&self, x0: &State) -> bool {
+        let far = self.settings.cruise * self.settings.period * self.settings.horizon as f64;
+        self.barriers
+            .iter()
+            .any(|c| c.clearance(x0[row::E_Y], x0[row::E_TH], x0[row::S], self.rules.ahead) < far)
+    }
+
     /// (X_bar, A, B, kappa) along the nominal plan.
     #[allow(clippy::type_complexity)]
     fn linearise(
@@ -710,6 +722,10 @@ impl MpcLag {
         let mut a = Vec::with_capacity(n);
         let mut b = Vec::with_capacity(n);
         let mut kappas = Vec::with_capacity(n);
+        // The steering's deadband in the prediction, except near a barrier: there a plan
+        // held straight at a thing dead ahead has no side to start turning to (its slopes
+        // are the same both ways), and stops where it could go round.
+        let held = self.car.steer_deadband > 0.0 && !self.barrier_near(x0);
         let mut x = *x0;
         for k in 0..n {
             let u = self.effective(u_bar, k, bufs.0, bufs.1);
@@ -717,7 +733,8 @@ impl MpcLag {
             let run = |x: &State, u: &Input| {
                 model::step(&self.plan_car, &self.pi, x, u, kappa, period, substeps)
             };
-            let nominal = run(&x, &u);
+            // The slopes from the plan's car (no deadband: it would flatten them) ...
+            let base = run(&x, &u);
             let mut ak = [[0.0; NX]; NX];
             let mut bk = [[0.0; NU]; NX];
             for j in 0..NX {
@@ -725,7 +742,7 @@ impl MpcLag {
                 xj[j] += eps;
                 let out = run(&xj, &u);
                 for i in 0..NX {
-                    ak[i][j] = (out[i] - nominal[i]) / eps;
+                    ak[i][j] = (out[i] - base[i]) / eps;
                 }
             }
             for j in 0..NU {
@@ -733,9 +750,16 @@ impl MpcLag {
                 uj[j] += eps;
                 let out = run(&x, &uj);
                 for i in 0..NX {
-                    bk[i][j] = (out[i] - nominal[i]) / eps;
+                    bk[i][j] = (out[i] - base[i]) / eps;
                 }
             }
+            // ... and the prediction from the car with its steering deadband: a change
+            // smaller than it leaves the motor's target where it is.
+            let nominal = if held {
+                model::step(&self.car, &self.pi, &x, &u, kappa, period, substeps)
+            } else {
+                base
+            };
             a.push(ak);
             b.push(bk);
             kappas.push(kappa);
@@ -1107,18 +1131,23 @@ impl MpcLag {
                     }
                     // A tick no planned input reaches yet (the dead time), or barely, has
                     // no row: nothing here can hold it.
-                    // The row scaled to the size of the others (the QP converges on rows
-                    // alike in size); the slack keeps its meaning, m².
-                    let size = now
+                    let reach = now
                         .iter()
                         .zip(&before)
                         .map(|(a, b)| (a - keep * b).powi(2))
                         .sum::<f64>()
                         .sqrt();
+                    // The whole row, its slack's 1 too, scaled to length 1: the QP converges
+                    // on rows alike in size, and the slack keeps its meaning, m². Scaled by
+                    // the inputs' part alone, a slow car's row (the inputs barely move H)
+                    // was nearly all slack, up to 1000 times the others: the QP ran out of
+                    // iterations beside a thing at a stop, and its half-way plan steered
+                    // (TODO 3.4a: 0.45 rad at 0.1 m/s, into a post at a stop line).
+                    let size = reach.hypot(1.0);
                     // And a tick farther from the circle than the whole plan can travel
                     // has none either: the rule can't bind there, and every row slows the QP.
                     let near = circle.clearance(e_y, e_th, along, ahead) < far;
-                    if size > NO_REACH && near {
+                    if reach > NO_REACH && near {
                         am.push_row(
                             now.iter()
                                 .zip(&before)
