@@ -114,8 +114,8 @@ campus: NDT is watched, and doesn't steer the estimate.
 | A lot's middle is far from anything | the lidar sees little there: NDT may lose the fit |
 | Lidar cubes reach 30 m, NDT's points 45 m | so the top view can look empty in open space |
 
-Newer runs here (8 Nov, Ravensim, 2.5 m/s): [our planner](own-planner.md#the-campus-3-legs-25-ms),
-[our navigator](own-navigator.md#the-campus-25-ms-2-runs), [directions](routes.md#on-the-campus).
+Newer runs here (8 Nov, Ravensim, 2.5 m/s): [our planner](history/own-planner-log.md#the-campus-3-legs-25-ms),
+[our navigator](history/own-stack-log.md#the-campus-25-ms-2-runs), [directions](routes.md#on-the-campus).
 
 ## Next: the real lidar drive
 

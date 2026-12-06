@@ -12,7 +12,6 @@ use debug_core::{
     ndt::{MapCells, NdtStatus},
     orbit::Orbit,
     state::{DebugState, Localizer, Update as DebugUpdate},
-    swap::Tracker,
 };
 use hud_core::{
     ahead::{self, Ahead, PlanSource, Summary, Tone},
@@ -778,7 +777,7 @@ impl Default for UiState {
     }
 }
 
-/// The swap list's rows: today's real choices (`docs/designs/2026-11-04_one-car.md`).
+/// The ALGORITHMS tab's rows: the choices, each made at launch (`docs/designs/2026-11-04_one-car.md`).
 const ALGORITHMS: [(&str, &[&str]); 5] = [
     (
         "Planner",
@@ -791,7 +790,7 @@ const ALGORITHMS: [(&str, &[&str]); 5] = [
             "diffusion",
         ],
     ),
-    ("Follower", &["mppi", "rpp", "mpc", "mpc_full"]),
+    ("Follower", &["mppi_lag", "mpc_lag_rs"]),
     (
         "Where am I",
         &["ekf", "ndt", "amcl", "both", "ndt_ekf", "kiss_ekf", "kiss"],
@@ -882,7 +881,7 @@ pub fn draw(
         ahead_inset(&root, cubes_rect, &state.world, now);
     }
     panel(&mut root, map_rect, |ui| map_panel(ui, state, feed));
-    panel(&mut root, corner_rect, |ui| corner_panel(ui, state, feed));
+    panel(&mut root, corner_rect, |ui| corner_panel(ui, state));
 
     let scale = window.scale_factor();
     let inner = cubes_rect.shrink(1.0);
@@ -1976,7 +1975,7 @@ fn confirm(state: &mut UiState, feed: &mut dyn feed::Feed, at: Point) -> Goal {
     }
 }
 
-fn corner_panel(ui: &mut egui::Ui, state: &mut UiState, feed: &mut dyn feed::Feed) {
+fn corner_panel(ui: &mut egui::Ui, state: &mut UiState) {
     ui.horizontal_wrapped(|ui| {
         for page in Page::ALL {
             ui.selectable_value(&mut state.tab, Tab::Page(page), page.title());
@@ -2005,7 +2004,7 @@ fn corner_panel(ui: &mut egui::Ui, state: &mut UiState, feed: &mut dyn feed::Fee
             Tab::Diagnostics => diagnostics_tab(ui, &state.world.diagnostics),
             Tab::Car => car_tab(ui, &state.world),
             Tab::Keys => keys_tab(ui, state),
-            Tab::Algorithms => algorithms_tab(ui, state, feed),
+            Tab::Algorithms => algorithms_tab(ui, state),
         });
 }
 
@@ -2585,10 +2584,6 @@ fn keys_tab(ui: &mut egui::Ui, state: &UiState) {
         });
 }
 
-/// The follower row's place in `ALGORITHMS`: the one row that swaps live.
-const FOLLOWER_ROW: usize = 1;
-
-/// Whether `pick` is one of aav_track's followers, which swap live (`tracker` parameter).
 /// The chunks loaded for the car (`chunks::loaded`): each one's saved map under its
 /// outline, bright round the car (0.25 m) and amber along the route (1 m), labelled (i, j).
 fn paint_chunks(
@@ -2651,11 +2646,7 @@ fn paint_chunks(
     }
 }
 
-fn live_tracker(pick: &str) -> Option<&'static str> {
-    Tracker::ALL.iter().map(|t| t.name()).find(|n| *n == pick)
-}
-
-fn algorithms_tab(ui: &mut egui::Ui, state: &mut UiState, feed: &mut dyn feed::Feed) {
+fn algorithms_tab(ui: &mut egui::Ui, state: &mut UiState) {
     egui::Grid::new("algorithms").num_columns(2).show(ui, |ui| {
         for (row, (name, choices)) in ALGORITHMS.iter().enumerate() {
             ui.label(*name);
@@ -2668,33 +2659,10 @@ fn algorithms_tab(ui: &mut egui::Ui, state: &mut UiState, feed: &mut dyn feed::F
             ui.end_row();
         }
     });
-    let pick = ALGORITHMS[FOLLOWER_ROW]
-        .1
-        .get(state.picks[FOLLOWER_ROW])
-        .copied()
-        .unwrap_or("");
-    match live_tracker(pick) {
-        Some(name) => {
-            if ui.button(format!("SWAP THE FOLLOWER TO {name}")).clicked() {
-                let world = &mut state.world;
-                let asked = feed::command_allowed(feed.may_command(), &world.origins)
-                    .and_then(|()| feed.swap_tracker(name));
-                match asked {
-                    Ok(()) => world.note(format!(
-                        "swap to {name} asked: the answer comes in the console"
-                    )),
-                    Err(why) => world.push_line(Level::Error, format!("not swapped: {why}")),
-                }
-            }
-        }
-        None => {
-            ui.add_enabled(false, egui::Button::new("SWAP"));
-        }
-    }
     ui.label(
-        "Live, in the simulator: aav_track's mpc, when the sim runs aav_track \
-         (tracker:=mpc; pure pursuit, Stanley and LQR went on 26 Nov). The rest are chosen at launch: planner:=, \
-         planner_search:=, tracker:=, ndt:=, ndt_ekf:=, voxels:=, speed_loop:= (docs/trials.md).",
+        "Each is chosen at launch: planner:=, planner_search:=, tracker:=, ndt:=, \
+         ndt_ekf:=, voxels:=, speed_loop:= (docs/trials.md). Nothing swaps live: \
+         aav_track's live swap went on 3 Dec.",
     );
 }
 
@@ -2838,19 +2806,5 @@ mod tests {
             None,
             "an empty plan has no end"
         );
-    }
-
-    #[test]
-    fn every_live_tracker_is_on_the_follower_row_and_only_they_swap() {
-        let (name, choices) = ALGORITHMS[FOLLOWER_ROW];
-        assert_eq!(name, "Follower");
-        for t in Tracker::ALL {
-            assert!(choices.contains(&t.name()), "{} missing", t.name());
-            assert_eq!(live_tracker(t.name()), Some(t.name()));
-        }
-        // Chosen at launch, never swapped live.
-        for launch_only in ["mppi", "rpp", "mpc_full"] {
-            assert_eq!(live_tracker(launch_only), None);
-        }
     }
 }

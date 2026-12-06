@@ -270,6 +270,13 @@ impl LagModel {
     fn demand(&self, s: &mut LagState, target: f64, dt: f64) -> (f64, f64) {
         let c = &self.speed_loop;
         let stopped = s.speed.abs() < c.stopped_speed;
+        // A creep (slower than a stop) is a stop (spine-core's rule, 3 Dec; its let-go
+        // after a hold is left out).
+        let target = if target.abs() < c.stopped_speed {
+            0.0
+        } else {
+            target
+        };
         // The gear changes only while stopped; until then, brake.
         if let Some(wanted) = Gear::of(target).filter(|g| *g != s.gear) {
             s.integral = 0.0;

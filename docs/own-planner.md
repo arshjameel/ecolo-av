@@ -1,27 +1,25 @@
 # Our own planner
 
-Ben, 8 Nov: move off Nav2 **one piece at a time**, each beside Nav2 until it won. The
-order: the costmap ([done](own-costmap.md)), then **the path planner** (this page), then
-the navigator. Since 14 Nov ours is the simulator's default (`stack:=ours`).
-Nav2 went on 17 Nov ([as it was](history/nav2-as-it-was.md)): ours is the only one, in the sim and on the car. The comparisons with Nav2's below are the record.
+The planner finds a path from the car to the goal that the car can really drive. Ours is
+`aav_planner`, in Rust, the only path planner in Ravensim and on the car.
+
+History: built 8 Nov beside Nav2's lattice planner, the sim's default 14 Nov, the only one
+since Nav2 went on 17 Nov ([Nav2, as it was](history/nav2-as-it-was.md)). The first scores
+against Nav2's are in [the log](history/own-planner-log.md#in-our-simulator-8-nov).
 
 > **The short version**
-> - **Switch:** `planner:=own`. Package `aav_planner` (Rust).
+> - **Package:** `aav_planner` (Rust). `planner:=own`, the default.
 > - **What it is:** Nav2's State Lattice planner (our default) ported: the same
 >   primitives file, the same penalties from `nav2.yaml`, the Reeds-Shepp finish, the
 >   smoother. It checks the car's outline on the global costmap.
-> - **Drop-in:** it answers Nav2's own `ComputePathToPose` action. The behaviour trees
->   call it instead of `planner_server`; nothing else changes.
-> - **Test lot, 3 runs each:** **12 of 12 legs**, as Nav2's lattice; the same paths
->   (within a metre), the same planning time (3-5 ms a call).
-> - **Campus:** both planners failed the same legs (MPPI gave up, not the planner);
->   ours took about **20 % longer** to plan the long legs (180 ms against 150 ms).
+> - **Drop-in:** it answers Nav2's own `ComputePathToPose` action; the navigator calls it.
+> - **8 Nov, against Nav2's lattice:** the test lot 12 of 12 legs, as Nav2's, the same
+>   paths; on the campus about **20 % slower** to plan the long legs (180 ms against 150 ms).
 >   15 Nov: 11 % off without changing a path (`examples/campus.rs` times the legs on
 >   the real map, no ROS; the outline's check no longer allocates). Splitting across cores
 >   doesn't pay: one step of the search is about 1 µs. 16 Nov: a move that can't improve
 >   its node skips the outline check (3-9 % off, the same paths); **re-timed in the sim,
 >   still slower** ([below](#re-timed-in-the-sim-16-nov-todo-152)).
-> - **Not yet a winner:** as good on the lot, a little slower on the campus.
 > - **Hybrid-A\* too (14 Nov):** `planner_search:=hybrid` runs Nav2's Hybrid-A*
 >   ported, on the same search ([below](#hybrid-a-a-second-search-14-nov)). A challenger.
 > - **The lane-centre planner (16 Nov):** `path:=lane` plans the right lane's centre
@@ -48,10 +46,7 @@ navigator ──ComputePathToPose──▶ planner (ours) ──▶ /plan ──
 | `/plan` | nav_msgs/Path | the follower's path, the screens |
 | `/drivers/nav/planner/status` | DiagnosticStatus | each plan's times, length, cusps, or why none |
 
-**How the swap worked.** Until 17 Nov `navigation.launch.py` remapped two names in Nav2's
-`bt_navigator` (`compute_path_to_pose` and `compute_path_through_poses`) to ours, with
-Nav2's `planner_server` running beside it. Now our navigator ([page](own-navigator.md))
-calls ours directly, and Nav2's planner is gone ([as it was](history/nav2-as-it-was.md)).
+Our navigator ([page](own-navigator.md)) calls it directly, for one goal and for several.
 
 ## What it does
 
@@ -153,52 +148,6 @@ No special mode: the lattice's backwards moves and the navigator's retry do it.
 | a path backing out of the street, one cusp | the planner (reversing on) | the scene "blocked narrow street" (`cargo test -p lattice-planner`) |
 | drive it, backwards then forwards | `mppi_lag`; `aav_track`'s trackers too since 19 Nov | `aav_track` `test_gears.py` |
 | all of it, in our simulator | | `pixi run sim-check --blocked-street-only` (stage 2) |
-
-## In our simulator (8 Nov)
-
-`measure controllers --planners lattice own --reversing`, MPPI follows, 3 runs each.
-Before each leg, both planners plan **from the same spot on the same map**.
-
-### The test lot (4 legs a tour)
-
-| | Nav2's lattice | Ours |
-|---|---|---|
-| Legs reached | **12 / 12** | **12 / 12** |
-| Tour time, 3 runs | 187, 186, 187 s | 182, 181, 189 s |
-| Path length, all legs | 135-138 m | 136-138 m |
-| Changes of direction, all legs | 2, 2, 2 | 3, 2, 4 |
-| Tightest turn | 3.52-3.54 m | 3.52-3.57 m |
-| Turns tighter than the car can | none | none |
-| One plan, the whole call (wall) | 4-41 ms | 3-37 ms |
-
-Same spot, same map, leg by leg: the lengths agree within 2 m (once 2.2 m: 44.2 against
-42.0 m), and the times within a few ms.
-
-### The campus (3 legs, 2.5 m/s)
-
-| | Nav2's lattice | Ours |
-|---|---|---|
-| Legs reached | 3 / 9 | 4 / 9 |
-| "Out of the lot" (47 m), same spot | 7-12 ms | 2 ms |
-| "Along the road" (254 m), same spot | 138-151 ms | **168-195 ms** |
-| "Round the bend" (246 m, once), same spot | 780 ms | **914 ms** |
-
-- **Both failed the same way:** at the start of "along the road" MPPI said "Optimizer
-  fail to compute path" and Nav2 gave up (Nav2's planner 3 of 3, ours 2 of 3). The
-  follower, not the planner: both planned the same 254 m path. Then "round the bend"
-  started from wherever the car stopped, often too near the kerb to fit (both planners
-  said "start occupied").
-- **Ours is about 20 % slower on long legs.** Likely the per-move collision checks
-  (above). Both are far inside the 1 s replanning period and the 5 s limit.
-- TODO 140's P4-to-Fieldhouse route was not run: these legs already fail before the
-  planner matters.
-
-### The verdict
-
-- **As good on the test lot:** the same legs, paths and times as Nav2's lattice.
-- **A little slower on the campus's long legs;** nothing there decides between them yet.
-- Nav2's lattice stays the default. Next: make ours faster (remember each node's check,
-  as Nav2 does, where it is safe), and Hybrid-A* for forward only.
 
 ## Hybrid-A*: a second search (14 Nov)
 
@@ -427,7 +376,7 @@ go round": Autoware's idea). A challenger beside the lanes layer (`lane_costs:=t
 | The map | `lanes.yaml` (the world's own; the campus's from OpenStreetMap), as the lanes layer reads it. Roads join where they share a point |
 | The route | Dijkstra over the road segments, never turning back on one; one-way roads only their way |
 | The line | each segment moved onto the right lane's centre (`Road::lane`, the same as the lanes layer), corners rounded at the turning radius (3.6 m) |
-| The ends | the lattice from the car to the line 8.1 m on, and from 8.1 m before the end to the goal. A car within 0.6 m and 20° of the line goes straight onto it 2 m on; a goal on its end, straight too. `lane_join:=smooth`: eased instead ([below](#the-smooth-join-lane_joinsmooth-1-dec-a-challenger)) |
+| The ends | the smooth join: the car and the goal eased onto the line ([below](#the-smooth-join-1-dec-the-only-join-since-3-dec)). Where it can't: the lattice from the car to the line 8.1 m on, and from 8.1 m before the end to the goal; a car within 0.6 m and 20° of the line straight onto it 2 m on |
 | Something parked on it | only that stretch moves left, the least that clears it, then back ([below](#passing-something-parked-16-nov)) |
 | Off the map | the start or goal over 20 m from every road (the lot), a route too short, the line blocked with no room to pass, no join, or a loop round the block (over 2 x the straight distance + 40 m): **the lattice, all of it** |
 | Says how | `/drivers/nav/planner/status` `how`: `lane` (and `lane_m`), `pass` (and `pass_m`), or `lattice: off_map`, `short`, `blocked`, `join_failed`, `detour` |
@@ -496,13 +445,14 @@ centre line); the other did not. So the arcs stay the default and the clothoids 
 beside them. The steering flips that Hybrid-A* halves are not the corners' jumps: next,
 the follower (TODO 214, the piecewise-jerk path).
 
-### The smooth join (`lane_join:=smooth`, 1 Dec): a challenger
+### The smooth join (1 Dec): the only join since 3 Dec
 
 Ben, 1 Dec: "can we smooth it out". On the straight tour with a lane map (29 Nov) the
 join moved the car **1 m sideways in 2 m**: 7 of 12 legs. The lattice joins in a few
 metres, and a car within 0.6 m of its lane goes straight onto it 2 m on.
 
-`lane_join:=smooth` eases the car onto the line instead:
+The smooth join eases the car onto the line instead (the only join since 3 Dec; Ben, 2 Dec:
+"Smooth seems like the best choice. Lets remove the others"):
 
 ```text
   sideways
@@ -519,8 +469,8 @@ metres, and a car within 0.6 m of its lane goes straight onto it 2 m on.
 | How long | the longest of: 6 m; 3 s at the planned speed (`max_speed`, `sim_speed`); the length that keeps the sideways push under **0.5 m/s²**; the length that keeps the bend under the turning radius |
 | On the lane | within 5 cm and 2°: no join, the car then the line |
 | The goal | the same at the end: off the line from the right place, its heading kept |
-| When it can't | over 7 m off, over 45° turned, the line too short, or the curve on something in the costmap: the lattice joins, as today |
-| Was it used? (2 Dec) | the planner's start-up line says "joined smoothly at … m/s" or "joined by the lattice"; each plan's status says `join`: the car's end and the goal's end (`smooth`, `straight`, `lattice`); `measure controllers` counts them in each leg's notes. The 2 Dec league couldn't tell, so its "no gain" may have been the lattice's join |
+| When it can't | over 7 m off, over 45° turned, the line too short, or the curve on something in the costmap: the lattice joins that end |
+| Was it used? (2 Dec) | the planner's start-up line says "joined smoothly at … m/s"; each plan's status says `join`: the car's end and the goal's end (`smooth`, `straight`, `lattice`); `measure controllers` counts them in each leg's notes. The 2 Dec league couldn't tell, so its "no gain" may have been the lattice's join |
 
 | Speed | 1 m off | 3.5 m off (the far lane) |
 |---|---|---|
@@ -529,11 +479,13 @@ metres, and a car within 0.6 m of its lane goes straight onto it 2 m on.
 
 | Try it | Run |
 |---|---|
-| See it | `pixi run sim world:=campus path:=lane lane_join:=smooth` |
-| Score it | `pixi run measure controllers --tours straight lot university --runs 3 --reversing --launch behaviour:=true lane_route:=true lane_join:=smooth`, and the same without `lane_join:=smooth` |
+| See it | `pixi run sim world:=campus path:=lane` |
+| Score it | `pixi run measure controllers --tours straight lot university --runs 3 --reversing --launch behaviour:=true lane_route:=true` |
 | Code | `crates/lattice-planner/src/join.rs` (no ROS; 9 tests), `tests/lane.rs` (3 more) |
 
-**Not scored yet.** Off by default until it wins on the same routes.
+**The default since 3 Dec**, and the only join: the lattice's join and `lane_join:=` went
+(the code as it was: the `save/lattice-join` tag). 2 Dec league: `path_lane_join` 17 of 21
+legs, the lot's sway 0.020 against ours' 0.026 ([results](league-results-2026-12-02.md)).
 
 ## Passing something parked (16 Nov)
 
@@ -856,6 +808,6 @@ The scores in the simulator: [league results, 29 Nov](history/league-results-202
   a plan a leg, joined, as Nav2's planner_server does).
 - **The navigator step**: done 8 Nov ([our own navigator](own-navigator.md)): it calls
   ours for both, and clears our global costmap.
-- **On the car:** untested; the car refuses `planner:=own`.
+- **On the car:** untested; `car.launch.py` runs it.
 
 Older test records and scores: [the log](history/own-planner-log.md).

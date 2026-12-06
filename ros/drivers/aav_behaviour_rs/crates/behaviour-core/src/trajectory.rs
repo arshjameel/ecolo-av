@@ -23,6 +23,7 @@
 //! | jerk: none, or `max_jerk` ([`Limits::with_jerk`], 2 Dec) | none is the baseline; with it, [`jerk`]'s S-curves: the push builds and eases at `max_jerk` (Ben asked for comfort, 1 Dec) |
 //! | already too fast for a limit: slow at `max_deceleration`, never a jump | the car can't do better; the guard (ego, the stop zone) still holds it |
 //! | a stop that comes too close for the jerk limit: the full brake wins | a jerk limit never makes the car stop later |
+//! | the stop where it is: a point at the road ahead's `end` (3 Dec), or as soon as `max_deceleration` lets a car already too close stop | the limits reach 0 only at the next point, up to 0.5 m past the stop; planned again every 0.1 s, that stop slid ahead of a creeping car (TODO 3.1a) |
 //! | a cusp (the line turns back, over 90° between neighbours) is a stop, and the arrays end there | the car stands to change gear; past it the line runs back over itself |
 //! | the car backing along the line (its heading over 90° from the line's): [`Direction::Backward`], capped at `max_reverse_speed` | the speeds are the size along the line; the message is forward only, so the node sends none for a reverse leg |
 
@@ -395,6 +396,15 @@ pub fn profile_from(strip: &Strip, start: &Start, limits: &Limits) -> Trajectory
         ),
     };
     let speed_now = along.max(0.0);
+    // The stop where it is, not at the next point (3 Dec): the strip's limits reach 0 only
+    // at the first point past its `end`, up to `spacing` m beyond the stop. Planned from
+    // the car every 0.1 s, that last stretch slowed the car gently over the next 0.5 m, the
+    // stop slid ahead with it, and the car crept on past its line (TODO 3.1a). A car too
+    // close to stop there stops as soon as `max_deceleration` lets it.
+    if strip.end.is_finite() && strip.end >= 0.0 {
+        let braking = speed_now * speed_now / (2.0 * limits.max_deceleration);
+        line.cut_at_stop(strip.end.max(braking));
+    }
 
     let ds: Vec<f64> = line
         .x
@@ -493,6 +503,36 @@ impl Line {
             self.limit[k] = 0.0;
         }
     }
+
+    /// Ends the line at a stop `along` m from its first point, with a point there (limit 0),
+    /// if the first point past it is a stop too (its limit 0): the stop lies between the
+    /// two. Nothing if the line ends first, or the limits there aren't a stop.
+    fn cut_at_stop(&mut self, along: f64) {
+        let mut walked = 0.0;
+        for k in 0..self.x.len().saturating_sub(1) {
+            let (dx, dy) = (self.x[k + 1] - self.x[k], self.y[k + 1] - self.y[k]);
+            let step = hypot(dx, dy);
+            if walked + step > along + SAME_POINT {
+                if self.limit[k + 1] > 0.0 {
+                    return;
+                }
+                let past = (along - walked).max(0.0);
+                for v in [&mut self.x, &mut self.y, &mut self.heading, &mut self.limit] {
+                    v.truncate(k + 1);
+                }
+                if past > SAME_POINT {
+                    self.x.push(self.x[k] + dx * past / step);
+                    self.y.push(self.y[k] + dy * past / step);
+                    self.heading.push(self.heading[k]);
+                    self.limit.push(0.0);
+                } else {
+                    self.limit[k] = 0.0;
+                }
+                return;
+            }
+            walked += step;
+        }
+    }
 }
 
 /// The baseline: the forward-backward pass, no jerk limit. Speeds, each step's
@@ -578,16 +618,25 @@ mod tests {
         Limits::new(a, d, lat).expect("valid limits")
     }
 
-    /// A straight strip along x: a point every `spacing` m to `length`, with limits.
+    /// A straight strip along x: a point every `spacing` m to `length`, with limits; its
+    /// `end` (where the car may not pass) the first point whose limit is 0, as `build`
+    /// sets it.
     fn straight(length: f64, spacing: f64, limit: impl Fn(f64) -> f64) -> Strip {
         let n = (length / spacing).round() as usize + 1;
         let s: Vec<f64> = (0..n).map(|i| i as f64 * spacing).collect();
+        let speed_limit: Vec<f64> = s.iter().map(|&s| limit(s)).collect();
+        let end = s
+            .iter()
+            .zip(&speed_limit)
+            .find(|(_, &v)| v <= 0.0)
+            .map_or(s[n - 1], |(&at, _)| at);
         Strip {
             spacing,
             x: s.clone(),
             y: vec![0.0; n],
             heading: vec![0.0; n],
-            speed_limit: s.iter().map(|&s| limit(s)).collect(),
+            speed_limit,
+            end,
             ..Strip::default()
         }
     }
@@ -892,6 +941,42 @@ mod tests {
                 assert_eq!(t.accel[last], 0.0);
             }
         }
+    }
+
+    #[test]
+    fn the_stop_is_where_it_is_not_at_the_next_point() {
+        // 0.51 m/s, the stop 0.33 m ahead, between two points 0.5 m apart (3 Dec): the plan
+        // stands at the stop. Until then it stood at the next point, 0.17 m past it; made
+        // again from the car every 0.1 s, that stop slid on ahead of a creeping car.
+        for l in [limits(1.0, 2.0, 2.0), smooth()] {
+            let strip = Strip {
+                end: 0.33,
+                ..straight(5.0, 0.5, |s| if s < 0.33 { 0.21 } else { 0.0 })
+            };
+            let t = profile(&strip, 0.51, &l);
+            let last = t.len() - 1;
+            assert_eq!(t.len(), 2);
+            assert!((t.x[last] - 0.33).abs() < EPS, "{}", t.x[last]);
+            assert!(t.speed[last] < 0.01 && t.time[last].is_finite());
+            // Already past it, still rolling: it stops as soon as the brake lets it
+            // (v²/2d = 0.046 m), not 0.5 m on.
+            let past = Strip {
+                end: 0.0,
+                ..straight(5.0, 0.5, |_| 0.0)
+            };
+            let t = profile(&past, 0.43, &l);
+            let last = t.len() - 1;
+            assert!((t.x[last] - 0.43 * 0.43 / 4.0).abs() < EPS, "{}", t.x[last]);
+            assert!(t.speed[last] < 0.01);
+            // Standing at it: one point, as before.
+            assert_eq!(profile(&past, 0.0, &l).len(), 1);
+        }
+        // A strip whose limits aren't a stop past its `end` keeps its line.
+        let open = Strip {
+            end: 0.0,
+            ..straight(5.0, 0.5, |_| 1.0)
+        };
+        assert_eq!(profile(&open, 0.5, &limits(1.0, 2.0, 2.0)).len(), 11);
     }
 
     #[test]

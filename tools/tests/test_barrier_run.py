@@ -123,20 +123,17 @@ def test_no_samples_and_a_car_still_rolling():
 
 
 def test_each_mode_has_its_switches():
-    plain = br.launch_switches('plain', 1.0)
-    assert plain == ['world:=road', 'tracker:=mpc_lag_rs', 'ghost:=true']
-    assert br.launch_switches('step', 3.0)[3:] == ['mpc_barriers:=true', 'mpc_barrier_gamma:=1',
-                                                   'sim_speed:=3']
-    assert br.launch_switches('barrier', 1.0)[3:] == ['mpc_barriers:=true']
-    assert 'mpc_barrier_gamma:=0.02' in br.launch_switches('barrier', 1.0, gamma=0.02)
+    barrier = br.launch_switches('barrier', 1.0)
+    assert barrier == ['world:=road', 'tracker:=mpc_lag_rs', 'ghost:=true']
+    assert br.launch_switches('barrier', 3.0)[3:] == ['sim_speed:=3']
+    assert br.launch_switches('mppi', 1.0)[1] == 'tracker:=mppi_lag'
 
 
 def test_wrong_settings_are_refused():
-    for mode, speed, gamma in (('fence', 1.0, None), ('plain', 0.0, None), ('plain', 6.0, None),
-                               ('plain', 1.0, 0.05), ('barrier', 1.0, 0.0),
-                               ('barrier', 1.0, 1.5)):
+    # step (gamma 1) went with mpc_barrier_gamma:= on 3 Dec: the yaml holds gamma.
+    for mode, speed in (('plain', 1.0), ('step', 1.0), ('mppi', 0.0), ('mppi', 6.0)):
         with pytest.raises(ValueError):
-            br.launch_switches(mode, speed, gamma)
+            br.launch_switches(mode, speed)
 
 
 def test_mppi_is_the_baseline_with_no_barrier():

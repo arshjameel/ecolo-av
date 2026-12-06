@@ -25,23 +25,20 @@ const KEEP: &str = "30";
 /// One drive past the ghost, by the follower's mode.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Watch {
-    /// The follower alone.
+    /// The default follower (`mppi_lag`) alone, no barrier: the tool's `mppi`.
     Plain,
-    /// A hard distance limit.
-    Step,
-    /// The barrier.
+    /// The barrier. (`step`, gamma 1, went with `mpc_barrier_gamma:=` on 3 Dec.)
     Barrier,
 }
 
 impl Watch {
-    pub const ALL: [Self; 3] = [Self::Plain, Self::Step, Self::Barrier];
+    pub const ALL: [Self; 2] = [Self::Plain, Self::Barrier];
 
     /// The tool's word for the mode.
     #[must_use]
     pub fn word(self) -> &'static str {
         match self {
-            Self::Plain => "plain",
-            Self::Step => "step",
+            Self::Plain => "mppi",
             Self::Barrier => "barrier",
         }
     }
@@ -51,7 +48,6 @@ impl Watch {
     pub fn says(self) -> &'static str {
         match self {
             Self::Plain => "the follower alone: it drives into the keep-out circle",
-            Self::Step => "a hard distance limit: the rule with gamma 1",
             Self::Barrier => "the barrier: it slows early and goes round",
         }
     }

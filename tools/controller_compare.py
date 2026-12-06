@@ -13,16 +13,15 @@ Each drives the test lot, headless, and is measured against where the car really
     pixi run measure controllers --tours lot --legs 1   (only the first leg: a quick check)
     pixi run measure controllers --reversing        (the car may reverse: reversing:=true)
     pixi run measure controllers --plans            (keep every plan, not just each leg's first)
-    pixi run measure controllers --tours campus --speed 2.5 --trackers mpc mppi_lag
+    pixi run measure controllers --tours campus --speed 2.5 --trackers mpc_lag_rs mppi_lag
                     Carleton's roads; every report opens with which rides best: reached every
                     goal, then the least sideways swing (drive_metrics.sway)
 
 The trials (docs/trials.md):
-    pixi run measure controllers --trackers mpc mpc_full mpc_lag --runs 3
-                    aav_track's trackers (tracker:=), forward only; add --trackers
-                    mppi_lag for the champion beside them
+    pixi run measure controllers --trackers mpc_lag_rs mppi_lag --runs 3
+                    the one MPC (tracker:=mpc_lag_rs) beside the champion
     pixi run measure controllers --runs 3           (each follower 3 times: the mean and spread)
-    pixi run measure controllers --trackers mpc_lag mppi_lag --lag-scale 2
+    pixi run measure controllers --trackers mpc_lag_rs mppi_lag --lag-scale 2
                     the car's lags twice what vehicle.yaml says (sim's lag_scale:=2), the
                     followers none the wiser: how each copes with a slower car
     pixi run measure controllers --amcl             (AMCL beside the EKF, amcl:=true: scored
@@ -126,9 +125,7 @@ are aav_sim_models worlds/test_lot.sdf):
             wander, the steering's rate, the recovery (Ben, 29 Nov: "stable straight lines")
 
     pixi run measure controllers --tours straight --speed 3 --runs 3
-            --trackers mppi_lag mpc_lag_rs mpc_lag mpc safe_mpc   (one line)
-                    safe_mpc: mpc_lag_rs with mpc_barriers:=true ghost:=true (the
-                    barriers, off by default)
+            --trackers mppi_lag mpc_lag_rs   (one line)
 
 What each number means: drive_metrics.py (COLUMNS). The results go to
 log/controller-compare/<time>/: results.md, a picture of each tour (<tour>.svg: where each
@@ -338,8 +335,7 @@ REFUSED_TIME = 60.0     # s (wall) to keep asking a navigator that refuses the f
 # The test lot's drawing (tools/make_map.py made the map from it): the picture's background.
 MAP_SPEC = os.path.join(ROOT, 'ros', 'drivers', 'aav_navigation', 'maps',
                         'example_lot.spec.yaml')
-COLOURS = {'rpp': '#1f6fb4', 'mppi': '#e8590c', 'mpc': '#e67700', 'mpc_full': '#5f3dc4',
-           'mpc_lag': '#087f5b', 'mppi_lag': '#0b7285', 'mpc_lag_rs': '#2f9e44',
+COLOURS = {'rpp': '#1f6fb4', 'mppi': '#e8590c', 'mppi_lag': '#0b7285', 'mpc_lag_rs': '#2f9e44',
            'mpc_data': '#a61e4d',
            # --planners: a column is a planner's name when one follower drives them all.
            'hybrid': '#e8590c', 'lattice': '#1f6fb4', 'smac2d': '#2b8a3e',
@@ -372,8 +368,8 @@ def ndt_map(world):
 NDT_CONFIG = os.path.join(ROOT, 'ros', 'localization', 'aav_ndt', 'config', 'ndt.yaml')
 # The process to time for each kind of follower (its command line, in the run's group).
 # controller:=mppi is mppi_lag since Nav2's controller_server went (17 Nov).
-PROCESS = {'controller': 'lib/aav_mppi_lag/mppi_lag', 'tracker': 'lib/aav_track/track',
-           # tracker:=mppi_lag runs aav_mppi_lag's Rust node, not aav_track's.
+PROCESS = {'controller': 'lib/aav_mppi_lag/mppi_lag',
+           # tracker:=mppi_lag runs aav_mppi_lag's Rust node.
            'mppi_lag': 'lib/aav_mppi_lag/mppi_lag',
            # tracker:=mpc_lag_rs runs aav_mpc_lag's Rust node.
            'mpc_lag_rs': 'lib/aav_mpc_lag/mpc_lag_rs',
@@ -383,8 +379,7 @@ PROCESS = {'controller': 'lib/aav_mppi_lag/mppi_lag', 'tracker': 'lib/aav_track/
 
 def follower_process(kind, controller):
     """Return the command-line piece of the process to time for this follower."""
-    own = ('mppi_lag', 'mpc_lag_rs', 'mpc_data')
-    return PROCESS[controller] if controller in own else PROCESS[kind]
+    return PROCESS.get(controller, PROCESS['controller'])
 
 
 def seconds(stamp):
@@ -422,7 +417,7 @@ def rss_mb(pid):
 
 
 def follower_pid(pgid, name='lib/aav_mppi_lag/mppi_lag'):
-    """Return the pid of the run's follower (mppi_lag, or aav_track's track)."""
+    """Return the pid of the run's follower (mppi_lag, or another by `name`)."""
     out = subprocess.run(['ps', '-ax', '-o', 'pid=,pgid=,command='], capture_output=True,
                          text=True).stdout
     for line in out.splitlines():
@@ -1156,14 +1151,9 @@ def straight_line(tour, leg_index):
 
 
 # --trackers words beyond vehicle.TRACKERS: a tracker with its own launch switches.
-# safe_mpc: mpc_lag_rs with its barriers on (off by default; mpc_barriers:= needs ghost:=true,
-# and with no ghost placed the barriers have nothing to keep off: what it costs on a plain road).
-TRACKER_VARIANTS = {'safe_mpc': ('mpc_lag_rs', ['ghost:=true', 'mpc_barriers:=true'])}
-# mpc_lag_rs calmer (2 Dec, challengers): mpc_smooth follows the path smoothed over +-2 m;
-# mpc_calm adds the cost on the sideways jerk (aav_mpc_lag's README, "Calm").
-TRACKER_VARIANTS['mpc_smooth'] = ('mpc_lag_rs', ['mpc_lag_reference:=smooth'])
-TRACKER_VARIANTS['mpc_calm'] = ('mpc_lag_rs', ['mpc_lag_reference:=smooth',
-                                               'mpc_lag_lateral_jerk:=0.03'])
+# The MPC's variants (safe_mpc, mpc_smooth, mpc_calm) went on 3 Dec: the one MPC has their
+# parts always on (git tag save/mpc-variants; their scores: docs/league-results-2026-12-02.md).
+TRACKER_VARIANTS = {}
 # <tracker>+keep: the same follower with the navigator keeping the line
 # (replan_from:=path, 29 Nov): a replan starts on the old path, not at the car.
 TRACKER_VARIANTS.update({f'{t}+keep': (t, ['replan_from:=path']) for t in vehicle.TRACKERS})
@@ -1178,15 +1168,20 @@ TRACKER_VARIANTS.update({f'{t}+line+keep': (t, ['map_correction:=slow', 'replan_
 # scores the old way, for comparison.
 TRACKER_VARIANTS.update({f'{t}+newest': (t, ['map_correction:=newest'])
                          for t in vehicle.TRACKERS})
+# path is the default since 3 Dec (Ben), so +keep is now the plain follower too;
+# <tracker>+car replans from the car, the old way. <tracker>+flat: the path's flat speed,
+# no trajectory (trajectory:=true reference:=trajectory, the default since 3 Dec).
+TRACKER_VARIANTS.update({f'{t}+car': (t, ['replan_from:=car']) for t in vehicle.TRACKERS})
+TRACKER_VARIANTS.update({f'{t}+flat': (t, ['trajectory:=false', 'reference:=path'])
+                         for t in vehicle.TRACKERS})
 # <tracker>+snap: the same follower with the planner's goal snap (goal_snap:=line, 29 Nov):
 # a goal less than one cell beside the car's line is planned to the line, no swerve near it.
 TRACKER_VARIANTS.update({f'{t}+snap': (t, ['goal_snap:=line']) for t in vehicle.TRACKERS})
-RESEARCH_TRACKERS = ('safe_mpc', 'mpc_data')
-COLOURS['safe_mpc'] = '#c92a2a'
+RESEARCH_TRACKERS = ('mpc_data',)
 
 
 def base_tracker(word):
-    """Return the tracker:= behind a --trackers word (mpc_lag_rs for safe_mpc)."""
+    """Return the tracker:= behind a --trackers word (mppi_lag for mppi_lag+keep)."""
     return TRACKER_VARIANTS.get(word, (word, []))[0]
 
 
@@ -1325,7 +1320,8 @@ def session(tour, follower, args, out_dir, body, used, run=1):
     elif args.ndt_ekf:
         command += ['ndt_ekf:=true', f'ndt_map:={ndt_map(plan.get("world"))}']
     elif args.ndt:
-        command += ['ndt:=true', f'ndt_map:={ndt_map(plan.get("world"))}']
+        # Beside the EKF, scored only: ndt_ekf:=auto would feed it in where its map is.
+        command += ['ndt:=true', 'ndt_ekf:=false', f'ndt_map:={ndt_map(plan.get("world"))}']
     if args.gps_off:
         # The sensor watchdog and the geofence (LOST after 2 s without a GPS position)
         # would hold the car with the GPS quiet: the drive is the test.
@@ -1696,10 +1692,9 @@ def main():
                         help='mppi (mppi_lag, the champion, since Nav2 went); the '
                              'default when no --trackers is given')
     parser.add_argument('--trackers', nargs='+', type=tracker_names, default=None,
-                        help='the trial trackers (aav_track, docs/trials.md): mpc, '
-                             'mpc_full, mpc_lag, mpc_lag_rs (and mppi_lag); spaces or commas '
-                             'between. '
-                             'Forward only')
+                        help='the path followers (docs/trials.md): mppi_lag, mpc_lag_rs '
+                             '(the one MPC), mpc_data, and their +keep, +line... variants; '
+                             'spaces or commas between')
     parser.add_argument('--planners', nargs='+', type=planner_names, default=None,
                         help='the planners (planner:=): ' + ', '.join(PLANNER_WORDS) +
                              ' (own32: ours on its 32-heading file); each behind '

@@ -28,8 +28,6 @@ debug_hud:
     voxels_status_topic: /perception/voxels/status  # diagnostic_msgs/msg/DiagnosticStatus: the voxels trial's ms, cube count, road fit OK/WARN
     health_topic: /localization/health            # std_msgs/msg/String, 1 Hz: OK, or WARN and each check (aav_localization_health_rs, health:=true)
     source_topic: /system/source                  # aav_interfaces/msg/DataSource, latched: the SIMULATED banner
-    # --- keys 1-4 (sim only): the trial tracker's parameter service (aav_track, live_swap) ---
-    track_parameters_service: /track/set_parameters   # rcl_interfaces/srv/SetParameters
     # --- NDT's map (key M): its occupied cells as faint wireframes, in the map frame ---
     ndt_map: maps/ndt/test_lot.pcd   # the PCD `pixi run ndt-map drive` makes; relative to where debug_hud starts (the repo). Missing: the panel says how to make it
     # --- frames (REP-105) ---

@@ -19,7 +19,8 @@
 main{max-width:1300px}
 section{display:none}section.on{display:block}
 td.num{font-variant-numeric:tabular-nums;white-space:nowrap}
-.v-OK,.v-LIVE{color:var(--ok);font-weight:700}
+.v-OK,.v-LIVE,.v-RUNNING{color:var(--ok);font-weight:700}
+.v-OTHER_NODE{color:var(--ok)}.v-NOT_READ{color:var(--muted)}
 .v-STALE,.v-DIFFERENT,.v-WRONG_TYPE{color:var(--wait);font-weight:700}
 .v-NEVER,.v-NO_DATA,.v-MISSING{color:var(--stop);font-weight:700}
 .v-NOT_TESTED,.v-QUIET,.v-NOT_IN_CONTRACT{color:var(--muted)}
@@ -34,6 +35,17 @@ td.num{font-variant-numeric:tabular-nums;white-space:nowrap}
 .counts{display:flex;gap:22px;flex-wrap:wrap;font-size:15px;color:var(--muted);margin:6px 0 12px}
 .counts b{color:var(--ink)}
 .row{display:flex;flex-wrap:wrap;align-items:center;gap:4px}
+.node{background:var(--paper);border:1px solid var(--line);border-left:5px solid var(--ok);border-radius:6px;padding:8px 12px;margin-bottom:8px}
+.node.bad{border-left-color:var(--stop)}.node.warn{border-left-color:var(--wait)}
+.node .nh{display:flex;flex-wrap:wrap;gap:12px;align-items:baseline;font-size:17px}
+.node .nh small{color:var(--muted);font-size:14px}
+.node table{margin:4px 0 0;font-size:15px}
+.node td{padding:2px 10px 2px 0}
+details.why{margin:6px 0 2px;border-top:1px dashed var(--line);padding-top:4px}
+details.why summary{cursor:pointer;font-weight:700;color:var(--stop)}
+details.why.warn summary{color:var(--wait)}
+details.why p{margin:4px 0 4px 18px}
+details.why code{white-space:pre-wrap}
 #gone{display:none;background:var(--stop);color:#fff;padding:6px 16px;font-weight:700}
 @media (max-width:800px){.layout{grid-template-columns:1fr}.side{display:flex;flex-wrap:wrap;padding:0}.side button{width:auto;border-left:0;border-bottom:4px solid transparent}.side button.on{border-bottom-color:var(--red)}.pair{grid-template-columns:1fr}}
 </style>
@@ -45,9 +57,10 @@ td.num{font-variant-numeric:tabular-nums;white-space:nowrap}
 <nav class="side">
   <button data-tab="car" class="on">Car</button>
   <button data-tab="hops">Hops</button>
+  <button data-tab="nodes">Nodes</button>
   <button data-tab="ros">ROS</button>
   <button data-tab="drive">Drive</button>
-  <small>Car: every sensor. Hops: ROS to the ESP32. ROS: the contract. Drive: the buttons slot.</small>
+  <small>Car: every sensor. Hops: ROS to the ESP32. Nodes: who should run, and why not. ROS: the contract. Drive: the buttons slot.</small>
 </nav>
 <main>
 <section id="car" class="on">
@@ -63,6 +76,16 @@ td.num{font-variant-numeric:tabular-nums;white-space:nowrap}
   <p class="note">Left: what ROS asked, in its own units (ego black, the mux grey). Right: on the wire,
   the frame's -1 to 1 (what CORTEX wrote blue, what the ESP32 got red). The last 60 s.
   A value that never changed proves nothing: NOT TESTED.</p>
+</section>
+<section id="nodes">
+  <div class="card"><h2>Nodes the contract expects</h2>
+  <p id="nodeline" class="note"></p>
+  <p><label><input type="checkbox" id="onlybad"> only the nodes in trouble</label></p>
+  <div id="nodelist"></div>
+  <p class="note">From docs/interfaces.yaml: every topic this profile needs live, and the node its <code>pub:</code> names.
+  "One of": drop-ins for each other, any one will do. OTHER NODE: not on the graph by that name, but its topics have a
+  publisher. Open a red (problem) or amber (warning) line for the likely cause and the next check. The commands run on a laptop on the car's
+  network (<code>pixi run tools/ros.sh ros2 ...</code>) or on the car (<code>~/aav-jazzy/aav.sh ros2 ...</code>).</p></div>
 </section>
 <section id="ros">
   <div class="card"><h2>ROS against the contract</h2>
@@ -116,6 +139,8 @@ function show(next) {
   if (last) draw(last);
 }
 document.querySelectorAll(".side button").forEach(b => b.onclick = () => show(b.dataset.tab));
+// A link to a tab: /#nodes opens the Nodes tab.
+if (document.getElementById(location.hash.slice(1))?.tagName === "SECTION") show(location.hash.slice(1));
 
 function header(s) {
   const car = {SIM: ["SIM", "ok"], BENCH: ["BENCH", "ok"], REAL: ["CAR", "wait"], REPLAY: ["REPLAY", "wait"]}[s.source] || ["CAR ?", "wait"];
@@ -201,6 +226,48 @@ function ros(s) {
     <td>${esc(t.kind)}${t.seen_types.length && t.seen_types.join() !== t.kind ? " (seen: " + esc(t.seen_types.join(", ")) + ")" : ""}</td></tr>`).join("");
 }
 
+// The Nodes tab: each expected node, its topics, and a "why" for each trouble. Redrawn only
+// when it changes, and an open "why" stays open.
+const openWhy = new Set();
+let nodesDrawn = "";
+$("nodelist").addEventListener("toggle", e => {
+  const k = e.target.dataset && e.target.dataset.key;
+  if (k) { if (e.target.open) openWhy.add(k); else openWhy.delete(k); }
+}, true);
+$("onlybad").onchange = () => { nodesDrawn = ""; if (last) nodes(last); };
+function whyBox(key, h, about) {
+  const k = key + "|" + about + "|" + h.trouble;
+  return `<details class="why${h.warning ? " warn" : ""}" data-key="${esc(k)}"${openWhy.has(k) ? " open" : ""}>
+    <summary>Why? ${esc(about)}: ${esc(h.label)}${h.seen ? " (" + esc(h.seen) + ")" : ""}</summary>
+    <p><b>Likely:</b> ${esc(h.cause)}</p>
+    <p><b>Check:</b> <code>${esc(h.check)}</code></p>
+    <p class="note">Guide: ${esc(h.guide)}</p></details>`;
+}
+function nodes(s) {
+  const v = s.nodes;
+  if (!v) return;
+  const only = $("onlybad").checked, text = JSON.stringify(v) + only;
+  $("nodeline").textContent = !v.read ? `Profile ${s.ros.profile}: reading the graph... (${v.expected} nodes expected)` :
+    `Profile ${s.ros.profile}: ${v.running} of ${v.expected} expected nodes running, ${v.problems} in trouble, ${v.warnings} with a warning.`;
+  if (text === nodesDrawn) return;
+  nodesDrawn = text;
+  $("nodelist").innerHTML = v.rows.filter(r => !only || r.problem || r.warning).map(r => {
+    const key = r.names.join(",") || "-";
+    const name = r.names.length === 0 ? "(no node named)" : r.one_of ? "one of: " + r.names.join(", ") : r.names[0];
+    const as = r.seen_as.length ? `<small>as ${esc(r.seen_as.join(", "))}</small>` : "";
+    const topics = r.topics.map(t => `<tr><td>${esc(t.name)}${t.needed ? "" : " <small>(watched)</small>"}</td>
+      <td class="${cls(t.verdict)}">${t.verdict.replace(/_/g, " ")}</td>
+      <td class="${t.heard ? cls(t.heard) : ""}">${t.heard ? "heard " + t.heard : ""}</td>
+      <td class="num">${t.rate_hz == null ? "" : t.rate_hz.toFixed(1) + " Hz"}</td>
+      <td><small>${esc(t.publishers.join(", "))}</small></td></tr>`).join("");
+    const whys = r.why.map(h => whyBox(key, h, r.one_of ? name : r.names[0] || name)).join("") +
+      r.topics.flatMap(t => t.why.map(h => whyBox(key, h, t.name))).join("");
+    return `<div class="node${r.problem ? " bad" : r.warning ? " warn" : ""}"><div class="nh"><b>${esc(name)}</b>
+      <span class="${cls(r.state)}">${r.state.replace(/_/g, " ")}</span>${as}</div>
+      <table>${topics}</table>${whys}</div>`;
+  }).join("") || `<p class="note">${only ? "No node in trouble." : "Nothing expected."}</p>`;
+}
+
 // The Drive tab: the buttons slot, through aav_web (--drive). GO's heartbeat every 50 ms.
 const act = name => fetch("/api/drive?do=" + name, {method: "POST"}).catch(() => null);
 let goTimer = null;
@@ -246,7 +313,8 @@ function driveTab(s) {
 
 function draw(s) {
   header(s);
-  if (tab === "car") car(s); else if (tab === "hops") hops(s); else if (tab === "ros") ros(s); else driveTab(s);
+  if (tab === "car") car(s); else if (tab === "hops") hops(s); else if (tab === "nodes") nodes(s);
+  else if (tab === "ros") ros(s); else driveTab(s);
 }
 
 async function poll() {

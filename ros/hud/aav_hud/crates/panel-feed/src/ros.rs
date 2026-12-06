@@ -1,7 +1,9 @@
 //! The ROS side of the hardware panel: the node `hw_panel`, spun by rclrs on its own
 //! thread, as the HUD's. Or a listener ([`RosSource::listen`], the Orin's web page): the
 //! same subscriptions under its own name, **no publisher and no timer that sends**, and
-//! once a second the graph's topics, their types and publishers ([`RosSource::topics`]).
+//! once a second the graph's topics, their types and publishers ([`RosSource::topics`])
+//! and its nodes ([`RosSource::nodes`]); and, if asked, when each of a few more topics
+//! arrived ([`Watch`], [`RosSource::heard`]: the web page's NODES view).
 //! Or the web page's driver ([`RosSource::listen_and_drive`], `aav_web --drive`, D1): the
 //! listener, plus the buttons' command and the E-STOP under the same rules below (no
 //! alive count, no calibration request).
@@ -31,6 +33,7 @@
 //! about a stamp that is set and far from its clock (sim time in Ravensim).
 
 use std::{
+    collections::{HashMap, VecDeque},
     sync::{
         atomic::{AtomicBool, AtomicU64, Ordering},
         mpsc::{self, Receiver, SyncSender, TrySendError},
@@ -64,6 +67,7 @@ use ros_env::aav_interfaces::msg::{
 };
 use ros_env::ackermann_msgs::msg::AckermannDriveStamped;
 use ros_env::geometry_msgs::msg::{Twist, TwistStamped, Vector3};
+use ros_env::nav_msgs::msg::{OccupancyGrid, Odometry};
 use ros_env::sensor_msgs::msg::{BatteryState, Image, Imu, NavSatFix, PointCloud2};
 use ros_env::std_msgs::msg::{Bool, Header, String as StringMsg, UInt64};
 
@@ -84,6 +88,31 @@ struct Shared {
     stopped: AtomicBool,
     /// A listener's view of the graph, refreshed once a second (None until the first).
     topics: Mutex<Option<Vec<TopicSeen>>>,
+    /// The nodes on the graph, by name, with the topics.
+    nodes: Mutex<Option<Vec<String>>>,
+    /// A listener's watched topics: when each message came, the last [`HEARD_KEPT`].
+    heard: Mutex<HashMap<String, VecDeque<Instant>>>,
+}
+
+/// How many arrivals a watched topic keeps.
+pub const HEARD_KEPT: usize = 64;
+
+/// A topic a listener only times (no message is kept): the web page's NODES view.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Watch {
+    /// Its name.
+    pub topic: String,
+    /// Its type.
+    pub kind: WatchKind,
+}
+
+/// The types a listener can time.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum WatchKind {
+    /// `nav_msgs/Odometry`, best effort.
+    Odometry,
+    /// `nav_msgs/OccupancyGrid`, latched (reliable, transient local, depth 1), as `/map`.
+    LatchedGrid,
 }
 
 /// One topic on the graph, as a listener saw it.
@@ -95,6 +124,8 @@ pub struct TopicSeen {
     pub types: Vec<String>,
     /// How many publishers it has.
     pub publishers: usize,
+    /// The nodes that publish it.
+    pub publisher_nodes: Vec<String>,
 }
 
 /// What the node is: the panel's, which sends the buttons; a listener, which never sends;
@@ -102,8 +133,8 @@ pub struct TopicSeen {
 #[derive(Debug, Clone)]
 enum Role {
     Panel,
-    Listener(String),
-    WebDriver(String),
+    Listener(String, Vec<Watch>),
+    WebDriver(String, Vec<Watch>),
 }
 
 /// How often a listener reads the graph.
@@ -128,14 +159,15 @@ impl RosSource {
     }
 
     /// A listener named `name`: the panel's subscriptions, no publisher at all, and the
-    /// graph's topics once a second. Read only: the buttons and the e-stop it is handed
-    /// go nowhere.
+    /// graph's topics once a second; `watch`: more topics, only timed. Read only: the
+    /// buttons and the e-stop it is handed go nowhere.
     pub fn listen(
         args: Vec<String>,
         config: PanelConfig,
         name: &str,
+        watch: Vec<Watch>,
     ) -> Result<(Self, PanelConfig)> {
-        Self::start_as(args, config, Role::Listener(name.to_owned()))
+        Self::start_as(args, config, Role::Listener(name.to_owned(), watch))
     }
 
     /// A listener named `name` that also drives (the web page's Drive tab, D1): the
@@ -148,8 +180,30 @@ impl RosSource {
         args: Vec<String>,
         config: PanelConfig,
         name: &str,
+        watch: Vec<Watch>,
     ) -> Result<(Self, PanelConfig)> {
-        Self::start_as(args, config, Role::WebDriver(name.to_owned()))
+        Self::start_as(args, config, Role::WebDriver(name.to_owned(), watch))
+    }
+
+    /// The graph's nodes, by name, as last read (a listener only; None before the first).
+    pub fn nodes(&self) -> Option<Vec<String>> {
+        self.shared
+            .nodes
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
+    }
+
+    /// When each watched topic's messages came (the last [`HEARD_KEPT`]); a topic not yet
+    /// heard has none.
+    pub fn heard(&self) -> HashMap<String, Vec<Instant>> {
+        self.shared
+            .heard
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .iter()
+            .map(|(k, v)| (k.clone(), v.iter().copied().collect()))
+            .collect()
     }
 
     /// The graph's topics, as last read (a listener only; None before the first read,
@@ -172,6 +226,8 @@ impl RosSource {
             estop_presses: AtomicU64::new(0),
             stopped: AtomicBool::new(false),
             topics: Mutex::new(None),
+            nodes: Mutex::new(None),
+            heard: Mutex::new(HashMap::new()),
         });
         let thread = {
             let shared = Arc::clone(&shared);
@@ -268,7 +324,7 @@ fn spin(
     let mut executor = context.create_basic_executor();
     let node = executor.create_node(match role {
         Role::Panel => NODE_NAME,
-        Role::Listener(name) | Role::WebDriver(name) => name.as_str(),
+        Role::Listener(name, _) | Role::WebDriver(name, _) => name.as_str(),
     })?;
     let (_params, config) = Params::declare(&node, config)?;
     let topic = |t: Topic| config.topic(t).to_owned();
@@ -452,10 +508,20 @@ fn spin(
     // The panel's publishers and its sending timer; a listener has neither (it only
     // reads the graph); the web page's driver (D1) has the buttons and the E-STOP, and
     // the listener's graph timer.
+    // A listener's watched topics: only timed.
+    let watch = match role {
+        Role::Panel => &[][..],
+        Role::Listener(_, w) | Role::WebDriver(_, w) => w.as_slice(),
+    };
+    let _watched = watch
+        .iter()
+        .map(|w| watch_topic(&node, shared, w, latched))
+        .collect::<Result<Vec<_>>>()?;
+
     let _timers: Vec<Timer> = match role {
         Role::Panel => vec![sending_timer(&node, shared, &tx, &config, true)?],
-        Role::Listener(_) => vec![graph_timer(&node, shared)?],
-        Role::WebDriver(_) => vec![
+        Role::Listener(..) => vec![graph_timer(&node, shared)?],
+        Role::WebDriver(..) => vec![
             sending_timer(&node, shared, &tx, &config, false)?,
             graph_timer(&node, shared)?,
         ],
@@ -593,7 +659,8 @@ fn sending_timer(
     })?)
 }
 
-/// A listener's timer: once a second, the graph's topics, their types and publishers.
+/// A listener's timer: once a second, the graph's topics, their types and publishers,
+/// and its nodes.
 fn graph_timer(node: &Node, shared: &Arc<Shared>) -> Result<Timer> {
     let reader = Arc::clone(node);
     let shared = Arc::clone(shared);
@@ -603,15 +670,72 @@ fn graph_timer(node: &Node, shared: &Arc<Shared>) -> Result<Timer> {
         };
         let mut seen: Vec<TopicSeen> = names
             .into_iter()
-            .map(|(name, types)| TopicSeen {
-                publishers: reader.count_publishers(&name).unwrap_or(0),
-                name,
-                types,
+            .map(|(name, types)| {
+                let mut by: Vec<String> = reader
+                    .get_publishers_info_by_topic(&name)
+                    .map(|info| info.into_iter().map(|i| i.node_name).collect())
+                    .unwrap_or_default();
+                by.sort();
+                TopicSeen {
+                    publishers: by.len(),
+                    publisher_nodes: by,
+                    name,
+                    types,
+                }
             })
             .collect();
         seen.sort_by(|a, b| a.name.cmp(&b.name));
+        let mut nodes: Vec<String> = reader
+            .get_node_names()
+            .map(|n| n.into_iter().map(|n| n.name).collect())
+            .unwrap_or_default();
+        nodes.sort();
+        nodes.dedup();
         *shared.topics.lock().unwrap_or_else(PoisonError::into_inner) = Some(seen);
+        *shared.nodes.lock().unwrap_or_else(PoisonError::into_inner) = Some(nodes);
     })?)
+}
+
+/// What a watched topic's subscription is: one of two message types.
+/// Kept only to stay subscribed.
+enum Watched {
+    Odometry { _sub: Subscription<Odometry> },
+    Grid { _sub: Subscription<OccupancyGrid> },
+}
+
+/// A watched topic's subscription: each message's arrival, kept; the message dropped.
+fn watch_topic(
+    node: &Node,
+    shared: &Arc<Shared>,
+    w: &Watch,
+    latched: QoSProfile,
+) -> Result<Watched> {
+    let arrived = {
+        let shared = Arc::clone(shared);
+        let topic = w.topic.clone();
+        move || {
+            let mut heard = shared.heard.lock().unwrap_or_else(PoisonError::into_inner);
+            let times = heard.entry(topic.clone()).or_default();
+            if times.len() == HEARD_KEPT {
+                times.pop_front();
+            }
+            times.push_back(Instant::now());
+        }
+    };
+    Ok(match w.kind {
+        WatchKind::Odometry => Watched::Odometry {
+            _sub: node
+                .create_subscription(w.topic.as_str().sensor_data_qos(), move |_: Odometry| {
+                    arrived()
+                })?,
+        },
+        WatchKind::LatchedGrid => Watched::Grid {
+            _sub: node.create_subscription(
+                w.topic.as_str().qos(latched),
+                move |_: Box<OccupancyGrid>| arrived(),
+            )?,
+        },
+    })
 }
 
 /// Sends one update to the screen; drops it if the screen is far behind.
@@ -786,27 +910,47 @@ mod tests {
         }
         std::env::set_var("ROS_AUTOMATIC_DISCOVERY_RANGE", "LOCALHOST");
         let name = format!("web_listener_test_{}", std::process::id());
-        let (listener, _) = RosSource::listen(vec![name.clone()], PanelConfig::default(), &name)?;
+        let odom = format!("/{name}/odom");
+        let watch = vec![Watch {
+            topic: odom.clone(),
+            kind: WatchKind::Odometry,
+        }];
+        let (listener, _) =
+            RosSource::listen(vec![name.clone()], PanelConfig::default(), &name, watch)?;
 
         let context = Context::default_from_env()?;
         let mut executor = context.create_basic_executor();
-        let talker = executor.create_node(format!("{name}_talker").as_str())?;
+        let talker_name = format!("{name}_talker");
+        let talker = executor.create_node(talker_name.as_str())?;
         let said = format!("/{name}/said");
         let publisher: Publisher<Bool> = talker.create_publisher(said.as_str())?;
+        let odom_out: Publisher<Odometry> = talker.create_publisher(odom.as_str())?;
         let mut seen = None;
         for _ in 0..50 {
             let _ = publisher.publish(Bool { data: true });
+            let _ = odom_out.publish(Odometry::default());
             executor.spin(SpinOptions::default().timeout(Duration::from_millis(100)));
             seen = listener
                 .topics()
                 .and_then(|t| t.into_iter().find(|t| t.name == said));
-            if seen.is_some() {
+            let heard = listener.heard().get(&odom).is_some_and(|t| !t.is_empty());
+            if seen.is_some() && heard {
                 break;
             }
         }
         let seen = seen.expect("the listener's graph never had the talker's topic");
         assert_eq!(seen.types, vec!["std_msgs/msg/Bool".to_owned()]);
         assert_eq!(seen.publishers, 1);
+        assert_eq!(seen.publisher_nodes, vec![talker_name.clone()]);
+        let nodes = listener.nodes().expect("the graph's nodes");
+        assert!(
+            nodes.contains(&talker_name) && nodes.contains(&name),
+            "{nodes:?}"
+        );
+        assert!(
+            listener.heard().get(&odom).is_some_and(|t| !t.is_empty()),
+            "the watched topic was never timed"
+        );
 
         let its_own: Vec<String> = talker
             .get_publisher_names_and_types_by_node(&name, "/")?
@@ -831,7 +975,8 @@ mod tests {
         let mut config = PanelConfig::default();
         config.set_topic(Topic::Buttons, buttons.clone());
         config.set_topic(Topic::Estop, format!("/{name}/estop"));
-        let (mut driver, config) = RosSource::listen_and_drive(vec![name.clone()], config, &name)?;
+        let (mut driver, config) =
+            RosSource::listen_and_drive(vec![name.clone()], config, &name, Vec::new())?;
 
         let context = Context::default_from_env()?;
         let mut executor = context.create_basic_executor();

@@ -1037,16 +1037,6 @@ impl Ui {
                 y += 32.0;
             }
         }
-        if let Some(reply) = &state.swap_reply {
-            let colour = if reply.outcome.is_ok() {
-                t.good
-            } else {
-                t.warn
-            };
-            let s = fit(&self.font, &reply.line(), right - x, 17.0);
-            self.text(d, &s, x, y, 17.0, colour);
-            y += 26.0;
-        }
 
         y = self.ndt(d, state, f, x0, y + 4.0, w);
 

@@ -1,31 +1,28 @@
 # Our own costmap
 
-Ben, 8 Nov: move off Nav2 to **our own versions, one piece at a time**, each beside Nav2
-until it won. The order: the costmap, then a path planner in Rust, then the navigator.
-This page is the first piece. Since 14 Nov ours is the simulator's default (`stack:=ours`).
-Nav2 went on 17 Nov ([as it was](history/nav2-as-it-was.md)): ours is the only one, in the sim and on the car. The comparisons with Nav2's below are the record.
+The costmap says what is in the way: a grid round the car where each cell costs more the
+closer it is to something solid. The planner and the follower read it. Ours is
+`aav_costmap`, in Rust, the only costmap in Ravensim and on the car.
 
 > **The short version**
-> - **Switch:** `costmap:=own`. Package `aav_costmap` (Rust).
+> - **Package:** `aav_costmap` (Rust). `costmap:=own`, the only choice.
 > - **What it is:** Nav2's costmap layers ported: the map, the sensors' marks with ray
 >   clearing, the inflation round the car's outline. A local window and a global map.
-> - **Same input as Nav2:** made from the same tuned `nav2.yaml` blocks.
-> - **Same output as Nav2:** in the sim, stopped at the post, **every one of 40,000 cells
->   the same** as Nav2's local costmap (5 runs of 5).
-> - **Lighter:** our two costmaps 4-5 % of a core; Nav2's local one alone 7-9 %.
-> - **Scores:** with ours, MPPI went round the box 3 of 3. The lidar-obstacle leg: 2 of 3
->   at first; **3 of 3 once the recovery cleared ours too** ([scores](#the-scores-8-nov)).
->   Nav2's: 3 of 3 each.
-> - **Fast:** 0.4 ms an update without ROS; about 0.5 ms in the sim.
+> - **Settings:** the tuned `nav2.yaml`'s costmap blocks (Nav2's layout, kept).
+> - **Checked:** in the sim, stopped at a post, **every one of 40,000 cells the same** as
+>   Nav2's local costmap, at half its CPU (8 Nov, [the log](history/own-stack-log.md#the-costmaps-scores-8-nov)).
+> - **Fast:** 0.4 ms an update without ROS; about 0.5 ms in the sim; our two costmaps
+>   4-5 % of a core.
 > - **Big maps:** each costmap has its own thread, and the global one is worked out once
 >   per map, so the campus never makes the local one late ([threads](#threads-and-bounds-14-nov)).
-> - **With `tracker:=mppi_lag`**, MPPI reads ours instead of Nav2's.
-> - **From map chunks** (16 Nov, on in `stack:=ours`): the global costmap holds only the
+> - **From map chunks** (16 Nov, the default): the global costmap holds only the
 >   64 m chunks round the car and along the route, each inflated on its own core. Every
 >   leg as before, a third of the memory ([chunks](#from-map-chunks-on-every-core-16-nov-todo-175-195)).
-> - **The local one too** (16 Nov, on in `stack:=ours`): its map from the 3 x 3 chunks round
->   the car, not `/map`. Every leg as before, half the node's memory; nothing of ours reads
->   `/map` on the campus now.
+> - **The local one too** (16 Nov, the default): its map from the 3 x 3 chunks round
+>   the car, not `/map`. Half the node's memory.
+
+History: built 8 Nov beside Nav2's, the sim's default 14 Nov, the only one since Nav2 went
+on 17 Nov ([Nav2, as it was](history/nav2-as-it-was.md)).
 
 ## How it fits
 
@@ -37,22 +34,19 @@ odometry, /tf ────┤
               costmap ──▶ /drivers/nav/costmap/local   (+ _raw)  odom, 20 m window, 5 Hz
                       ──▶ /drivers/nav/costmap/global  (+ _raw)  map, the map's size, 1 Hz
                       ──▶ /drivers/nav/costmap/status
-   local_raw ──▶ mppi_lag (tracker:=mppi_lag)      Nav2's costmaps keep running beside
+   local_raw ──▶ the follower (mppi_lag or the MPC)
 ```
 
 | Topic | Type | For |
 |---|---|---|
 | `/drivers/nav/costmap/local` | OccupancyGrid (0-100) | the screens |
 | `/drivers/nav/costmap/local_raw` | nav2_msgs/Costmap (0-255) | `mppi_lag` |
-| `/drivers/nav/costmap/global`, `global_raw` | the same, the whole map | our planner (`planner:=own`) |
+| `/drivers/nav/costmap/global`, `global_raw` | the same, the whole map | the planner |
 | `/drivers/nav/costmap/status` | DiagnosticStatus | update time, what it waits for |
 | `/drivers/nav/costmap/clear_entirely_local`, `_global` | service, Nav2's ClearEntireCostmap | the recovery: forget every mark |
 
-**The recovery clears ours too.** When stuck, Nav2's behaviour trees call
-`local_costmap/clear_entirely_local_costmap`. With `costmap:=own` and
-`tracker:=mppi_lag`, the launch file points that call at our local costmap, the one MPPI
-reads. The global clear stays Nav2's under Nav2's navigator; our navigator
-(`navigator:=own`) clears ours ([page](own-navigator.md)).
+**The recovery clears it.** When stuck, the navigator calls the clear services, local
+and global ([page](own-navigator.md)), and the costmap forgets every mark.
 
 ## What it does, layer by layer
 
@@ -393,81 +387,10 @@ Next: give those the chunks too, then `map_server` can stop on the campus.
 
 | To | Run |
 |---|---|
-| See it | `pixi run sim costmap:=own tracker:=mppi_lag`, then show `/drivers/nav/costmap/local` |
-| Score it | `pixi run sim-check --legs-only --costmap own --tracker mppi_lag --lidar-obstacle --plan-around` |
-| The same with Nav2's | the same, `--costmap nav2` |
+| See it | `pixi run sim`, then show `/drivers/nav/costmap/local` |
+| Score it | `pixi run sim-check --legs-only --lidar-obstacle --plan-around` |
 | Test the maths | `cd ros/drivers/aav_costmap && cargo test -p costmap` |
 | Time it | `cargo run --release -p costmap --example timing` |
-
-## The scores (8 Nov)
-
-Our simulator, the road world, `tracker:=mppi_lag`, 3 runs each, on a quiet Mac (M4 Max).
-
-- **Lidar obstacle:** a post 15 m ahead in the lane, radar off, the planner blind to it.
-  The car must stop. Then the post goes and it must drive on.
-- **Plan around:** a 1 m box in the lane; the planner sees it. The car must go round.
-
-### Lidar obstacle: where it stopped
-
-| Run | Nav2's costmap | Ours |
-|---|---|---|
-| 1 | stopped 0.71 m short; drove on to the goal | stopped 0.20 m short; drove on to the goal |
-| 2 | 0.17 m; to the goal | 0.21 m; **did not reach the goal**: after the post went it drove 6 m on, then "no progress" until Nav2 gave up |
-| 3 | 0.26 m; to the goal | **did not stop**: it steered past the post (2.5 m beyond its near side); then to the goal |
-
-- In every run the **stop zone** (collision_monitor) stopped the car first, both costmaps.
-- Run 2: when stuck, Nav2's behaviour tree **cleared Nav2's costmap**, not ours, so a
-  stale mark in ours could stay. Not proved, but fixed: the recovery now clears ours too.
-- Run 3: MPPI is random; with Nav2's costmap it never steered round the post (0 of 3).
-
-**Again, with the clear service** (3 more runs, ours):
-
-| Run | Ours, with the recovery clearing it |
-|---|---|
-| 4 | stopped 0.64 m short; drove on to the goal (the recovery cleared ours once) |
-| 5 | 0.15 m; to the goal (cleared 3 times) |
-| 6 | 0.18 m; to the goal (cleared 5 times) |
-
-3 of 3 reached the goal, all stopped by the stop zone first, and the grid was the same as
-Nav2's in every cell each time. Three runs can't prove run 2's stall is gone for good.
-
-### Plan around: did it go round?
-
-| Run | Nav2's costmap | Ours |
-|---|---|---|
-| 1 | round, **2.43 m** clear | round, **2.29 m** clear |
-| 2 | 2.35 m | 2.48 m |
-| 3 | 2.42 m | 2.11 m |
-
-All six reached the goal 30 m on, never stood still, and the stop zone never fired.
-
-### The same grid?
-
-While the car stood at the post, the probe took Nav2's local costmap and ours at once:
-
-| Run | Cells the same | Lethal cells (Nav2, ours, both) |
-|---|---|---|
-| 1 | **100.0 %** of 40,000 | 6, 6, 6 |
-| 2 | **100.0 %** of 40,000 | 6, 6, 6 |
-| 3 | 94.6 % (the car was moving: the two updates came from different scans) | 15, 16, 10 |
-
-### CPU
-
-| Process | Holds | CPU (of one core) |
-|---|---|---|
-| `controller_server` | Nav2's local costmap (with `mppi_lag` it does nothing else) | 7-9 % |
-| `planner_server` | Nav2's global costmap and the planner | 6-8 % |
-| `costmap` (ours) | our local **and** global costmaps | **4-5 %** |
-
-Our local update: **0.50-0.55 ms** on average, 0.58 ms at the 95th percentile.
-
-### The verdict
-
-- **The grid is right:** cell for cell the same as Nav2's when both see the same scan.
-- **It is lighter:** both of ours together use about half the CPU of Nav2's local one.
-- **As good on these legs, once it can be cleared:** 3 of 3 since the clear service, as
-  Nav2's. Not yet a winner: six runs a leg is little, it went past the post once (run 3),
-  and the radar and cameras are untested. (Nav2 then stayed the default.)
 
 ## Without ROS
 
@@ -488,9 +411,6 @@ Our local update: **0.50-0.55 ms** on average, 0.58 ms at the 95th percentile.
 
 ## What's missing
 
-- **The planner** reads Nav2's global costmap (`planner_server`). Our planner
-  ([page](own-planner.md), `planner:=own`) reads `/drivers/nav/costmap/global_raw` when
-  `costmap:=own` is on too.
 - **The global costmap's size:** fixed 14 Nov ([threads](#threads-and-bounds-14-nov));
   with chunks (16 Nov) only 5 x 5 or so chunks (1.6 M cells). Sending it in full each
   second is left; partial updates (Nav2's `_updates`) only if that proves slow.
@@ -498,8 +418,6 @@ Our local update: **0.50-0.55 ms** on average, 0.58 ms at the 95th percentile.
   every chunk held is the fine one.
 - **The local costmap from chunks:** done 16 Nov ([above](#the-local-costmap-from-the-chunks-too-local_chunkstrue-16-nov)); `/map` is now
   read in `ours` only by the things' background and the screens.
-- **The global clear:** ours serves it. Our navigator calls it (8 Nov); Nav2's trees
-  still clear Nav2's global costmap.
 - **Radar, cubes and cameras** (point clouds, placed by `/tf_static`'s mounts): built,
   but untested; the sim's runs had the lidar's scan alone.
-- **On the car:** untested; ours is the car's costmap since 17 Nov.
+- **On the car:** untested.

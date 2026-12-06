@@ -1,4 +1,4 @@
-//! A calmer line to follow (a challenger, off by default: `mpc_lag_reference:=smooth`).
+//! A calmer line to follow: the one MPC's default (`mpc_lag.reference: smooth`, 3 Dec).
 //!
 //! The planner's path has small bends a lattice leaves: a step sideways of a cell, a
 //! heading that jumps at a vertex. The MPC follows each one faithfully, one best answer a
@@ -25,18 +25,27 @@ use crate::path::Path;
 
 /// m between the smoothed path's points.
 pub const STEP: f64 = 0.1;
+/// m either side: the default window (2 Dec: 0.5 to 3 m tried on the pretend car; under 1 m
+/// barely helps, 3 m cuts the U-turn's bends).
+pub const WINDOW: f64 = 2.0;
 
 /// The line the MPC follows (`mpc_lag.reference`).
-#[derive(Debug, Clone, Copy, PartialEq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Reference {
-    /// The planner's path as it comes (the default).
-    #[default]
+    /// The planner's path as it comes.
     Raw,
-    /// The path smoothed: each point the mean of its neighbours within ±`window` m.
+    /// The path smoothed: each point the mean of its neighbours within ±`window` m (the
+    /// default, ±[`WINDOW`]).
     Smooth {
         /// m either side.
         window: f64,
     },
+}
+
+impl Default for Reference {
+    fn default() -> Self {
+        Reference::Smooth { window: WINDOW }
+    }
 }
 
 impl Reference {

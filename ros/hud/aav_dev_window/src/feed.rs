@@ -9,7 +9,7 @@ use std::{
 use debug_core::{
     cubes::CubeScan,
     ndt::{Fit, NdtStatus},
-    swap,
+    sim_only,
 };
 use hud_core::{
     ahead::{StopMark, Summary},
@@ -224,21 +224,15 @@ pub trait Feed: Send + Sync {
         Err("this feed can't cancel a goal".to_owned())
     }
 
-    /// Swaps `aav_track`'s follower while it drives (TODO 114): `tracker := name` on the
-    /// track node, which refuses unless started with `live_swap:=true` (the simulator).
-    fn swap_tracker(&mut self, name: &'static str) -> Result<(), String> {
-        Err(format!("this feed can't swap to {name}"))
-    }
-
     /// A frame reached the screen. A live feed's heartbeat says so, while frames keep coming.
     fn frame_drawn(&self) {}
 }
 
 /// The last gate before a goal or e-stop leaves the window: this run may command, and every
-/// sensor says SIM (`debug_core::swap`: also refuses BENCH, a real car and "not heard yet").
+/// sensor says SIM (`debug_core::sim_only`: also refuses BENCH, a real car and "not heard yet").
 pub fn command_allowed(may_command: Result<(), String>, origins: &Origins) -> Result<(), String> {
     may_command?;
-    swap::allowed(origins).map_err(|refused| refused.to_string())
+    sim_only::allowed(origins).map_err(|refused| refused.to_string())
 }
 
 /// Why a goal can't go to `at`, in words, or `None` if it can.

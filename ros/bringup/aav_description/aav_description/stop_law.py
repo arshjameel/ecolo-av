@@ -24,7 +24,6 @@ Who uses it (each test in test_stop_law.py checks the answer is the same or more
 
 | User | How |
 |---|---|
-| `aav_track` speed.py (the trial trackers) | its stop at the path's end: `cap(left)` |
 | `aav_drive_to_point` approach.py | `stop_law:=hybrid` (default `approach`, until it wins) |
 | ego's log (dynamics.describe) | the stopping distance it prints |
 | `aav_behaviour_rs` | the speed cap it sends Nav2 |

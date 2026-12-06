@@ -31,7 +31,7 @@ goal ─► navigator ─► planner ─► path follower ─► smoother ─►
 | **Goal** | where to go: a pose in the `map` frame | a click on the developer window's map, an action call, or GPS waypoints from `street_router` or the language tools |
 | **Navigator** | the boss: plan, follow, replan, recover | `aav_navigator` ([page](own-navigator.md)) |
 | **Planner** | finds a path from here to the goal | `aav_planner`: the State Lattice; Hybrid-A* with `planner_search:=hybrid` ([page](own-planner.md)) |
-| **Path follower** | steers along that path, 20 Hz | `aav_mppi_lag`: MPPI that knows the actuators' lag ([page](mppi-lag.md)); trials with `tracker:=` ([Trials](trials.md)) |
+| **Path follower** | steers along that path, 20 Hz | `aav_mppi_lag`: MPPI that knows the actuators' lag ([page](mppi-lag.md)); the one MPC, `tracker:=mpc_lag_rs`, is its challenger ([The league](league.md)) |
 | **Costmaps** | what is in the way | `aav_costmap` ([page](own-costmap.md)) |
 | **Smoother** | caps speed, acceleration and the steering's rate | `aav_smoother` ([page](own-smoother.md)) |
 | **Stop zone** | last-moment stop for radar or lidar points ahead | `aav_stop_zone`, a safety lock |
@@ -64,7 +64,7 @@ it searches.
 
 Our follower is **MPPI**: it tries 2000 futures through a model of the car, and picks a
 blend of the best ([MPPI with lag](mppi-lag.md)). **Pure pursuit** is the easiest way in,
-and `aav_drive_to_point` steers by it (the trial `tracker:=pure_pursuit` went on 26 Nov; [Trials](trials.md)).
+and `aav_drive_to_point` steers by it (as a follower it went on 26 Nov: [Trials](trials.md)).
 
 **Pure pursuit** is how you steer a bike: look at a point on the path a little ahead (the
 **carrot**), and turn so you'd arc through it.

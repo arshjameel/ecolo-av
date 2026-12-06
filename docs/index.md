@@ -57,7 +57,7 @@ our car uses it.
 | Lidar: points, cubes, the costmap, named objects, NDT | [Learn: lidar](learn-lidar.md) |
 | Control: feedback loops, PID, steering geometry, safe stops | [Learn: control](learn-control.md) |
 | State space: from a drawing to a car simulator; poles, Bode, roll | [Learn: state space](learn-state-space.md) |
-| Navigation: planning a path and steering along it | [Learn: navigation](learn-nav2.md) |
+| Navigation: planning a path and steering along it | [Learn: navigation](learn-navigation.md) |
 | CAN: the wire for steering, brake and throttle | [Learn: CAN](learn-can.md) |
 
 ## Read these, in order

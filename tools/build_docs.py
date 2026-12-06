@@ -50,12 +50,13 @@ PAGES = [
     ('how-it-fits.md', 'How it fits', 'What each box does, and the safety layers'),
     ('status.md', 'Status', "What works, what's untested, what's missing"),
     ('try-the-car.md', 'Try the car',
-     'The virtual car on a Mac, the web pages, the screens, the bench, then the real car'),
+     'Testing and debugging: the test order, recording, every debug link, the GPS'),
     ('proving-it.md', 'Proving it',
      'How the tests fit together: the ladder, the algorithm tests, the same test in the sim'),
-    ('league.md', 'The league', "Each level's champion and challengers; stack:="),
-    ('league-results-2026-12-02.md', 'League scores, 2 Dec',
-     'Every algorithm, one swap at a time, with comfort; the trajectory and its jerk limit'),
+    ('league.md', 'The league',
+     "Each area's champion and challengers, how they are scored; stack:="),
+    ('league-results-2026-12-03.md', 'League scores, 3 Dec',
+     'The full stack, both followers, seven options; 196 of 196 legs'),
     ('switches.md', 'Switches', 'Every part you can swap, and pixi run pick'),
     ('car-day.md', 'Car day', 'The order: Day A changes nothing, Day B upgrades'),
     ('decisions.md', 'Decisions', 'Decided, Tentative, Proposed, and Q1–Q34'),
@@ -71,7 +72,7 @@ PAGES = [
     ('learn-speed.md', 'Learn: speed', 'How fast are we going? Wheels, IMU, GPS, lidar, the EKF'),
     ('learn-lidar.md', 'Learn: lidar', 'Points, cubes, the costmap, named objects, NDT, AMCL'),
     ('learn-control.md', 'Learn: control', 'Feedback loops, PID, Ackermann, limits, timeouts'),
-    ('learn-nav2.md', 'Learn: navigation',
+    ('learn-navigation.md', 'Learn: navigation',
      'Navigator, planner, path follower, costmaps, the stop zone'),
     ('learn-can.md', 'Learn: CAN', 'CAN from two wires to our DRIVE_CMD, byte by byte'),
     ('learn-state-space.md', 'Learn: state space',
@@ -123,9 +124,7 @@ PAGES = [
      'From the wheels to OpenStreetMap: frames, the datum, costmaps'),
     ('howto-driver.md', 'Build a driver', 'A new driver, from an empty folder to the turtle'),
     ('costmaps.md', 'Costmaps', 'How the planner sees obstacles; draw your first map'),
-    ('trials.md', 'Trials', 'New path followers and AMCL, beside the main ones'),
-    ('algorithms-2026-12-01.md', 'Every algorithm, 1 Dec',
-     'Each area: on the car, the sim default, the challengers, the unused; why the leader leads'),
+    ('trials.md', 'Trials', 'A challenger beside the champion: commands, scoring localizers'),
     ('mppi-lag.md', 'MPPI with lag', "Nav2's MPPI in Rust, planning with the actuators' lag"),
     ('own-costmap.md', 'Our own costmap', "Nav2's costmap layers, ported to Rust"),
     ('own-planner.md', 'Our own planner',
@@ -192,6 +191,8 @@ PAGES = [
     ('interfaces.md', 'Topics', 'Every topic, service, action and frame'),
     ('car_measurements.md', 'Car numbers', 'vehicle.yaml, and how to measure the car'),
     ('hud.md', 'HUD', 'The in-car screen and the map window: Rust and raylib'),
+    ('league-results-2026-12-02.md', 'League scores, 2 Dec',
+     'Every algorithm, one swap at a time, with comfort; the trajectory and its jerk limit'),
 ]
 BUILT = {name for name, _, _ in PAGES}
 # The pages kept at the root: their name here -> their file, from the root.
@@ -205,7 +206,8 @@ SHARED = {'what-we-built.md': ('aav-what-we-built.pdf', 'what we built'),
           'stack-survey.md': ('aav-stack-survey.pdf', 'the self-driving survey'),
           'how-self-driving-works.md': ('aav-how-self-driving-works.pdf',
                                         'how a self-driving car works'),
-          'after-install.md': ('aav-after-install.pdf', 'after the install')}
+          'after-install.md': ('aav-after-install.pdf', 'after the install'),
+          'try-the-car.md': ('aav-try-the-car.pdf', 'try the car: testing and debugging')}
 # A shared page's own PDF: a running footer, and the cover on a page of its own.
 RELEASE_STYLE = """
 @page {

@@ -20,18 +20,22 @@ levels:
     what: where the car is (robot_localization's EKFs; what steers, not what is scored beside)
     champion: ekf
     options:
-      ekf: {ndt_ekf: 'false', kiss_ekf: 'false', lane_pose: 'false'}
+      # ndt_ekf 'auto' (the default since 3 Dec; Ben, 3 Dec: "Yes, default with a map"): NDT
+      # into the global EKF where the world has its NDT map, the GPS alone where it doesn't
+      # (vehicle.check_ndt_ekf). gps_ekf keeps NDT off everywhere; ndt_ekf needs the map.
+      ekf: {ndt_ekf: auto, kiss_ekf: 'false', lane_pose: 'false'}
+      gps_ekf: {ndt_ekf: 'false', kiss_ekf: 'false', lane_pose: 'false'}
       ndt_ekf: {ndt_ekf: 'true', kiss_ekf: 'false', lane_pose: 'false'}
-      kiss_ekf: {ndt_ekf: 'false', kiss_ekf: 'true', lane_pose: 'false'}
+      kiss_ekf: {ndt_ekf: auto, kiss_ekf: 'true', lane_pose: 'false'}
       # The EKF with the lane finder as a sideways pose (TODO 155, aav_lane_pose). Ours'
       # pick since 17 Nov: our simulator, University Drive, the EKF's sideways error 9.2-9.6
       # -> 6.9-7.8 cm RMS, its box tour 7.1-8.2 -> 1.9-2.1 cm; the campus tour no change
       # (9.1 -> 9.4, little paint on its way); sway and off the lane's centre no worse.
-      ekf_lane: {ndt_ekf: 'false', kiss_ekf: 'false', lane_pose: 'true'}
+      ekf_lane: {ndt_ekf: auto, kiss_ekf: 'false', lane_pose: 'true'}
       # The local EKF with Kinematic-ICP's idea's twist (aav_kinematic_icp, TODO 216): lidar
       # odometry that knows the car can't slide sideways, the wheels its prior, in KISS-ICP's
       # place. A challenger (19 Nov), scored in stage 2.
-      kinematic_ekf: {ndt_ekf: 'false', kiss_ekf: 'true', lane_pose: 'false',
+      kinematic_ekf: {ndt_ekf: auto, kiss_ekf: 'true', lane_pose: 'false',
                       odom_lidar: kinematic_icp}
     score: ''
   costmap:
@@ -115,8 +119,8 @@ levels:
       # challenger (19 Nov), scored in stage 2.
       mppi_lag_smooth: {controller: mppi, tracker: mppi_lag, map_correction: slow,
                         mppi_lag_sampling: smooth}
-      mpc_lag: {controller: mppi, tracker: mpc_lag}
-      # mpc_lag in Rust (aav_mpc_lag), beside the Python one: a challenger (TODO 132, 199).
+      # The one MPC (aav_mpc_lag, 3 Dec): calm, the barriers, the steering's deadband. The
+      # Python mpc_lag went with it (git tag save/mpc-variants).
       mpc_lag_rs: {controller: mppi, tracker: mpc_lag_rs}
     score: ''
   smoother:

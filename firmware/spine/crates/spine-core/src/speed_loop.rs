@@ -155,7 +155,8 @@ pub struct SpeedLoopConfig {
     pub brake_gain: f32,
     /// Overspeed (m/s) handled by coasting before the brake is used.
     pub coast_band: f32,
-    /// Below this |speed| (m/s) the car counts as stopped.
+    /// Below this |speed| (m/s) the car counts as stopped, and a set speed below it is a
+    /// stop (as [`SpeedLoop::open_loop`] and the 2025-26 path's `stop_speed`).
     pub stopped_speed: f32,
     /// Brake held while stopped with a zero target, so the car can't roll.
     pub hold_brake: f32,
@@ -313,6 +314,9 @@ pub struct SpeedLoop {
     lqi_integral: f32,
     /// The LQI's model of the pedals' acceleration after their lag (m/s², + throttle).
     pedals: f32,
+    /// The car stood still, told 0, since the last real set speed: a creep (a set speed
+    /// under `stopped_speed`) now lets the brake go instead of holding it.
+    held: bool,
 }
 
 fn clamp01(x: f32) -> f32 {
@@ -329,6 +333,7 @@ impl SpeedLoop {
             reverse: false,
             lqi_integral: 0.0,
             pedals: 0.0,
+            held: false,
         }
     }
 
@@ -347,9 +352,33 @@ impl SpeedLoop {
     }
 
     /// One step: `target` and `measured` in m/s, `dt` in s.
+    ///
+    /// A creep, a target slower than `stopped_speed`, is a stop: brake, then hold. Kept
+    /// as a speed, the PI would coast inside its coast band and the car would roll on at
+    /// about `coast_band` (2 Dec league: asked 0.01 m/s, still 0.2-0.5 m/s 2 s later).
+    /// The one exception: a creep asked of a car already held still by a 0 lets the brake
+    /// go, with no throttle (the hallway tests' "let go", before a speed-up).
     pub fn update(&mut self, target: f32, measured: f32, dt: f32) -> Drive {
         let c = self.cfg;
         let stopped = abs(measured) < c.stopped_speed;
+        if target == 0.0 && stopped {
+            self.held = true;
+        } else if abs(target) >= c.stopped_speed {
+            self.held = false;
+        }
+        let target = if abs(target) < c.stopped_speed {
+            if target != 0.0 && stopped && self.held {
+                self.reset();
+                return Drive {
+                    throttle: Effort::OFF,
+                    brake: 0.0,
+                    reverse: self.reverse,
+                };
+            }
+            0.0
+        } else {
+            target
+        };
         let want_reverse = target < 0.0;
 
         // The gear only changes while stopped; until then, brake.
@@ -564,6 +593,68 @@ mod tests {
     }
 
     #[test]
+    fn a_set_speed_under_the_stopped_speed_is_a_stop() {
+        // 2 Dec league: ego asked 0.01 m/s; the loop coasted below 0.21 m/s (the coast
+        // band) and braked only 0.5 per m/s above it, so the car rolled on.
+        let hold = SpeedLoopConfig::default().hold_brake;
+        for profile in SpeedLoopProfile::ALL {
+            for (target, speed) in [(0.01, 0.15), (0.01, 0.52), (0.049, 0.3), (-0.01, 0.2)] {
+                let d = SpeedLoop::new(profile.config()).update(target, speed, 0.02);
+                assert_eq!(d.throttle, 0.0, "{} {target} at {speed}", profile.name());
+                assert!(d.brake >= hold, "{} {target} at {speed}", profile.name());
+                assert!(!d.reverse, "{} {target} at {speed}", profile.name());
+            }
+            let d = SpeedLoop::new(profile.config()).update(-0.01, 0.0, 0.02);
+            assert!(!d.reverse && d.brake >= hold, "{}", profile.name());
+        }
+    }
+
+    #[test]
+    fn a_creep_lets_go_only_of_a_car_held_still_by_a_zero() {
+        let hold = SpeedLoopConfig::default().hold_brake;
+        for profile in SpeedLoopProfile::ALL {
+            let mut l = SpeedLoop::new(profile.config());
+            // Slowed by a creep: it brakes, then holds, however long it stands.
+            l.update(1.0, 1.0, 0.02);
+            for _ in 0..100 {
+                assert!(
+                    l.update(0.01, 0.3, 0.02).brake >= hold,
+                    "{}",
+                    profile.name()
+                );
+            }
+            for _ in 0..100 {
+                assert!(
+                    l.update(0.01, 0.0, 0.02).brake >= hold,
+                    "{}",
+                    profile.name()
+                );
+            }
+            // Held by a 0, then a creep: the brake lets go, and no throttle.
+            l.update(0.0, 0.0, 0.02);
+            let d = l.update(0.02, 0.0, 0.02);
+            assert_eq!(
+                (d.throttle, d.brake),
+                (Effort::OFF, 0.0),
+                "{}",
+                profile.name()
+            );
+            // Rolling again, the creep brakes; a real set speed ends the let-go.
+            assert!(
+                l.update(0.02, 0.2, 0.02).brake >= hold,
+                "{}",
+                profile.name()
+            );
+            l.update(0.5, 0.0, 0.02);
+            assert!(
+                l.update(0.02, 0.0, 0.02).brake >= hold,
+                "{}",
+                profile.name()
+            );
+        }
+    }
+
+    #[test]
     fn coasts_when_slightly_fast() {
         let d = lp().update(1.0, 1.1, 0.02);
         assert_eq!(d.brake, 0.0);
@@ -682,6 +773,32 @@ mod tests {
             peak = peak.max(v);
         }
         (peak, v)
+    }
+
+    /// The same model car, rolling at `from` m/s, with `target` held: its speed after
+    /// `seconds`.
+    fn roll(cfg: SpeedLoopConfig, from: f32, target: f32, seconds: f32) -> f32 {
+        let dt = 0.01;
+        let mut l = SpeedLoop::new(cfg);
+        let (mut v, mut throttle, mut brake) = (from, 0.0f32, 0.0f32);
+        for _ in 0..(seconds / dt) as u32 {
+            let d = l.update(target, v, dt);
+            throttle += (d.throttle.get() - throttle) * dt / 0.1;
+            brake += (d.brake - brake) * dt / 0.2;
+            let pushed = v + throttle * 1.5 * dt;
+            v = (pushed - (brake * 3.0 + 0.1 * pushed) * dt).max(0.0);
+        }
+        v
+    }
+
+    #[test]
+    fn almost_zero_stops_the_car_as_zero_does() {
+        for profile in SpeedLoopProfile::ALL {
+            for target in [0.0, 0.01, 0.03] {
+                let v = roll(profile.config(), 0.5, target, 1.5);
+                assert!(v < 0.05, "{} asked {target}: {v} m/s", profile.name());
+            }
+        }
     }
 
     #[test]

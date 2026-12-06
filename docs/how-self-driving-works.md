@@ -1,30 +1,17 @@
 # How a self-driving car works: every algorithm, explained
 
 Ben, 19 Nov: "if I was going to teach everything about the car and all the known algos
-related to building a self driving car." This page is that lesson. It goes **top to
-bottom**, from the sensors to the wheels. Each algorithm gets the same short card: the
-idea, how it works, a picture, good at, bad at, and where it is in our car.
-
-Our own scores are not repeated here. They live in [The stack, surveyed](stack-survey.md):
-each card below links to it.
+related to building a self driving car." This page is that lesson, **top to bottom**, from
+the sensors to the wheels. Each algorithm gets the same short card: the idea, how it works,
+good at, bad at, and where it is in our car. Our scores live in
+[The stack, surveyed](stack-survey.md).
 
 > **The short version**
 >
 > - A self-driving car does six jobs, many times a second: **sense, localize, perceive,
 >   plan, control, and keep safe**.
-> - **Localize** = "where am I?" Blend wheels, IMU and GPS (the **EKF**), then match the
->   lidar to a saved map (**NDT**, **ICP**, **AMCL**). **SLAM** makes that map.
-> - **Perceive** = "what's around me?" Find the ground, group the rest into things, name
->   them with a camera network (**RF-DETR**, **YOLO**), and follow them (**Kalman**, **SORT**).
-> - **Plan** has three levels:
->   - **route**: which streets (**Dijkstra**, **A\***);
->   - **path**: a line the car can really drive (**Hybrid-A\***, the **lattice**, **RRT**);
->   - **motion**: the next few seconds (**Pure Pursuit**, **MPC**, **MPPI**, **diffusion**).
-> - **Behaviour** = "what should I do now?" Keep going, slow, stop, wait, go: a **state
->   machine** (ours), a **behaviour tree** (Nav2's), or traffic-rule modules (Apollo,
->   Autoware). Ours caps the speed and puts stops in the road ahead; it never steers.
-> - **Control** turns a speed and a curve into throttle, brake and steering
->   (**Ackermann**, the **bicycle model**, **PID**).
+> - **Plan** has three levels: **route** (which streets), **path** (a line the car can
+>   drive), **motion** (the next few seconds). **Behaviour** decides what to do now.
 > - **Safety locks** sit under everything and are never swapped out.
 > - **We stay modular** (one part per job) rather than end-to-end (one big network).
 
@@ -44,31 +31,18 @@ each card below links to it.
 | [Safety](#9-safety-the-locks-under-everything) | what if it goes wrong? | watchdogs, e-stops, geofences, stop zones, simplex fallback |
 | [End-to-end](#10-end-to-end-learning-one-big-network) | why not one network? | UniAD, world models, Tesla, Wayve |
 
-### The status words
-
-Every "In our car" line uses the survey's words ([how to read them](stack-survey.md#how-to-read-this-page)):
-
-| Word | Means |
-|---|---|
-| **Default** | runs in `stack:=ours`, the simulator's default |
-| **Car champion** | what `car.launch.py` runs today, where it differs |
-| **In use** | always runs (the EKFs, ego, the safety locks) |
-| **Challenger** | built, scored beside the default; swaps in when it wins |
-| **Retired** | no longer runs |
-| **Studied** | read, not built |
+**The status words** ([how to read them](stack-survey.md#how-to-read-this-page)):
+**Default** (runs in `stack:=ours`), **Car champion** (what `car.launch.py` runs, where it
+differs), **In use** (always runs), **Challenger** (scored beside the default), **Retired**,
+**Studied** (read, not built).
 
 ## 1. The big picture
 
 ![The pipeline: sense, localize, perceive, plan, control, the car; and plan's three levels: route, path, motion](img/teach/pipeline.svg)
 
-### The pipeline
-
-1. **Sense**: the sensors measure the world and the car.
-2. **Localize**: work out where the car is, to centimetres.
-3. **Perceive**: find the road, the kerbs, the people and the cars.
-4. **Plan**: choose a way to the goal, then the next few seconds.
-5. **Control**: turn that plan into steering, throttle and brake.
-6. **Safety** watches all of it, and can stop the car at any step.
+**Sense** what is there, **localize** the car to centimetres, **perceive** the road, kerbs,
+people and cars, **plan** the way and the next seconds, **control** the steering, throttle
+and brake. **Safety** watches all of it, and can stop the car at any step.
 
 ### Planning's three levels
 
@@ -119,17 +93,12 @@ Localization answers three things: **where** the car is, **which way** it faces,
 **The idea:** count your steps. Add up how far the wheels turned and how much the IMU
 says you turned.
 
-**How it works**
-
-1. Read the wheel speed: "1.0 m/s".
-2. Read the gyro: "turning 0.1 rad/s".
-3. Every tick, move the pose forward by speed × time, turned by turn rate × time.
-4. Repeat. Small errors add up.
+**How it works:** every tick, move the pose forward by speed × time ("1.0 m/s"), turned
+by turn rate × time ("0.1 rad/s"). Small errors add up.
 
 | Good at | Bad at |
 |---|---|
-| smooth, never jumps | drifts: in Gazebo, wheels and gyro alone drifted to 1.2 m by a tour's end |
-| works anywhere, no map, no sky | wheel slip, a wrong tyre size |
+| smooth, never jumps; works anywhere, no map, no sky | drifts (1.2 m by a tour's end in the simulator); wheel slip, a wrong tyre size |
 
 **In our car:** `ekf_local` (wheels + IMU), **in use**. More: [Learn: localization](learn-localization.md#1-odometry-counting-your-steps).
 
@@ -151,9 +120,7 @@ says you turned.
 
 | Good at | Bad at |
 |---|---|
-| any sensor with a stated uncertainty | only as true as its pinned input (the GPS) |
-| carries on when one sensor stops | a slow drift in the GPS goes unnoticed |
-| refuses readings far off (ours: 5 sigma) | wrong uncertainties give wrong blends |
+| any sensor with a stated uncertainty; carries on when one sensor stops; refuses readings far off (ours: 5 sigma) | only as true as its pinned input (the GPS); a slow drift in the GPS goes unnoticed; wrong uncertainties give wrong blends |
 
 **In our car:** two EKFs (robot_localization): `ekf_local` and `ekf_global`, **in use**.
 
@@ -171,18 +138,13 @@ moving to close the gaps, and repeating.
 
 ![ICP: pair each scan point with its nearest map point, move to close the pairs, repeat until lined up](img/teach/icp.svg)
 
-**How it works**
-
-1. Take the new scan (orange) and the map, or the last scan (grey).
-2. Pair each scan point with the **nearest** map point.
-3. Find the one slide and turn that closes the pairs best.
-4. Move the scan. The pairs get better.
-5. Repeat until it stops moving. The total slide = how the car moved.
+**How it works:** pair each point of the new scan with the **nearest** map point (or the
+last scan's), find the one slide and turn that closes the pairs best, move the scan, and
+repeat until it stops moving. The total slide = how the car moved.
 
 | Good at | Bad at |
 |---|---|
-| exact when it starts close | starts far off: it locks onto the wrong wall |
-| simple; no map needed (scan to scan) | slower as the map grows (every point kept) |
+| exact when it starts close; simple; no map needed (scan to scan) | starts far off: it locks onto the wrong wall; slower as the map grows (every point kept) |
 
 **In our car:** inside KISS-ICP (below), and to merge two drives' maps. More: [Learn: localization](learn-localization.md#8-next-matching-the-lidar-to-a-map-ndt-and-icp).
 
@@ -212,10 +174,7 @@ then slide each new lidar scan until its points sit inside the blobs.
 
 | Good at | Bad at |
 |---|---|
-| centimetres, with no RTK GPS | needs a map of every place it drives |
-| **GPS dropouts**: it doesn't need the sky | **it can find the wrong place**: a confident match in the wrong spot (below) |
-| fast, the same for any map size | places that change (parked cars, snow, building works) |
-| its score says how good the match is | a scan that starts far off |
+| centimetres, with no RTK GPS; **GPS dropouts**: it doesn't need the sky; fast, the same for any map size; its score says how good the match is | needs a map of every place it drives; **it can find the wrong place**: a confident match in the wrong spot (below); places that change (parked cars, snow, building works); a scan that starts far off |
 
 #### NDT's weakness: the right shape, the wrong place
 
@@ -259,9 +218,7 @@ map, keep the ones that explain what the lidar sees, and let them gather on the 
 
 | Good at | Bad at |
 |---|---|
-| finds the car from far off, even when lost ("kidnapped") | wide open spaces give it little to match |
-| needs only a 2D map | tuning matters a lot: default settings lost the car (21 m worst) |
-| holds several guesses at once | less exact than NDT |
+| finds the car from far off, even when lost ("kidnapped"); needs only a 2D map; holds several guesses at once | wide open spaces give it little to match; tuning matters a lot: default settings lost the car (21 m worst); less exact than NDT |
 
 **In our car:** `aav_amcl_rs` (our Rust port of Nav2's `nav2_amcl`), **challenger**
 (`amcl:=true`): NDT's restart when it is lost. Tuned: 0.05-0.09 m a leg in Ravensim.
@@ -291,8 +248,7 @@ have been, use that to pull out the drift.
 
 | Good at | Bad at |
 |---|---|
-| maps of real places, from our own drives | loop closure needs features (trees, kerbs); plain walls give few |
-| about ten times sharper than maps from the EKF's poses | a false loop closure bends the whole map |
+| maps of real places, from our own drives; about ten times sharper than maps from the EKF's poses | loop closure needs features (trees, kerbs); plain walls give few; a false loop closure bends the whole map |
 
 **In our car:** `pixi run map-drive` (KISS-SLAM, offline, on a laptop), **in use** as a
 tool. In Ravensim its map was **2.3 cm** off the truth, against 27-33 cm from the EKF's
@@ -317,17 +273,12 @@ From: I. Vizzo et al., RA-L 2023; T. Guadagnino et al., IROS 2025 (both PRBonn, 
 **The idea:** turn one scan into a short **fingerprint**, so two visits to one place can
 be matched quickly, even after a long drift.
 
-1. Take a lidar scan.
-2. Squash it into a small picture or vector (the fingerprint).
-3. Compare it with the fingerprints of every place seen so far.
-4. A close match = a loop closure for SLAM, or a restart for NDT when lost.
+Squash each scan into a small picture or vector, and compare it with every place seen so
+far: a close match is a loop closure for SLAM, or a restart for NDT when lost.
 
-| Method | Fingerprint |
-|---|---|
-| **Scan Context** (G. Kim, A. Kim, IROS 2018) | the scan as rings and wedges round the car: the highest point in each |
-| **OverlapNet** (X. Chen et al., RSS 2020) | a network that guesses how much two scans overlap |
-
-Good at: finding the place after big drift. Bad at: places that look alike (the same
+**Scan Context** (G. Kim, A. Kim, IROS 2018: rings and wedges round the car, the highest
+point in each) and **OverlapNet** (X. Chen et al., RSS 2020: a network that guesses how much
+two scans overlap). Good at: finding the place after big drift. Bad at: places that look alike (the same
 weakness as NDT). **In our car:** **studied** ([survey](stack-survey.md#studied-only-localization)).
 
 ### 3.9 Learned MCL
@@ -335,12 +286,8 @@ weakness as NDT). **In our car:** **studied** ([survey](stack-survey.md#studied-
 **The idea:** keep AMCL's particles, but let a **neural network** judge how well a scan
 fits each guess.
 
-| Idea | What | Status |
-|---|---|---|
-| **IR-MCL** (PRBonn, 2023) | AMCL with a network as its scan model | **studied**: no licence stated, so the idea only |
-| **Transformer MCL** | a transformer helps the particle filter | **studied**: needs real maps to train on |
-
-Our AMCL's scan model is a swappable part, so one can be tried later
+**IR-MCL** (PRBonn, 2023: no licence stated, so the idea only) and transformer MCL:
+**studied**. Our AMCL's scan model is a swappable part, so one can be tried later
 ([what we decided](history/decisions-2026-11-19.md#learned-localization-studied-not-built)).
 
 ## 4. Perception: "what's around me?"
@@ -358,18 +305,13 @@ The full story: [Perception](perception.md), [Learn: lidar](learn-lidar.md), [Ke
 **The idea:** throw away the road, chop what's left into cubes, and group touching cubes
 into things.
 
-**How it works**
-
-1. **Find the ground:** fit the road's surface near the car (it may tilt or slope).
-2. **Remove it:** what is more than a few centimetres above is "something".
-3. **Voxels:** cut the rest into small cubes (ours: 0.25 m) and keep which are full.
-4. **Cluster:** join full cubes that touch. Each group is one thing. **DBSCAN** does the
-   same for scattered points: a point with enough neighbours close by starts a group.
+**How it works:** fit the road's surface near the car and remove it; cut the rest into
+small cubes (**voxels**, ours 0.25 m); join full cubes that touch: each group is one thing.
+**DBSCAN** does the same for scattered points.
 
 | Good at | Bad at |
 |---|---|
-| finds anything solid, trained on nothing | doesn't know **what** a thing is |
-| exact distances | two things touching become one; kerbs hide near the ground |
+| finds anything solid, trained on nothing; exact distances | doesn't know **what** a thing is; two things touching become one; kerbs hide near the ground |
 
 **In our car:** `aav_voxels` (cubes), the kerb step finder (**default**), radar DBSCAN
 (**in use**). Ground finding was learned from Patchwork++ (S. Lee et al., IROS 2022).
@@ -380,19 +322,14 @@ Numbers: [survey](stack-survey.md#4-perception-what-is-around-me).
 **The idea:** a neural network looks at a picture and draws a box round each thing it
 knows, with a name: "person, 92 %".
 
-**How it works**
-
-1. The picture goes into a network trained on many labelled pictures.
-2. **YOLO** ("You Only Look Once"): one pass predicts boxes on a grid, then removes
-   duplicates.
-3. **DETR** (DEtection TRansformer): a transformer predicts a short list of boxes
-   directly, with no duplicate-removal step. **RF-DETR** is a fast, small DETR.
-4. Out come boxes, names and scores.
+**How it works:** the picture goes into a network trained on many labelled pictures.
+**YOLO** ("You Only Look Once") predicts boxes on a grid in one pass, then removes
+duplicates; **DETR** (DEtection TRansformer) predicts a short list of boxes directly.
+**RF-DETR** is a fast, small DETR.
 
 | Good at | Bad at |
 |---|---|
-| names things: person, car, stop sign | needs training data; misses what it never saw |
-| cheap cameras | guesses distance badly from one picture |
+| names things: person, car, stop sign; cheap cameras | needs training data; misses what it never saw; guesses distance badly from one picture |
 
 **In our car:** RF-DETR Nano, **default**: saw the stop sign from 20 m, YOLO11n from
 10 m. YOLO: **challenger**.
@@ -404,20 +341,14 @@ From: J. Redmon et al., CVPR 2016 (YOLO); N. Carion et al., ECCV 2020 (DETR); RF
 **The idea:** give each thing an id, and guess where it goes next, so one frame's person
 is the next frame's same person.
 
-**How it works**
-
-1. Each tracked thing has its own small **Kalman filter**: position and speed.
-2. **Predict** where each one will be in the next frame.
-3. **Match** the new detections to the predictions (nearest, or the most overlap).
-4. **Update** the matched ones; start new tracks; drop tracks unseen for a while.
-
-**SORT** (Simple Online and Realtime Tracking) is exactly this, with boxes: a Kalman
-filter each, matched by overlap (A. Bewley et al., ICIP 2016).
+**How it works:** each thing has its own small **Kalman filter** (position and speed).
+Predict each one into the next frame, match the new detections to the predictions, update
+the matched ones, start new tracks, drop old ones. **SORT** is exactly this, with boxes
+matched by overlap (A. Bewley et al., ICIP 2016).
 
 | Good at | Bad at |
 |---|---|
-| speeds and ids: "that person is walking left" | two people crossing can swap ids |
-| simple and cheap | one motion model for everything |
+| speeds and ids: "that person is walking left"; simple and cheap | two people crossing can swap ids; one motion model for everything |
 
 **In our car:** the things tracker (`aav_things_rs`), **default**, after AB3DMOT
 (X. Weng et al., IROS 2020).
@@ -426,10 +357,8 @@ filter each, matched by overlap (A. Bewley et al., ICIP 2016).
 
 **The idea:** find the painted lines in the picture and fit a curve to each.
 
-1. **Bird's-eye warp:** stretch the picture as if seen from above.
-2. **Paint mask:** keep the white and yellow pixels.
-3. **Sliding windows:** climb up the picture, following each line.
-4. **Fit a curve** (a polynomial) to each line's pixels.
+Warp the picture as if seen from above, keep the white and yellow pixels, follow each
+line up the picture in sliding windows, and fit a curve to each.
 
 | Good at | Bad at |
 |---|---|
@@ -442,9 +371,8 @@ sideways error.
 
 **The idea:** the **lidar says where**, the **camera says what**.
 
-1. Calibrate where the camera sits on the car.
-2. Project each lidar thing's box into the picture.
-3. Where it overlaps a detector box, give the thing that name.
+Project each lidar thing's box into the calibrated camera's picture; where it overlaps a
+detector box, the thing takes that name.
 
 Good at: exact distances with names. Bad at: needs exact calibration; one sensor late.
 **In our car:** in the things tracker, after Autoware's `roi_cluster_fusion` idea,
@@ -502,8 +430,7 @@ From: F. Poggenhans et al., ITSC 2018.
 
 | Good at | Bad at |
 |---|---|
-| any sensor can draw into it | a grid: a lane is only what the layers draw |
-| the margin comes for free | too much inflation closes narrow gaps |
+| any sensor can draw into it; the margin comes for free | a grid: a lane is only what the layers draw; too much inflation closes narrow gaps |
 
 **In our car:** `aav_costmap` (Rust, from Nav2), **default**, in 64 m chunks.
 Numbers: [survey](stack-survey.md#5-planning-which-way-and-how-fast).
@@ -521,21 +448,17 @@ every drive saw.
 
 ![Merging two drives: a parked car in drive 1, a person in drive 2; the merged map keeps only what both saw](img/teach/multi-drive.svg)
 
-**How it works**
-
-1. Drive the same route twice or more, on different days.
-2. Build a map from each drive (SLAM).
-3. Line the maps up (ICP).
-4. Keep each point only if the other drive has a point near it (ours: within 25 cm).
-5. A person checks the result in the map editor (TODO 251).
+**How it works:** drive the same route on different days, build a map from each (SLAM),
+line them up (ICP), and keep what every pass saw; occupancy across passes also counts where
+a beam passed **through** a cell. A person checks the result in the map editor.
 
 | Good at | Bad at |
 |---|---|
-| no network needed; parked cars and walkers drop out | anything only one drive saw drops out too: drive the same route |
-| | a car parked in the same spot every time stays |
+| no network needed; parked cars and walkers drop out | a car parked in the same spot every time stays |
 
-**In our car:** `pixi run map-drive --merge`, **in use** for two drives; more than two
-is next. Learned methods (MapMOS, PRBonn): **studied**.
+**In our car:** `pixi run map-area` (and `map-drive --merge`), **in use** offline
+([Maps from drives](maps-from-drives.md#many-drives-of-one-area)). Learned methods (MapMOS,
+PRBonn): **studied**.
 
 ## 6. Planning
 
@@ -552,20 +475,14 @@ the goal and looks at far fewer places.
 
 ![Dijkstra spreads evenly and looks at 315 squares; A* leans toward the goal and looks at 145, with a path of the same length](img/teach/astar.svg)
 
-**How it works**
-
-1. Put the start in a list, with cost 0.
-2. Take the place with the lowest **score** from the list.
-   - Dijkstra: score = cost so far.
-   - A\*: score = cost so far + a guess of the cost left (straight-line distance).
-3. Look at its neighbours. If this way to one is cheaper, note it and add it to the list.
-4. Repeat until the goal comes out of the list.
-5. Walk back from the goal to read the path.
+**How it works:** keep a list, starting with the start at cost 0. Take the place with the
+lowest **score** (Dijkstra: the cost so far; A\*: the cost so far + the straight-line
+distance left), note any neighbour this way reaches more cheaply, and repeat until the goal
+comes out. Walk back from the goal to read the path.
 
 | Good at | Bad at |
 |---|---|
-| always finds the shortest way | a grid ignores the car's turning circle |
-| A\*: fast, if the guess never overestimates | big maps need many squares |
+| always finds the shortest way; A\*: fast, if the guess never overestimates | a grid ignores the car's turning circle; big maps need many squares |
 
 The same search works on a road graph (route), on a grid (path), and on car moves
 (Hybrid-A\*, the lattice).
@@ -592,8 +509,8 @@ A car can't turn on the spot. Our tightest turn is about **2.9 m** radius
 #### A\* on a grid
 
 As in 6.1, on the costmap's squares. Good at: fast, simple. Bad at: **ignores the
-turning circle**: in Gazebo, Smac 2D planned a U-turn as a straight line back.
-**In our car:** Smac 2D, NavFn, Theta\*: **retired** with Nav2 on 17 Nov.
+turning circle** (it planned a U-turn as a straight line back). **In our car:** retired
+(Nav2's Smac 2D, NavFn and Theta\*, until 17 Nov).
 
 #### Hybrid-A\*
 
@@ -602,19 +519,14 @@ so every path can be driven.
 
 ![Hybrid-A*: from the start, three car moves at each step; faint arcs are every move tried, orange is the path found to the goal](img/teach/hybrid-astar.svg)
 
-**How it works**
-
-1. From the car's pose, try three short arcs: full left, straight, full right (and the
-   same in reverse, if allowed).
-2. Throw away arcs that hit something on the costmap.
-3. Score each end as A\* does: cost so far + a guess of the cost left.
-4. Keep one pose per small cell and heading, so it doesn't explode.
-5. Near the goal, try a **Reeds-Shepp** curve straight to it (below); if it's free, done.
+**How it works:** from each pose try three short arcs (full left, straight, full right;
+and in reverse, if allowed), drop those that hit something, score each end as A\* does, and
+keep one pose per small cell and heading. Near the goal, try a **Reeds-Shepp** curve
+straight to it (below); if it's free, done.
 
 | Good at | Bad at |
 |---|---|
-| smooth paths in open space, parking lots | slower than a grid |
-| reversing | knows no lanes: on roads it took the wrong side (74 % over the centre line) |
+| smooth paths in open space, parking lots; reversing | slower than a grid; knows no lanes: on roads it took the wrong side (74 % over the centre line) |
 
 **In our car:** `path:=hybrid_rs` (ported from Nav2's Smac Hybrid), **challenger**.
 From: D. Dolgov, S. Thrun, M. Montemerlo, J. Diebel, IJRR 2010.
@@ -626,18 +538,13 @@ heading, then join them with A\*.
 
 ![A state lattice: a ready-made list of car moves from one pose, and A* joining them dot to dot round a box](img/teach/lattice.svg)
 
-**How it works**
-
-1. **Offline:** for each heading (ours: 16), make short moves that end exactly on a grid
-   dot and heading: straight, gentle curves, sharp ones, reverse.
-2. Check each is drivable: never tighter than full lock.
-3. **Online:** A\* joins moves, end to start, round the costmap's obstacles.
-4. A smoother rounds off the joins.
+**How it works:** **offline**, for each heading (ours: 16), make short drivable moves that
+end exactly on a grid dot and heading (straight, gentle, sharp, reverse); **online**, A\*
+joins them round the costmap's obstacles, and a smoother rounds off the joins.
 
 | Good at | Bad at |
 |---|---|
-| fast (3-5 ms a plan in ours) | only as good as its list of moves |
-| every path drivable, reversing too | knows no lanes on its own |
+| fast (3-5 ms a plan in ours); every path drivable, reversing too | only as good as its list of moves; knows no lanes on its own |
 
 **In our car:** `aav_planner`, `path:=lattice_rs`, **car champion**; the default joins
 it to the lane's centre. Our moves: [Controllers](controllers.md).
@@ -649,17 +556,13 @@ From: M. Pivtoraiko, R. Knepper, A. Kelly, J. Field Robotics 2009.
 
 ![RRT: a tree of random steps grows from the start, round two walls, until a branch reaches the goal](img/teach/rrt.svg)
 
-1. Pick a random spot on the map (sometimes the goal itself).
-2. Find the tree's nearest point to it.
-3. Step a little toward the spot. If the step is free, add it to the tree.
-4. Repeat until a branch is near the goal.
-5. **RRT\*** also rewires nearby branches when a shorter way appears, so the path
-   improves the longer it runs.
+Pick a random spot, step a little toward it from the tree's nearest point, keep the step
+if it is free, and repeat until a branch nears the goal. **RRT\*** also rewires nearby
+branches when a shorter way appears.
 
 | Good at | Bad at |
 |---|---|
-| big, many-dimension spaces (robot arms) | wiggly paths that need smoothing |
-| no grid needed | random: a different path each time |
+| big, many-dimension spaces (robot arms); no grid needed | wiggly paths that need smoothing; random: a different path each time |
 
 **In our car:** not built; on roads a lattice suits better. From: S. M. LaValle, 1998
 (RRT); S. Karaman, E. Frazzoli, IJRR 2011 (RRT\*).
@@ -675,11 +578,6 @@ is always a few simple pieces: **turn, straight, turn**.
 | Pieces | 3: such as left-straight-left | up to 5, with cusps (stop, change direction) |
 | Used for | joining poses quickly | finishing Hybrid-A\*, parking |
 
-```text
- Dubins:       ◯──────────◯         Reeds-Shepp:   forward ──▶ ╮
-             turn  straight  turn                    reverse ◀──╯ (a cusp)
-```
-
 Good at: exact and instant. Bad at: ignore obstacles (check them after); the curvature
 jumps where pieces meet. **In our car:** inside Hybrid-A\*.
 
@@ -688,11 +586,9 @@ jumps where pieces meet. **In our car:** inside Hybrid-A\*.
 **The idea:** a searched path is jagged; bend it gently, keeping clear of obstacles and
 within the steering's limits.
 
-| Way | What |
-|---|---|
-| move each point toward its neighbours, away from obstacles | Nav2's smoother; ours |
-| **clothoids**: curvature that ramps, not jumps | our smooth lattice moves (T. Fraichard, A. Scheuer, 2004) |
-| an optimisation along the lane (piecewise-jerk) | Apollo's; **studied** |
+Ways: move each point toward its neighbours and away from obstacles (ours, after Nav2's);
+**clothoids**, curvature that ramps, not jumps (our smooth lattice moves; T. Fraichard,
+A. Scheuer, 2004); an optimisation along the lane (Apollo's piecewise-jerk: our `lane_jerk`).
 
 ### 6.3 Motion planning and control: the next few seconds
 
@@ -706,20 +602,15 @@ reaches it.
 
 ![Pure Pursuit: a lookahead circle round the rear axle meets the path at the point ahead; the car steers the arc to it](img/teach/pure-pursuit.svg)
 
-**How it works**
-
-1. Draw a circle of radius **lookahead** (for example 2-3 m) round the rear axle.
-2. Where it meets the path: the **point ahead**.
-3. Measure α, the angle from the car's heading to that point.
-4. Steer: δ = atan(2 × wheelbase × sin α ÷ lookahead).
-5. Next tick, do it again.
+**How it works:** where a circle of radius **lookahead** (2-3 m) round the rear axle
+meets the path is the **point ahead**; with α the angle to it from the car's heading,
+steer δ = atan(2 × wheelbase × sin α ÷ lookahead). Again next tick.
 
 | Good at | Bad at |
 |---|---|
-| very simple, very stable | cuts corners; a short lookahead wobbles, a long one cuts more |
-| easy to explain | knows nothing of obstacles or the car's lag |
+| very simple, very stable; easy to explain | cuts corners; a short lookahead wobbles, a long one cuts more; knows nothing of obstacles or the car's lag |
 
-**In our car:** `aav_track`, **challenger**; **in use** in drive-to-point (A to B).
+**In our car:** **in use** in drive-to-point (A to B); as a path follower, retired 26 Nov.
 From: R. C. Coulter, CMU, 1992.
 
 #### Stanley
@@ -730,20 +621,16 @@ front axle that is strong at low speed and gentle at high speed.
 δ = heading error + atan(k × sideways error ÷ speed).
 
 Good at: close tracking, no lookahead to tune. Bad at: noisy at very low speed; forward only.
-**In our car:** `aav_track`, **challenger**. From: S. Thrun et al., J. Field Robotics 2006
-(the DARPA Grand Challenge winner).
+**In our car:** retired 26 Nov. From: S. Thrun et al., J. Field Robotics 2006 (the DARPA
+Grand Challenge winner).
 
 #### PID
 
 **The idea:** push in proportion to the error (**P**), to the error that has built up
 (**I**), and to how fast the error changes (**D**).
 
-| Term | By feel |
-|---|---|
-| P | "I'm 0.5 m/s too slow: press harder" |
-| I | "I've been slow for a while: press harder still" (beats a hill) |
-| D | "I'm catching up fast: ease off" (stops overshoot) |
-
+By feel: P "I'm 0.5 m/s too slow: press harder"; I "I've been slow for a while: press
+harder still" (beats a hill); D "I'm catching up fast: ease off" (stops overshoot).
 Good at: everywhere, cheap, no model. Bad at: no look ahead; tuning by hand.
 **In our car:** the speed loop (PI), the steering motor's own PID.
 [Learn: control](learn-control.md#2-pid-by-feel) teaches it with our numbers.
@@ -755,22 +642,18 @@ Good at: everywhere, cheap, no model. Bad at: no look ahead; tuning by hand.
 
 ![MPC: the plan over a 2.4 s horizon, step by step, toward the path; only the first step is sent, then the window slides on](img/teach/mpc.svg)
 
-**How it works**
-
-1. Look at where the car is, and the path for the next N steps (the **horizon**).
-2. Use the car's model to predict where each choice of steering takes it.
-3. Solve a small optimisation (a **QP**): stay close to the path, steer gently, respect
-   the limits.
-4. Send only the **first** step.
-5. Next tick, slide the window on and solve again (**receding horizon**).
+**How it works:** predict the car over the next N steps (the **horizon**) with its
+model, solve a small optimisation (a **QP**: stay close to the path, steer gently, respect
+the limits), send only the **first** step, and slide the window on next tick (**receding
+horizon**).
 
 | Good at | Bad at |
 |---|---|
-| closest to the path; knows the limits and the lag | needs a good model |
-| plans ahead for bends | ours sways and can't reverse yet (TODO 213) |
+| closest to the path; knows the limits and the lag; plans ahead for bends | needs a good model; a QP every tick |
 
-**In our car:** `mpc_lag_rs`, **challenger**: followed 2-7 times closer than MPPI, but
-swayed more. Numbers: [survey](stack-survey.md#5-planning-which-way-and-how-fast).
+**In our car:** **the one MPC**, `mpc_lag_rs` (3 Dec), **challenger**: it plans the steering
+and the speed through the car's lags, smooths its line, keeps off things by barriers, and
+reverses. It follows closer than MPPI, but swayed more ([The league](league.md)).
 
 #### MPPI: Model Predictive Path Integral
 
@@ -790,11 +673,9 @@ and send the **weighted average** of the good ones.
 
 | Good at | Bad at |
 |---|---|
-| avoids obstacles and reverses, with no special case | heavy: thousands of futures each tick |
-| any cost, any model, no derivatives | many settings; random, so a little noisy |
+| avoids obstacles and reverses, with no special case; any cost, any model, no derivatives | heavy: thousands of futures each tick; many settings; random, so a little noisy |
 
-**In our car:** `aav_mppi_lag` (ported from Nav2, with our lag model),
-`steer:=mppi_lag_calm`: **default**. Every leg of every tour in the league; it predicts
+**In our car:** `aav_mppi_lag` (ported from Nav2, with our lag model): **default**. Every leg of every tour in the league; it predicts
 the car 70 times better with the lag. Numbers:
 [survey](stack-survey.md#5-planning-which-way-and-how-fast), [MPPI with lag](mppi-lag.md).
 From: G. Williams, A. Aldrich, E. Theodorou, J. Guidance, Control, and Dynamics 2017.
@@ -804,19 +685,14 @@ From: G. Williams, A. Aldrich, E. Theodorou, J. Guidance, Control, and Dynamics 
 **The idea:** a small network, trained on our planners' paths, **draws** paths from noise;
 a guard checks every one before use.
 
-**How it works**
-
-1. **Train:** show it thousands of good paths (from our lattice and Hybrid-A\*) on many maps.
-2. **Run:** start from random noise; the network removes the noise, step by step, into
-   a path (diffusion; ours uses **flow matching**, a faster cousin).
-3. Draw 16 paths at once.
-4. **The guard:** each path must pass eight checks (no collision, never tighter than full lock...).
-5. Use the cheapest that passes; if none, use the lattice's path.
+**How it works:** trained on thousands of our lattice's and Hybrid-A\*'s paths, it
+turns random noise, step by step, into 16 paths at once (ours uses **flow matching**, a
+faster cousin of diffusion). Each must pass the guard's eight checks (no collision, never
+tighter than full lock...); the cheapest that passes is used, else the lattice's.
 
 | Good at | Bad at |
 |---|---|
-| quick tours (171-175 s against 180-185 s, 8 Nov) | copies its teachers: at best it equals them |
-| learns what is hard to write as rules | needs a GPU on the car |
+| quick tours (171-175 s against 180-185 s, 8 Nov); learns what is hard to write as rules | copies its teachers: at best it equals them; needs a GPU on the car |
 
 **In our car:** `planner:=diffusion`, **challenger**, a **path** planner, not a rival to
 MPPI ([what we decided](history/decisions-2026-11-19.md#mppi-and-diffusion-are-not-rivals)).
@@ -826,13 +702,10 @@ MPPI ([what we decided](history/decisions-2026-11-19.md#mppi-and-diffusion-are-n
 | | Pure Pursuit | Stanley | MPC | MPPI |
 |---|---|---|---|---|
 | Needs a car model | no | no | yes | yes |
-| Avoids obstacles itself | no | no | not ours | **yes** |
-| Reverses | no (ours) | no | not yet | **yes** |
+| Avoids obstacles itself | no | no | yes (barriers) | **yes** (the costmap) |
+| Reverses | no | no | yes | **yes** |
 | CPU | tiny | tiny | small | big |
-| Ours | challenger | challenger | challenger | **default** |
-
-Behaviour, the rules of the road above these planners, has its own section next:
-[7. Behaviour](#7-behaviour-deciding-what-to-do).
+| Ours | A to B only | retired | **challenger** | **default** |
 
 ## 7. Behaviour: deciding what to do
 
@@ -841,66 +714,45 @@ Ben, 19 Nov: "Behaviour might be good too."
 The planners answer "**how** do I get there?". Behaviour answers "**what** should I do
 now?": keep going, slow for a stop sign, wait for a person, go again.
 
-| Part | The question |
-|---|---|
-| [7.1 Where it sits](#71-where-behaviour-sits) | between which parts? |
-| [7.2 State machines](#72-finite-state-machines) | which mode am I in? |
-| [7.3 Hierarchical state machines](#73-hierarchical-state-machines) | modes inside modes? |
-| [7.4 Behaviour trees](#74-behaviour-trees) | which small task now? |
-| [7.5 Traffic rules](#75-rule-based-traffic-logic) | stop lines, signs, crosswalks, right of way |
-| [7.6 Speed round obstacles](#76-speed-planning-round-obstacles-approach-follow-stop) | approach, follow, stop; no flip-flopping |
-| [7.7 Prediction-aware decisions](#77-prediction-aware-decisions-gaps-and-yielding) | is that gap big enough? |
-| [7.8 Under uncertainty](#78-decisions-under-uncertainty-pomdps-and-games) | what if I'm not sure what they'll do? |
-| [7.9 Learned behaviour](#79-learned-behaviour-imitation-and-reinforcement) | can a network learn the rules? |
-| [7.10 Ours](#710-our-behaviour-planner-aav_behaviour_rs) | what our car really does |
+Each idea below, and which we use: [at a glance](#behaviour-at-a-glance).
 
 ### 7.1 Where behaviour sits
 
 **The idea:** behaviour sits **between the route and the motion planner**. The route says
-which streets; behaviour picks the manoeuvre; the motion planner draws the line and the speed.
+which streets; behaviour looks at what perception sees (people, cars, signs, stop lines)
+and picks **what to do** (follow, slow, stop, yield, wait, go); it hands the motion planner
+a stop point or a speed limit for the next seconds.
 
 ![Where behaviour sits: route, behaviour, motion planner, control; in our car, the path, then behaviour writes the road ahead, and ego holds every follower under it](img/teach/behaviour-place.svg)
 
-1. The **route** gives the streets and lanes to the goal.
-2. **Behaviour** looks at what perception sees (people, cars, signs, stop lines).
-3. It picks **what to do**: follow the lane, slow, stop, yield, wait, go.
-4. It hands the **motion planner** a goal for the next seconds: a stop point, a speed limit.
-5. The motion planner and control do the rest.
-
-**In our car** the order is slightly different: our path planner draws `/plan` first;
-the behaviour planner reads it and writes **the road ahead** (`/world/road_ahead`): the
-plan's next 40 m, its stops and its speed limits. Ego holds every follower under it
-([the whole car](designs/2026-11-14_the-whole-car.md#the-road-ahead)). **It caps the
-speed; it never steers.**
+**In our car** the path planner draws `/plan` first; the behaviour planner reads it and
+writes **the road ahead** (`/world/road_ahead`): the plan's next 40 m, its stops and its
+speed limits, and (since 3 Dec, the default) **the trajectory**, the speed planned along
+it. Ego holds every follower under it. **It caps the speed; it never steers.**
 
 ### 7.2 Finite state machines
 
 **The idea:** a short list of **states** (modes), and the **events** that move the car from
 one to the next.
 
-**How it works**
-
-1. Write down the states: for example DRIVE, APPROACH, STOPPED, WAIT, GO.
-2. For each state, write what the car does in it (its speed cap, say).
-3. For each state, write the events that leave it, and where they go ("stop sign ahead": APPROACH).
-4. Each tick, check the current state's events; take the first that is true.
-5. Nothing else can happen: every path through the machine is on paper.
-
-Our states and every arrow between them are in [7.10](#710-our-behaviour-planner-aav_behaviour_rs).
+**How it works:** write down the states (DRIVE, APPROACH, STOPPED, WAIT, GO), what the car
+does in each (its speed cap), and the events that leave each one ("stop sign ahead":
+APPROACH). Each tick, take the first event that is true. Every path through the machine is
+on paper. Ours: [7.10](#710-our-behaviour-planner-aav_behaviour_rs).
 
 | Good at | Bad at |
 |---|---|
-| simple; every state and arrow can be tested | grows messy with many rules: arrows everywhere |
-| easy to explain and to show on a screen | every new rule touches many states |
+| simple; every state and arrow can be tested and shown on a screen | grows messy with many rules: every new rule touches many states |
 
-**In our car:** the behaviour planner (`aav_behaviour_rs`), **default** in `stack:=ours`;
-the navigator (`aav_navigator`: plan, follow, replan, recover), **default**. Both are
-state machines. The DARPA Urban Challenge cars (2007) drove on state machines too.
+**In our car:** the behaviour planner (`aav_behaviour_rs`) and the navigator
+(`aav_navigator`: plan, follow, replan, recover), both **default**. The DARPA Urban
+Challenge cars (2007) drove on state machines too.
 
 ### 7.3 Hierarchical state machines
 
 **The idea:** states **inside** states, so a big mode (ON THE ROAD) holds small ones
-(FOLLOW LANE, STOP AT LINE), and a rule written once on the big one holds for all of them.
+(FOLLOW LANE, STOP AT LINE), and a rule written once on the big one ("e-stop: SAFE STOP")
+holds for all of them (statecharts, D. Harel, 1987).
 
 ```text
  ┌ ON THE ROAD ───────────────────────────────┐        ┌ PARKING ──────────┐
@@ -908,19 +760,9 @@ state machines. The DARPA Urban Challenge cars (2007) drove on state machines to
  └──────────────── e-stop: from any inner state ─▶ SAFE STOP ◀──────────────┘
 ```
 
-1. Group states that belong together into a **parent** state.
-2. Rules that apply to the whole group go on the parent, once ("e-stop: SAFE STOP").
-3. Inside, the small machine runs as before.
-4. Leaving the parent leaves whichever inner state was running.
-
-| Good at | Bad at |
-|---|---|
-| far fewer arrows than one flat machine | more to learn; tools help (statecharts, D. Harel, 1987) |
-| each level can be tested alone | deep nests hide where the car really is |
-
-**In our car:** **studied**. Ours is flat, but each state carries a **reason**
-(`APPROACH(obstacle)`, `WAIT(moving)`), and "from any state" rules (the e-stop, an aborted
-goal, something moving near) sit above it: a small step toward a hierarchy.
+Good at: far fewer arrows; each level tested alone. Bad at: deep nests hide where the car
+really is. **In our car:** **studied**. Ours is flat, but each state carries a **reason**
+(`APPROACH(obstacle)`), and "from any state" rules sit above it.
 
 ### 7.4 Behaviour trees
 
@@ -929,46 +771,24 @@ returns *success*, *failure* or *running*.
 
 ![A behaviour tree: Nav2's navigate-to-pose tree as we ran it for a car: a recovery node over plan-and-follow and the fixes; plan at most once a second, keep a good path; fixes in turn: clear costmaps, wait 5 s, back up 1 m](img/teach/behaviour-tree.svg)
 
-**How it works**
-
-1. **Leaves** do the work: an **action** ("ComputePathToPose") or a **condition** ("is the path still valid?").
-2. **Sequence** (→): do the children in order; stop at the first failure.
-3. **Fallback** (?): try the children in order; stop at the first success.
-4. **Decorators** wrap one child: "at most once a second", "retry 6 times".
-5. Each tick starts at the root and walks down to what is running.
-
-**Nav2's `bt_navigator`, as it was:** our trees were Nav2's
-`navigate_to_pose_w_replanning_and_recovery.xml` (Jazzy 1.3.13), changed for a car:
-
-| Part | What it did |
-|---|---|
-| Recovery, 6 tries | if plan-and-follow fails, run one fix, try again |
-| plan at most 1 Hz, but keep a good path | keep the path while it still ends at the goal, is valid and under 10 s old (20 s within 8 m of the goal); else plan again (TODO 149, TODO 17) |
-| FollowPath | the controller (MPPI) |
-| the fixes, in turn | clear both costmaps; wait 5 s; back up 1 m at 0.25 m/s (only with reversing) |
-| **no Spin** | a car can't turn on the spot |
+**How it works:** **leaves** do the work (an action, "ComputePathToPose", or a condition,
+"is the path still valid?"); a **sequence** (→) runs its children until one fails; a
+**fallback** (?) until one succeeds; **decorators** wrap one child ("at most once a
+second", "retry 6 times"). Each tick walks down from the root to what is running.
 
 | Good at | Bad at |
 |---|---|
-| big behaviours from small, reusable parts | harder to follow than a short state machine |
-| easy to add a new fix or check | "what state is it in?" has no one answer |
+| big behaviours from small, reusable parts; easy to add a fix | "what state is it in?" has no one answer |
 
-**In our car:** **retired** with Nav2 (17 Nov). Our navigator (`aav_navigator`) is one
-state machine that does the same steps, and drove the same in the league
-([our navigator](own-navigator.md)). From: Nav2 (Apache-2.0), BehaviorTree.CPP.
+**In our car:** **retired** with Nav2 (17 Nov, [as it was](history/nav2-as-it-was.md)). Our
+navigator is one state machine that does the same steps; its table sets them beside the
+trees' ([our navigator](own-navigator.md#what-it-does)). From: Nav2 (Apache-2.0), BehaviorTree.CPP.
 
 ### 7.5 Rule-based traffic logic
 
-**The idea:** each traffic rule (a stop line, a stop sign, a crosswalk, who goes first)
-is its own small module. Each one asks for a stop or a slower speed; the **lowest wins**.
-
-**How it works**
-
-1. The map and perception say what is ahead: a stop line in 20 m, a crosswalk, a junction.
-2. Each rule's module looks at its own thing: "a stop sign: stop at the line, stand, then go".
-3. Each module adds a **stop point** or a **speed limit** to the path ahead.
-4. The strictest one wins: the car stops at the nearest stop that applies.
-5. When a rule is satisfied (stood 2 s, the crosswalk is clear), its module lets go.
+**The idea:** each traffic rule is its own small module. Each one adds a **stop point** or
+a **speed limit** to the path ahead; the **strictest wins**; when a rule is satisfied
+(stood 2 s, the crosswalk is clear), it lets go.
 
 | Rule | What it asks |
 |---|---|
@@ -977,181 +797,104 @@ is its own small module. Each one asks for a stop or a slower speed; the **lowes
 | **Right of way** | at a junction, who came first, or who is on the main road, goes first |
 | **Traffic light** | stop on red or amber if there's room; go on green |
 
-**How the big stacks do it** (in general terms):
-
-| Stack | Behaviour is built as |
-|---|---|
-| **Apollo** (Baidu, Apache-2.0) | **scenarios** (lane follow, stop sign, traffic light, pull over...), each split into **stages** (approach, stop, creep, cross). A scenario manager picks one; its stages run in turn |
-| **Autoware** (Apache-2.0) | the **behaviour path planner** (modules that change the *line*: lane change, going round, pulling over) and the **behaviour velocity planner** (modules that change the *speed*: stop line, crosswalk, intersection, traffic light). Each module adds its own stop or slow-down |
+**The big stacks:** **Apollo** (Apache-2.0) has **scenarios** (lane follow, stop sign,
+pull over...), each in **stages** (approach, stop, creep, cross). **Autoware**
+(Apache-2.0) has a behaviour **path** planner (modules that change the line: lane change,
+going round) and a behaviour **velocity** planner (modules that change the speed: stop line,
+crosswalk, traffic light).
 
 | Good at | Bad at |
 |---|---|
-| each rule alone, tested alone; matches the highway code | a module per rule: many modules |
-| easy to say why the car stopped | rules that clash need an order |
+| each rule tested alone; easy to say why the car stopped | a module per rule; rules that clash need an order |
 
-**In our car:** stop signs, **in use** (a safety lock: the camera sees the sign, and the
-watcher's lock holds the car 4 s at 4.7 m, then ignores signs 10 s); stop lines from the
-route's Lanelet2 map (stand 2 s, then go; TODO 220), **challenger** with Lanelet2 routing.
-Crosswalks, traffic lights and right of way: **not built**. Ours is Autoware's shape in
-small: each rule adds a stop to the road ahead, and the lowest cap binds.
+**In our car:** stop signs, **in use** (a safety lock: the watcher holds the car 4 s at
+4.7 m, then ignores signs 10 s); stop lines from the route's lane map (stand 2 s, then go),
+**challenger**. Crosswalks, traffic lights and right of way: **not built**. Ours is
+Autoware's shape in small: each rule adds a stop to the road ahead.
 
 ### 7.6 Speed planning round obstacles: approach, follow, stop
 
 **The idea:** for each thing ahead, pick the **speed** that lets the car stop (or keep a
-safe gap) in the room left, and **don't flip-flop** when the thing flickers in and out.
-
-**How it works**
-
-1. **Approach:** find the room left to the thing (or the stop line), less a margin.
-2. **Stop:** the speed cap is the fastest speed that can still stop in that room (our
-   stopping law, `v_cap(left)`).
-3. **Follow:** if the thing moves the same way, keep a gap that grows with speed instead of
-   stopping (the car-following idea; for example the **IDM**, M. Treiber et al., 2000).
-4. **Hysteresis:** slow down **at once**, but speed up again only once the thing has
-   **stayed gone** a while.
+gap) in the room left: the stopping law's `v_cap(left)`. To **follow** a thing moving the
+same way, keep a gap that grows with speed (for example the **IDM**, M. Treiber et al.,
+2000). And **don't flip-flop**: slow down at once, speed up only once the thing has
+**stayed gone** a while.
 
 #### Hysteresis: why the hold
 
-A person at the lane's edge drops **in and out** of the lane, tick by tick. Without a
-hold, each drop out lets the cap rise, and each drop in brings it down: the car speeds up
-and slows again, over and over.
+A person at the lane's edge drops **in and out** of the lane, tick by tick: without a hold
+the car speeds up and slows again, over and over (one crossing flipped
+`APPROACH > GO > DRIVE` four times, 15 Nov). Our fix: a **1 s `release_hold`**: an obstacle
+must stay gone 1 s before APPROACH lets go. **Slowing is never held.**
 
 ![Hysteresis, a sketch: a person flickering in and out of the lane. Without the hold the cap goes APPROACH > GO > DRIVE four times; with release_hold 1 s it stays in APPROACH until the person has really gone](img/teach/behaviour-hysteresis.svg)
 
-What we found (TODO 189, 15 Nov, `sim-check --moving`): **one person crossing flipped the
-behaviour `APPROACH(obstacle) > GO > DRIVE` four times**. The fix is a **1 s
-`release_hold`**: an obstacle must stay gone 1 s before APPROACH lets go of it, keeping its
-cap meanwhile. **Slowing is never held.** Tested (a flickering obstacle stays in
-APPROACH); the simulator re-run of `--moving` is still to do.
-
-| Good at | Bad at |
-|---|---|
-| a stop the car can really make, at any speed | the stopping law's numbers are guesses until the car tests |
-| the hold stops the speed hunting | the hold makes the car a little slower to go again |
-
-**In our car:** approach and stop with the stopping law, and the 1 s hold: **default**
-in `stack:=ours`. Following a moving car at a gap: **not built**; ours waits for anything
-moving (below). [How the car stops](stopping.md).
+**In our car:** approach and stop with the stopping law, and the 1 s hold: **default**.
+Following a moving car at a gap: **not built**; ours waits for anything moving
+([How the car stops](stopping.md)).
 
 ### 7.7 Prediction-aware decisions: gaps and yielding
 
-**The idea:** decide from where things **will be**, not only where they are: "will that
-person be in my lane when I get there?", "is that gap in the traffic big enough?".
-
-**How it works**
-
-1. **Predict** each thing a few seconds ahead (simplest: it keeps its speed and heading).
-2. **Predict** the car along its own path, at its speed.
-3. Do the two **meet**, in space and time, with some slack?
-4. **Gap acceptance:** at a junction, go only if the gap before the next car is longer than
-   the time you need to cross, plus a margin.
-5. **Yield** if not: slow or wait, and look again next tick.
+**The idea:** decide from where things **will be**: predict each thing a few seconds ahead
+(simplest: it keeps its speed and heading) and the car along its path; if they meet, with
+some slack, **yield**. At a junction, **gap acceptance**: go only if the gap before the next
+car is longer than the time to cross, plus a margin.
 
 | Good at | Bad at |
 |---|---|
-| sees a person walking in before they're in the lane | a prediction's error grows with time |
-| smooth: slows early instead of braking late | people change their minds |
+| sees a person walking in before they're in the lane; slows early | a prediction's error grows with time; people change their minds |
 
-**In our car:** two simple, straight-line predictions, both **default** with the things
-(`things:=true`, on in `stack:=ours`):
+**In our car:** two straight-line predictions, **default** with the things (`things:=true`):
 
 | Rule | What it does |
 |---|---|
-| **Walking into the lane** (TODO 194, `Crossing`) | a thing 0.2 m/s or more toward the lane counts if, at its speed, it is in the lane before the car gets there, plus 2 s, within 6 s. Before, a person crossing was seen about 1 m from the bumper |
-| **Anything moving near** (17 Nov) | a thing moving 0.3 m/s or more within 10 m, or on the road ahead within 3 s: WAIT (moving); go 1 s after it has gone (Ben, 16 Nov: "we should likely just stop") |
+| **Walking into the lane** (`Crossing`) | a thing 0.2 m/s or more toward the lane counts if it is in the lane before the car gets there, plus 2 s, within 6 s |
+| **Anything moving near** | a thing moving 0.3 m/s or more within 10 m, or on the road ahead within 3 s: WAIT (moving); go 1 s after it has gone (Ben, 16 Nov: "we should likely just stop") |
 
-Gap acceptance at junctions: **not built** (we wait for anything moving instead).
+Gap acceptance at junctions: **not built**.
 
 ### 7.8 Decisions under uncertainty: POMDPs and games
 
-**The idea:** the car can't see what others **intend**, so keep a **belief** (odds) over
-what they might do, and pick the action that is best on average over that belief.
+**The idea:** the car can't see what others **intend**, so keep a **belief** (odds: "will
+cross" 30 %, "will wait" 70 %), update it after each look (a Bayes filter), and take the
+action (go, creep, wait) that is best over those odds. **Games:** other drivers react to
+us too; a car that creeps forward can make the other yield (D. Sadigh et al., RSS 2016).
 
-**How it works (a POMDP, in general terms)**
-
-1. List what you can't see: "the person will cross" or "the person will wait".
-2. Keep a **belief**: the odds of each, say 30 % and 70 %.
-3. After each new look, **update** the odds (a Bayes filter, as in localization).
-4. For each action (go, creep, wait), add up its reward over the odds, a few steps ahead.
-5. Take the best; plan again next tick.
-
-**Game-theoretic ideas:** other drivers react to us too. Treat a merge or a four-way stop
-as a **game**: each driver picks a move knowing the other will answer. A car that creeps
-forward can make the other driver yield (D. Sadigh et al., RSS 2016).
-
-| Good at | Bad at |
-|---|---|
-| honest about what it doesn't know; creeps, then commits | heavy: the number of futures explodes |
-| handles the polite dance at a four-way stop | the odds and rewards need data to set |
-
-**In our car:** **studied**. A POMDP: L. P. Kaelbling, M. L. Littman, A. R. Cassandra, 1998.
+Good at: honest about what it doesn't know; the polite dance at a four-way stop. Bad at:
+heavy, and the odds and rewards need data. **In our car:** **studied**. A POMDP:
+L. P. Kaelbling, M. L. Littman, A. R. Cassandra, 1998.
 
 ### 7.9 Learned behaviour: imitation and reinforcement
 
-**The idea:** instead of writing the rules, **learn** them: copy good drivers (imitation),
-or try, get a score, and improve (reinforcement).
+**The idea:** **learn** the rules: copy good drivers (**imitation**: ALVINN, D. Pomerleau,
+1989; ChauffeurNet, M. Bansal et al., RSS 2019; **DAgger**, S. Ross et al., 2011, for the
+mistakes it never saw), or try in a simulator and learn from a **reward**
+(**reinforcement**). The safety locks still stop the car whatever it decides.
 
-**How it works**
-
-1. **Imitation learning:** record people driving; train a network from what the car saw to
-   what the driver did (behaviour cloning; ALVINN, D. Pomerleau, 1989; ChauffeurNet,
-   M. Bansal et al., RSS 2019).
-2. Its weak spot: it never saw its own mistakes, so it doesn't know how to recover;
-   **DAgger** (S. Ross et al., 2011) asks the expert what to do in the states the network reaches.
-3. **Reinforcement learning:** in a simulator, the network tries actions and gets a
-   **reward** (progress, comfort; a crash costs a lot).
-4. Over millions of tries, it learns which actions pay.
-5. Behind a guard: the safety locks still stop the car whatever it decides.
-
-| Good at | Bad at |
-|---|---|
-| rules that are hard to write down (a polite merge) | hard to explain why it did something |
-| improves with more data | needs a lot of data or simulation; rewards are easy to get wrong |
-
-**In our car:** **studied only**. Our learned part is a **path** planner (diffusion,
-6.3), behind a guard; behaviour stays rules we can read.
+Good at: rules that are hard to write down (a polite merge). Bad at: hard to explain; needs
+much data; rewards are easy to get wrong. **In our car:** **studied only**. Our learned part
+is a **path** planner (diffusion, 6.3), behind a guard; behaviour stays rules we can read.
 
 ### 7.10 Our behaviour planner (`aav_behaviour_rs`)
 
-**The idea:** six states and one stopping law: know **why** the car should slow, and put
-a **speed cap** and a **stop** in the road ahead. It **can't stop the car** itself: a lock,
+**The idea:** six states and one stopping law: know **why** the car should slow, and put a
+**speed cap** and a **stop** in the road ahead. It **can't stop the car** itself: a lock,
 ego at the road ahead's end, or the navigator's goal check makes every final stop.
 
 ![Our behaviour planner's six states: DRIVE, APPROACH, STOPPED, WAIT, GO, ASK, and what moves between them](img/teach/behaviour-states.svg)
 
-**The two twins**
-
-| | Package | Status |
-|---|---|---|
-| Rust | `aav_behaviour_rs` | **default** in `stack:=ours`; the twin the car runs with `behaviour:=true` (the car champion runs with behaviour **off**) |
-| Python | `aav_behaviour` (`behaviour.py`) | removed 20 Nov (`save/python-behaviour`) |
-
-The Rust gives the Python's answers bit for bit (`vectors.json`), at 1.3 % of a core
-against 9.0 % (16 Nov). Not yet run on the car.
-
-**The states**
-
 | State | Its cap | Enters when |
 |---|---|---|
-| **DRIVE** | no cap (0.0 = no limit) | the start; GO's cap reaches the top speed; a sign passed by over 1 m or lost 5 s; the goal ended |
-| **APPROACH** | `v_cap(left)`, never below the floor 0.3 m/s; falls no faster than 2 m/s²; the sign's never rises | a stop **binds**: its `v_cap` is below the top speed |
-| **STOPPED** | the floor | in APPROACH, its own lock is on and the car stands (under 0.05 m/s) |
-| **WAIT** | the floor | the next tick after STOPPED; any lock on with the car standing; the e-stop; something moving near |
-| **GO** | rises at 0.5 m/s² from the floor | no lock left (and nothing moving near); or what APPROACH slowed for has gone (an obstacle: for 1 s) |
-| **ASK** | the floor; a person is told | the fence says NEAR with the car standing; a lock (not the sign's) over 30 s; the goal aborted |
+| **DRIVE** | no cap | the start; GO reaches the top speed; the sign passed; the goal ended |
+| **APPROACH** | `v_cap(left)`, never below 0.3 m/s, falling no faster than 2 m/s² | a stop **binds** |
+| **STOPPED** | the floor | its own lock is on and the car stands |
+| **WAIT** | the floor | any lock on with the car standing; the e-stop; something moving near |
+| **GO** | rises at 0.5 m/s² | no lock left; or what APPROACH slowed for has gone (an obstacle: for 1 s) |
+| **ASK** | the floor; a person is told | the fence says NEAR; a lock over 30 s; the goal aborted |
 
-**What it stops for** (each a `Stop`: a reason and the metres `left`)
-
-| Reason | `left` is | The final stop |
-|---|---|---|
-| `sign` | camera range to the sign − 4.7 m | the `stop_sign` lock |
-| `obstacle` | to a moving thing in the lane (or the scan's nearest point), less bumper and gap | the stop zone, then the `stop_zone` lock |
-| `moving` | 0 m: the road ahead ends at the car | ego holds the car at 0 |
-| `stop_line` | to the route's stop line, the front bumper on it | the road ahead ends there; served after 2 s standing |
-| `fence` | along the plan to where the geofence would say NEAR | the geofence lock |
-| `goal` | along the plan to its end | the navigator's goal check |
-
-**The stopping law** (`aav_description` `stop_law.py`, and Rust `ego-core` `stop_law.rs`):
+It stops for a `sign`, an `obstacle`, something `moving`, a `stop_line`, the `fence` and the
+`goal`; the stop with the **lowest** cap binds. **The stopping law**
+(`stop_law.py`, Rust `stop_law.rs`):
 
 ```text
    v_cap(d) = a·( √(τ² + 2d/a) − τ )      the fastest speed that can still stop in d metres
@@ -1162,34 +905,18 @@ against 9.0 % (16 Nov). Not yet run on the car.
 |---|---|---|---|---|---|
 | `v_cap` | 0.31 m/s | 0.57 m/s | 1.01 m/s | 2.02 m/s | 3.24 m/s |
 
-Every number is a **guess** until the car tests ([How the car stops](stopping.md#1-the-stopping-law)).
-
-**How it works, each tick**
-
-1. Gather the stops in view: the sign, the lane ahead, the fence, the goal, stop lines.
-2. The stop with the **lowest** cap **binds**.
-3. Step the machine (the table above); "from any state" rules first.
-4. Work out the state's cap, falling no faster than 2 m/s².
-5. Write **the road ahead** (10 Hz): the plan's next 40 m, **its stops**, and its limits
-   under the cap. Ego holds every follower (MPPI, the trackers, the point driver) to it.
-6. Say the state on `/drivers/nav/behaviour/state` (5 Hz) for the screens.
-
-**Why it caps and doesn't steer:** a parked thing is the **path planner's** to go round
-(the lane pass); behaviour only waits for what **moves**. So one part owns the line, one
-owns "how fast, and where to stop", and the locks own the final stop. The cap is always
-0.0 (no limit) or between the floor and the top speed: it **only ever slows** the car, and
-never clears a lock.
+Every number is a **guess** until the car tests. **Why it caps and doesn't steer:** a parked
+thing is the **path planner's** to go round; behaviour only waits for what **moves**. The cap
+**only ever slows** the car, and never clears a lock.
 
 | Good at | Bad at |
 |---|---|
-| one law for every planned stop; the reason is on screen | holds for anyone walking beside the car within 10 m |
-| the locks still make every final stop | no traffic lights, crosswalks or right of way yet |
-| league: a little less sway with it (0.063 against 0.074 without) | ASK's reply from the HUD not built; not yet on the car |
+| one law for every planned stop; the reason is on screen; the locks still make every final stop | holds for anyone walking within 10 m; no traffic lights, crosswalks or right of way yet; not yet on the car |
 
-**In our car:** **default** in `stack:=ours`; the car champion: off. Numbers:
+**In our car:** **default** in `stack:=ours`; the car champion: off. Every state, stop and
+setting: [its README](../ros/drivers/aav_behaviour_rs/README.md),
+[How the car stops](stopping.md#2-the-behaviour-planner); numbers:
 [survey](stack-survey.md#the-behaviour-planner-and-the-stopping-law-aav_behaviour_rs).
-Designs: [behaviour and speed](designs/2026-11-05_behaviour-and-speed.md),
-[the whole car](designs/2026-11-14_the-whole-car.md).
 
 ### Behaviour, at a glance
 
@@ -1240,68 +967,42 @@ our low speeds. Bad at: no tyre slip (fine below a few m/s). **In our car:** ego
             e.g. 0.1 s                      time constant T: 63 % there after T
 ```
 
-1. Send a step: "throttle to 30 %".
-2. For the **dead time**, nothing happens.
-3. Then the speed rises toward its new value, 63 % of the way after one **time constant**.
-4. Fit both numbers to a recorded run. Every planner that knows them predicts the car better.
-
-**In our car:** the shared car model (Python and Rust); `car-test --hallway` measures
-them, with error bars. **Untested on the car**: the numbers in `vehicle.yaml` are guesses
-until then ([testing plan, phase B](testing-plan.md#phase-b-the-transfer-functions-in-the-hallway)).
+Fit both numbers to a recorded step ("throttle to 30 %"): every planner that knows them
+predicts the car better. **In our car:** the shared car model (Python and Rust);
+`car-test --hallway` measures them, with error bars. **Untested on the car**: the numbers
+in `vehicle.yaml` are guesses until then
+([testing plan, phase B](testing-plan.md#phase-b-the-transfer-functions-in-the-hallway)).
 
 ### 8.4 Feed-forward plus PID
 
 **The idea:** **feed-forward** gives the push you expect to need, from the car's model
-("this speed on the flat needs this much throttle"); **PID** fixes what's left.
-
-1. Feed-forward from the model: speed wanted → throttle.
-2. PI on the error: wanted speed − measured speed.
-3. Add them; a negative answer becomes brake.
-
-Good at: fast and calm, since PID only fixes the small error. Bad at: a wrong model
-makes PID work harder. **In our car:** the speed loop, **default**; it overshoots 14 %
-today ([survey](stack-survey.md#6-control-and-the-car)).
+("this speed on the flat needs this much throttle"); a **PI** on the speed error fixes
+what's left; a negative sum becomes brake. Good at: fast and calm. Bad at: a wrong model
+makes the PI work harder. **In our car:** the speed loop, **default**; it overshoots
+10-16 % today ([survey](stack-survey.md#6-control-and-the-car)).
 
 ### 8.5 Braking with a heavier load
 
-**The idea:** the same brake slows a heavier car less (a = F ÷ m). Measure how well the
-brake works, and press harder.
-
-1. Measure the slowing from the wheel speed.
-2. Compare with what the **empty** car would do: the brake's **effectiveness**.
-3. Brake harder by 1 ÷ effectiveness, never above the safe limit.
-4. Remember it from stop to stop: a person aboard stays aboard.
-
-With 150 kg aboard our 181 kg car brakes at 55 % of its empty strength. In the simulator
-this cut a 0.87 m overrun to 0.21 m, then 0.05 m on the next stop.
-**In our car:** the adaptive brake, a switch ([How the car stops](stopping.md#4-a-heavier-car-the-adaptive-brake)).
+**The idea:** the same brake slows a heavier car less (a = F ÷ m). Measure the slowing,
+compare it with the **empty** car's (the brake's **effectiveness**), and brake harder by
+1 ÷ effectiveness, never above the safe limit; remember it from stop to stop. With 150 kg
+aboard our 181 kg car brakes at 55 % of its empty strength; in the simulator this cut a
+0.87 m overrun to 0.21 m, then 0.05 m. **In our car:** the adaptive brake, a switch
+([How the car stops](stopping.md#4-a-heavier-car-the-adaptive-brake)).
 
 ### 8.6 The look-ahead: where the car will actually go
 
-**The idea:** run the car model a couple of seconds into the future, from how the car is
-**now**, to draw where it **will** go. The general name is a **predicted trajectory** (or
-a forward prediction, a rollout). It is not the pose: the pose is where the car is now.
-
-1. Start from the car as it is: its speed, and where the steering and pedals are.
-2. Hold what the driver (or the planner) is asking for.
-3. Push it through the car model: the speed loop, **the dead times and lags** (8.3), the
-   steering motor, the bicycle model (8.2).
-4. Keep a pose every 0.1 s, for 2 s: 21 poses, ten times a second.
-
-```text
-   plan (what the planner wants)   ─ ─ ─ ─ ─ ─ ─ ─ ─ ─▶
-   look-ahead (where the car goes) ━━━━━━━━━━━┓          the gap = the lag
-   the car ▶                                  ┗━━━━━━━▶  the model knows about
-```
+**The idea:** run the car model a couple of seconds ahead, from how the car is **now**
+(its speed, where the steering and pedals are), holding what is being asked: through the
+speed loop, the dead times and lags (8.3), the steering motor and the bicycle model (8.2).
+A pose every 0.1 s for 2 s. The general name: a **predicted trajectory** (a rollout).
 
 ![The squiggly line in the developer window: the bold line is the look-ahead](img/dev-window-squiggly.png)
 
-Good at: shows the lag before it matters; a planner can check its plan against it; it gets
-shorter when braking and longer when speeding up, like a Tesla's squiggly line. Bad at: only
-as right as the car model, and every number in it is a guess until the stands and hallway
-tests measure the transfer functions ([the testing plan](testing-plan.md)).
-**In our car:** ego's look-ahead, `/ego/trace` (`aav_ego_rs`, the **default**), drawn by
-the HUD and the developer window ([the squiggly line](hud.md#the-squiggly-line-ahead)).
+Good at: shows the lag before it matters; shorter when braking, longer when speeding up,
+like a Tesla's squiggly line. Bad at: only as right as the car model's guesses. **In our
+car:** ego's look-ahead, `/ego/trace` (`aav_ego_rs`, **default**), drawn by the HUD and the
+developer window ([the squiggly line](hud.md#the-squiggly-line-ahead)).
 
 ## 9. Safety: the locks under everything
 
@@ -1323,12 +1024,10 @@ All **in use**; never swapped (`CLAUDE.md`). Layer by layer: [The safety case](s
 **The idea:** skip the separate parts; train one large network from **pictures to steering**,
 on huge amounts of human driving.
 
-| Idea | In general terms |
-|---|---|
-| **UniAD** (Y. Hu et al., CVPR 2023) | one network whose parts (perceive, predict, plan) are trained together, for the plan |
-| **World models** (such as Wayve's GAIA-1) | a network that imagines the next seconds of video, to learn and test in |
-| **Tesla** (FSD v12 and later) | cameras only; a network trained on its fleet's driving |
-| **Wayve** | end-to-end learned driving, tested on city streets |
+Examples: **UniAD** (Y. Hu et al., CVPR 2023: perceive, predict and plan trained together),
+**world models** (Wayve's GAIA-1: a network that imagines the next seconds of video),
+**Tesla** (FSD v12 on: cameras only, trained on its fleet), **Wayve** (end-to-end on city
+streets).
 
 ### Why we stay modular
 
@@ -1349,7 +1048,7 @@ More: [survey](stack-survey.md#two-schools).
 |---|---|
 | see our scores for each algorithm | [The stack, surveyed](stack-survey.md) |
 | see how the parts join up | [How it fits](how-it-fits.md) |
-| learn one area slowly | [Learn: localization](learn-localization.md), [Learn: lidar](learn-lidar.md), [Learn: control](learn-control.md), [Learn: navigation](learn-nav2.md) |
+| learn one area slowly | [Learn: localization](learn-localization.md), [Learn: lidar](learn-lidar.md), [Learn: control](learn-control.md), [Learn: navigation](learn-navigation.md) |
 | know where each idea came from | [Acknowledgements](acknowledgements.md) |
 
 The pictures on this page are drawn by `tools/teach_figures.py`, from small made-up

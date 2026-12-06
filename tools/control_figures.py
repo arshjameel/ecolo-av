@@ -109,7 +109,7 @@ def lqr_figure():
 
 def tube_figure():
     e = np.linspace(-0.6, 0.6, 400)
-    tube = 0.3          # vehicle.MPC_LAG_TUBE, tuned 21 Nov
+    tube = 0.3          # mpc_lag_rs.yaml's mpc_lag.tube, tuned 21 Nov
     plain = e ** 2
     beyond = np.maximum(np.abs(e) - tube, 0.0) ** 2
     fig, ax = plt.subplots(figsize=(7, 3.4))

@@ -45,10 +45,6 @@ use crate::rng::Rng;
 use crate::smoothing::{savitzky_golay, History};
 use crate::trajectory::SpeedReference;
 
-/// m/s: a trajectory's cap above this plans the car forward (below it, rounding at a
-/// stop).
-pub const CREEP: f64 = 1e-3;
-
 /// How each sample's steering noise is drawn.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum Sampling {
@@ -428,20 +424,22 @@ impl<M: CarModel> Optimizer<M> {
     /// its cap too where that is lower than `vx_max` (never under `vx_min`); past the
     /// caps' end, `vx_max`.
     ///
-    /// A step whose cap plans the car forward (above [`CREEP`]) is never backwards
-    /// either (2 Dec): the samples above a low cap are cut to it and the ones below kept,
-    /// so with reversing on their weighted mean came out backwards, and the car crept back
-    /// from a stop line it was creeping up to. A cap of 0 (the trajectory stands) leaves
-    /// `vx_min`: a cusp's reverse leg starts from a stop.
+    /// With caps, no step is ever backwards: the trajectory plans the car forward or
+    /// standing (the follower gives none on a reversing stretch). The samples above a low
+    /// cap are cut to it and the ones below kept, so with reversing on their weighted mean
+    /// came out backwards, and the car crept back from a stop line it was creeping up to
+    /// (2 Dec), or stood at (3 Dec: a cap of 0, which until then left `vx_min`, and the car
+    /// backed off the line at 0.07 m/s, never standing its 2 s there).
     pub fn constrain(settings: &Settings, caps: Option<&[f64]>, controls: &mut [Command]) {
         for (t, c) in controls.iter_mut().enumerate() {
-            let cap = caps.and_then(|caps| caps.get(t)).copied();
+            let cap = caps.map(|caps| caps.get(t).copied());
             let top = cap
+                .flatten()
                 .map_or(settings.vx_max, |cap| cap.min(settings.vx_max))
                 .max(settings.vx_min);
             let floor = match cap {
-                Some(cap) if cap > CREEP => settings.vx_min.max(0.0).min(top),
-                _ => settings.vx_min,
+                Some(_) => settings.vx_min.max(0.0).min(top),
+                None => settings.vx_min,
             };
             c.speed = c.speed.clamp(floor, top);
             c.steer = c.steer.clamp(-settings.max_steer, settings.max_steer);
@@ -883,7 +881,7 @@ mod tests {
     }
 
     #[test]
-    fn a_trajectory_standing_backs_the_car_up_one_pushing_never_does() {
+    fn under_a_trajectory_never_backwards_pushing_or_standing() {
         // A push building from rest at 2 m/s³ (j t² / 2), up to a creep toward a stop
         // line or on: never backwards. Before 2 Dec's fix, under a creep of 0.1 m/s or
         // less the samples above the cap were cut to it and the ones below kept, and
@@ -893,22 +891,25 @@ mod tests {
             let pushing = from_rest_under(|t| (t * t).min(creep));
             assert!(pushing.iter().all(|&v| v >= 0.0), "{creep}: {pushing:?}");
         }
-        // A trajectory that stands (0 all along) still lets it back up, as it was (about
-        // -0.07 m/s from that weighted mean): a cusp's reverse leg starts from a stop.
-        // So the trajectory must not plan a stop that isn't there (behaviour-core's
-        // `a_creeping_car_is_not_stopped_by_its_last_push`).
+        // A trajectory that stands (0 all along: the car at its stop line) too. Until 3 Dec
+        // it let the car back up (about -0.07 m/s from that weighted mean), for a cusp's
+        // reverse leg; the car backed off the line and never stood its 2 s there. A
+        // reversing stretch gets no trajectory now (the follower's), so it needs none.
         let standing = from_rest_under(|_| 0.0);
-        assert!(standing[0] < -0.03, "{standing:?}");
+        assert!(standing.iter().all(|&v| v >= 0.0), "{standing:?}");
         let mut c = vec![Command::new(-0.3, 0.0); 2];
-        Optimizer::<IdealModel>::constrain(
-            &Settings {
-                vx_min: -0.4,
-                ..Settings::default()
-            },
-            Some(&[0.2, 0.0]),
-            &mut c,
-        );
-        assert_eq!((c[0].speed, c[1].speed), (0.0, -0.3));
+        let s = Settings {
+            vx_min: -0.4,
+            ..Settings::default()
+        };
+        Optimizer::<IdealModel>::constrain(&s, Some(&[0.2, 0.0]), &mut c);
+        assert_eq!((c[0].speed, c[1].speed), (0.0, 0.0));
+        // Past the caps' end, still forward; without caps, vx_min as always.
+        Optimizer::<IdealModel>::constrain(&s, Some(&[]), &mut c);
+        assert_eq!(c[0].speed, 0.0);
+        let mut c = vec![Command::new(-0.3, 0.0); 2];
+        Optimizer::<IdealModel>::constrain(&s, None, &mut c);
+        assert_eq!(c[0].speed, -0.3);
     }
 
     #[test]

@@ -74,9 +74,9 @@ blue, global green, AMCL orange, NDT purple). docs/hud.md, "Themes".
 | [`debug-core`](./crates/debug-core/README.md) | the debug HUD's logic: cubes (kept, fading), frames, poses at a stamp, NDT's status and map, the keys, the camera; no ROS, no raylib |
 | `crates/debug-app` | binary `debug_hud`: the window (`ui.rs`, instanced cubes, the seeing screen's top-downs), the node (`ros.rs`), `--demo` |
 | [`panel-core`](./crates/panel-core/README.md) | the hardware panel's logic: the buttons, where they may drive (`gate`), every sensor's number, `safety.py`'s rules ported, the steering calibration page (`calibration`, `steering_limits`, `sweep`), the graphs page (`graphs`, `esp32`, `ws`); no ROS, no raylib |
-| `crates/panel-feed` | the panel's news, with no window (27 Nov): the `DataSource` trait (`source`), the ROS node (`ros`: `hw_panel`'s, which sends the buttons, or a **listener** with no publisher, which also reads the graph once a second) and the ESP32's WebSocket (`esp32`, its own thread, read only). Shared by `hw_panel`, `map` and `aav_web` |
+| `crates/panel-feed` | the panel's news, with no window (27 Nov): the `DataSource` trait (`source`), the ROS node (`ros`: `hw_panel`'s, which sends the buttons, or a **listener** with no publisher, which also reads the graph and its nodes once a second, and times the topics it is asked to watch) and the ESP32's WebSocket (`esp32`, its own thread, read only). Shared by `hw_panel`, `map` and `aav_web` |
 | `crates/panel-app` | the library `panel_app` (`HardwarePage`: the whole panel for any window, used by `hw_panel` and by `map`'s HARDWARE page; `open_source`; `ros_args`: the node's arguments inside `map`; `ladder`: the LADDER tab's session, drawn by `ui/ladder.rs`) and the binary `hw_panel`: the window (`ui.rs`, the calibration page in `ui/calibration.rs`, the graphs in `ui/graphs.rs`), `--demo`, `--self-test`, `--cal-self-test` (`cal_script.rs`); its node and ESP32 reader are panel-feed's |
-| `crates/web-app` | binary `aav_web`, the Orin's web page (27 Nov, [design](../../../docs/designs/2026-11-27_web-screens.md)): `contract` (the ROS tab: the graph against `docs/interfaces.yaml`, check_graph.py's rule), `snapshot` (the page's JSON from panel-core's state), the axum server, `web/index.html` (plain HTML and JS). No raylib: built before CMake's X11 check, so a headless Orin has it |
+| `crates/web-app` | binary `aav_web`, the Orin's web page (27 Nov, [design](../../../docs/designs/2026-11-27_web-screens.md)): `contract` (the ROS tab: the graph against `docs/interfaces.yaml`, check_graph.py's rule), `nodes` (the NODES tab: the expected nodes from the contract, judged), `why` (its rule table: each trouble's likely cause, next check and guide section), `snapshot` (the page's JSON from panel-core's state), the axum server, `web/index.html` (plain HTML and JS). No raylib: built before CMake's X11 check, so a headless Orin has it |
 
 ### Node `hud` (topic names from `config/hud.yaml`)
 
@@ -142,7 +142,6 @@ Other parameters: `stale_after` (1.0 s), `plan_stale_after` (3.0 s; `plan_kept_f
 | sub | `wheels_topic`: `/vehicle/wheels`; `vehicle_status_topic`: `/vehicle/status` | aav_interfaces/WheelSpeeds, VehicleStatus |
 | sub | `track_status_topic`: `/drivers/nav/track/status` | diagnostic_msgs/DiagnosticStatus |
 | sub | `source_topic`: `/system/source` (latched) | aav_interfaces/DataSource |
-| call | `track_parameters_service`: `/track/set_parameters` (keys 1-4: `tracker`; only while `/system/source` says SIM) | rcl_interfaces/SetParameters |
 
 Other parameters: `odom_frame`, `base_frame`, `map_frame`; `stale_after` (1.0 s),
 `cube_size` (0.2 m), `max_cubes` (20,000), `pose_window` (1.0 s), `ground_height` (0.25 m),
@@ -184,7 +183,8 @@ it; never vehicle.yaml); the MEASURE page's SAVE, `~/.local/share/aav/measuremen
 | Direction | What | |
 |---|---|---|
 | sub | `hw_panel`'s subscriptions above, the same topic names | |
-| reads | the graph once a second: each topic, its types, its publishers | |
+| reads | the graph once a second: each topic, its types, its publishers (by name), and the nodes | |
+| sub | for the NODES tab, only timed (no message kept): the profile's needed `nav_msgs/Odometry` topics (`/localization/odom/local`, `/global`, `/localization/gps/odom`...; best effort) and `/map` (latched: reliable, transient local, depth 1) | Odometry, OccupancyGrid |
 | reads | `--esp32 ws://HOST:PORT/ws` (launch `esp32:=`): the ESP32's status lines, straight from the board (the virtual car's: `ws://127.0.0.1:8766/ws`) | WebSocket text |
 | pub | without `--drive`: **nothing**, only rclrs's own `/rosout` and `/parameter_events` (a test checks) | |
 | pub | with `--drive` (`drive:=true`): `buttons_topic` `/drivers/buttons/cmd_vel` (twist_mux 45; only while GO is held in the browser, then 0.5 s of zeros; 10 a second) and `estop_topic` `/safety/estop` (only `true`, five times) | TwistStamped, Bool |
@@ -198,10 +198,28 @@ and BENCH; an e-stop, a takeover or a source change zeroes it. **Off by default*
 default). The look: the AAV pages' shared stylesheet and raven
 (`firmware/spine/boards/esp32-umod/web/`), a side bar, cards, SUN for sunlight.
 
-Three tabs: **CAR** (each sensor and actuator: OK, STALE or NEVER, its rate, its numbers),
+Four read-only tabs: **CAR** (each sensor and actuator: OK, STALE or NEVER, its rate, its numbers),
 **HOPS** (what ROS asked, what CORTEX wrote, what the ESP32 got: 60 s graphs, each hop's
-verdict, the counts that prove the wire) and **ROS** (`--profile`'s topics against the
+verdict, the counts that prove the wire), **NODES** and **ROS** (`--profile`'s topics against the
 contract: LIVE, MISSING, WRONG TYPE, QUIET, NOT IN CONTRACT; the problems first).
+
+**The NODES tab** (3 Dec; `/#nodes` opens it): every node `--profile` expects, with no
+second list: the topics the profile needs live (check_graph.py's rule) and each one's
+`pub:` in `docs/interfaces.yaml`. A topic with several `pub:` names (drop-ins) goes to the
+one that is expected here anyway, or makes a row "one of: ...". Each row: RUNNING (its name
+is on the graph), OTHER NODE (not by that name, but its topics have a publisher) or
+MISSING; its topics with the ROS tab's verdict, heard OK / STALE / NEVER and the rate; and
+for each trouble a **"why" dropdown** (`<details>`): what was seen, the likely cause, the
+next command and the testing guide's section. Troubles: not running, no publisher, wrong
+type, nothing heard, stopped, too slow (amber: a warning, under 90 % of the contract's
+`min_hz`), no fix (GPS status -1), poor fix (spread over 10 m), link errors (the ESP32
+uplink's lost and bad frames over 1 %). The causes are one table, `web-app/src/why.rs`:
+specific rules for the GPS, navsat_transform, the lidar, the IMU, the wheels, the bridge,
+the EKFs and `/map`, a fall-back for every trouble; tests check each rule names a topic or
+node of the contract and a guide section that exists. Seen on the virtual car, 3 Dec: 32
+nodes expected, 32 running; `sim-fault gps stop` showed the GPS and navsat_transform
+STOPPED with their checks.
+
 `aav_web --expected virtual` prints the topics a profile needs live. Seen on the virtual
 car, 27 Nov: CAR all OK, ROS 65 of 65 live, 0 problems; HOPS: ego OK while driving, the
 the ESP32 NOT TESTED (version 1 frames have no counter); the mux hop reads the simulator's command too since 28 Nov (TODO 286a).
@@ -247,8 +265,8 @@ the ESP32 NOT TESTED (version 1 frames have no counter); the mux hop reads the s
 - `map` publishes a goal only after DRIVE HERE then CONFIRM, and refuses one off the navigation
   map or with no car position.
 - The logic lives in `hud-core`, `map-core`, `debug-core` and `panel-core`, tested without ROS or a screen.
-- `debug_hud` publishes nothing and never touches an actuator. Its one call swaps a
-  **simulated** trial tracker (keys 1-4), and only while `/system/source` says SIM.
+- `debug_hud` publishes nothing, calls nothing and never touches an actuator (key 1's
+  tracker swap went with `aav_track`, 3 Dec).
 - The node `hw_panel` drives only from the hardware panel: its own window, or the map
   window's HARDWARE page (the same code). On the real car, or with nothing announced,
   the map's page is watch-only (panel-core's `controls`: no drive, calibration, RUN or

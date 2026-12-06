@@ -342,7 +342,7 @@ oscillate so much."
 
 Inside ±w the target for e_y is where the plan already is, so there is no pull to the
 centre. Outside, the cost rises as before. Tuned 21 Nov: **w = 0.3 m** is the default
-(`mpc_lag_tube:=0` turns it off).
+(`mpc_lag.tube` in `aav_mpc_lag`'s `config/mpc_lag_rs.yaml`; 0 turns it off).
 
 ![cost = q1 (e_y minus clip(e_y, minus w, w)) squared, w = 0.3 m](img/control/eq-tube.svg)
 

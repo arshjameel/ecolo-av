@@ -7,12 +7,11 @@
 # side on one domain, two packages' tests heard each other's nodes (25 Oct). Now
 # tools/pytest_plugins/aav_ros_domain.py gives each pytest run a domain no other process
 # here holds (ROS's domain_coordinator), and the tests that chose their own take it
-# (AAV_TEST_DOMAIN). Two kinds run after the rest, alone (24 Nov, on CI beside two other
-# packages): aav_mppi_lag, whose closed-loop runs already use 4 threads each and passed its
-# 600 s limit; and the tests marked `timing`, which run or time a tracker on the wall clock
-# (aav_track's node test found its pretend car stopped).
+# (AAV_TEST_DOMAIN). aav_mppi_lag runs after the rest, alone (24 Nov, on CI beside two other
+# packages): its closed-loop runs already use 4 threads each and passed its 600 s limit.
+# (The tests marked `timing` went with aav_track, 3 Dec.)
 #
-# usage: tools/colcon_test.sh [colcon test options, e.g. --packages-select aav_ndt aav_track]
+# usage: tools/colcon_test.sh [colcon test options, e.g. --packages-select aav_ndt aav_mpc_lag]
 #        (AAV_COLCON_TEST_WORKERS=1 tests one package at a time)
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -30,22 +29,15 @@ export PYTHONPATH="$PWD/tools/pytest_plugins${PYTHONPATH:+:$PYTHONPATH}"
 addopts=${PYTEST_ADDOPTS:-}
 
 echo "colcon test: $workers packages at a time, each pytest run on its own ROS domain"
-PYTEST_ADDOPTS="$addopts -p aav_ros_domain -m 'not timing'" \
+PYTEST_ADDOPTS="$addopts -p aav_ros_domain" \
   colcon test --parallel-workers "$workers" --event-handlers console_cohesion- "$@" \
-  --packages-skip aav_mppi_lag --pytest-args -p aav_ros_domain -m 'not timing'
+  --packages-skip aav_mppi_lag --pytest-args -p aav_ros_domain
 
 # selected PACKAGE: true with no selection, or when the selection names it.
 selected() { (($# == 1)) || [[ " ${*:2} " == *" $1 "* ]]; }
 if selected aav_mppi_lag "$@"; then
   echo "colcon test: aav_mppi_lag, alone"
   colcon test --packages-select aav_mppi_lag --event-handlers console_cohesion-
-fi
-if selected aav_track "$@"; then
-  echo "colcon test: the timing tests, alone"
-  # Their own results folder, so aav_track's results from above stay.
-  PYTEST_ADDOPTS="$addopts -p aav_ros_domain -m timing" \
-    colcon test --packages-select aav_track --test-result-base build/timing-tests \
-    --event-handlers console_cohesion- --pytest-args -p aav_ros_domain -m timing
 fi
 
 colcon test-result --verbose

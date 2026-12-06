@@ -1,6 +1,6 @@
 [package]
 name = "mpc-lag"
-description = "The lag-aware MPC: steering and set speed planned through the car's own lags (aav_track's mpc_lag, in Rust)"
+description = "The lag-aware MPC: steering and set speed planned through the car's own lags (the one MPC)"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

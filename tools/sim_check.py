@@ -3546,7 +3546,7 @@ def main():
                 return 2
             EVERY_RUN.append(f'{flag_name[2:]}:={args[at + 1]}')
             if flag_name == '--tracker' and args[at + 1] in vehicle.FORWARD_ONLY_TRACKERS:
-                EVERY_RUN.append('reversing:=false')     # aav_track's: forward only
+                EVERY_RUN.append('reversing:=false')     # mpc_data: forward only
             if flag_name == '--costmap':
                 COSTMAP = args[at + 1]
             chosen[flag_name[2:]] = args[at + 1]

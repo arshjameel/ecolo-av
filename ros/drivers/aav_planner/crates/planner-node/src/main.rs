@@ -58,10 +58,9 @@
 //!             "far_step": a goal off the costmap, off the lane map, is planned to a
 //!             step on the straight line ("straight", the lattice's) or down the road
 //!             ("grid", Hybrid-A*'s; lattice_planner::steps, 2 Dec).
-//!             "lanes"."join":
-//!             "smooth" (lane_join:=smooth): the car and the goal eased onto the lane
-//!             line over about 3 s at "join_speed" m/s (lattice_planner::join, a
-//!             challenger, 1 Dec); else the lattice joins them.
+//!             "lanes"."join_speed": the car and the goal eased onto the lane line over
+//!             about 3 s at this many m/s (lattice_planner::join; the only join since 3
+//!             Dec), the lattice only where the ease can't.
 //!             "lanes"."tiles": a tiles folder beside "lanelet2" (lanes_from:=tiles, a
 //!             challenger, 2 Dec): routed on the tiles' whole road graph, the lane line
 //!             from the lanes/ chunks round the car and along the route, loaded as it
@@ -183,12 +182,12 @@ fn main() -> Result<()> {
                 } else {
                     0.0
                 },
-                // lane_join:=smooth: a quintic ease onto the line over about 3 s at the
-                // planned speed (a challenger, 1 Dec); else the lattice's join.
-                smooth_join: (block["join"].as_str() == Some("smooth")).then(|| SmoothJoin {
+                // The smooth join (1 Dec; the only one since 3 Dec): a quintic ease onto
+                // the line over about 3 s at the planned speed.
+                smooth_join: SmoothJoin {
                     speed: block["join_speed"].as_f64().unwrap_or(1.0),
                     ..SmoothJoin::default()
-                }),
+                },
                 ..LaneSettings::default()
             };
             // lanes_from:=tiles: {"lanelet2": ..., "tiles": "<folder>"}; the .osm if the

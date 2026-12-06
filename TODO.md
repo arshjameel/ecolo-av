@@ -26,10 +26,10 @@ data-driven MPC stays in the repo, off and undocumented; EGM for the two designs
 |---|---|---|
 | 0.1 | One `TODO.md`: the 18 to-do files merged into 12 sections, one line a row; done and obsolete rows to `todo-done` | ✅ 2 Dec |
 | 0.2 | The research wording out of the docs and the code's comments (CLAUDE.md, 2 Dec); the data-driven MPC kept, off, with no docs | ✅ 2 Dec |
-| 0.3 | About 20 snapshots to `docs/history/`; about 8 pages merged; stub pages where many links point in | 🔧 27 pages moved, getting-started and run merged into first-day; left: trials and algorithms-2026-12-01 into league |
+| 0.3 | About 20 snapshots to `docs/history/`; about 8 pages merged; stub pages where many links point in | ✅ 3 Dec: 27 pages moved, getting-started and run merged into first-day; trials and algorithms-2026-12-01 into [the league](docs/league.md) (trials.md a short pointer page, algorithms-2026-12-01 to history) |
 | 0.4 | `docs/try-the-car.md` for Arsh: the virtual car, the bench, then the real car, with the debugging screens | ✅ 2 Dec |
-| 0.5 | Stale pages fixed: Nav2 and Gazebo wording, status's "Next", decisions | 🔧 status, decisions, two designs, howto-driver; left: learn-nav2 (rename), own-*, simulation, vehicle-model, safety-case |
-| 0.6 | The longest pages cut down, their headings kept | 🔧 hud, actuator-tests, proving-it, own-planner; left: car-day, how-self-driving-works, testing-plan |
+| 0.5 | Stale pages fixed: Nav2 and Gazebo wording, status's "Next", decisions | ✅ 3 Dec: status, decisions, two designs, howto-driver; learn-nav2 renamed learn-navigation; own-costmap, own-planner, own-navigator, own-smoother, mppi-lag, simulation, own-simulator, vehicle-model, safety-case, bandwidth and controllers say what runs today; their Nav2 and Gazebo comparisons to `docs/history/*-log.md` |
+| 0.6 | The longest pages cut down, their headings kept | 🔧 hud, actuator-tests, proving-it, own-planner; 3 Dec: testing-plan 662 → 441 lines, how-self-driving-works 1356 → 1055, car-day 1143 → 989 (the diffusion trial to trials.md, dated records to the car-day log). Left: car-day and how-self-driving-works are short of a third; what remains is commands, safety steps and the lessons themselves |
 | 0.7 | The reading order: 15 core pages first (`tools/build_docs.py`) | ✅ 2 Dec |
 | 0.8 | A link check in `tools/tests` | ✅ 2 Dec: `tools/tests/test_doc_links.py` |
 | 0.9 | The flaky `aav_legacy` uplink test (exactly 50 frames) made less strict | ✅ 2 Dec: `>= 45` |
@@ -38,25 +38,34 @@ data-driven MPC stays in the repo, off and undocumented; EGM for the two designs
 
 | # | What | Status |
 |---|---|---|
-| 1.1 | **Coasting:** asked 0.00-0.01 m/s, the car rolled on at 0.24-0.52 m/s for 2 s; the watchdog's OVERSPEED lost 2 of 76 league legs ([league](docs/league-results-2026-12-02.md#what-went-wrong)). Almost zero must brake; a test that shows it | ⬜ |
+| 1.1 | **Coasting:** asked 0.00-0.01 m/s, the car rolled on at 0.24-0.52 m/s for 2 s; the watchdog's OVERSPEED lost 2 of 76 league legs ([league](docs/league-results-2026-12-02.md#what-went-wrong)). Almost zero must brake; a test that shows it | 🔧 3 Dec. Fixed: the speed loop took 0.01 m/s as a speed and coasted in its 0.2 m/s coast band; now a set speed under 0.05 m/s brakes and holds (spine-core, the sim's car model, the MPC and MPPI models; tests in spine-core, `test_car_model.py`, `test_watchdog.py`). Left: on the model, a slow-down gentler than about 0.3 m/s² still latches OVERSPEED with the `default`, `smooth` and `lqi` loops (the car follows 0.25-0.3 m/s over its command, slowing under the watchdog's 0.3 m/s²; the coast band equals the watchdog's 0.2 m/s margin); `firm` never does. Pick `firm`, or a watchdog rule that sees the command fall |
 
 ### Phase 2: two short designs (EGM: draft, then review)
 
 | # | What | Status |
 |---|---|---|
-| 2.1 | **The one MPC:** `mpc_lag_rs` + calm (smooth reference, sideways jerk) + the barriers + the trajectory's speed + the steering's lag, slack and rate in its model; the lane edges as limits; what is deleted | ⬜ |
-| 2.2 | **One lane map, ours:** the tiles' lane layer in our own format (each lane's centre and edges, next and neighbour lanes, stop lines, who gives way), a version in `chunks.yaml`; made from OpenStreetMap, fixed in our own map editor by driving; no XML, no JOSM, no Lanelet2 converter | ⬜ |
+| 2.1 | **The one MPC:** `mpc_lag_rs` + calm (smooth reference, sideways jerk) + the barriers + the trajectory's speed + the steering's lag, slack and rate in its model; the lane edges as limits; what is deleted | ✅ 3 Dec: [the design](docs/designs/2026-12-03_one-mpc.md) written and EGM-reviewed ([review](docs/designs/2026-12-03_one-mpc_review.md)); code follow-ups 3.3a-3.3e |
+| 2.2 | **One lane map, ours:** the tiles' lane layer in our own format (each lane's centre and edges, next and neighbour lanes, stop lines, who gives way), a version in `chunks.yaml`; made from OpenStreetMap, fixed in our own map editor by driving; no XML, no JOSM, no Lanelet2 converter. Design reviewed, its settings accepted (Ben, 3 Dec): `lanemap/`, the campus under 1 s, sway at most 10 % worse than `lanes.yaml` ([design](docs/designs/2026-12-03_lane-map.md)) | ⬜ |
 
 ### Phase 3: the driving defaults
 
 | # | What | Removed | Status |
 |---|---|---|---|
-| 3.1 | The trajectory (`trajectory:=true reference:=trajectory`) and `replan_from:=path` the defaults | the flat speed | ⬜ |
-| 3.2 | The smooth lane join the default | the lattice join (a `save/` tag first) | ⬜ |
-| 3.3 | The one MPC built | the Python `mpc_lag`, `mpc_smooth`, `mpc_calm`, `safe_mpc` and their switches | ⬜ |
-| 3.4 | The league: the one MPC against MPPI, both on the trajectory, 3 runs; the winner the default | — | ⬜ |
+| 3.1 | The trajectory (`trajectory:=true reference:=trajectory`) and `replan_from:=path` the defaults | the flat speed | ✅ 3 Dec: the three defaults flipped in `vehicle.py`, navigation, sim and car launches (and behaviour's parameter); `trajectory:=false`, `reference:=path`, `replan_from:=car` the fallback; `reference:=trajectory` gives the path's speed where no trajectory or follower reads it |
+| 3.1a | **MPPI with the trajectory's speed misses long campus legs** (3/6, no progress; `+flat` 6/6; the one MPC 6/6 on the same trajectory): find why in `mppi_lag`'s `trajectory.rs`; until then `reference:=path` for MPPI, or the MPC the default ([league](docs/league-results-2026-12-03.md#the-campus-the-morning-of-3-dec)) | — | ✅ 3 Dec: the stop lines. Behaviour's trajectory stopped at the next point past a line (sliding ahead of a creeping car), MPPI backed off a line it stood at, and its gentle slow-down sat over 2 s in the watchdog's OVERSPEED band; now a point at the stop, never backwards under a trajectory, and `ConstraintCritic` costs that band: campus 6/6 (2 runs, 0 OVER) |
+| 3.2 | The smooth lane join the default | the lattice join (a `save/` tag first) | ✅ 3 Dec: the only join; `lane_join:=` and the lattice's join gone (`save/lattice-join`); the lattice joins only where the ease can't |
+| 3.3 | The one MPC built | the Python `mpc_lag`, `mpc_smooth`, `mpc_calm`, `safe_mpc` and their switches | ✅ 3 Dec: `mpc_lag_rs` with calm, the barriers (the ghost and `/world/things`), the trajectory's speed and the steering's deadband always on; `aav_track` and the variants gone (`save/mpc-variants`). Left: moving things in the barriers, the HUD's and developer window's live swap (nothing to swap), the rename to `mpc` |
+| 3.3a | The one MPC: the tube's 0.3 m into `config/mpc_lag_rs.yaml`; drop `mpc_lag_tube:=` and `mpc_barrier_gamma:=` (design F1) | two tuning switches | ✅ 3 Dec: the tube and gamma (0.05) tuned in the yaml, the node refuses a bad gamma; both switches gone, and `barrier-watch`'s `step` mode and `--gamma` with them |
+| 3.3b | Strip the debug HUD's key 1 and the developer window's SWAP: `aav_track`'s live swap, nothing to swap now (design F2) | dead controls | ✅ 3 Dec: key 1, SWAP, their service clients, `/track/set_parameters` in the contract and their tests gone; `debug-core`'s `swap` is `sim_only` now, the gate the window's goals and e-stop still use |
+| 3.3c | Test the one MPC's `model.rs` against the shared `car-model` crate, not only the frozen `vectors.json` (design F3) | — | ⬜ |
+| 3.3d | The one MPC's worst tick with 8 things on the Orin (50 ms budget); its deadband test at vehicle.yaml's 0.005 rad (design F4) | — | ⬜ |
+| 3.3e | The one MPC's `barriers.topic` empty by default; `ghost:=true` sets it (design F5) | the ghost topic on the car | ✅ 3 Dec: the node's default and the yaml empty; navigation.launch.py names `/safety/ghost/marker` only with `ghost:=true` (a launch test checks both ways) |
+| 3.4 | The league: the one MPC against MPPI, both on the trajectory, 3 runs; the winner the default | — | ✅ 3 Dec: MPPI stays the default, 18/18 legs; the MPC 17/18, 11 % faster on the campus at half the CPU, but more sway there (0.05 m against 0.03) and times vary up to 25 s (`~/aav-tests/2026-12-03-followers-3runs/`) |
+| 3.4a | The one MPC stuck on University's south bend (run 2 of 3): 1.2 m off the path, under 0.5 m in 10 s, then the planner's "the car doesn't fit at the start" (error 205); no OVERSPEED latch | — | ✅ 3 Dec: the MPC's QP, not the planner. Beside a thing (a post by the stop line; walkers), each barrier row was scaled by its inputs' part alone, so a slow car's row was nearly all slack; the QP ran out of iterations and its half-way plan steered (0.45 rad at 0.1 m/s): the car crept into the post, the stop zone held it, and 205 followed. Now each whole row is scaled to length 1 (the same rule); test `at_a_stop_beside_a_thing_the_plan_settles_and_steers_straight` (248 unsolved QPs to under 60). University, 3 runs: 9/9 legs (was 8/9), off the path 0.12 / 0.17 / 0.20 m (was 0.12 / 0.47 / 0.62), bend 75 s (was 74-110), sway 0.039 (was 0.062); campus, 2 runs: 3/3 legs, 0.13 / 0.32 / 0.43 m (was 0.22 / 0.34 / 0.36; the bend 6 cm worse, base also moved to NDT) (`~/aav-tests/2026-12-03-mpc-bend-4..6/`) |
+| 3.4b | MPPI lurches pulling onto University Drive: jerk 5.8 m/s³ RMS (3 runs) against the MPC's 0.3; the first leg only | — | ✅ 3 Dec: no lurch; the score. `drive_metrics.ride()` thinned the true track to 0.2 s but kept its last sample however close: a last step of 0.04 s as the car slowed read as one jerk of 30 m/s³, 2 to 9 RMS over the leg. Now `evenly()`, no short last step (a test). The leg's jerk 6.43 / 9.03 / 2.00 → 0.15 / 0.16 / 0.16 (3 runs, 3/3 reached), its hardest speed change 2.5 / 3.0 / 1.5 → 0.5. MPPI's driving unchanged (`~/aav-tests/2026-12-03-mppi-lurch-3/`). The 3-run league can't be re-scored exactly (its saved tracks are every 0.5 s), but its other high jerks were the same step: the MPC's lot exit 8.11, its University Drive 2.21, MPPI's lot exit 2.46; every other leg 0.2-0.8; on the saved tracks the fix moves only legs that end on a short step. Earlier jerk scores (2-3 Dec league pages) over-read the same way: a note on the 3 Dec page |
 | 3.5 | The trajectory's limits tuned (28 % more time a metre on 2 Dec) | — | ⬜ |
 | 3.6 | An NDT map of the lot (`pixi run ndt-map drive`), then NDT scored there | — | ⬜ |
+| 3.6a | NDT the default where a map exists (Ben, 3 Dec): checked alone | — | ✅ 3 Dec: University, 3 runs each follower, NDT on (`ndt_ekf` auto) against off: 18/18 legs both ways; off the path MPPI 0.19 against 0.28 m, the MPC 0.17 against 0.23 (`~/aav-tests/2026-12-03-ndt-check/`). The misses seen earlier were two sims at once on a full disk |
 
 ### Phase 4: one map
 
@@ -137,6 +146,7 @@ The plan: [wrap-up](docs/wrap-up.md#6-the-order) and [Proving it](docs/proving-i
 | 313 | Rung 7: the prediction's doubt is loose; a 1 s WAIT beside a walker; the dev window draws the circle | 🟡 |
 | 315 | The proving ground: traffic moving when no test runs; a cyclist | 🟡 |
 | 23 | The nightly sim job: drop `continue-on-error` after green nights | 👀 |
+| — | `pixi run replay <bag>`: a recorded drive into `replay.launch.py` in one command (today two: [try the car](docs/try-the-car.md#9-recording-and-the-work-at-home)) | ⬜ |
 
 ## 3. Position and maps
 
@@ -231,6 +241,8 @@ The steps: [try the car](docs/try-the-car.md), [car day](docs/car-day.md), [car 
 | 285 | The free wheels' spin-up on the real stands (`free_wheel_mass`); the preflight and `speed_loop.mode pi` | ⬜ |
 | 37c, 25, 156 | Cameras on the Orin and the Pi, their calibration and the lidar's (C3, C4 freezes, T6.6, T6.7) | ⬜ |
 | — | GPS: its driver on the car's ROS (C1, T6.4); `ekf_global` tuned for it (N7, Q18); IMU Allan variance (T6.5) | ⬜ |
+| — | The GPS receiver (ZED-F9R) to 5 Hz: the contract expects 4.5 Hz, the car gives ~1 Hz; the Orin page's Nodes tab shows it amber until then (Ben, 3 Dec) | ⬜ hardware lead |
+| — | A parked GPS report: fix rate, status, spread over 2 min, one verdict (today `ros2 topic echo`: [try the car](docs/try-the-car.md#11-when-the-gps-or-the-lidar-isnt-working)) | ⬜ |
 | 218 | Kerbs on the car: record by a real 0.15 m kerb, then `kerbs:=true`; 120 the campus map against a drive | ⬜ |
 | 299 | What each stop cuts; the brake on power loss; the e-stop input (B3, B4, Q3, Q6) | ⬜ hardware lead |
 | — | CAN: U7 fitted, the actuators' wire counts, the rotors ([CAN plan](docs/can-plan.md#still-to-confirm-from-the-pdf), B7) | ⬜ hardware lead |

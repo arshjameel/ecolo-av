@@ -655,7 +655,7 @@ no glow.
 | Screen | In `initial_d` |
 |---|---|
 | HUD | the speed as an arcade gauge (white ticks, a red needle, red redline blocks), 7-segment digits, our logo, a faint car in lines behind |
-| Map | a night street map in greys; highways dark red; Carleton's campus a faint red; the plan **white**, the street route **red**; black boxes with white edges; the faint car at the foot of the right panel |
+| Map | a night street map: light grey roads (lighter the bigger the road) on near-black land, buildings a clear step lighter than the land, grass a muted green, water a dark blue (3 Dec: no more murky dark grey and dark green); highways red; Carleton's campus a faint red; the navigation map **teal** over the streets; the plan **white**, the street route **red**; black boxes with white edges; the faint car at the foot of the right panel |
 | Debug screen | black 3D view, grey ground grid, the lidar's cubes teal, the costmap's cubes red wireframes; black side panel with a white edge; the faint car at its foot |
 | Hardware panel | white words on black, dark grey buttons with white edges, square pills; the faint car bottom right |
 
@@ -714,6 +714,10 @@ For Initial D the tests also check every line and mark on each screen (2 Nov): t
 the goal and the street route on the map's ground, walls on free cells, the bars on
 their tracks, the 3D view's lines; that its surfaces are plain greys with no Catppuccin
 left; and that the e-stop's red stays far from amber, orange and the red roads.
+Since 3 Dec also the night map's layers (`the_night_maps_layers_stay_apart`): land, grass,
+water, buildings and roads each plainly apart (0.1 in OKLab), every road lighter than the
+buildings, and the teal navigation map seen on land, buildings and roads, its walls never
+mistaken for a major road.
 
 Latte's own green, yellow and peach are too light for words on white, so the theme
 darkens them (the test caught it).
@@ -839,7 +843,7 @@ The virtual test platform, treated like the real car ([Proving it](proving-it.md
 | | the navigation view | that map alone, for another monitor | `--nav` |
 | | the debug screen (raylib) | the in-car debug screen | `--debug` |
 | 2: the hardware | the hardware panel | the car's sensors, switches and lights | on; `--no-panel` |
-| 3: the tests | the ladder window | the rungs (1 at the top), the picked rung's steps, the one picked on the right with its graph; the one running highlighted ([the layout](proving-it.md#the-tests-screen-pixi-run-ladder-window), 29 Nov); and, in a tab of its own (RESEARCH), "The barrier watch: not a rung": `barrier-watch plain`, `step`, `barrier` | always |
+| 3: the tests | the ladder window | the rungs (1 at the top), the picked rung's steps, the one picked on the right with its graph; the one running highlighted ([the layout](proving-it.md#the-tests-screen-pixi-run-ladder-window), 29 Nov); and, in a tab of its own (RESEARCH), "The barrier watch: not a rung": `barrier-watch mppi`, `barrier` | always |
 
 The barrier watch's entries are simulator only, are not rungs, and record nothing: each opens a
 Ravensim of its own (its own ROS domain) with its own navigation view.
@@ -865,7 +869,8 @@ until step 5 makes its name an alias.
 | the sensor panel (key L) | SENSORS, WHERE AM I, PLAN |
 | each localizer's car in 3D and from above; AMCL's particles | key W; key A |
 | NDT's score, the health checks, the costmap cubes' road fit | WHERE AM I; WHAT IT SEES |
-| the costmap's cubes, the ground hidden, NDT's map, key 1 (keys 1-4 until 26 Nov) | there already (V, G, N and M, SWAP) |
+| the costmap's cubes, the ground hidden, NDT's map | there already (V, G, N and M) |
+| key 1, the tracker swap | gone with `aav_track`, 3 Dec: every follower is chosen at launch |
 | the lidar's own cubes, kept and fading | not ported: the world view draws the car's cubes, never the raw cloud (Ben, 5 Nov) |
 | NDT's match as ellipses | not ported yet: its share on the map is a row |
 
@@ -937,7 +942,6 @@ cloud (stamp t) --/tf_static--> base_link --EKF local's pose AT t--> odom --> 20
 | H | hide or show the key legend |
 | C | CHASE (behind the car) / FOLLOW (fixed angle) / FREE |
 | R | back to CHASE |
-| 1 | swap the trial tracker to MPC (2-4 did pure pursuit, Stanley and LQR until 26 Nov). **Sim only**: refused unless `/system/source` says SIM, and the track node refuses unless `live_swap` is on (`sim.launch.py`). The answer shows under TRACKER |
 | F11 | full screen |
 
 ### Run it

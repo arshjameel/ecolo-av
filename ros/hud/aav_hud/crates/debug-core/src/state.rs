@@ -27,7 +27,6 @@ use crate::{
     localization_health::Verdict,
     ndt::NdtStatus,
     persist::{FadedCube, KeptCubes},
-    swap::Reply,
     track::TrackStatus,
     voxels::VoxelStatus,
 };
@@ -189,8 +188,6 @@ pub enum Update {
     Origin(Announcement),
     /// Why the last cloud became no cubes.
     ScanProblem(String),
-    /// The answer to a tracker swap (key 1).
-    SwapReply(Reply),
     /// `/localization/ndt/status`.
     Ndt(NdtStatus),
     /// AMCL's particles, in `frame` (the map).
@@ -239,8 +236,6 @@ pub struct DebugState {
     pub frame_problem: Option<String>,
     /// The car's path in odom, for the trail.
     trail: VecDeque<Point>,
-    /// The last tracker swap's answer (key 1).
-    pub swap_reply: Option<Reply>,
     /// NDT's last status.
     pub ndt: Option<NdtStatus>,
     /// AMCL's particles, map frame.
@@ -290,7 +285,6 @@ impl DebugState {
             scan_times: VecDeque::new(),
             frame_problem: None,
             trail: VecDeque::new(),
-            swap_reply: None,
             ndt: None,
             particles: Vec::new(),
             kept: KeptCubes::new(config.keep_cubes_for(), config.cube_settings().max_cubes),
@@ -368,7 +362,6 @@ impl DebugState {
             }
             Update::Origin(a) => self.origins.apply(a),
             Update::ScanProblem(why) => self.scan_problem = Some(why),
-            Update::SwapReply(reply) => self.swap_reply = Some(reply),
             Update::Ndt(status) => {
                 self.ndt = Some(status);
                 self.heard(Source::NdtStatus, now);

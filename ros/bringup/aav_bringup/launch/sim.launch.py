@@ -19,7 +19,7 @@ The whole stack in a simulator: same nodes and configs as the car, simulated har
       [behaviour_impl:=rust] [watchdog_impl:=rust] [localization_health_impl:=rust]
       [io_mux_impl:=rust] [stop_sign_impl:=rust]
       [geofence_impl:=rust] [stop_hold_impl:=rust] [goal_leash_impl:=rust]
-      [ndt:=false] [ndt_ekf:=false] [pose_source:=gps] [ndt_map:=maps/ndt/test_lot.pcd]
+      [ndt:=false] [ndt_ekf:=auto] [pose_source:=gps] [ndt_map:=maps/ndt/test_lot.pcd]
       [kiss_icp:=false]
       [kiss_ekf:=false] [lane_pose:=false]
       [plan_around:=true] [things:=false]
@@ -34,7 +34,7 @@ The whole stack in a simulator: same nodes and configs as the car, simulated har
   pixi run sim world:=road                         the road: the car's camera and radar
   pixi run sim world:=campus                       Carleton, every level ours
   pixi run sim stack:=best                         every level's champion (as the car)
-  pixi run sim path:=hybrid_rs steer:=mpc_lag      one level's league option each (stacks.yaml)
+  pixi run sim path:=hybrid_rs steer:=mpc_lag_rs   one level's league option each (stacks.yaml)
 
 Named set-ups (setup:=, aav_description's setups.py; docs/wrap-up.md section 3): a few
 switches under one name, as stack:= names the algorithms. `pixi run sim` passes
@@ -117,17 +117,6 @@ bench's argument names:
                       jitter (TODO 168)
                       mppi_lag_batch:=1000: mppi_lag's samples a tick (empty: 2000),
                       a challenger: half the work a tick (TODO 152; steer:=mppi_lag_1k)
-                      mpc_barriers:=true: with tracker:=mpc_lag_rs ghost:=true, the
-                      MPC keeps off the ghost (off by default)
-                      mpc_barrier_gamma:=1: with mpc_barriers, the share of the room
-                      a tick may use (empty: 0.05; 1: a plain distance limit)
-                      mpc_lag_tube:=0: mpc_lag_rs's tube off (empty: 0.3 m, tuned
-                      21 Nov: it leaves the car alone that near the path, less sway)
-                      mpc_lag_reference:=smooth: mpc_lag_rs follows the path
-                      smoothed over +-2 m, so a lattice's small steps don't steer (a
-                      challenger, 2 Dec; empty: raw)
-                      mpc_lag_lateral_jerk:=0.03: mpc_lag_rs's cost on the sideways
-                      jerk (a challenger, 2 Dec; empty: 0, off)
                       mpc_lag_corridor:=true: mpc_lag_rs keeps between its lane's two
                       lines, from the world's lane map (with path:=lane or
                       lane_costs:=true; a challenger, Ben 26 Nov); the tube elsewhere
@@ -137,10 +126,9 @@ bench's argument names:
                       curvature no faster than the steering turns (tools/lattice_smooth.py)
                       planner_search:=hybrid: ours runs Nav2's Hybrid-A* ported instead
                       of the lattice (a challenger, the league's hybrid_rs)
-  tracker:=mpc        another path follower (mppi_lag, ours in Rust, is the default;
-                      aav_track: mpc, mpc_full or mpc_lag; mpc_lag_rs), on the
-                      same planner, smoother and stop zone. aav_track's drive forwards
-                      only: with reversing:=false (docs/trials.md); mppi_lag reverses too
+  tracker:=mpc_lag_rs another path follower (mppi_lag, ours in Rust, is the default;
+                      mpc_lag_rs: the one MPC), on the same planner, smoother and stop
+                      zone. Both reverse
   costmap:=own, navigator:=own, smoother:=own, controller:=mppi
                       each the only option since Nav2 went (17 Nov, TODO 184; its scores:
                       docs/history/league-results-2026-11-16.md)
@@ -195,10 +183,6 @@ bench's argument names:
   lane_corners:=clothoid  with lane_route: the lane line's corners as clothoid, arc,
                       clothoid, the curvature continuous (TODO 211, a challenger: a tie
                       on University Drive); arc (the default): circle arcs
-  lane_join:=smooth   with lane_route: the car and the goal eased onto the lane line by a
-                      quintic over about 3 s at sim_speed (at least 6 m, its sideways push
-                      under 0.5 m/s²; a challenger, 1 Dec); lattice (the default): the
-                      lattice's join, or a straight 2 m one for a car on its lane
   things:=true        the lidar's cubes as things with an id, a speed and a memory, on
                       /world/things (aav_things_rs; voxels runs for it): only with nav:=true
                       and the lidar. The behaviour planner waits for what moves (a hold
@@ -257,10 +241,12 @@ bench's argument names:
                       held (TODO 175). Empty: on the campus, its chunks when pixi run
                       campus made them (scored as good as the whole map, 15 Nov), else the
                       whole map; off: the whole map; a folder: those chunks
-  ndt_ekf:=true       a trial: NDT as above (ndt:=true is implied), and ekf_global takes
-                      its pose (x, y, yaw) beside the GPS (aav_localization
-                      config/ekf_global_ndt.yaml; docs/trials.md). Default false: the
-                      global EKF on GPS alone
+  ndt_ekf:=auto       NDT as above (ndt:=true is implied), and ekf_global takes its pose
+                      (x, y, yaw) beside the GPS (aav_localization config/ekf_global_ndt.yaml).
+                      auto, the default since 3 Dec: on where the world has its NDT map
+                      (test_lot, campus) and the lidar, else the global EKF on GPS alone;
+                      the log says which ("NDT on: <map>" / "NDT off: ..."). true: on, and
+                      refused without the map; false: off
   pose_source:=ndt    a challenger (TODO 210): NDT leads, the GPS checks. NDT runs (as
                       ndt:=true); pose_check (aav_pose_check) passes NDT's pose to
                       ekf_global while NDT is trusted, the GPS's only while it isn't, and
@@ -292,9 +278,9 @@ bench's argument names:
   replan_hz:=1.0      how often the navigator plans a to-pose goal again (navigation.launch.py;
                       1.0 as Nav2's own tree). replan_hz:=0: plan once per goal, the wiggle's
                       second test
-  replan_from:=path   a challenger (29 Nov): the navigator's replan for the same goal starts
-                      on the old path 2 m ahead of the car, not at the car (keep the
-                      line); car, the default: from the car (navigation.launch.py)
+  replan_from:=car    the fallback: the navigator's replan for the same goal starts at the
+                      car; path, the default since 3 Dec (keep the line, 29 Nov): on the
+                      old path 2 m ahead of the car (navigation.launch.py)
   goal_snap:=line     a challenger (29 Nov): the planner plans a goal less than one cell
                       beside the car's line to the point on it, no swerve near the goal;
                       off, the default: the asked goal (navigation.launch.py)
@@ -306,13 +292,15 @@ bench's argument names:
                       steering angle beside each twist, ego steers by it (no atan, the
                       wheels turn at a standstill); false, the default: twists only
                       (navigation.launch.py, ego.launch.py)
-  trajectory:=true    a challenger (1 Dec), with behaviour: the behaviour planner also
-                      publishes /world/trajectory, the road ahead with a planned speed,
-                      acceleration and time at each point (navigation.launch.py)
-  reference:=trajectory  a challenger (1 Dec), with trajectory:=true and behaviour: the
-                      follower (mppi_lag, mpc_lag_rs) takes its speed from the trajectory,
-                      the line it follows stays the path's; path, the default: the path's
-                      flat speed (navigation.launch.py)
+  trajectory:=false   the fallback: no /world/trajectory. true, the default since 3 Dec
+                      (1 Dec), with behaviour: the behaviour planner also publishes it, the
+                      road ahead with a planned speed, acceleration and time at each point
+                      (navigation.launch.py)
+  reference:=path     the fallback: the follower's speed the path's flat one. trajectory,
+                      the default since 3 Dec (1 Dec), with trajectory:=true and behaviour:
+                      the follower (mppi_lag, mpc_lag_rs) takes its speed from the
+                      trajectory, the line it follows stays the path's; with another
+                      tracker or no trajectory, the path's (navigation.launch.py)
   map_correction:=slow  the default since 29 Nov (Ben: the straight-line wander cut 3 to 4
                       times): the follower's held map -> odom, moved toward the newest slowly
                       (TODO 186); newest: each new path by the newest map -> odom
@@ -378,8 +366,8 @@ bench's argument names:
                       follower copes with a car slower than it was told (1.0: as written)
   speed_loop:=firm    the spine's speed loop profile the modelled car runs (default,
                       smooth, lqi, firm), and the one every model of the car assumes: the
-                      path follower's (mppi_lag, aav_track's mpc_lag, mpc_lag_rs; those
-                      two refuse lqi), ego's trace and the behaviour planner's stopping
+                      path follower's (mppi_lag, mpc_lag_rs; the MPC refuses lqi),
+                      ego's trace and the behaviour planner's stopping
                       law (TODO 163). The real car's spine runs default
   speed_loop_model:=smooth  the loop every model of the car assumes, when it is not the
                       car's own: the car runs speed_loop:=, the models plan with this
@@ -419,6 +407,9 @@ MAPS = {'empty': 'empty.yaml', 'test_lot': 'example_lot.yaml', 'road': 'empty.ya
         'proving_ground': 'proving_ground.yaml',   # the empty map, 100 m longer east (rung 5)
         worlds.CAMPUS: os.path.abspath(worlds.CAMPUS_MAP)}
 DEFAULT_NDT_MAP = os.path.join('maps', 'ndt', 'test_lot.pcd')
+# The worlds with an NDT map (pixi run ndt-map drive; pixi run campus): where NDT may run,
+# and where ndt_ekf:=auto turns it on once the map is there.
+NDT_WORLDS = ('test_lot', worlds.CAMPUS)
 
 
 def campus_ndt_chunks(given, world, ndt_map):
@@ -532,7 +523,7 @@ def include(context, package, launch_file, **args):
 STACK_FALLBACK = {'controller': vehicle.DEFAULT_CONTROLLER, 'tracker': vehicle.DEFAULT_TRACKER,
                   'planner': vehicle.DEFAULT_PLANNER, 'costmap': vehicle.DEFAULT_COSTMAP,
                   'navigator': vehicle.DEFAULT_NAVIGATOR, 'smoother': vehicle.DEFAULT_SMOOTHER,
-                  'behaviour': 'false', 'ndt_ekf': 'false', 'kiss_ekf': 'false',
+                  'behaviour': 'false', 'ndt_ekf': vehicle.DEFAULT_NDT_EKF, 'kiss_ekf': 'false',
                   'lattice_moves': vehicle.LATTICE_MOVES[0],
                   'planner_search': vehicle.PLANNER_SEARCHES[0],
                   'plan_smoothing': 'nav2', 'map_correction': 'slow',
@@ -625,13 +616,13 @@ def launch_setup(context):
                                                 tracker if flag['nav'] else None)
     planner = vehicle.check_planner(arg('planner'))
     amcl = arg('amcl').lower() == 'true'
-    # ndt_ekf: ekf_global takes NDT's pose, so NDT runs too.
-    ndt_ekf = arg('ndt_ekf').lower() == 'true'
+    # ndt_ekf: ekf_global takes NDT's pose, so NDT runs too. auto (the default since
+    # 3 Dec): on where this world has its NDT map, decided below once the lidar is known.
+    ndt_ekf_given = (arg('ndt_ekf').strip() or vehicle.DEFAULT_NDT_EKF).lower()
     # pose_source:=ndt: NDT leads ekf_global's pose, the GPS checks (TODO 210).
     pose_ndt = check_pose_source(arg('pose_source')) == 'ndt'
-    ndt = arg('ndt').lower() == 'true' or ndt_ekf or pose_ndt
     truth_pose = arg('truth_pose').lower() == 'true'
-    if truth_pose and (ndt_ekf or pose_ndt):
+    if truth_pose and (ndt_ekf_given == 'true' or pose_ndt):
         raise ValueError('truth_pose:=true has no ekf_global for ndt_ekf:=true or '
                          'pose_source:=ndt to feed')
     lane_pose = arg('lane_pose').lower() == 'true'
@@ -710,7 +701,17 @@ def launch_setup(context):
     if (flag['voxels'] or flag['screen_cubes']) and not lidar:
         raise ValueError('voxels:=true needs the lidar (lidar:=true, world:=road or test_lot): '
                          'the cubes come from it')
-    if ndt and not (world in ('test_lot', worlds.CAMPUS) and lidar):
+    # ndt_ekf:=auto: NDT into ekf_global where this world has its map (the lot's
+    # maps/ndt/test_lot.pcd, the campus's guessed one), the GPS and the EKF alone elsewhere
+    # (Ben, 3 Dec: "Yes, default with a map"). true and false given by hand win.
+    ndt_blocked = ('no lidar' if not lidar
+                   else 'truth_pose:=true has no ekf_global' if truth_pose else '')
+    ndt_ekf, ndt_line = vehicle.check_ndt_ekf(
+        ndt_ekf_given, ndt_map if world in NDT_WORLDS else '', os.path.isfile(ndt_map),
+        f'world:={world}', ndt_blocked)
+    print(f'[sim.launch.py] {ndt_line}', flush=True)
+    ndt = arg('ndt').lower() == 'true' or ndt_ekf or pose_ndt
+    if ndt and not (world in NDT_WORLDS and lidar):
         raise ValueError('ndt:=true (and ndt_ekf:=true) needs world:=test_lot or campus and '
                          'lidar:=true: the only worlds with '
                          'a lidar map (pixi run ndt-map drive), and NDT reads the lidar')
@@ -840,12 +841,7 @@ def launch_setup(context):
                                mppi_lag_steer_gamma=arg('mppi_lag_steer_gamma'),
                                mppi_lag_batch=arg('mppi_lag_batch'),
                                mppi_lag_sampling=arg('mppi_lag_sampling'),
-                               mpc_lag_tube=arg('mpc_lag_tube'),
-                               mpc_lag_reference=arg('mpc_lag_reference'),
-                               mpc_lag_lateral_jerk=arg('mpc_lag_lateral_jerk'),
                                mpc_lag_corridor=arg('mpc_lag_corridor'),
-                               mpc_barriers=arg('mpc_barriers'),
-                               mpc_barrier_gamma=arg('mpc_barrier_gamma'),
                                lattice_moves=arg('lattice_moves'),
                                lidar_memory=arg('lidar_memory'),
                                global_window=arg('global_window'),
@@ -864,9 +860,6 @@ def launch_setup(context):
                                diffusion_impl=vehicle.check_diffusion_impl(
                                    arg('diffusion_impl')),
                                diffusion_provider=arg('diffusion_provider'),
-                               # A trial tracker may be swapped live here (the debug
-                               # HUD's panel shows which): the sim only, never the car.
-                               live_swap='true',
                                amcl=amcl, amcl_x=start_x, amcl_y=start_y,
                                amcl_impl=vehicle.check_amcl_impl(arg('amcl_impl')),
                                amcl_yaw=start_yaw,
@@ -898,15 +891,15 @@ def launch_setup(context):
                                speed_loop=model_loop,
                                lane_route=lane_route, lane_pass=arg('lane_pass'),
                                lane_corners=arg('lane_corners'),
-                               lane_join=vehicle.check_lane_join(arg('lane_join')),
                                lane_pass_shape=arg('lane_pass_shape'),
                                lane_graph=check_lane_graph(arg('lane_graph')),
                                lanes_from=vehicle.check_lanes_from(
                                    arg('lanes_from'), check_lane_graph(arg('lane_graph'))),
                                local_chunks=arg('local_chunks')))
     if ndt:
-        # Scored only (measure controllers --ndt), unless ndt_ekf:=true: then ekf_global
-        # reads its pose (measure controllers --ndt-ekf scores the difference).
+        # Scored only (measure controllers --ndt), unless ndt_ekf is on (auto with a map,
+        # or true): then ekf_global reads its pose (measure controllers --ndt-ekf scores
+        # the difference).
         here = ({'ndt_min_score': worlds.CAMPUS_NDT_MIN_SCORE,
                  'ndt_min_height': worlds.CAMPUS_NDT_FLOOR} if world == worlds.CAMPUS else {})
         actions.append(include(context, 'aav_ndt', 'ndt.launch.py', use_sim_time='true',
@@ -1336,7 +1329,7 @@ def generate_launch_description():
         DeclareLaunchArgument('reversing', default_value='true',
                               description='the car may drive backwards, at up to '
                                           "vehicle.yaml's max_reverse_speed "
-                                          '(docs/learn-nav2.md, Reversing)'),
+                                          '(docs/learn-navigation.md, Reversing)'),
         DeclareLaunchArgument('controller', default_value=stacks.CHOSEN,
                               description="mppi: nav2.yaml's MPPI block, which mppi_lag "
                                           "reads (Nav2's controller_server went, 17 Nov). "
@@ -1369,30 +1362,11 @@ def generate_launch_description():
                               description='with tracker:=mppi_lag: its samples a tick '
                                           '(TODO 152): 1000 (steer:=mppi_lag_1k); '
                                           "nav2.yaml's 2000 when nothing sets it"),
-        DeclareLaunchArgument('mpc_barriers', default_value='false',
-                              description='with tracker:=mpc_lag_rs ghost:=true: true, the '
-                                          'MPC keeps off the ghost (off by default)'),
-        DeclareLaunchArgument('mpc_barrier_gamma', default_value='',
-                              description='with mpc_barriers:=true: the share of the room '
-                                          'a tick may use, above 0 up to 1 (empty: 0.05; '
-                                          '1: a plain distance limit; off by default)'),
         DeclareLaunchArgument('mpc_lag_corridor', default_value='false',
                               description='with tracker:=mpc_lag_rs: true, it keeps between '
                                           "its lane's two lines, from the world's lane map "
                                           '(path:=lane or lane_costs:=true; a challenger, '
                                           'Ben 26 Nov)'),
-        DeclareLaunchArgument('mpc_lag_reference', default_value='',
-                              description='with tracker:=mpc_lag_rs: raw (empty too) or '
-                                          'smooth: the path averaged over +-2 m before the '
-                                          'MPC follows it (a challenger, 2 Dec)'),
-        DeclareLaunchArgument('mpc_lag_lateral_jerk', default_value='',
-                              description='with tracker:=mpc_lag_rs: the weight of its cost '
-                                          'on the sideways jerk, 0 to 1; empty: 0, off (a '
-                                          'challenger, 2 Dec)'),
-        DeclareLaunchArgument('mpc_lag_tube', default_value='',
-                              description='with tracker:=mpc_lag_rs: m each side of the '
-                                          'path where being off it costs nothing (the '
-                                          'tube, Ben 21 Nov); empty: 0.3 (tuned); 0: off'),
         DeclareLaunchArgument('mppi_lag_sampling', default_value=stacks.CHOSEN,
                               description='with tracker:=mppi_lag: correlated (the champion) '
                                           "or smooth, noise on the steering's change (TODO "
@@ -1506,11 +1480,6 @@ def generate_launch_description():
                               description="with lane_route: the lane line's corners, "
                                           'arc (circle arcs, the default) or clothoid '
                                           '(continuous curvature, TODO 211, a challenger)'),
-        DeclareLaunchArgument('lane_join', default_value=vehicle.DEFAULT_LANE_JOIN,
-                              description='with lane_route: how the car and the goal join '
-                                          'the lane line: lattice (the default) or smooth, a '
-                                          'quintic ease over about 3 s at sim_speed (a '
-                                          'challenger, 1 Dec)'),
         DeclareLaunchArgument('lanes_from', default_value=vehicle.DEFAULT_LANES_FROM,
                               description='with lane_route and lane_graph:=lanelet2: osm '
                                           '(the whole map) or tiles, the lanes from the map '
@@ -1530,8 +1499,7 @@ def generate_launch_description():
         DeclareLaunchArgument('tracker', default_value=stacks.CHOSEN,
                               description='the path follower: ' +
                                           ', '.join(vehicle.TRACKERS) +
-                                          " (aav_track's with reversing:=false; "
-                                          'docs/trials.md). Empty: '
+                                          ' (docs/trials.md). Empty: '
                                           "the stack's choice"),
         DeclareLaunchArgument('amcl', default_value='false',
                               description='AMCL beside the EKF, scored only '
@@ -1543,9 +1511,10 @@ def generate_launch_description():
                               description='NDT on the saved lidar map, scored only '
                                           '(world:=test_lot lidar:=true, ndt_map present)'),
         DeclareLaunchArgument('ndt_ekf', default_value=stacks.CHOSEN,
-                              description='a trial: NDT (ndt:=true implied) and its pose '
-                                          "into ekf_global, beside the GPS. Empty: the stack's "
-                                          'choice (false)'),
+                              description='auto, true or false: NDT (ndt:=true implied) and '
+                                          'its pose into ekf_global, beside the GPS. Empty: '
+                                          "the stack's choice (auto: on where the world has "
+                                          'its NDT map, the default since 3 Dec)'),
         DeclareLaunchArgument('pose_source', default_value='gps',
                               description="gps (today's) or ndt: NDT leads ekf_global's "
                                           'pose, the GPS checks it (a challenger, TODO 210)'),
@@ -1595,23 +1564,24 @@ def generate_launch_description():
                                           'choice (ours: slow; best: newest)'),
         DeclareLaunchArgument('replan_from', default_value=vehicle.DEFAULT_REPLAN_FROM,
                               description='where the navigator replans the same goal from: '
-                                          'car (the default) or path (keep the line, a '
-                                          'challenger, 29 Nov)'),
+                                          'path (keep the line, the default since 3 Dec) '
+                                          'or car (the fallback)'),
         DeclareLaunchArgument('car_command', default_value='false',
                               description='true: navigation sends its steering angle beside '
                                           'each twist, and ego steers by it (no atan, the '
                                           'wheels turn at a standstill); a challenger, 1 Dec, '
                                           'mppi_lag or mpc_lag_rs only'),
-        DeclareLaunchArgument('trajectory', default_value='false',
-                              description='true, with behaviour: /world/trajectory too, the '
-                                          'road ahead with a planned speed, acceleration '
-                                          'and time (a challenger, 1 Dec)'),
+        DeclareLaunchArgument('trajectory', default_value=vehicle.DEFAULT_TRAJECTORY,
+                              description='true (the default since 3 Dec), with behaviour: '
+                                          '/world/trajectory too, the road ahead with a '
+                                          'planned speed, acceleration and time; false: '
+                                          'none (the fallback)'),
         DeclareLaunchArgument('reference', default_value=vehicle.DEFAULT_REFERENCE,
-                              description="the follower's speed: path (the default) or "
-                                          'trajectory (a challenger, 1 Dec: '
-                                          "/world/trajectory's planned speed; needs "
-                                          'trajectory:=true, behaviour and mppi_lag or '
-                                          'mpc_lag_rs)'),
+                              description="the follower's speed: trajectory (the default "
+                                          "since 3 Dec: /world/trajectory's planned speed, "
+                                          'with trajectory:=true, behaviour and mppi_lag or '
+                                          "mpc_lag_rs; else the path's) or path (the "
+                                          'fallback)'),
         DeclareLaunchArgument('goal_snap', default_value=vehicle.DEFAULT_GOAL_SNAP,
                               description="the planner's goal: off, the asked goal (the "
                                           'default); line, a goal less than one cell beside '

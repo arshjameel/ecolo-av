@@ -166,7 +166,7 @@ Still open:
 ## With reversing: three-point turns, 22 October, 04:35
 
 `--reversing` lets Nav2 back up, as it may in Gazebo, on the bench, and since 22 Oct on
-the car, where the lidar watches behind it ([Reversing](../learn-nav2.md#reversing)). At first MPPI never reversed. Three settings stopped it:
+the car, where the lidar watches behind it ([Reversing](../learn-navigation.md#reversing)). At first MPPI never reversed. Three settings stopped it:
 
 | What went wrong | Fix (only when reversing) |
 |---|---|
