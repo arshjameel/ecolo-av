@@ -146,7 +146,10 @@ def get(cfg, key):
 
 def guesses(path=VEHICLE_YAML):
     """
-    Return the dotted keys whose line (or the comment lines under it) says TODO or GUESS.
+    Return the dotted keys whose line (or the comment lines under it) marks a guess.
+
+    The marks: TODO, GUESS, and vehicle.yaml's tags UNMEASURED and OLD (OLD is measured,
+    but before the car changed).
 
     A key's parent counts too: `imu_link:  # TODO` makes `sensors.imu_link.xyz` a guess.
     """
@@ -154,7 +157,7 @@ def guesses(path=VEHICLE_YAML):
     for line in Path(path).read_text(encoding='utf-8').splitlines():
         body = line.split('#', 1)[0]
         comment = line.split('#', 1)[1] if '#' in line else ''
-        flagged = bool(re.search(r'\b(TODO|GUESS)\b', comment))
+        flagged = bool(re.search(r'\b(TODO|GUESS|UNMEASURED|OLD)\b', comment))
         if not body.strip():                     # a comment line: belongs to the last key
             if flagged and last and line.startswith(' ') and stack:
                 out.add(last)
@@ -171,7 +174,7 @@ def guesses(path=VEHICLE_YAML):
 
 
 def is_guess(key, flagged):
-    """Return True if key, or a key above it, is marked TODO or GUESS."""
+    """Return True if key, or a key above it, is marked TODO, GUESS, UNMEASURED or OLD."""
     key = key.replace('check: ', '')
     parts = key.split('.')
     return any('.'.join(parts[:i]) in flagged for i in range(1, len(parts) + 1))

@@ -1181,7 +1181,7 @@ def test_a_held_car_backs_up_until_the_lidar_sees_what_held_it():
     front = v['body']['length'] - v['body']['rear_overhang']
     blind = lidar[2] / math.tan(math.radians(15.0))
     assert front + vehicle.STOP_ZONE_AHEAD + d - lidar[0] == pytest.approx(blind + 0.5, abs=0.01)
-    assert d == pytest.approx(3.86)
+    assert d == pytest.approx(3.94)
     assert vehicle.backup_distance(v) == 1.0
     with_lidar = vehicle.navigator_params(v, True, lidar_xyz=lidar)['backup']
     assert with_lidar['distance'] == d
@@ -1190,7 +1190,7 @@ def test_a_held_car_backs_up_until_the_lidar_sees_what_held_it():
     # The follower ends a path up to its goal tolerance short: that much more.
     nav2 = yaml.safe_load(NAV2_YAML.read_text())
     assert vehicle.follower_stops_short(nav2) == 1.0
-    assert vehicle.backup_distance(v, lidar, 1.0) == pytest.approx(4.86)
+    assert vehicle.backup_distance(v, lidar, 1.0) == pytest.approx(4.94)
 
 
 def test_the_planner_snaps_its_goal_only_when_asked():

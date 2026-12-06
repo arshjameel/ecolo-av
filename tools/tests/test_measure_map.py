@@ -123,16 +123,21 @@ def test_relative_to_earlier_marks():
 
 def test_guesses_come_from_the_comments(tmp_path):
     flagged = mm.guesses()
-    # The track was measured on 31 Oct (Betsi): no longer a guess; the body still is.
+    # The track was measured on 31 Oct (Betsi), the body and the cameras on 5 Dec (T5.5
+    # v1): no longer guesses. The cameras' rpy and the reverse speed still are.
     assert not mm.is_guess('vehicle.wheelbase', flagged)
-    assert mm.is_guess('vehicle.body.width', flagged)
-    assert mm.is_guess('sensors.camera_right_link.xyz', flagged)
-    assert not mm.is_guess('vehicle.max_reverse_speed', flagged)
+    assert not mm.is_guess('vehicle.body.width', flagged)
+    assert not mm.is_guess('sensors.camera_right_link.xyz', flagged)
+    assert mm.is_guess('sensors.camera_right_link.rpy', flagged)
+    assert mm.is_guess('vehicle.max_reverse_speed', flagged)
+    assert mm.is_guess('vehicle.max_steering_angle', flagged)    # OLD: measured, then changed
     yaml_file = tmp_path / 'v.yaml'
     yaml_file.write_text('vehicle:\n  track: 0.8   # measured 30 Oct\n'
-                         '  wheelbase: 1.6   # TODO\n', encoding='utf-8')
+                         '  wheelbase: 1.6   # TODO\n'
+                         '  mass: 180   # UNMEASURED (T5.5 v2)\n'
+                         '  width: 1.0   # Old code says 1.4\n', encoding='utf-8')
     flagged = mm.guesses(yaml_file)
-    assert flagged == {'vehicle.wheelbase'}
+    assert flagged == {'vehicle.wheelbase', 'vehicle.mass'}
 
 
 def test_the_doc_holds_today_s_table():

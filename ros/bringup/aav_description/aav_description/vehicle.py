@@ -988,7 +988,7 @@ def backup_distance(v, lidar_xyz=None, stops_short=0.0):
     its sensors.lidar_link.xyz (None: BACKUP_DEFAULT). stops_short (m): the follower ends
     a path up to this short (its goal checker's xy_goal_tolerance: sim-check --kerb,
     30 Nov, backed 3.2 m of 3.86 asked).
-    Today's car: 5.67 - (1.80 + 1.0 - 0.49) + 0.5 = 3.86 m, + 1.0 short = 4.86 m.
+    Today's car: 5.67 - (1.72 + 1.0 - 0.49) + 0.5 = 3.94 m, + 1.0 short = 4.94 m.
     """
     if lidar_xyz is None:
         return BACKUP_DEFAULT
