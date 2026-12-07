@@ -31,7 +31,7 @@ work that runs in Gazebo or on the bench; "on the car" counts only what ran on t
 | 3 | Vehicle hardware and actuation | 33% | 5% | the car isn't measured; the Rust spine never flashed |
 | 4 | Power and electrical | 4% | 0% | not started: needs the car and the parts |
 | 5 | Ego and vehicle control | 50% | 0% | stop-at-distance lives in the A-to-B driver |
-| 6 | Localization and calibration | 18% | 0% | no calibration yet; the heading is much better in Gazebo (22 Oct), not yet checked with the real IMU |
+| 6 | Localization and calibration | 18% | 0% | no calibration yet; the real gyro's bias measured from one drive (4 Dec), not yet over time; no wheel odometry on the car, so no GPS heading there (T6.8) |
 | 7 | Drivers and local planning | 64% | 0% | the real lot's map; forward only, a U-turn in a narrow lane can end facing a wall (reversing fixes it) |
 | 8 | Perception | 43% | 0% | no labelled pictures of the lot; no lidar clustering |
 | 9 | Heads-up display and tools | 68% | 0% | not tried on the Pi 5 |
@@ -145,13 +145,13 @@ the next concrete step.
 |---|---|---|---|---:|---|
 | T6.1 | Sensor positions | 13 Nov | 🔧 | 20 | the sheet, S1-S8 |
 | T6.2 | Time sync (chrony) | 27 Nov | 🔧 | 10 | |
-| T6.3 | Filters in Gazebo | 11 Dec | 🧪 | 90 | 0.15 m done; the heading jumps at walking pace much smaller (22 Oct: yaw noise, M9), and since 25 Oct a heading from the GPS velocity (`aav_gps_heading`: median 1.6-2.1°); check against the real IMU's gyro bias |
+| T6.3 | Localization pipeline in Gazebo (Ravensim since 16 Nov) | 11 Dec | 🧪 | 100 | **The done-test** ("Project Proposal Current", 9.7): 2-D position RMSE under 0.15 m against the simulator's truth, and replay gives the same result twice; the final interface check depends on T1.5 and T1.6. **Measured 7 Dec (Betsi), 🖥️ simulated in Ravensim:** `heading_check`'s 258 s walking-pace drive, empty world, GPS and EKF, seeds 1-3: the global EKF's RMSE 0.108, 0.110, **0.113 m (worst run)**; seed 1's recording replayed twice: the same aggregate RMSE, 0.109 m both times, but not bit-identical (0.010 m apart while driving, RMSE; max 0.12 m; 1.13 m at start-up, the first GPS fix); the interface check (`check_graph.py --profile sim`): 0 failed, the EKFs 30 Hz, TF `map → odom → base_link` ([results](learn-localization.md#t63s-done-test-position-and-replay)). Contract gaps found, `interfaces.yaml` not changed: `/sensors/gps/fix_velocity` listed live only in `sim`; idle publishers not listed on `/tf` and `/tf_static`. **Simulation validation complete, pending the team's review**; no EKF parameter changed. Also, beyond the test: the heading with the GPS velocity (25 Oct, 🖥️ median 1.6-2.1°); the gyro's bias, the Ravensim sweep (🖥️ ±1 °/s, 35 runs: median heading 1.57-1.69° forward) and the real gyro (🚗 measured offline from the 4 Dec drive: **−0.077 °/s, ±0.02**), global EKF with GPS heading only ([the gyro's bias](learn-localization.md#the-real-gyros-bias-t63)) |
 | T6.4 | GPS on UBX with RTK | 11 Dec | 🔧 | 30 | the stock `ublox_gps` driver is in the environment (`ublox_dgnss` is apt-only, the car only); the new receiver (KEFC) |
-| T6.5 | IMU calibration (Allan variance) | 18 Dec | ⬜ | 0 | |
+| T6.5 | IMU calibration (Allan variance) | 18 Dec | ⬜ | 0 | from T6.3: the gyro's bias from one power-up to the next and with temperature (one drive so far); its noise while moving (4 Dec: 0.027 rad/s a sample with the vibration; the driver's covariance says 0.0025). The proposal's "two hours stationary" can't see the bias: this IMU reads exactly 0 when still |
 | T6.6 | Camera intrinsics | 22 Jan | ⬜ | 0 | |
 | T6.7 | Lidar-camera extrinsics | 12 Feb | ⬜ | 0 | |
-| T6.8 | Filters on the car | 12 Feb | ⬜ | 0 | |
-| T6.9 | Accuracy and drift tests | 26 Feb | ⬜ | 0 | |
+| T6.8 | Filters on the car | 12 Feb | ⬜ | 0 | **blocker (found 2 Dec):** `gps_heading` publishes nothing without `/vehicle/odom`, and the car has no wheel odometry: so no GPS heading in `ekf_global`. Wheels, or a design without them |
+| T6.9 | Accuracy and drift tests | 26 Feb | ⬜ | 0 | from T6.3: the local EKF's heading, and the heading without GPS (at the 4 Dec bias, about 4.6° a minute uncorrected: arithmetic, not measured) |
 
 ### 7 · Drivers and local planning
 
