@@ -38,7 +38,7 @@ time (`ladder all --car` is refused), and recorded with `pixi run ladder record`
 |---|---|
 | **Rung 1 can't pass whole yet** | the wheel sensors are on the front and the motor drives the rear, so on stands nothing measures the spinning wheels: the preflight's drive and `wheel-steps` are refused until `vehicle.yaml` says `speed_wheels: rear` (TODO 49b). Run the steps above and record them with a note |
 | **Rungs 2 and 3 need the Orin at 1 m/s** | car-day's launches cap the car at `max_speed:=0.3`; `hold` asks for 1 m/s for 30 s. Restart the Orin's launch with `max_speed:=1.0` for them (the tests' own cap is 1 m/s) |
-| **Reversing only after 3.2b** | `reversing` is on by default on the car, and with it the 4.86 m back up. Until test 3.2b (backward, gently) passes, launch with `reversing:=false`: then a held car has no back up and stays held (weak point 4 comes back) |
+| **Reversing only after 3.2b** | `reversing` is on by default on the car, and with it the 4.94 m back up. Until test 3.2b (backward, gently) passes, launch with `reversing:=false`: then a held car has no back up and stays held (weak point 4 comes back) |
 | **Record every session on the Orin** | `~/aav-jazzy/aav.sh tools/record.sh --lidar <session>` ([car day, session 10](car-day.md#session-10-what-to-record)) |
 
 ## 3. What changed since the last car day (21 Nov)
@@ -46,13 +46,13 @@ time (`ladder all --car` is refused), and recorded with `pixi run ladder record`
 | What | Was | Now | Why |
 |---|---|---|---|
 | The follower's line (`map_correction`) | `newest` | **`slow`** | the straight-line wander fell from 0.63 to 0.18 m (Ben, 29 Nov) |
-| The navigator's back up when held | 1 m | **4.86 m**, at 0.25 m/s | a kerb taken away held the car for good (Ben, 30 Nov) |
+| The navigator's back up when held | 1 m | **4.94 m**, at 0.25 m/s | a kerb taken away held the car for good (Ben, 30 Nov) |
 | A kept kerb the lidar sees through | kept | **forgotten** | the same fix; a real kerb stays |
 | The stop for people (`people:=true`) | on | on | kept on (Ben, 29 Nov) |
 | The throttle | codes 475-700 | **0-100 %** | only once #56 is merged |
 | The Motor Pi's speed loop | `open` | **try `pi`** on rung 3, the ground only | the default changes only if it passes (Ben, 29 Nov) |
 
-> ⚠️ **The back up is now 4.86 m.** Keep 6 m clear behind the car whenever it navigates.
+> ⚠️ **The back up is now 4.94 m.** Keep 6 m clear behind the car whenever it navigates.
 > The rear stop zone (1 m behind the bumper) still stops it for anything it sees.
 
 > ⚠️ **`pi` is never on stands** (`legacy.yaml`: with the front wheels still, the loop
@@ -88,6 +88,6 @@ Each one is a weak point the simulator can't settle ([weak points](history/weak-
 | What | Do |
 |---|---|
 | The car moves when it shouldn't | the e-stop; then [Car day, A1](car-day.md#session-1-safety-first) |
-| It stands and won't go | wait: the recoveries take about 70 s, then it backs up 4.86 m and looks again |
+| It stands and won't go | wait: the recoveries take about 70 s, then it backs up 4.94 m and looks again |
 | A rung fails | record it as it is (`ladder record`); a fail is information, not a reason to retry until it passes |
 | The laptop is busy | a fail under load shows amber: run it again when quiet |

@@ -5,6 +5,7 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import warnings
 
 from aav_description import vehicle
 import pytest
@@ -32,6 +33,53 @@ def test_config_loads_and_has_what_the_launch_files_read():
     for name in ('imu_link', 'gps_link', 'radar_link', 'camera_left_link',
                  'camera_right_link', 'camera_rear_link', 'lidar_link'):
         assert len(cfg['sensors'][name]['xyz']) == 3
+
+
+# T5.5 v2 (the hallway, with the wheel encoders) is still to come: until it is done, a
+# value with no tag, UNMEASURED or OLD is only a warning. Set True when v2 is done, and
+# each one fails the test.
+T5_5_V2_DONE = False
+
+
+def test_every_value_says_how_it_was_measured():
+    tags = vehicle.measurement_tags(CONFIG)
+    untagged = sorted(k for k, t in tags.items() if t is None)
+    left = sorted(k for k, t in tags.items() if t in vehicle.LEFT_TAGS)
+    problems = []
+    if untagged:
+        problems.append(f'{len(untagged)} with no tag (MEASURED <date>, UNMEASURED or OLD): '
+                        + ', '.join(untagged))
+    if left:
+        problems.append(f'{len(left)} of {len(tags)} still UNMEASURED or OLD (T5.5 v2): '
+                        + ', '.join(left))
+    if not problems:
+        return
+    message = 'vehicle.yaml: ' + '; '.join(problems)
+    if T5_5_V2_DONE:
+        pytest.fail(message)
+    warnings.warn(message)
+
+
+def test_the_tags_are_read_from_each_values_comments(tmp_path):
+    f = tmp_path / 'v.yaml'
+    f.write_text('# a header: MEASURED 1 Jan 2026 here is no value\n'
+                 'vehicle:\n'
+                 '  wheelbase: 1.5   # MEASURED 1 Nov 2026: tape\n'
+                 '  mass: 180        # kg: a guess.\n'
+                 '                   # UNMEASURED (T5.5 v2): weigh it\n'
+                 '  max_steering_angle: 0.5  # OLD (T5.5 v2): the car changed\n'
+                 '  track: 0.75      # MEASURED, but no date\n'
+                 '  body:\n'
+                 '    width: 1.0     # UNMEASURED (T5.5 v2), not MEASURED 2 Nov 2026\n'
+                 'sensors:\n'
+                 '  imu_link:\n'
+                 '    xyz: [0.5, 0.0, 1.4]  # MEASURED 5 Dec 2026\n'
+                 '    rpy: [0.0, 0.0, 0.0]\n', encoding='utf-8')
+    assert vehicle.measurement_tags(f) == {
+        'vehicle.wheelbase': 'measured', 'vehicle.mass': 'unmeasured',
+        'vehicle.max_steering_angle': 'old', 'vehicle.track': None,
+        'vehicle.body.width': 'unmeasured', 'sensors.imu_link.xyz': 'measured',
+        'sensors.imu_link.rpy': None}
 
 
 def test_turning_radius_is_bicycle_model():
@@ -1183,7 +1231,7 @@ def test_a_held_car_backs_up_until_the_lidar_sees_what_held_it():
     front = v['body']['length'] - v['body']['rear_overhang']
     blind = lidar[2] / math.tan(math.radians(15.0))
     assert front + vehicle.STOP_ZONE_AHEAD + d - lidar[0] == pytest.approx(blind + 0.5, abs=0.01)
-    assert d == pytest.approx(3.86)
+    assert d == pytest.approx(3.94)
     assert vehicle.backup_distance(v) == 1.0
     with_lidar = vehicle.navigator_params(v, True, lidar_xyz=lidar)['backup']
     assert with_lidar['distance'] == d
@@ -1192,7 +1240,7 @@ def test_a_held_car_backs_up_until_the_lidar_sees_what_held_it():
     # The follower ends a path up to its goal tolerance short: that much more.
     nav2 = yaml.safe_load(NAV2_YAML.read_text())
     assert vehicle.follower_stops_short(nav2) == 1.0
-    assert vehicle.backup_distance(v, lidar, 1.0) == pytest.approx(4.86)
+    assert vehicle.backup_distance(v, lidar, 1.0) == pytest.approx(4.94)
 
 
 def test_the_planner_snaps_its_goal_only_when_asked():

@@ -20,25 +20,42 @@ wheelbase / tan(max steering angle), and the footprint polygon from the body. It
 
 ## What is measured, and what is still a guess
 
-Checked against `vehicle.yaml` on 14 Nov. The tape measurements are Betsi's (PR #18,
-1 Nov); the file calls them PROVISIONAL until the mounts are frozen and checked in the developer window's CAR tab.
+Checked against `vehicle.yaml` on 5 Dec (T5.5 v1). The audit's tape measurements are from
+PR #18 (1 Nov); the rest are from 5 Dec: a tape, a spirit level and the 4 Dec drive. The
+file tags every number: `MEASURED <date>`, `UNMEASURED (T5.5 v2)` (the old guess, kept so
+the stack still runs) or `OLD (T5.5 v2)` (measured, but the car has changed since).
 
-| Value | In the file | State |
+**Measured (18):**
+
+| Value | In the file | How |
 |---|---|---|
-| `wheelbase` | 1.561 m | **measured** (1 Nov) |
-| `track` | 0.75 m | the average of the **measured** front 0.650 m and rear 0.850 m |
-| `wheel_diameter` | 0.36 m | tape-measured, provisional: loaded it read 0.42 m. The rolling test settles it (TODO 60) |
-| `imu_link` xyz | 0.49, 0.00, 1.44 m | **measured**, provisional |
-| `lidar_link` xyz | 0.49, 0.00, 1.52 m | **measured**, provisional |
-| `gps_link` xyz | 0.00, 0.00, 1.40 m | z **measured**; over the rear axle (Ben, 23 Oct, confirmed 31 Oct) |
-| ground clearance | 0.220 m, a comment only | **measured**; nothing reads it |
-| `wheel_width`, `max_steering_angle` (0.50 rad), `body` (2.00 x 1.00 x 1.50 m, overhang 0.20 m) | | guesses, or the previous teams' code (the old steering limit varies from 0.45 to 0.55 rad) |
-| `mass` 181 kg, `centre_of_mass`, `tyre_grip` | | Ben's estimate and guesses: the car has not been weighed (TODO 14) |
-| every number under `actuators:` | | guesses: tests 3.10-3.12 and 4.1-4.5, none run on the car |
-| every number under `brake:` | | placeholders: car day A7, rows 6-8 |
-| radar and the three cameras, every `rpy` | | guesses (the left camera has one candidate x, 0.810 m, not used) |
+| `wheelbase` | 1.561 m | tape, 1 Nov |
+| `track` | 0.75 m | the average of front 0.650 m and rear 0.850 m, 1 Nov |
+| `wheel_diameter` | 0.455 m | tape round the tyre, 142.9 cm / pi, 5 Dec (was 0.36) |
+| `wheel_width` | 0.091 m | tape, 3.6 in, 5 Dec |
+| `body` | 2.121 x 1.015 x 1.72 m, overhang 0.40 m | tape, 5 Dec. The height is to the top of the lidar, the highest point (the roof is about 1.33 m). The overhang is 17 cm behind the rear tyre + its radius |
+| `imu_link` xyz, rpy | 0.49, 0.00, 1.44 m; 0.012, 0.033, 0 rad | xyz 1 Nov; rpy as the lidar's: they share the top disc |
+| `lidar_link` xyz, rpy | 0.49, 0.00, 1.52 m; 0.012, 0.033, 0 rad | xyz 1 Nov; pitch 1.9 deg nose down (spirit level, 5 Dec), roll 0.7 deg (the IMU, parked) |
+| `gps_link` xyz, rpy | 0.00, 0.00, 1.40 m; 0 | z 1 Nov; one antenna is a point, so its rotation isn't used |
+| `radar_link` xyz | 1.74, 0.00, 0.755 m | tape, 5 Dec: 4-5 cm behind the front of the front tyres |
+| `camera_left_link`, `camera_right_link` xyz | 0.91, +/-0.235, 1.50 m | tape, 5 Dec: 81 cm behind the bumper, 18.5 in apart |
+| `camera_rear_link` xyz | -0.40, 0.017, 1.03 m | tape, 5 Dec: at the rear bumper |
+| ground clearance | 0.220 m, a comment only | tape, 1 Nov; nothing reads it |
 
-Measure the car, replace the number and delete the `TODO`.
+**Old (3):** `max_steering_angle`, `steer_offset`, `steer_rate`. The 4 Dec drive and a
+27 Nov video measured them, but issue #68's stopgap (5 Dec) changed the steering Jrk and
+the tie rod. The file keeps the guesses and the old readings in its comments.
+
+**Unmeasured (25):** `max_reverse_speed`, `mass`, `free_wheel_mass`, `centre_of_mass`,
+`tyre_grip`, `encoder_counts_per_rev`, `speed_wheels`; every other number under
+`actuators:` (tests 3.10-3.12, 4.1-4.5); every number under `brake:` (car day A7, rows
+6-8); the radar's and the three cameras' `rpy`.
+
+Measure the car, replace the number and tag it `MEASURED <date>`.
+
+`test_vehicle.py` reads the tags (`vehicle.measurement_tags`). Until T5.5 v2 is done it
+only warns, listing every value with no tag and every one still `UNMEASURED` or `OLD`;
+set `T5_5_V2_DONE = True` there once v2 is done, and each one fails the test.
 
 ## The frames
 

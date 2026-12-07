@@ -17,59 +17,64 @@
 # Sensor mount measurements remain provisional until the mounts are frozen and
 # verified against the physical car and in RViz.
 #
-# TODO values came from the previous teams' code or are guesses.
-# Replace them with verified measurements when available.
+# Tags (T5.5, the hardware test numbers):
+#   MEASURED <date>          tape, level, video or drive data; how is on the line
+#   UNMEASURED (T5.5 v2)     the old guess, kept so the stack still runs: measure it
+#   OLD (T5.5 v2)            measured once, but the car has changed since: measure again
 
 vehicle:
-  wheelbase: 1.561          # MEASURED: 156.1 cm, rear wheel centre -> front wheel centre
+  wheelbase: 1.561          # MEASURED 1 Nov 2026: 156.1 cm, rear wheel centre -> front wheel centre
 
-  track: 0.75               # PROVISIONAL: average of measured front=0.650 m, rear=0.850 m
+  track: 0.75               # MEASURED 1 Nov 2026: average of front 0.650 m and rear 0.850 m
 
-  wheel_diameter: 0.36      # PROVISIONAL: tape-measured; verify with the rollout test
-                            # (docs/measure-the-car.md M3). Loaded radius 0.210 m
-                            # would give 0.420 m
+  wheel_diameter: 0.455     # MEASURED 5 Dec 2026: tape around the tyre, 142.9 cm / pi
+                            # (tyres full, car's weight off). Was 0.36. The rollout
+                            # test (docs/measure-the-car.md M3) checks it under load
 
-  wheel_width: 0.10         # TODO measure
+  wheel_width: 0.091        # MEASURED 5 Dec 2026: tape across the tread, 3.6 in
 
-  max_steering_angle: 0.50  # rad, virtual wheel at the middle of the front axle. TODO measure;
-                            # old code says 0.45 (bridge_params.yaml:10) to 0.55
-                            # (temp_steer_2_P_only.py:29)
+  max_steering_angle: 0.50  # rad, virtual wheel at the middle of the front axle. OLD (T5.5 v2):
+                            # the 4 Dec drive reached 18 deg right, 7.5 deg left (yaw rate /
+                            # speed), before issue #68's stopgap changed the steering Jrk and
+                            # tie rod on 5 Dec. Old code says 0.45 to 0.55
 
   max_reverse_speed: 0.50   # m/s backwards, for every driver: ego, Nav2 and the spine.
                             # Slow on purpose: the radar faces forward, so reversing is blind
-                            # (docs/learn-navigation.md)
+                            # (docs/learn-navigation.md). UNMEASURED (T5.5 v2): check with the encoders
 
   body:
-    length: 2.00            # bumper to bumper. TODO measure
-                            # obstacle_avoidance.cpp:44 guessed 2.0
+    length: 2.121           # MEASURED 5 Dec 2026: bumper to bumper, tape
 
-    width: 1.00             # TODO measure
-                            # obstacle_avoidance.cpp:43 guessed 1.4
+    width: 1.015            # MEASURED 5 Dec 2026: tape
 
-    height: 1.50            # TODO measure
+    height: 1.72            # MEASURED 5 Dec 2026: tape, floor to the top of the lidar, the
+                            # car's highest point (what it must fit under). The roof is ~1.33
 
-    rear_overhang: 0.20     # rear bumper behind the rear axle. TODO measure
+    rear_overhang: 0.40     # rear bumper behind the rear axle. MEASURED 5 Dec 2026: 17 cm
+                            # behind the back of the rear tyre + the tyre's radius (0.2275)
 
   # Ground clearance measured during audit: 0.220 m.
   # No ground_clearance field is currently consumed by this schema.
 
-  mass: 181.0               # kg: Ben's estimate, about 400 lb (15 Oct). TODO weigh.
+  mass: 181.0               # kg: Ben's estimate, about 400 lb (15 Oct). UNMEASURED (T5.5 v2): weigh.
                             # Was 272, a CARLA stand-in; the 2025-26 braking model used 60
   free_wheel_mass: 20.0     # kg the motor moves with the car on stands: the rear wheels, the
                             # axle and the motor through its gearing, as if on the tyres.
-                            # GUESS: TODO 285, time the free wheels 0 to a speed at one
+                            # UNMEASURED (T5.5 v2): TODO 285, time the free wheels 0 to a speed at one
                             # throttle (aav_sim_models jacks.py). The bridge's pi loop on
                             # stands (speed_loop.on_stands) and Ravensim's jacks use it
   centre_of_mass:           # empty car (docs/car_measurements.md, "Weight and balance")
-    x: 0.70                 # m ahead of the rear axle. GUESS: TODO M7, wheelbase x front / total
-    height: 0.55            # m above the ground. GUESS: TODO M7b, the rear lifted
-  tyre_grip: 0.7            # g: the most the tyres push before they slide. GUESS (dry asphalt
-                            # 0.7-0.9): TODO test 4.3, if full brake skids the wheels
-  encoder_counts_per_rev: 8 # spokes on the encoder wheel (Wheel_Encoders wiznet.ino:29)
+    x: 0.70                 # m ahead of the rear axle. UNMEASURED (T5.5 v2): M7, wheelbase x front / total
+    height: 0.55            # m above the ground. UNMEASURED (T5.5 v2): M7b, the rear lifted
+  tyre_grip: 0.7            # g: the most the tyres push before they slide. UNMEASURED (T5.5 v2)
+                            # (dry asphalt 0.7-0.9): test 4.3, if full brake skids the wheels
+  encoder_counts_per_rev: 8 # spokes on the encoder wheel (Wheel_Encoders wiznet.ino:29).
+                            # UNMEASURED (T5.5 v2): count them on the new encoders
   speed_wheels: front       # which wheels /vehicle/odom measures: front (the Arduino's two
                             # sensors, docs/learn-speed.md) or rear. The car is rear-wheel
                             # drive, so on stands only "rear" sees the motor: the preflight
-                            # drives the real car only then. TODO 49b, the hardware lead
+                            # drives the real car only then. TODO 49b, the hardware lead.
+                            # UNMEASURED (T5.5 v2): check with the new encoders
 
 
 
@@ -77,20 +82,25 @@ vehicle:
 # Rust twin car-model/), read by ego (its lead and trace) and Gazebo.
 # Units: m/s^2, s, rad, 1/s; throttle and brake 0..1.
 #
-# These values are still guesses and must be measured on the real car.
+# These values are still guesses and must be measured on the real car (T5.5 v2).
 # See docs/tests.md and docs/actuator-tests.md.
 
 actuators:
-  max_accel: 1.5          # m/s^2 at full throttle, on the flat. GUESS: TODO tests 4.1, 4.4
-  throttle_deadband: 0.0  # throttle below which the car doesn't move. GUESS: TODO test 4.4
-  throttle_lag: 0.1       # s: the throttle's response (first order). GUESS: TODO test 4.1
-  max_brake: 3.0          # m/s^2 at full brake. GUESS: TODO test 4.3
-  brake_lag: 0.2          # s: the brake actuator's response. GUESS: TODO test 4.3
-  drag: 0.1               # 1/s: coasting, m/s lost per second per m/s. GUESS: TODO test 4.2
-  steer_rate: 0.8         # rad/s: the steering motor's top speed (spine_sim's). GUESS: TODO test 3.11
-  steer_lag: 0.1          # s: the linkage after the motor. GUESS: TODO tests 3.11, 4.5
-  steer_offset: 0.0       # rad, + left: the wheels' angle when told straight. GUESS: TODO test 3.12
-  steer_deadband: 0.005   # rad: a smaller change doesn't move the motor. GUESS: TODO test 3.10
+  max_accel: 1.5          # m/s^2 at full throttle, on the flat. UNMEASURED (T5.5 v2): tests 4.1, 4.4
+  throttle_deadband: 0.0  # throttle below which the car doesn't move. UNMEASURED (T5.5 v2): test 4.4
+  throttle_lag: 0.1       # s: the throttle's response (first order). UNMEASURED (T5.5 v2): test 4.1
+  max_brake: 3.0          # m/s^2 at full brake. UNMEASURED (T5.5 v2): test 4.3
+  brake_lag: 0.2          # s: the brake actuator's response. UNMEASURED (T5.5 v2): test 4.3
+  drag: 0.1               # 1/s: coasting, m/s lost per second per m/s. UNMEASURED (T5.5 v2): test 4.2
+  steer_rate: 0.8         # rad/s: the steering motor's top speed (spine_sim's). OLD (T5.5 v2):
+                          # a video of the C++ firmware (27 Nov) showed centre to full lock in
+                          # about 0.22 s (~2.2 rad/s); issue #68's stopgap (5 Dec) made it
+                          # about a third slower. Test 3.11
+  steer_lag: 0.1          # s: the linkage after the motor. UNMEASURED (T5.5 v2): tests 3.11, 4.5
+  steer_offset: 0.0       # rad, + left: the wheels' angle when told straight. OLD (T5.5 v2):
+                          # the 4 Dec drive gave -0.095 (5.4 deg right) before issue #68's
+                          # stopgap moved the steering's centre (5 Dec). Test 3.12
+  steer_deadband: 0.005   # rad: a smaller change doesn't move the motor. UNMEASURED (T5.5 v2): test 3.10
   # Dead times: how long each actuator waits before it starts to move, ahead of its lag.
   # Not measured, so not set: the model takes 0. The actuator tests print a line only when
   # the data resolves it (docs/actuator-tests.md). Examples of the form, NOT values:
@@ -111,55 +121,66 @@ actuators:
 # slows less than expected, never above safe_max, and only max_hold_time s near it.
 # Targets are the brake actuator's (Jrk) targets, in counts.
 #
-# EVERY VALUE IS A PLACEHOLDER: measured on stands on car day, A7 rows 6-8
+# EVERY VALUE IS UNMEASURED (T5.5 v2): measured on stands, car day A7 rows 6-8
 # (docs/car-day.md), with the hardware lead. Until then the adaptive brake is a sim trial.
 
 brake:
-  released: 400         # PLACEHOLDER: brake let go. The firmware's 400, never measured. TODO A7.6
-  touch: 800            # PLACEHOLDER: the pads start to grip. A guess. TODO A7.6
-  full: 3500            # PLACEHOLDER: full brake. The firmware's 3500, never measured. TODO A7.6
-  safe_max: 3200        # PLACEHOLDER: the most the brake may ever be pushed (the hardware
+  released: 400         # UNMEASURED (T5.5 v2): brake let go. The firmware's 400, never measured. TODO A7.6
+  touch: 800            # UNMEASURED (T5.5 v2): the pads start to grip. A guess. TODO A7.6
+  full: 3500            # UNMEASURED (T5.5 v2): full brake. The firmware's 3500, never measured. TODO A7.6
+  safe_max: 3200        # UNMEASURED (T5.5 v2): the most the brake may ever be pushed (the hardware
                         # lead's choice: a target, a pressure or the current limit). TODO A7.7
-  max_hold_time: 5.0    # s near safe_max before the extra force comes off. PLACEHOLDER:
+  max_hold_time: 5.0    # s near safe_max before the extra force comes off. UNMEASURED (T5.5 v2):
                         # can it hold full brake for minutes? TODO A7.7
 
 
 # Sensor mounts, relative to base_link.
 # xyz in metres, rpy in radians.
 #
-# xyz values marked MEASURED came from the physical vehicle audit.
-# They remain PROVISIONAL until mount positions are frozen and verified
-# against the physical vehicle and in TF/RViz.
+# xyz values marked MEASURED came from the physical vehicle audit (1 Nov) or a tape
+# measure (5 Dec). They remain PROVISIONAL until mount positions are frozen and
+# verified against the physical vehicle and in TF/RViz. rpy: roll (about x, + = left
+# side up), pitch (about y, + = nose down), yaw (about z, + = turned left).
 
 sensors:
   imu_link:
-    xyz: [0.49, 0.00, 1.44]   # MEASURED / PROVISIONAL: [49, 0, 144] cm
-    rpy: [0.0, 0.0, 0.0]      # TODO verify IMU orientation
+    xyz: [0.49, 0.00, 1.44]   # MEASURED 1 Nov 2026 / PROVISIONAL: [49, 0, 144] cm
+    rpy: [0.012, 0.033, 0.0]  # MEASURED 5 Dec 2026: on the lidar's top disc, so the lidar's
+                               # tilt (below). Axes x forward, z up (4 Dec drive). Parked, it
+                               # read pitch +1.4 deg, roll +0.7 deg (8 stops, 4 Dec)
 
   gps_link:
     xyz: [0.00, 0.00, 1.40]   # over the rear axle (Ben, 23 Oct; confirmed 31 Oct);
-                               # z MEASURED / PROVISIONAL: 140 cm. Antenna, not
+                               # z MEASURED 1 Nov 2026 / PROVISIONAL: 140 cm. Antenna, not
                                # receiver box. The 31 Oct audit's x = 25 cm was wrong
-    rpy: [0.0, 0.0, 0.0]      # TODO verify if orientation/heading is relevant
+    rpy: [0.0, 0.0, 0.0]      # MEASURED 5 Dec 2026: not used. One antenna is a point:
+                               # its rotation moves no fix
 
   radar_link:
-    xyz: [1.80, 0.00, 0.45]   # TODO physically measure relative to base_link
-    rpy: [0.0, 0.0, 0.0]      # TODO verify orientation
+    xyz: [1.74, 0.00, 0.755]  # MEASURED 5 Dec 2026: centred, 75.5 cm up, 4-5 cm behind the
+                               # front of the front tyres (1.561 + 0.2275 - 0.045)
+    rpy: [0.0, 0.0, 0.0]      # UNMEASURED (T5.5 v2)
 
   camera_left_link:
-    xyz: [1.75, 0.29, 1.55]   # TODO complete measurement
-                               # measured x candidate = 0.810 m
-    rpy: [0.0, 0.0, 0.0]      # TODO calibrate / verify orientation
+    xyz: [0.91, 0.235, 1.50]  # MEASURED 5 Dec 2026: 81 cm behind the front bumper
+                               # (2.121 - 0.40 = 1.72), 150 cm up; the front cameras are
+                               # 18.5 in (0.470 m) apart, taken as centred
+    rpy: [0.0, 0.0, 0.0]      # UNMEASURED (T5.5 v2)
 
   camera_right_link:
-    xyz: [1.75, -0.29, 1.55]  # TODO physically measure
-    rpy: [0.0, 0.0, 0.0]      # TODO calibrate / verify orientation
+    xyz: [0.91, -0.235, 1.50] # MEASURED 5 Dec 2026: as camera_left_link, mirrored
+    rpy: [0.0, 0.0, 0.0]      # UNMEASURED (T5.5 v2)
 
   camera_rear_link:
-    xyz: [-0.20, 0.00, 0.90]  # TODO physically measure
-    rpy: [0.0, 0.0, 3.14159265]
+    xyz: [-0.40, 0.017, 1.03] # MEASURED 5 Dec 2026: at the rear bumper (as rear_overhang),
+                               # 1.7 cm left of centre, 103 cm up
+    rpy: [0.0, 0.0, 3.14159265]  # faces backwards. UNMEASURED (T5.5 v2): roll and pitch
 
   lidar_link:
-    xyz: [0.49, 0.00, 1.52]   # MEASURED / PROVISIONAL:
-                               # x=49 cm, y=0 cm, z=133+19=152 cm
-    rpy: [0.0, 0.0, 0.0]      # TODO verify orientation in RViz / calibration
+    xyz: [0.49, 0.00, 1.52]   # MEASURED 1 Nov 2026 / PROVISIONAL:
+                               # x=49 cm, y=0 cm, z=133+19=152 cm; centred (5 Dec)
+    rpy: [0.012, 0.033, 0.0]  # MEASURED 5 Dec 2026: pitch, a spirit level along the car on
+                               # the top disc, its front end 0.3 cm low over 9 cm (1.9 deg
+                               # nose down); roll, the IMU on the same disc, parked (0.7 deg,
+                               # left side up). Mount 11.8 cm above the roof (the 2025-26
+                               # team's report: 115 mm)

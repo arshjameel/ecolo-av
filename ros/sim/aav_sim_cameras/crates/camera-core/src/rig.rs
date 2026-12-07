@@ -291,7 +291,7 @@ mod tests {
     fn mounts_come_from_vehicle_yaml() {
         let rig = rig();
         let rear = &rig.cameras[2];
-        assert_eq!(rear.mount.translation, Vec3::new(-0.20, 0.0, 0.90));
+        assert_eq!(rear.mount.translation, Vec3::new(-0.40, 0.017, 1.03));
         // Turned round: its x looks back.
         assert!(rear.mount.rotation.axis(0).x < -0.99);
     }

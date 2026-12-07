@@ -445,10 +445,10 @@ mod tests {
         let yaml = include_str!("../../../../../bringup/aav_description/config/vehicle.yaml");
         let car = car_body(yaml).unwrap();
         assert_eq!(car.len(), 5);
-        // The body reaches 1.8 m ahead of the rear axle: 2.0 long, 0.2 behind it.
+        // The body reaches 1.721 m ahead of the rear axle: 2.121 long, 0.40 behind it.
         let Geometry::Cuboid { x, .. } = car[0].geometry else {
             panic!("the body is a box")
         };
-        assert!((car[0].pose.translation.x + x / 2.0 - 1.8).abs() < 1e-9);
+        assert!((car[0].pose.translation.x + x / 2.0 - 1.721).abs() < 1e-9);
     }
 }

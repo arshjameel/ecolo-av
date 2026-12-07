@@ -140,7 +140,8 @@ Obstacles, from where the sensors are:
 Reversing: nothing but the lidar senses behind the car, so it is off unless asked for:
   reversing:=true         Reeds-Shepp paths, the follower backs up to -max_reverse_speed, the
                           navigator backs up when stuck far enough for the lidar to see
-                          what held it (4.86 m, TODO 319), the stop zone's box behind.
+                          what held it (4.94 m on today's car, TODO 319), the stop zone's
+                          box behind.
                           The simulator and the bench turn it on; car.launch.py with the lidar
 
 The car's footprint, turning radius and reverse speed come from

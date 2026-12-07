@@ -162,7 +162,7 @@ Ben, 30 Nov: "Back up and look".
 
 | Part | What changed |
 |---|---|
-| the navigator's back up (`vehicle.backup_distance`) | from 1 m to far enough that something 1 m past the bumper leaves the blind circle by 0.5 m, plus the follower's 1 m goal tolerance: **4.86 m** on today's car, at 0.25 m/s, the rear stop zone watching |
+| the navigator's back up (`vehicle.backup_distance`) | from 1 m to far enough that something 1 m past the bumper leaves the blind circle by 0.5 m, plus the follower's 1 m goal tolerance: **4.94 m** on today's car, at 0.25 m/s, the rear stop zone watching |
 | the memory (`StepMemory::forget_seen_gone`) | out of the blind circle, a held point is forgotten once 3 beams reach the road 0.15 m or more past its spot, within 5 cm beside it, at least 5 cm under its top |
 
 | Test | Result |

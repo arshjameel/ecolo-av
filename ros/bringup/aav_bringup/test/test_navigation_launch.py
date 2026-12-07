@@ -98,8 +98,8 @@ def test_reversing_plans_follows_and_backs_up_at_the_cars_reverse_speed():
     backup = json.loads(given(nav_nodes(reversing='true')['navigator'])['settings'])['backup']
     assert backup['speed'] == pytest.approx(REVERSE / 2)
     # TODO 319: far enough that the lidar sees what held the car, though the follower
-    # stops up to its 1 m goal tolerance short (3.86 + 1.0 m on today's car).
-    assert backup['distance'] == pytest.approx(4.86)
+    # stops up to its 1 m goal tolerance short (3.94 + 1.0 m on today's car).
+    assert backup['distance'] == pytest.approx(4.94)
 
 
 def test_a_faster_follower_keeps_reversing_slow():
