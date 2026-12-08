@@ -97,12 +97,12 @@ jobs:
       # leaves its build for the next (18 Nov: main's linux job built cold, timed out in
       # the tests, and saved nothing).
       # Only main saves (22 Nov). GitHub keeps 10 GB of caches in all and drops the least
-      # recently used past that; this job's and arm's Rust caches are 9.4 GB together. When
-      # every pull request saved its own copies too, they pushed main's out within hours,
-      # and every run built cold. A pull request and the merge queue read main's (the queue
-      # can't see a pull request's caches anyway). No cache for Pixi's packages either:
-      # restoring it took as long as downloading them (22 Nov, car-kit: about 100 s each
-      # way), and its 1.75 GB pushed the Rust caches out.
+      # recently used past that; this job's and arm's Rust build caches are 7.8 GB together
+      # (8 Dec). When every pull request saved its own copies too, they pushed main's out
+      # within hours, and every run built cold. A pull request and the merge queue read
+      # main's (the queue can't see a pull request's caches anyway). No cache for Pixi's
+      # packages either: restoring it took as long as downloading them (22 Nov, car-kit:
+      # about 100 s each way), and its 1.75 GB pushed the Rust caches out.
       - uses: actions/cache/restore@v5
         id: rust-cache
         if: env.DOCS_ONLY != 'true'
@@ -142,20 +142,10 @@ jobs:
             build/*/target
             !**/target/*/incremental
           key: rust-${{ runner.arch }}-${{ runner.os }}-${{ hashFiles('**/Cargo.lock', 'pixi.lock') }}
-      # tools/test.sh's Rust builds in one folder, target/tests (every workspace with no
-      # cargo settings of its own: the board programs keep theirs), so the libraries they
-      # share compile once. The build's cache above is saved before the tests, and a cache
-      # key can't be saved twice, so this folder has a cache of its own, saved after them.
-      # Main only, as above.
-      - uses: actions/cache/restore@v5
-        id: rust-test-cache
-        if: env.DOCS_ONLY != 'true'
-        with:
-          path: |
-            target/tests
-            !target/tests/**/incremental
-          key: rust-tests-${{ runner.arch }}-${{ runner.os }}-${{ hashFiles('**/Cargo.lock', 'pixi.lock') }}
-          restore-keys: rust-tests-${{ runner.arch }}-${{ runner.os }}-
+      # No cache for tools/test.sh's Rust folder (target/tests) here, only in arm (8 Dec).
+      # On 8 Dec this job's tests took 27.2 min with it and 26.3 min without: it saved
+      # nothing, and its 1.9 GB took the four Rust caches to 11.6 GB, past GitHub's 10 GB,
+      # so GitHub kept dropping caches that do help (arm's save it about 12 min).
       - name: pixi run test
         if: env.DOCS_ONLY != 'true'
         # A hung test fails the step (and so gets annotated) instead of the job being
@@ -164,19 +154,10 @@ jobs:
         timeout-minutes: 60
         env:
           PYTEST_ADDOPTS: -o faulthandler_timeout=300
-          # No debug info in the tests' debug builds: a smaller cache, faster links. The
-          # same checks: overflow and debug_assert! stay on.
+          # No debug info in the tests' debug builds: faster links. The same checks:
+          # overflow and debug_assert! stay on.
           CARGO_PROFILE_DEV_DEBUG: "0"
         run: pixi run --locked test 2>&1 | tee test.log
-      - name: Save the Rust test cache, even if a test failed
-        # Only once the tests ran (test.log): a run stopped in the build has nothing new.
-        if: always() && github.ref == 'refs/heads/main' && steps.rust-test-cache.outputs.cache-hit != 'true' && hashFiles('test.log') != ''
-        uses: actions/cache/save@v5
-        with:
-          path: |
-            target/tests
-            !target/tests/**/incremental
-          key: rust-tests-${{ runner.arch }}-${{ runner.os }}-${{ hashFiles('**/Cargo.lock', 'pixi.lock') }}
       # A docs-only change (the job changes): the checks that read the docs, and no build.
       # tools/tests needs no build (22 Nov: 715 passed with build/ and install/ moved away).
       - name: Docs only, the docs' checks
@@ -286,12 +267,12 @@ jobs:
       # leaves its build for the next (18 Nov: main's linux job built cold, timed out in
       # the tests, and saved nothing).
       # Only main saves (22 Nov). GitHub keeps 10 GB of caches in all and drops the least
-      # recently used past that; this job's and arm's Rust caches are 9.4 GB together. When
-      # every pull request saved its own copies too, they pushed main's out within hours,
-      # and every run built cold. A pull request and the merge queue read main's (the queue
-      # can't see a pull request's caches anyway). No cache for Pixi's packages either:
-      # restoring it took as long as downloading them (22 Nov, car-kit: about 100 s each
-      # way), and its 1.75 GB pushed the Rust caches out.
+      # recently used past that; this job's and arm's Rust build caches are 7.8 GB together
+      # (8 Dec). When every pull request saved its own copies too, they pushed main's out
+      # within hours, and every run built cold. A pull request and the merge queue read
+      # main's (the queue can't see a pull request's caches anyway). No cache for Pixi's
+      # packages either: restoring it took as long as downloading them (22 Nov, car-kit:
+      # about 100 s each way), and its 1.75 GB pushed the Rust caches out.
       - uses: actions/cache/restore@v5
         id: rust-cache
         with:

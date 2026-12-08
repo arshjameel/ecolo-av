@@ -310,18 +310,29 @@ its link is on the run's summary. Until Pages is on, the `docs` run on `main` fa
 
 ### CI's caches
 
-Every run starts on a clean computer. Two caches carry the Rust builds from one run to the
-next, in the `linux` and `arm` jobs only, each saved under a key made from `pixi.lock` and
-every `Cargo.lock`:
+Every run starts on a clean computer. Caches carry the Rust builds from one run to the
+next, each saved under a key made from `pixi.lock` and every `Cargo.lock`:
 
-| Cache | Holds | Saved |
+| Cache | Holds | Jobs | Size | Saved |
+|---|---|---|---|---|
+| `rust-*` | cargo's downloads; what `pixi run build` compiles (`build/*/target`) | `linux`, `arm` | 3.9 GB each | straight after the build, even if a test fails later |
+| `rust-tests-*` | what `tools/test.sh` compiles: every Rust workspace in one folder, `target/tests`, so their libraries compile once; with no debug info (`CARGO_PROFILE_DEV_DEBUG=0`), to keep it small | `arm` only | 1.9 GB | after the tests, even if one fails |
+
+**Why `linux` has no test cache** (8 Dec). With all four caches, the total was 11.6 GB,
+over GitHub's 10 GB, so GitHub kept dropping some. One run with the caches and one
+without (main, 8 Dec):
+
+| Job | Build, with / without | Tests, with / without |
 |---|---|---|
-| `rust-*` | cargo's downloads; what `pixi run build` compiles (`build/*/target`) | straight after the build, even if a test fails later |
-| `rust-tests-*` | what `tools/test.sh` compiles: every Rust workspace in one folder, `target/tests`, so their libraries compile once; with no debug info (`CARGO_PROFILE_DEV_DEBUG=0`), to keep it small | after the tests, even if one fails |
+| `linux` | 23.3 / 25.0 min | 27.2 / 26.3 min |
+| `arm` | 19.3 / 24.3 min | 20.1 / 27.2 min |
+
+`linux`'s test cache saved nothing, so it went: three caches, 9.7 GB. That is close to
+10 GB: if the build caches grow, look here first.
 
 **Only a push to `main` saves them.** Pull requests and the merge queue read `main`'s (the
 queue can't see a pull request's caches anyway). GitHub keeps 10 GB of caches for the
-repo and drops the least recently used past that, and the four are about 9.4 GB together:
+repo and drops the least recently used past that:
 when every pull request saved its own copies too, they pushed `main`'s out within hours,
 and every run built cold (22 Nov). A key is saved once: a new `Cargo.lock` or `pixi.lock`
 starts a new cache, from the newest older one, once `main` has run with it.
