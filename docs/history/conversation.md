@@ -35,6 +35,7 @@ Reading notes:
 - [1 November: fewer pixi commands](#1-november-fewer-pixi-commands)
 - [26 November: the dash screen's hardware page](#26-november-the-dash-screens-hardware-page)
 - [29 November: the website's look and control](#29-november-the-websites-look-and-control)
+- [2-7 December: the real gyro's bias (T6.3)](#2-7-december-the-real-gyros-bias-t63)
 - [Open threads](#open-threads)
 
 ## The inherited repos and what we found
@@ -1826,9 +1827,90 @@ stays at 4.5 Hz.
 | 3 | The GPS receiver (ZED-F9R) goes to 5 Hz, set by the hardware lead; the contract stays at 4.5 Hz |
 | 4 | The lane-map design's settings are accepted: the folder `lanemap/`, the campus loads in under 1 s, sway at most 10 % worse than `lanes.yaml` before the old maps go |
 
+## 2-7 December: the real gyro's bias (T6.3)
+
+Betsi's questions, in a Claude Code session; the numbers and their limits are in
+[Learn: localization](../learn-localization.md#the-real-gyros-bias-t63).
+
+**Q:** How much gyro bias can the global EKF take? Sweep it, without changing the EKFs or
+`vehicle.yaml`, and keep simulated and real results apart.
+
+**A:** `tools/heading_check.py` in Ravensim, biases 0 to ±1 °/s, 35 runs (seeds 1, 2, 3).
+With GPS heading, the median heading error stayed 1.57-1.69° forward, against 1.60° at no
+bias. That holds for the global EKF with GPS heading and wheel odometry, in the simulator;
+not the local EKF, not without GPS. Accepted as preliminary (Betsi, 2 Dec).
+
+**Q:** The 25 March bag's gyro residual is +0.12 °/s against `/odometry`. Is that the
+real bias?
+
+**A:** No: `/odometry` came from FAST-LIO, which runs on the same IMU and estimates its own
+gyro bias, so the comparison is circular. That bag has no GPS, and the 13 Nov bag's GPS is
+invalid (Betsi), so nothing in them could check it. Also, 0.0025 rad/s is the gyro driver's
+published covariance, not a measured noise.
+
+**Q:** Does anything else stop the GPS heading on the car?
+
+**A:** Yes: `gps_heading` needs `/vehicle/odom`, and the car has no wheel odometry, so
+`ekf_global` gets no GPS heading there. A T6.8 blocker.
+
+**Q:** The 4 Dec drive (new NEO-M9N GPS) gave a first estimate of −0.255 °/s from six
+straight 10 s stretches. Check it.
+
+**A:** Not reproduced: the same rules found 10 stretches and −0.087 °/s, and the answer
+swung with the rules, because a 10 s GPS course slope is uncertain by about 0.3 °/s.
+Gyro against GPS course over 60-300 s baselines: **−0.077 °/s, ±0.02**, steady whatever
+the choices. Accepted as the preliminary measured moving bias (Betsi, 6 Dec).
+
+**Q:** What exactly does the proposal ask of T6.3? (7 Dec)
+
+**A (Betsi):** the current proposal ("Project Proposal Current", the team's Google Doc,
+9.7): validate both EKFs, navsat_transform, the localization topics and the TF chain on
+simulated sensors; done when the **2-D position RMSE is under 0.15 m** against the
+simulator's truth and replay gives the same result twice; the final interface check
+depends on T1.5 and T1.6. The gyro isn't part of it: that item came from the plan's
+heading work. The local EKF's accuracy is T6.9's ("the local estimate with GPS turned off").
+
+**Q:** Does Ravensim meet it? Three seeds, the worst RMSE counts; then replay twice.
+
+**A:** Yes. `heading_check`'s drive, GPS and EKF, seeds 1-3: RMSE 0.108, 0.110, 0.113 m.
+Seed 1's recording replayed twice: 0.109 m both times, 0.010 m apart (not bit-identical).
+
+**Q:** The interface check, the replays' inputs, the 1.13 m at start-up and navsat's
+"more than 20d from N pole": what do they show? (7 Dec)
+
+**A:** The contract check (`--profile sim`): 0 failed; both EKFs at 30 Hz; the TF chain
+whole. `gps_heading` had its inputs in both replays and gave the same 1,071 headings to the
+bit. The 1.13 m is the first GPS fix, taken almost in full because the global EKF starts
+100 m unsure; replay A showed it one 30 Hz cycle earlier. That timing explanation fits
+what the data shows, but it isn't proven: robot_localization's internal timing wasn't
+logged. The replays give the same aggregate RMSE, not bit-identical poses. The navsat error
+is upstream: robot_localization starts in UTM zone 0 (polar) and drops the one fix that
+comes before the datum sets zone 18. Gaps in the contract, left for review
+(`interfaces.yaml` unchanged): `/sensors/gps/fix_velocity` is live only in `sim`; `/tf` and
+`/tf_static` each have an idle publisher it doesn't list.
+
+**Decisions (Betsi, 2-7 Dec):**
+
+| # | Decision |
+|---|---|
+| 1 | The Ravensim sweep is preliminary simulation evidence; not extended past ±1 °/s |
+| 2 | The real moving bias is −0.077 °/s (−0.0013 rad/s), from the 4 Dec drive, by long baselines |
+| 3 | The gyro result covers only the global EKF with GPS heading, in the simulator. The local EKF, driving without GPS, the bias over time and the real noise go to T6.5, T6.8 and T6.9 |
+| 4 | No EKF parameter changes yet |
+| 5 | T6.3 becomes 🧪 100 only once the simulator's own criteria are verified, not ✅ |
+| 6 | T6.3's reference is "Project Proposal Current"; its metric is 2-D position RMSE, the worst of three runs; mean, median, p95 and max reported beside it |
+| 7 | T6.3 goes to 🧪 100: simulation validation complete, pending the team's review. The evidence package stays outside git |
+
 ## Open threads
 
 Checked 13 Nov against the code, `TODO.md`, the audits and the pull requests. **Closed**, **Folded** and **Dead** threads keep their old text, with what ended them.
+
+- **T6.3 (2-7 Dec):** 🧪 100, the done-test met in Ravensim (RMSE 0.113 m worst of 3;
+  replay twice: the same 0.109 m; the contract check 0 failed), pending the team's review.
+  Open: the contract's `/sensors/gps/fix_velocity` live only in `sim`, and the unlisted idle
+  `/tf` and `/tf_static` publishers; replay not bit-identical (T6.8's 0.03 m as a maximum). Open too: no GPS heading on the car without wheel odometry (T6.8
+  blocker); the bias over time and the noise (T6.5; this IMU reads 0 when still); the
+  local EKF and driving without GPS (T6.9).
 
 - **The GPS's rate (3 Dec):** the receiver to 5 Hz (the hardware lead). Open until the
   car's `/sensors/gps/fix` runs at 4.5 Hz or more (TODO.md, section 8).
